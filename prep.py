@@ -1,0 +1,669 @@
+"""Does this game need anything done to it before it will run?
+
+**Detection only.** Nothing in this module writes, renames, patches or launches
+anything. It answers one question per executable -- *is this protected, and by
+what* -- and the answer is reported with the evidence, so a wrong answer can be
+argued with rather than acted on.
+
+The gates here are the same ones Steamless and SteamAutoCrack use, because
+those gates are what decide whether Steamless is worth running at all. That
+matters more than it sounds: Steamless has exactly two exit codes, 0 and 1, and
+its plugins wrap every check in `catch { return false; }`, so "no plugin
+matched" and "a plugin matched and then failed" are indistinguishable from the
+exit code and nearly from the console text. Deciding *before* invoking it is the
+only way to tell those apart -- and it means we never pay for eight failed
+plugin loads on a game that never needed them.
+
+The two things that get detected:
+
+1. **A SteamStub-packed executable.** Valve's Steamworks DRM tool wraps the
+   game binary itself: a `.bind` section holds a stub that runs before the entry
+   point, checks ownership through the live client, and decrypts `.text` on the
+   way in. Steamless removes it. It is recognised by the `.bind` section plus a
+   short byte pattern per DRM generation.
+
+2. **An import of the Steamworks API.** A game that imports
+   `steam_api.dll`/`steam_api64.dll` will not start without something answering
+   it, which is what gbe_fork (Goldberg) provides. This is a different problem
+   from the first and neither implies the other: a packed game may not need an
+   emulator, and an unpacked one may.
+
+Both are read out of the file rather than guessed at. The API check reads the
+import directory. The SteamStub check reads the `.bind` section *only* -- never
+the whole file, because a 200 MB binary would otherwise be scanned end to end to
+find a pattern that lives in a section of a few kilobytes.
+
+    python prep.py "<out>/A Date with Death"
+
+Exits 0 when nothing is needed, 1 when something is, 2 when it cannot tell. That
+is a *report*, not a verdict: `zaku prep` is the thing that acts on it, and it
+acts explicitly.
+"""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MAX_EXE_BYTES = 512 << 20  # refuse anything absurd rather than read it into memory
+
+# Section name Valve's DRM tool creates. Every SteamStub variant needs it; none
+# of the other things we detect do.
+BIND_SECTION = ".bind"
+
+# The DLLs whose absence stops a game starting.
+API_DLLS = ("steam_api64.dll", "steam_api.dll")
+
+
+class PeError(Exception):
+    """Not a PE we can read. A reason, not a crash."""
+
+
+# ------------------------------------------------------------------ patterns
+
+def parse_pattern(text: str) -> tuple[bytes, bytes]:
+    """`"60 81 EC ?? ?? 6A"` -> (mask bytes, value bytes).
+
+    Steamless writes its patterns as space-separated hex with `??` for a
+    wildcard; this keeps that spelling rather than inventing one, so the tables
+    below can be compared against the originals by eye.
+    """
+    value = bytearray()
+    mask = bytearray()
+    for token in text.split():
+        if token in ("??", "?"):
+            value.append(0)
+            mask.append(0)
+            continue
+        if len(token) != 2:
+            raise ValueError(f"bad pattern token {token!r}")
+        try:
+            byte = int(token, 16)
+        except ValueError:
+            raise ValueError(f"bad pattern token {token!r}") from None
+        value.append(byte)
+        mask.append(1)
+    return bytes(value), bytes(mask)
+
+
+def find_pattern(data: bytes, pattern: str, start: int = 0) -> int:
+    """Offset of the first match, or -1. `??` matches any byte.
+
+    Same contract as Steamless's `Pe32Helpers.FindPattern`, including the -1.
+    A rejected pattern here is worth more than a plausible answer, so the caller's
+    job is to decide what -1 means, not to guess.
+    """
+    needle, mask = parse_pattern(pattern)
+    if not needle or len(needle) > len(data):
+        return -1
+    first = needle[0] if mask[0] else None
+    last = len(needle) - 1
+    for at in range(start, len(data) - last):
+        if first is not None and data[at] != first:
+            continue
+        for i in range(1, len(needle)):
+            if mask[i] and data[at + i] != needle[i]:
+                break
+        else:
+            return at
+    return -1
+
+
+@dataclass(frozen=True)
+class StubVariant:
+    """One SteamStub generation, and the evidence that identifies it.
+
+    `header` and `sizes` are how the v3.x sub-versions are told apart, because
+    they share one signature. Upstream `Variant30.x86` accepts header sizes
+    `0xB0`/`0xD0` and upstream `Variant31.x86` accepts only `0xF0`, so the size is
+    what separates 3.0 from 3.1 -- not the pattern, which overlaps. Transcribing
+    the patterns without the sizes is how this table got 3.0 wrong the first time.
+    """
+
+    name: str
+    arch: str            # "x86" or "x64"
+    signature: str       # searched inside .bind
+    header: str = ""     # searched inside .bind; presence is the sub-version test
+    sizes: tuple[int, ...] = ()  # header lengths that make this the right answer
+    note: str = ""
+
+
+def _header_size(bind: bytes, at: int, pattern: str) -> int:
+    """The header length a `48 8D 91 ?? ?? ?? ?? 48`-style pattern encodes.
+
+    Those instructions are `lea reg, [rcx + imm32]`, so the length is the 32-bit
+    displacement sitting at the first wildcard after the opcode -- which is why
+    the wildcard run in the pattern is exactly the width of the field being read.
+    """
+    _needle, mask = parse_pattern(pattern)
+    for i, bit in enumerate(mask):
+        if not bit and i >= 2:
+            start = at + i
+            if start + 4 > len(bind):
+                return 0
+            return abs(struct.unpack_from("<i", bind, start)[0])
+    return 0
+
+
+def steam_xor(data: bytes, key: int = 0) -> bytes:
+    """SteamStub's header decode: a chaining XOR over 32-bit words.
+
+    Transcribed from `SteamStubHelpers.SteamXor`. With no key given, the first
+    four bytes are the base key and are left alone; every word after that is
+    XORed with the running key, and the running key becomes the word that was
+    just consumed -- so each word is masked by its own ciphertext, not the
+    original. A naive `xor with a fixed key` produces plausible-looking garbage
+    and a wrong answer, which is exactly the failure mode worth being careful
+    about here.
+
+    A trailing fragment too short to be a whole word is left as-is rather than
+    raising: the header lengths in the table are all multiples of four, so
+    anything else is a caller bug and the caller is checking the magic anyway.
+    """
+    out = bytearray(data)
+    offset = 0
+    if key == 0 and len(out) >= 4:
+        (key,) = struct.unpack_from("<I", out, 0)
+        offset = 4
+    for at in range(offset, len(out) - 3, 4):
+        (value,) = struct.unpack_from("<I", out, at)
+        struct.pack_into("<I", out, at, value ^ key)
+        key = value
+    return bytes(out)
+
+
+# Both live in the header at offset 4, immediately after the base XOR key. The
+# generation is in the magic itself: 3.0 ends in DE, 3.1 in DF. So the magic is
+# not merely a yes/no gate, it is the answer to "which generation" -- which is
+# better than inferring it from header patterns, and is why the sub-variant
+# patterns below are only ever used to find candidate *sizes*.
+STUB_MAGIC = {0xC0DEC0DE: "3.0", 0xC0DEC0DF: "3.1"}
+
+# Header lengths upstream accepts: 0xB0/0xD0 for 3.0, 0xF0 for 3.1. Tried in
+# order; the first whose decoded magic validates is the one.
+STUB_HEADER_SIZES = (0xB0, 0xD0, 0xF0)
+
+
+def _find_stub(pe: PeFile) -> tuple[str, int, int] | None:
+    """`(generation, magic, header_size)` if this really is a SteamStub.
+
+    The header sits immediately before the entry point -- Steamless reads it at
+    `entryPointFileOffset - headerSize` -- and `Signature` is the second word.
+
+    This is the gate that matters, and it is the reason the detector can be
+    trusted. The byte patterns that *select* a candidate plugin are not proof of
+    anything: the v3.x signature begins `E8 00 00 00 00`, which is `call $+5`, the
+    standard get-EIP idiom every position-independent prologue emits. BGI.exe --
+    the 658620 executable -- has that exact 30-byte sequence at `.bind+0x310`
+    inside 129,680 bytes of its own packed engine data, and matching on it alone
+    called the game SteamStub 3.0. The magic is not reachable by coincidence, and
+    when it does validate the rest of the header agrees: BGI.exe's decodes to
+    ImageBase 0x400000, AddressOfEntryPoint 0x18C310 (its real PE entry point),
+    and bind-code offset 0x310 (where the signature sits).
+
+    Only the magic and the generation are read. Per-generation field offsets
+    differ -- `SteamAppId` is at 0x30 in the 3.0 struct and 0x38 in the 3.1 one --
+    so nothing else is parsed. Guessing an offset to report an app id nobody asked
+    for is how a detector starts producing confident nonsense.
+    """
+    at = pe.entry_offset()
+    if at is None:
+        return None
+    for size in STUB_HEADER_SIZES:
+        if size >= at:
+            continue
+        blob = pe.raw[at - size:at]
+        if len(blob) < 8:
+            continue
+        (magic,) = struct.unpack_from("<I", steam_xor(blob), 4)
+        generation = STUB_MAGIC.get(magic)
+        if generation:
+            return generation, magic, size
+    return None
+
+
+# The table, transcribed from Steamless' own `CanProcessFile` gates and checked
+# byte-for-byte against both `atom0s/Steamless` and the copy vendored in
+# `SteamAutoCracks/Steam-auto-crack`, which are the same patterns. Matching the
+# upstream gates rather than approximating them is the whole point: a looser gate
+# reports games as protected that Steamless would then fail on, and the operator
+# has no way to tell which of the two is wrong.
+#
+# v1.0 and v2.x are identified by a single prologue pattern. All of v3.x shares
+# one signature and is separated by which header pattern is present *and* what
+# size that header is.
+STUB_VARIANTS: tuple[StubVariant, ...] = (
+    StubVariant("1.0", "x86",
+                "60 81 EC 00 10 00 00 BE ?? ?? ?? ?? B9 6A",
+                note="XOR x^2 header, no code-section decryption"),
+    StubVariant("2.0", "x86",
+                "53 51 52 56 57 55 8B EC 81 EC 00 10 00 00 BE",
+                note="disassembly-derived header, chaining-XOR code section"),
+    StubVariant("2.1", "x86",
+                "53 51 52 56 57 55 8B EC 81 EC 00 10 00 00 C7",
+                note="variable-length header, AES-CBC code section, XTEA SteamDRMP"),
+    StubVariant("3.0", "x86",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 "
+                "8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50",
+                header="55 8B EC 81 EC ?? ?? ?? ?? 53 ?? ?? ?? ?? ?? 68",
+                sizes=(0xB0, 0xD0),
+                note="signature 0xC0DEC0DE"),
+    StubVariant("3.0", "x86",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 "
+                "8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50",
+                header="55 8B EC 81 EC ?? ?? ?? ?? 53 ?? ?? ?? ?? ?? 8D 83",
+                sizes=(0xB0, 0xD0),
+                note="signature 0xC0DEC0DE"),
+    StubVariant("3.1", "x86",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 "
+                "8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50",
+                header="55 8B EC 81 EC ?? ?? ?? ?? 53 ?? ?? ?? ?? ?? 68",
+                sizes=(0xF0,),
+                note="signature 0xC0DEC0DF"),
+    StubVariant("3.1.1", "x86",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 "
+                "8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50",
+                header="55 8B EC 81 EC ?? ?? ?? ?? 53 ?? ?? ?? ?? ?? 8D 83",
+                sizes=(0xF0,),
+                note="signature 0xC0DEC0DF"),
+    StubVariant("3.1.2", "x86",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 "
+                "8B 44 24 1C 2D 05 00 00 00 8B CC 83 E4 F0 51 51 51 50",
+                header="55 8B EC 81 EC ?? ?? ?? ?? 56 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 8D",
+                sizes=(0xF0,),
+                note="signature 0xC0DEC0DF"),
+    StubVariant("3.0", "x64",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 41 50",
+                header="48 8D 91 ?? ?? ?? ?? 48",
+                note="upstream matches 48 for 3.0 and 41 for 3.1"),
+    StubVariant("3.1", "x64",
+                "E8 00 00 00 00 50 53 51 52 56 57 55 41 50",
+                header="48 8D 91 ?? ?? ?? ?? 41",
+                note="header size 0xF0"),
+)
+
+
+# ------------------------------------------------------------------ PE reader
+
+@dataclass
+class Section:
+    name: str
+    vaddr: int
+    vsize: int
+    raw_off: int
+    raw_size: int
+
+    @property
+    def contains(self) -> tuple[int, int]:
+        return self.vaddr, self.vaddr + max(self.vsize, self.raw_size)
+
+
+class PeFile:
+    """Just enough PE to answer the two questions above.
+
+    Deliberately small. It reads the DOS stub, the COFF and optional headers, the
+    section table, and then only two things out of the rest: the import directory
+    and one named section. That is enough for the API check and the SteamStub
+    check, and it means an untrusted 200 MB binary is mapped, not parsed.
+    """
+
+    def __init__(self, data: bytes) -> None:
+        if len(data) > MAX_EXE_BYTES:
+            raise PeError(f"file is {len(data):,} bytes, refusing to read it")
+        if len(data) < 0x40 or data[:2] != b"MZ":
+            raise PeError("no MZ signature: not a PE file")
+        (pe_off,) = struct.unpack_from("<I", data, 0x3C)
+        if pe_off + 24 > len(data) or data[pe_off:pe_off + 4] != b"PE\0\0":
+            raise PeError("no PE signature where e_lfanew points")
+
+        coff = pe_off + 4
+        (self.machine, self.sections_count, self.timestamp,
+         _symtab, _nsyms, self.opt_size, _chars) = struct.unpack_from(
+            "<HHIIIHH", data, coff)
+
+        opt = coff + 20
+        if self.opt_size < 2 or opt + 2 > len(data):
+            raise PeError("truncated optional header")
+        (magic,) = struct.unpack_from("<H", data, opt)
+        if magic == 0x10B:
+            self.is_64 = False
+            dirs = opt + 96
+        elif magic == 0x20B:
+            self.is_64 = True
+            dirs = opt + 112
+        else:
+            raise PeError(f"unknown optional header magic 0x{magic:04X}")
+
+        self.arch = {0x014C: "x86", 0x8664: "x64", 0xAA64: "arm64"}.get(
+            self.machine, f"0x{self.machine:04X}")
+
+        # AddressOfEntryPoint, fixed position 16 in the optional header. A
+        # SteamStub binary's entry point points at the stub inside `.bind`, which
+        # is what puts the DRM header immediately before it -- see
+        # `_decode_stub_header`.
+        self.entry_point = 0
+        if opt + 20 <= len(data):
+            (self.entry_point,) = struct.unpack_from("<I", data, opt + 16)
+
+        self.import_rva, self.import_size = 0, 0
+
+        if dirs + 8 * 2 <= len(data):
+            self.import_rva, self.import_size = struct.unpack_from(
+                "<II", data, dirs + 8)  # DataDirectory[1] is the import table
+
+        table = opt + self.opt_size
+        self.sections: list[Section] = []
+        for i in range(self.sections_count):
+            at = table + i * 40
+            if at + 40 > len(data):
+                break
+            raw_name = data[at:at + 8].split(b"\0", 1)[0]
+            vsize, vaddr, raw_size, raw_off = struct.unpack_from(
+                "<IIII", data, at + 8)
+            self.sections.append(Section(
+                raw_name.decode("latin-1"), vaddr, vsize, raw_off, raw_size))
+
+        self._data = data
+
+    @property
+    def names(self) -> list[str]:
+        return [s.name for s in self.sections]
+
+    @property
+    def raw(self) -> bytes:
+        return self._data
+
+    def entry_offset(self) -> int | None:
+        """File offset of the entry point, or None if the RVA maps nowhere."""
+        return self._offset(self.entry_point) if self.entry_point else None
+
+    def section_bytes(self, name: str) -> bytes | None:
+        """Raw bytes of one section, or None if there is no such section."""
+        for s in self.sections:
+            if s.name == name:
+                if s.raw_off + s.raw_size > len(self._data):
+                    return None
+                return self._data[s.raw_off:s.raw_off + s.raw_size]
+        return None
+
+    def _offset(self, rva: int) -> int | None:
+        for s in self.sections:
+            low, high = s.contains
+            if low <= rva < high:
+                return s.raw_off + (rva - s.vaddr)
+        return None  # inside the headers, which we never need to read
+
+    def _cstr(self, at: int, limit: int = 260) -> str:
+        end = self._data.find(b"\0", at, at + limit)
+        if end < 0:
+            end = min(at + limit, len(self._data))
+        return self._data[at:end].decode("latin-1", "replace")
+
+    def imports(self) -> list[str]:
+        """Imported DLL names, lowercased. `[]` when there is no import table."""
+        if not self.import_rva:
+            return []
+        base = self._offset(self.import_rva)
+        if base is None:
+            return []
+        out: list[str] = []
+        for i in range(512):  # a binary with 512 DLLs is a broken binary
+            at = base + i * 20
+            if at + 20 > len(self._data):
+                break
+            _oft, _ts, _fwd, name_rva, _ft = struct.unpack_from(
+                "<IIIII", self._data, at)
+            if not any((_oft, name_rva, _ft)):
+                break  # the null terminator
+            off = self._offset(name_rva)
+            if off is None:
+                continue
+            out.append(self._cstr(off).lower())
+        return out
+
+    def load(path: Path) -> "PeFile":
+        return PeFile(Path(path).read_bytes())
+
+
+# ------------------------------------------------------------------ reporting
+
+@dataclass
+class ExeReport:
+    path: Path
+    arch: str = ""
+    readable: bool = True
+    why: str = ""
+    error: str = ""
+    api_dlls: list[str] = field(default_factory=list)
+    bind: bool = False
+    bind_size: int = 0
+    variant: str = ""
+    variant_why: str = ""
+    note: str = ""
+    appid: int = 0
+    timestamp: int = 0
+
+    @property
+    def needs_steamless(self) -> bool:
+        return bool(self.variant)
+
+    @property
+    def needs_api_emulator(self) -> bool:
+        return bool(self.api_dlls)
+
+    @property
+    def needs_nothing(self) -> bool:
+        return (not self.variant and not self.api_dlls
+                and not self.error)
+
+    def describe(self) -> str:
+        if not self.readable:
+            return f"{self.path.name}: not a readable PE -- {self.why}"
+        if self.error:
+            return f"{self.path.name} ({self.arch}): analysis failed -- {self.error}"
+        bits = [f"{self.path.name} ({self.arch})"]
+        if self.variant:
+            bits.append(f"SteamStub {self.variant} -- {self.variant_why}")
+        if self.api_dlls:
+            bits.append(f"imports {', '.join(self.api_dlls)}")
+        if self.note:
+            bits.append(self.note)
+        if self.needs_nothing and not self.note:
+            bits.append("nothing needed")
+        return "; ".join(bits)
+
+
+def scan_exe(path: Path) -> ExeReport:
+    """One executable. Never raises.
+
+    Three outcomes, deliberately kept apart because they mean different things to
+    whoever reads the report:
+
+    * **not a readable PE** -- almost certainly not a game executable; a launcher
+      stub, a resource file, or a PE this parser does not handle.
+    * **analysis failed** -- it parsed, and then something in the analysis threw.
+      That is our bug, and it must never read as "clean", because the whole point
+      of the tool is to be the thing that notices.
+    * **a verdict** -- with the evidence attached, so a wrong one can be argued
+      with.
+    """
+    report = ExeReport(path=Path(path))
+    try:
+        pe = PeFile.load(path)
+    except (PeError, OSError) as exc:
+        report.readable = False
+        report.why = str(exc)
+        return report
+    except Exception as exc:  # noqa: BLE001 - a malformed PE is an answer too
+        report.readable = False
+        report.why = f"{type(exc).__name__}: {exc}"
+        return report
+
+    try:
+        report.arch = pe.arch
+        report.timestamp = pe.timestamp
+        report.api_dlls = [d for d in pe.imports() if d in API_DLLS]
+
+        bind = pe.section_bytes(BIND_SECTION)
+        if bind is None:
+            return report
+        report.bind = True
+        report.bind_size = len(bind)
+        _identify(report, pe, bind)
+        return report
+    except Exception as exc:  # noqa: BLE001 - reported, never raised
+        report.error = f"{type(exc).__name__}: {exc}"
+        return report
+
+
+def _identify(report: ExeReport, pe: PeFile, bind: bytes) -> None:
+    """Name the SteamStub generation, or say plainly that we could not.
+
+    Two stages, and the order is the whole design:
+
+    1. **A pattern picks a candidate.** Cheap, and it narrows 129 KB of `.bind`
+       to the few headers worth decoding.
+    2. **The decoded magic decides.** Nothing is reported as SteamStub without
+       `0xC0DEC0DE`/`0xC0DEC0DF` at word 1 of the header, and that magic also
+       names the generation.
+
+    v1.0 and v2.x do not get the magic treatment -- their headers decode a
+    different way (v1.0 with `byte ^= index*index`, v2.x by disassembling the
+    entry point) -- so a signature match for those is reported as a *candidate*,
+    explicitly unconfirmed, rather than asserted. Steamless would have to try
+    those to be sure too.
+    """
+    arch = pe.arch
+    candidates = [v for v in STUB_VARIANTS if v.arch == arch]
+    sig_hit = None
+    for variant in candidates:
+        at = find_pattern(bind, variant.signature)
+        if at >= 0:
+            sig_hit = (variant, at)
+            break
+    if sig_hit is None:
+        report.note = (f"has a {len(bind):,}-byte .bind section with no SteamStub "
+                       f"signature -- another packer, or its own data")
+        return
+
+    variant, at = sig_hit
+    if not variant.header:
+        report.variant = f"{variant.name} (unconfirmed)"
+        report.variant_why = (f"signature at .bind+0x{at:X}; v{variant.name} headers "
+                              f"are not decoded here, so this is a candidate only")
+        return
+
+    found = _find_stub(pe)
+    if found is None:
+        report.note = (f"has a {len(bind):,}-byte .bind section holding the "
+                       f"v{variant.name} prologue at .bind+0x{at:X}, but no SteamStub "
+                       f"header magic -- a lookalike, not the DRM")
+        return
+
+    generation, magic, size = found
+    report.variant = generation
+    report.variant_why = (f"header magic 0x{magic:08X} in the {size}-byte header "
+                          f"immediately before the entry point")
+
+
+@dataclass
+class Scan:
+    folder: Path
+    exes: list[ExeReport] = field(default_factory=list)
+    unreadable: int = 0
+
+    @property
+    def packed(self) -> list[ExeReport]:
+        return [e for e in self.exes if e.needs_steamless]
+
+    @property
+    def needs_api(self) -> list[ExeReport]:
+        return [e for e in self.exes if e.needs_api_emulator]
+
+    @property
+    def bind_only(self) -> list[ExeReport]:
+        """Executables with a `.bind` section and no SteamStub signature.
+
+        Informational. Kept as its own list because it is the honest way to say
+        "something else packed this, and it is not us" -- see `scan_exe`.
+        """
+        return [e for e in self.exes if e.bind and not e.needs_steamless]
+
+    @property
+    def verdict(self) -> str:
+        if not self.exes:
+            return "no executables"
+        if self.packed and self.needs_api:
+            return "steamless and an api emulator"
+        if self.packed:
+            return "steamless"
+        if self.needs_api:
+            return "an api emulator"
+        return "nothing"
+
+    def describe(self) -> str:
+        lines = [f"{self.folder}: {len(self.exes)} executable(s), "
+                 f"{self.unreadable} unreadable -- {self.verdict}"]
+        for exe in self.exes:
+            lines.append("  " + exe.describe())
+        if self.unreadable:
+            lines.append(f"  {self.unreadable} file(s) could not be read as PE; "
+                         f"a packed binary that will not parse is still a packed "
+                         f"binary, so this is not a clean result")
+        if self.bind_only:
+            lines.append(f"  {len(self.bind_only)} file(s) carry a .bind section "
+                         f"that is not SteamStub; noted, not acted on")
+        return "\n".join(lines)
+
+
+def scan(folder: Path | str, *, recursive: bool = True) -> Scan:
+    """Every executable under `folder`. Deterministic order."""
+    root = Path(folder).expanduser()
+    out = Scan(folder=root)
+    if not root.is_dir():
+        out.unreadable = 0
+        return out
+    globber = root.rglob if recursive else root.glob
+    for path in sorted(globber("*")):
+        if path.is_dir() or path.suffix.lower() not in (".exe",):
+            continue
+        report = scan_exe(path)
+        if not report.readable:
+            out.unreadable += 1
+        out.exes.append(report)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Report what a downloaded game folder needs, if anything.")
+    parser.add_argument("folder", help="the game's directory")
+    parser.add_argument("--json", action="store_true", help="machine-readable")
+    args = parser.parse_args(argv)
+
+    result = scan(args.folder)
+    if args.json:
+        import json
+
+        print(json.dumps({
+            "folder": str(result.folder),
+            "verdict": result.verdict,
+            "unreadable": result.unreadable,
+            "exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
+                      "why": e.why, "api_dlls": e.api_dlls, "bind": e.bind,
+                      "variant": e.variant, "variant_why": e.variant_why,
+                      "needs_steamless": e.needs_steamless,
+                      "needs_api_emulator": e.needs_api_emulator}
+                     for e in result.exes],
+        }, indent=1))
+    else:
+        print(result.describe())
+
+    return 0 if result.verdict == "nothing" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

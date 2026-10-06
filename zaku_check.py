@@ -24,6 +24,7 @@ import keys as keys_mod
 import luatools
 import manifest as manifest_mod
 import plan as plan_mod
+import prep_check
 import provider as provider_mod
 
 CHECKS: list[tuple[str, bool]] = []
@@ -135,6 +136,10 @@ def run() -> list[tuple[str, bool]]:
 
     for name, passed in aes_check.run():
         _record(name, passed)
+
+    for name, passed in prep_check.run():
+        _record(name, passed)
+
 
     # --- the flag. This block was wrong twice: it once asserted that flag `0` is a
     # content hash, and the error behind that was a parser bug (`if _as_int(a)`
@@ -826,6 +831,42 @@ def run() -> list[tuple[str, bool]]:
     _record("get: and nothing at all lands in the game directory",
             not (game_dir / ".zaku").exists()
             and sorted(p.name for p in game_dir.iterdir()) == [".keep"])
+
+    # --- the app id is not a depot, even when the lua names it
+    #
+    # Hubcap's real 2415010 lua, verbatim in the part that matters. The trailing
+    # `-- A Date with Death` comment on the *app-level* addappid put 2415010 into
+    # `names`, `depot_ids` sweeps `names`, and the app id reached the wanted set as
+    # a depot -- producing `depot 2415010: ... Not using it without
+    # --allow-suspect-key` for a depot that does not exist, on a title whose five
+    # real depots had all resolved.
+    HUBCAP_LUA = (
+        '-- 2415010\'s Lua and Manifest Created by Hubcap Manifest\n'
+        '-- Build: 24920265 (public branch)\n'
+        '-- MAIN APPLICATION\n'
+        'addappid(2415010, 1, "' + "4a" * 32 + '") -- A Date with Death\n'
+        '-- MAIN APP DEPOTS\n'
+        'addappid(2415011, 1, "' + REAL_KEY + '") -- Depot 2415011\n'
+        '-- A Date with Death - Expansion DLC (AppID: 2696090)\n'
+        'addappid(2696090)\n'
+        'addappid(2696090, 1, "' + "5b" * 32 + '") -- Depot 2696090\n'
+    )
+    hub = luatools.parse_lua(HUBCAP_LUA, "2415010.lua", 2415010)
+    _record("lua: the app id is learned, not guessed, from a keyed app line",
+            hub.appid == 2415010)
+    _record("lua: the app's own key line is not recorded as a depot key",
+            2415010 not in hub.keys)
+    _record("lua: and the app id is never returned as a depot", hub.appid
+            not in hub.depot_ids(),
+            str(hub.depot_ids()))
+    _record("lua: a depot named only by its comment is still found",
+            2696090 in hub.depot_ids())
+    _record("lua: hubcap's depots are the two it lists",
+            set(hub.depot_ids()) == {2415011, 2696090})
+    _record("lua: a plan over hubcap's lua blocks nothing",
+            plan_mod.build_plan(
+                _package(_fixture({"2415010.lua": HUBCAP_LUA}), 2415010),
+                use_config_vdf=False, use_keydb=False).blocked == [])
 
     # --- DepotDownloaderMod's scratch directory, and only on success
     #

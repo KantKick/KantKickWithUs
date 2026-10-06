@@ -9,7 +9,7 @@ the whole of what it does. `app_update` and DepotDownloader both ask Steam
 whether the session may have a given manifest; when the answer is no, that
 refusal is what this tool reports. There is no licence bypass, no key
 redemption and no token handling here, and nothing that tries to satisfy a check
-an account fails — when a title will not download, the useful output is *why*,
+an account fails â€” when a title will not download, the useful output is *why*,
 and the job is to make the reason legible.
 
 ```
@@ -32,7 +32,7 @@ zaku tools install                # fetch DepotDownloaderMod (+ steamcmd on Linu
 zaku tools status --deep          # is everything actually runnable
 ```
 
-## `zaku get` — app id to files on disk
+## `zaku get` â€” app id to files on disk
 
 The shortest route from an app id to a directory of depot contents, with no .NET,
 no SteamCMD and no Steam client required for the download itself.
@@ -49,8 +49,8 @@ Set a provider key to go online:
 
 | variable | for |
 |---|---|
-| `ZY_RYUU_KEY` | `generator.ryuu.lol` — `X-Auth-Key` |
-| `ZY_HUBCAP_KEY` | `hubcapmanifest.com` — `Bearer smm_...` |
+| `ZY_RYUU_KEY` | `generator.ryuu.lol` â€” `X-Auth-Key` |
+| `ZY_HUBCAP_KEY` | `hubcapmanifest.com` â€” `Bearer smm_...` |
 
 A local directory needs no key at all, and is the reference implementation:
 `--provider` takes a folder, a `.zip`, a bare `.lua` or a single `.manifest`.
@@ -70,10 +70,10 @@ then a community database. `zaku get` looks in four places, in this order:
 
 | source | trust |
 |---|---|
-| a provider's `key.vdf` (`depot;key` lines) | trusted — it came with this package |
-| the lua's `addappid(depot, <flag>, "<hex>")` | trusted — either flag, see below |
-| `config/config.vdf` | trusted — Steam or `zaku entitlement` wrote it |
-| the community key database | **suspect** — it records no provenance |
+| a provider's `key.vdf` (`depot;key` lines) | trusted â€” it came with this package |
+| the lua's `addappid(depot, <flag>, "<hex>")` | trusted â€” either flag, see below |
+| `config/config.vdf` | trusted â€” Steam or `zaku entitlement` wrote it |
+| the community key database | **suspect** â€” it records no provenance |
 
 ### The second argument is not what it looks like
 
@@ -83,13 +83,13 @@ addappid(658621,1,"302911e1...")   -- also the depot key
 ```
 
 **Both flags carry the AES-256 depot key.** It is very tempting to read `0` as
-"not encrypted, so this is a content hash" — `luatools.py` in this repo asserted
+"not encrypted, so this is a content hash" â€” `luatools.py` in this repo asserted
 exactly that for years, and four implementations in this ecosystem ignore
 argument 2 entirely, which made the belief look settled.
 
 It was measured rather than argued. A manifest whose metadata sets
 `filenames_encrypted` stores each path as
-`base64(AES-ECB(key, iv) ‖ AES-CBC(key, iv, body))` behind a PKCS#7 check, so
+`base64(AES-ECB(key, iv) â€– AES-CBC(key, iv, body))` behind a PKCS#7 check, so
 decrypting one is a free oracle: correct key yields every path, wrong key yields
 none. Across thirteen real filename-encrypted depots (Portal, Portal 2 and
 others), every flag-`0` value decrypted **all** of its paths while `0`*64
@@ -107,14 +107,14 @@ Two things came out of it that were not the flag:
 
 - **The parser was dropping the flag.** `numbers = [_as_int(a) for a in args if
   _as_int(a)]` filters on the *converted* value, and `_as_int` maps both a
-  non-numeric argument and a literal `0` to `0` — so a flag of `0` was silently
+  non-numeric argument and a literal `0` to `0` â€” so a flag of `0` was silently
   deleted before anything could read it. The absence of the flag was then
   interpreted as "no flag means hash". `_is_number` now decides on the argument.
 - **The community pool's provenance is genuinely weaker**, because it records no
-  flag. That is what `suspect` means here — unverifiable, not suspect-as-in-wrong.
+  flag. That is what `suspect` means here â€” unverifiable, not suspect-as-in-wrong.
   Pass `--allow-suspect-key` to use one.
 
-### `zaku entitlement` — when no key is published anywhere
+### `zaku entitlement` â€” when no key is published anywhere
 
 For a depot nobody publishes a key for, the only remaining copy is Steam itself.
 `zaku entitlement` installs the component that reads the lua inside the Steam
@@ -135,7 +135,7 @@ zaku get 658620            # now resolves
 `--entitlement off` never touches the Steam install. `auto` (the default) tries
 only if the component is already installed.
 
-No ticket forging, no ownership spoofing of our own, and **no emulator layer** —
+No ticket forging, no ownership spoofing of our own, and **no emulator layer** â€”
 no Goldberg, CreamAPI, ColdLoader, Steamless or gbe_fork. SteaMidra applies
 Steamless unprompted (`sff/linux/linux_download.py:279-281`); this does not.
 
@@ -154,7 +154,7 @@ component and re-run", the other means "try again".
 
 ## Requirements
 
-Python 3.10 or newer. Nothing else — no dependencies, no build step. The two
+Python 3.10 or newer. Nothing else â€” no dependencies, no build step. The two
 external binaries are installed on demand:
 
 | tool | for | install |
@@ -172,7 +172,7 @@ SteamCMD's first run self-installs and wants `libc6-i386` on x86-64; if it exits
 non-zero on a fresh install, that is the usual cause and `zaku tools status`
 says so.
 
-## `zaku luatools` — a LuaTools package
+## `zaku luatools` â€” a LuaTools package
 
 LuaTools (the GUI at github.com/madoiscool/LuaTools) hands out a package: an
 `<appid>.lua` pinning an app to specific depot manifests, plus one
@@ -189,7 +189,7 @@ zaku luatools ./658620.zip --dry-run --json 2>/dev/null | jq .plan
 A `.zip`, a folder, a bare `.lua` and a single `.manifest` are all accepted,
 because all four are what you end up holding.
 
-**Anonymous by default, like LuaTools.** No `-username`, no `-password` — the
+**Anonymous by default, like LuaTools.** No `-username`, no `-password` â€” the
 tool logs on anonymously and the depot keys do the work. A key is a 256-bit AES
 key the Steam client is given for the depots of a title the account is entitled
 to, and it is both necessary and sufficient to decrypt one. Two sources, lua
@@ -207,7 +207,7 @@ rather than only a key.
 **One DepotDownloader process per depot, and that is not optional.**
 `-manifestfile` is single-valued in the tool: it is read once into one field and
 then applied to every depot in its internal loop. Ask for four depots with four
-manifest files in a single invocation and the first file wins for all four —
+manifest files in a single invocation and the first file wins for all four â€”
 three depots are fetched against another depot's file list, the tool exits 0,
 and the result looks complete and is wrong. So this command never batches, and
 `--validate` is turned on automatically whenever the destination already holds
@@ -217,16 +217,16 @@ just handed, finds them all matching, and exits 0 having downloaded nothing).
 A `.manifest` sidecar is only used when its contents agree with its name. The
 depot id and manifest id are both in the file's metadata as well as in its
 filename, so a package that was renamed or mis-extracted is caught rather than
-fetched — that failure is a successful download of the wrong build, which is the
+fetched â€” that failure is a successful download of the wrong build, which is the
 one outcome worth being paranoid about.
 
 ### Which manifest each depot gets
 
 In order, and the order is the point:
 
-1. an active `setManifestid` — the file asked for that exact build;
+1. an active `setManifestid` â€” the file asked for that exact build;
 2. the public branch's current manifest, with `--public` (needs steamcmd);
-3. a **commented-out** `setManifestid` — LuaTools writes these deliberately when
+3. a **commented-out** `setManifestid` â€” LuaTools writes these deliberately when
    "Auto Update Apps" is on, and for a beta-branch depot with no public manifest
    it is the only build the file knows of.
 
@@ -251,28 +251,28 @@ python zakuro_cli.py tools status --deep
 
 | need | why |
 |---|---|
-| `p7zip-full` (or `unrar`) | DepotDownloaderMod ships as one `Release.rar` and nothing in the standard library reads RAR. `7z` does not have to be on `PATH` — the usual install locations are tried. |
-| .NET **runtime** 9 | DepotDownloaderMod targets `net9.0`. On Linux it runs as `dotnet DepotDownloaderMod.dll`, so the runtime — not the SDK — is what has to be there. `sudo apt install dotnet-runtime-9`, or dot.net/download. |
+| `p7zip-full` (or `unrar`) | DepotDownloaderMod ships as one `Release.rar` and nothing in the standard library reads RAR. `7z` does not have to be on `PATH` â€” the usual install locations are tried. |
+| .NET **runtime** 9 | DepotDownloaderMod targets `net9.0`. On Linux it runs as `dotnet DepotDownloaderMod.dll`, so the runtime â€” not the SDK â€” is what has to be there. `sudo apt install dotnet-runtime-9`, or dot.net/download. |
 | `libc6-i386` | SteamCMD's first run self-installs a 32-bit Linux client and will not start without it. Only needed for the `app` and `info` paths, not for `luatools`. |
 
 `tools status` names whichever of these is missing rather than failing later
 with a framework error or a usage message. The SteamCMD path is Linux-first:
 the installer fetches Valve's own `steamcmd_linux.tar.gz`, and there is no
-Windows installer here — on Windows, install SteamCMD yourself and point
+Windows installer here â€” on Windows, install SteamCMD yourself and point
 `--steamcmd` or `ZC_STEAMCMD` at it.
 
 ## The two download paths, and when each is right
 
 They are not interchangeable, and neither is a fallback for the other.
 
-**`zaku app` — SteamCMD.** Valve's own client. It fetches what the account's
+**`zaku app` â€” SteamCMD.** Valve's own client. It fetches what the account's
 licence currently points at, lays it out as an installed game, runs the app's
 `installscript.vdf`, and delta-patches against whatever is already on disk. Use
 it when the goal is *a playable game directory*.
 
-**`zaku depots` — DepotDownloader.** Takes an explicit `-depot`/`-manifest` pair
-and gets exactly that immutable build. SteamCMD cannot do this — it takes a
-branch, not a manifest — which is the whole reason the second path exists. Use
+**`zaku depots` â€” DepotDownloader.** Takes an explicit `-depot`/`-manifest` pair
+and gets exactly that immutable build. SteamCMD cannot do this â€” it takes a
+branch, not a manifest â€” which is the whole reason the second path exists. Use
 it for archival, for a reproducible build, and for anything already installed
 whose manifest is no longer advertised. Use `zaku harvest` first to find the
 manifests a local install actually has.
@@ -297,17 +297,70 @@ source.
 An earlier version of `cdn.py` guessed a `steampipe.akamaized.net` chunk URL from
 a "request code" fetched from a third-party mirror. That code is not computable
 offline, the URL 404s, and the guess has been deleted rather than left as a
-fallback — a fallback that cannot work is a trap.
+fallback â€” a fallback that cannot work is a trap.
 
 What survives in `cdn.py` is the half that is genuinely useful and testable:
 
 | | |
 |---|---|
-| `cdn.fetch_manifest` | `GET https://manifest.luastools.xyz/m/{depot}/{manifest}` — a plain HTTPS GET, no session, no key. Verified byte-identical (140,655 bytes, sha256 `8b506229…`) to a provider's own sidecar. |
-| `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch — a poisoned or truncated entry is refetched, never trusted. |
+| `cdn.fetch_manifest` | `GET https://manifest.luastools.xyz/m/{depot}/{manifest}` â€” a plain HTTPS GET, no session, no key. Verified byte-identical (140,655 bytes, sha256 `8b506229â€¦`) to a provider's own sidecar. |
+| `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch â€” a poisoned or truncated entry is refetched, never trusted. |
 | `cdn.parse_manifest` | The payload is plain protobuf. Field numbers come from SteamKit's generated schema, not from a guess. |
 | `cdn.tally` | What is on disk against what the manifest says: `files`, `verified`, `missing`, `wrong`. This is what answers "did that download work". One entry's worth of it is `cdn.census_entry`, which both `tally` and `verify_depot.py` go through. |
 
+
+## `zaku prep` detection - does this game need Steamless?
+
+```python
+python prep.py "<out>/A Date with Death"
+```
+
+Detection only. Nothing is written, renamed or launched, and the answer comes
+with the evidence so a wrong one can be argued with.
+
+Two separate questions, and neither implies the other:
+
+1. **Is the executable SteamStub-packed?** Valve's DRM tool wraps the game binary:
+   a `.bind` section holds a stub that runs before the entry point, checks
+   ownership through the live client, and decrypts `.text`. Steamless removes it.
+2. **Does it import the Steamworks API?** Then something has to answer it, which is
+   what gbe_fork (Goldberg) provides.
+
+The gate for (1) is the **decoded header magic**, not the byte pattern. This is the
+whole design and it is worth stating why:
+
+> The v3.x signature starts `E8 00 00 00 00` -- `call $+5`, the get-EIP idiom
+> every position-independent prologue emits. `BGI.exe` has that exact 30-byte
+> sequence at `.bind+0x310` inside 129,680 bytes of the BGI engine's own packed
+> asset data. Matching the pattern alone called it SteamStub 3.0.
+
+So the pattern only selects a candidate; the header, decoded with Steamless'
+`SteamXor` chaining cipher from immediately before the entry point, must yield
+`0xC0DEC0DE` (3.0) or `0xC0DEC0DF` (3.1) at word 1. The magic also *names* the
+generation. When it validates on `BGI.exe` the rest of the header agrees:
+`ImageBase` `0x400000`, `AddressOfEntryPoint` matching the PE's real entry
+point, and a bind-code offset of `0x310` -- the very offset the prologue was found
+at. Per-generation field offsets differ (`SteamAppId` is at `0x30` in 3.0 and
+`0x38` in 3.1), so nothing beyond the magic and generation is parsed.
+
+### `BGI.exe` is SteamStub 3.1
+
+This corrects an earlier conclusion in this repo's history. `BGI.exe` was reported
+as carrying no Steam references at all -- no `steam_api` import, and no `steam`,
+`appid` or `valve` string in either ASCII or UTF-16 anywhere in the file -- and
+the conclusion drawn was that it therefore had nothing to do with Steam and the
+launch error must have been Steam saying it had no record of the install.
+
+**That was wrong, and the string scan was the reason.** A SteamStub resolves
+everything at runtime through `GetProcAddress` using RVAs the header stores, so a
+static scan finds nothing in *any* SteamStub binary. Structural detection is the only
+kind that works. The launch error was the DRM's ownership check, which is exactly
+what `zaku prep` is for.
+
+v1.0 and v2.x are reported as **candidates, explicitly unconfirmed**: their headers
+decode differently (v1.0 with `byte ^= index*index`, v2.x by disassembling the
+entry point), so a signature match is not asserted as a fact. Steamless would have
+to try them to be sure too.
 **Nothing a run needs is written inside the game directory.** `<out>` is where
 the depot contents land, and everything else the run produces goes under
 `<out>/.zaku/` instead:
@@ -330,14 +383,14 @@ after a run that **succeeded** and left in place after one that did not, since a
 interrupted run's state belongs to the next attempt.
 
 What is in it is not worth having. `depot.config` measures 19 bytes for 658620's
-249-chunk depot and 90 bytes for depot 2415011's 5,470 — a header, not a
-per-chunk ledger — and `staging/` is nothing but empty directories, 226 of them
+249-chunk depot and 90 bytes for depot 2415011's 5,470 â€” a header, not a
+per-chunk ledger â€” and `staging/` is nothing but empty directories, 226 of them
 for depot 2415011, mirroring the manifest's own directory entries including the
 macOS `.app` tree. Removing it costs no resume capability: a re-run validates by
 hashing what is already on disk, and a run that deleted its own state and then
 reported `Downloaded 0 bytes` on all five depots is what that looks like.
 
-This is also what LuaTools does — `SteamService.cs` removes the same directory
+This is also what LuaTools does â€” `SteamService.cs` removes the same directory
 once a download succeeds.
 
 **One process per depot** because `-manifestfile` is single-valued. Passing
@@ -355,15 +408,15 @@ over a half-written directory. It is on by default for that reason;
 than identifying the build and looking up its flags. Two things made this
 necessary, both found by running the real thing:
 
-- `DepotDownloaderMod.exe --version` prints `DepotDownloader v3.4.0+…`, with no
+- `DepotDownloaderMod.exe --version` prints `DepotDownloader v3.4.0+â€¦`, with no
   "Mod" in it. A banner match concluded "upstream" and silently dropped
   `-validate`.
 - It has **no `--help` at all**. `--help` is parsed as an unknown argument and
   answered with `Error: -app not specified!`, which yields exactly one token that
   looks like a flag.
 
-So the flag list is read from the managed assembly's string table as UTF-16LE —
-the only encoding .NET stores literals in — and the `.exe` beside it is skipped,
+So the flag list is read from the managed assembly's string table as UTF-16LE â€”
+the only encoding .NET stores literals in â€” and the `.exe` beside it is skipped,
 because it is an apphost whose entire table is `-app`. On this machine that finds
 23 of 24 candidate flags; `-max-downloads` is present and `-maxthreads` is not,
 which is precisely how the fork differs from upstream.
@@ -398,7 +451,7 @@ In order of precedence:
 3. `~/.steam/credentials`, in SteamCMD's own `username` / `password` format
 
 Blank means an anonymous session, which is enough for public app info and for
-free titles. The config file's `pass` field is never read — a password in a file
+free titles. The config file's `pass` field is never read â€” a password in a file
 beside a source tree is a password that eventually gets committed.
 
 ## Output
@@ -411,8 +464,8 @@ zaku info 1145360 --json 2>/dev/null | jq '.depots[] | select(.content)'
 zaku harvest --library ~/.local/share/Steam --json 2>/dev/null > owned.json
 ```
 
-`--dry-run` on `app` and `depots` prints the plan — depots, manifests, branch,
-destination, estimated size — and stops. That plan is the same JSON a real run
+`--dry-run` on `app` and `depots` prints the plan â€” depots, manifests, branch,
+destination, estimated size â€” and stops. That plan is the same JSON a real run
 emits before it starts, so a dry run is a genuine rehearsal rather than a
 different code path.
 
@@ -436,7 +489,7 @@ history rather than a credential, and `0600` is there because that history is
 worth keeping private rather than because it is secret.
 
 Two fields matter more than the rest. `verified` is the census from
-`cdn.tally`, not the downloader's own word — the downloader reports bytes
+`cdn.tally`, not the downloader's own word â€” the downloader reports bytes
 *transferred*, which is 0 for a resumed run that found everything already
 present, so trusting it prints `0 files, 0 B` over a complete 3.4 GB depot.
 `code` is the child's exit status.
@@ -470,13 +523,13 @@ zaku batch - --via app < wanted.txt
 ```
 
 One app per line; `#` starts a comment. Names are looked up on the store, ids are
-taken as ids. Duplicates are dropped with a warning — two jobs writing one
+taken as ids. Duplicates are dropped with a warning â€” two jobs writing one
 directory corrupts it.
 
 Each app is independent: a refusal, an unknown id, a missing branch, a tool that
-is not installed — each fails that app alone and the rest carry on. Progress is
+is not installed â€” each fails that app alone and the rest carry on. Progress is
 one redrawn table (or, redirected to a file, one line per state change), and each
-app's log is kept rather than interleaved — two downloads writing to one stream
+app's log is kept rather than interleaved â€” two downloads writing to one stream
 produce a log in which no line can be attributed to a run. The log behind a
 failure is printed once, at the end, under that app.
 
@@ -492,8 +545,8 @@ python selftest.py
 449 checks, no network, no Steam login, no external binaries.
 
 Everything that only calls a function is faked at the `urlopen` boundary. The
-**drivers** cannot be tested that way — they build an argv, start a child
-process, and read its stdout — so `fakestack.py` provides stand-in `steamcmd`
+**drivers** cannot be tested that way â€” they build an argv, start a child
+process, and read its stdout â€” so `fakestack.py` provides stand-in `steamcmd`
 and `DepotDownloader` executables that speak the real command-line protocols:
 `steamcmd` joins its argv and splits on `+`, prints banner noise before its
 output, and answers a refusal with a zero exit code; `DepotDownloader` takes
@@ -508,10 +561,10 @@ none of them were reachable from a unit test:
 | `subprocess.run(input=..., stdin=...)` | raised `ValueError` on **every authenticated call**; anonymous ones worked, so it looked like a login problem |
 | `+app_info_print` sent as two argv items | steamcmd split it into `app_info_print` with no argument and answered usage text with **exit 0** |
 | `--steamcmd` / `--depotdownloader` parsed and never passed on | the driver used whatever was on `PATH` instead |
-| plan built from `AppInfo.depots` | a depot with two public manifests was fetched **twice** — old build, then current |
+| plan built from `AppInfo.depots` | a depot with two public manifests was fetched **twice** â€” old build, then current |
 | cancel asked again *after* the run | a completed download was reported as cancelled |
 | `log` sink captured on the child thread | a driver's watchdog logged to the terminal instead of the job's log, which looked like noise |
-| `+login user pass` as three `+` items in `app_update` | steamcmd ran a bare `login` and waited on a prompt nobody was writing to — a hang, on a path the other steamcmd call got right |
+| `+login user pass` as three `+` items in `app_update` | steamcmd ran a bare `login` and waited on a prompt nobody was writing to â€” a hang, on a path the other steamcmd call got right |
 | `find_extractor` returned the program *and* its flags, and `_extract` appended a second set | `unrar x -y x -y -o<dir> <archive>`: a differently-shaped request rather than an error, so it failed on 2 of the 3 fallbacks and looked intermittent |
 | `tarfile.extractall(dest, filter="data")` | `TypeError` from inside the stdlib on Python 3.10/3.11, on a supported runtime, saying nothing about tar or SteamCMD |
 | binary KeyValues decoded to `str` before walking | a real `config.vdf` holds raw little-endian ints, so the decode raised on the first `LastUpdated` and the file was unreadable |
@@ -534,22 +587,22 @@ manifest by id and there is nothing to mix up.
 
 **`-validate` is mandatory on a resume, not an optimisation.** With
 `-manifestfile` the tool compares each file on disk against the manifest it was
-just handed — the same manifest — so the comparison always matches and every
+just handed â€” the same manifest â€” so the comparison always matches and every
 existing file is skipped. Without `-validate` a resumed run downloads nothing,
 finds nothing wrong, and exits 0. Files are preallocated at full size, so "the
 file exists" is not evidence of anything either.
 
 **A depot key is what proves ownership, and there is no account check.**
 DepotDownloader's anonymous path has no licence check in it at all; what it
-cannot do without a key is decrypt a depot. So the two sources for keys — the
-lua's `addappid(..., 1, "<key>")` and Steam's `config/config.vdf` — are not a
+cannot do without a key is decrypt a depot. So the two sources for keys â€” the
+lua's `addappid(..., 1, "<key>")` and Steam's `config/config.vdf` â€” are not a
 workaround for a login, they are the actual mechanism, and `zaku luatools` uses
 them the way LuaTools does. The lua wins where they disagree, because the key in
 the package is the one the package was built to be used with.
 
 **A `.manifest` sidecar's name is checked against its contents before use.** Both
 ids appear in the file's metadata as well as in its filename, so the comparison
-is free. It catches a package that was renamed, mis-extracted or truncated — and
+is free. It catches a package that was renamed, mis-extracted or truncated â€” and
 fetching a mismatched sidecar is not a failure, it is a successful download of a
 build nobody asked for. Only four scalar fields are read out of the metadata
 (depot id, manifest id, encrypted filenames, size on disk); the file list is
@@ -559,15 +612,15 @@ rather than as a parse error.
 
 **`vdf.loads_binary` reads both dialects now, and `appinfo.py` still does not use
 it on `appinfo.vdf`.** The stated reason used to be that supporting binary meant
-a second parser — which stopped being true the moment `config.vdf` needed one.
+a second parser â€” which stopped being true the moment `config.vdf` needed one.
 The refusal now costs a real capability and buys nothing. `appinfo.vdf` is
 skipped on its own merits: the authenticated `app_info_print` covers the same
-ground in text, and the only thing wanted from the local cache — the app list —
+ground in text, and the only thing wanted from the local cache â€” the app list â€”
 Steam also writes in plain text elsewhere.
 
 **A hostile `installdir` is refused, not rewritten.** It arrives from a remote
 server and goes straight into a path. An earlier version took the last path
-segment — also safe — and turned `../../etc` into a folder called `etc`: inside
+segment â€” also safe â€” and turned `../../etc` into a folder called `etc`: inside
 the root, and named after something Steam never asked for. No real `installdir`
 contains a separator, so a value that does is not a Steam value, and falling
 back to `app_<id>` is both safe and honest.
@@ -575,14 +628,14 @@ back to `app_<id>` is both safe and honest.
 **Downloaded archives are checked before they are unpacked.** The SteamCMD
 tarball and the DepotDownloader zip both come over HTTP, and `extractall` will
 happily follow `../../etc/cron.d/whatever`. Members are checked first and the
-whole archive refused if one is wrong — an archive containing a traversal is
+whole archive refused if one is wrong â€” an archive containing a traversal is
 not an archive to be unpacking at all. Links, devices and setuid bits are refused
 too; none has any business being in either tarball.
 
 **The `.spans` sidecar is what makes resume honest.** A preallocated file is the
 right size and entirely holes, so a run that trusts its own file size reports
 success on nothing. This is not theoretical: it happened in the sibling tool
-this downloader was ported from — 284 MB of zeros reported as 271.5 MB
+this downloader was ported from â€” 284 MB of zeros reported as 271.5 MB
 downloaded, shipped, and deleted. Completed ranges are recorded as they are
 confirmed, and resume asks the sidecar rather than the file. Overlapping records
 are merged before they are counted, because summing lengths reads `0-399` plus
@@ -597,7 +650,7 @@ failures means the host is not serving that slice at all.
 
 **The log sink is thread-local.** Two downloads run at once and each keeps its
 own log. A module-global handler sends whichever job installed last all of the
-output, including from threads that never installed anything — and the lines
+output, including from threads that never installed anything â€” and the lines
 then look right while belonging to the wrong app, which is unrecoverable after
 the fact. `jobs.JobManager` sets the sink once per worker thread.
 
@@ -615,7 +668,7 @@ paraphrasing stops being useful.
 
 **A `+command` and its arguments are one argv item.** SteamCMD joins its whole
 argv and splits on `+`, so `+app_info_print 1145360` is one command while
-`+app_info_print` `+1145360` is two — the first with no argument, which the real
+`+app_info_print` `+1145360` is two â€” the first with no argument, which the real
 tool answers with usage text and a *zero* exit code. It reads as a successful run
 that returned no app info.
 
@@ -635,13 +688,13 @@ child (`log.using_sink`) rather than looked up from the wrong side.
 
 **A `SystemExit` is the message, not an error to be decorated.** The batch report
 shows the sentence Steam wrote, not `SystemExit: <sentence>` followed by a stack
-trace — a traceback under a message that was already the answer buries the other
+trace â€” a traceback under a message that was already the answer buries the other
 forty-nine outcomes. Anything that is *not* a `SystemExit` is a bug, and gets the
 traceback.
 
 **A UTF-8 BOM is stripped, not treated as content.** It is not whitespace to the
 tokenizer, so without stripping it a manifest parses *successfully* into an empty
-document — every field reads as zero and no error is raised anywhere. Found here
+document â€” every field reads as zero and no error is raised anywhere. Found here
 by a fixture written by PowerShell. `appinfo.InstalledApp.body_read` exists for
 the same class of problem: an app whose id is known but whose body was not read is
 reported as unreadable rather than as an app with no name and no depots.
@@ -702,11 +755,17 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       252 checks over the modules above
+zaku_check.py       309 checks over the modules above (includes aes_check and
+                    prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
 verify_depot.py     audit a downloaded directory against a package's manifests,
                     trusting nothing the downloader said about it
+prep.py             what a downloaded game folder needs before it will run:
+                    SteamStub detection and a Steamworks-API import check
+prep_check.py       39 checks over prep, mostly against synthetic PEs, because
+                    the positive path needs a packed binary and there are none
+                    to hand
 probe_flag0.py      the flag test: needs a provider key, no download
 ```
 
@@ -714,9 +773,10 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 252 checks over provider/plan/keys/cdn/acf/fetch
+python zaku_check.py     # 309 checks over provider/plan/keys/cdn/acf/fetch/prep
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
+python prep_check.py     #  39 checks, mostly synthetic PEs
 ```
 
 `verify_depot.py` is not a test but the audit that makes the others mean
@@ -737,21 +797,21 @@ It SHA-1s every entry against `sha_content` and exits non-zero on any mismatch.
 A depot with no sidecar in the package is reported as unverified rather than
 skipped, because a silent skip reads exactly like a pass. Checked against a real
 3,413,024,490-byte depot (39/39) and against a copy with one byte of `sysprg.arc`
-flipped (38/39, exit 1) — which is the failure a size check cannot see and the
+flipped (38/39, exit 1) â€” which is the failure a size check cannot see and the
 reason `-validate` is on by default.
 
 Two things a Steam manifest contains that a file listing does not, both of which
 this audit has to get right or it invents failures:
 
 - **A zero-length `FileMapping` is a directory**, not an empty file. Steam lists
-  every directory in a depot — down to the intermediate ones holding nothing —
+  every directory in a depot â€” down to the intermediate ones holding nothing â€”
   with `cb_original` 0 and the SHA-1 of no bytes. That is 226 of depot 2415011's
   4,417 entries. `cdn.census_entry` is the single implementation of the rule, and
   both `cdn.tally` and this audit go through it, because they answer the same
   question and `fetch.py` marks a depot failed when `tally` disagrees with disk.
 - **Which `addappid` names the app is not a rule.** Some luas are written
   app-first and some depot-first; Morrenus/ManifestHub3 write depot-first. Take
-  the first `addappid` as the app — which is what `luatools` used to do — and on
+  the first `addappid` as the app â€” which is what `luatools` used to do â€” and on
   2415010's package it makes depot 2415011 the app, drops that depot's own key
   line, and leaves the largest depot in the package unkeyed and blocked. Every
   caller knows the app id, so it is passed in and the guess is only a fallback.
@@ -766,7 +826,7 @@ parser was written from an assumed schema and shipped with three defects that a
 synthetic fixture could not catch and a synthetic fixture would have hidden:
 
 - the whole-file SHA-1 was never read, so `sha_content` was always empty and
-  `_verify` returned `False` for every file — every resume would have
+  `_verify` returned `False` for every file â€” every resume would have
   re-downloaded the whole depot
 - chunks were read from field 4, which is `sha_filename`, rather than field 6
 - chunks were returned in manifest order, when Steam writes them by hash. The
@@ -779,7 +839,7 @@ The field numbers are now read from SteamKit's generated
 `real_658621.manifest`: 39 files, 3,413,024,490 bytes, every file's chunks
 tiling it from 0 to its declared size.
 
-`probe_flag0.py` is the exception — it needs a provider key, and it settles
+`probe_flag0.py` is the exception â€” it needs a provider key, and it settles
 whether a flag-`0` value is a depot key by decrypting real manifests. It
 downloads nothing:
 
@@ -789,8 +849,8 @@ ZY_RYUU_KEY=... python probe_flag0.py
 
 `parallel.py` is a port of the sibling tool's downloader and is kept as its own
 copy rather than imported, because the two are separate programs. It is not the
-main path here — Steam's CDN is fetched by SteamCMD and DepotDownloader, which
-handle authentication and chunk reassembly properly — and it is kept because a
+main path here â€” Steam's CDN is fetched by SteamCMD and DepotDownloader, which
+handle authentication and chunk reassembly properly â€” and it is kept because a
 resumable downloader that survives a bad host is worth having in the toolbox even
 when the main path does not need it.
 

@@ -343,10 +343,29 @@ class LuaPlan:
         return out
 
     def depot_ids(self) -> list[int]:
-        """Every depot this file mentions, active or not, in a stable order."""
+        """Every depot this file mentions, active or not, in a stable order.
+
+        **Never the app itself.** `names` and `sizes` are swept in so that a depot
+        mentioned only by a trailing `-- Name` comment is still found -- but a lua
+        may carry a trailing comment on its own app-level line, and Hubcap does
+        exactly that:
+
+            addappid(2415010, 1, "475302b0...") -- A Date with Death
+
+        The comment put the app id into `names`, `names` is swept in here, and the
+        app id reached `build_plan`'s wanted set as though it were a depot. The
+        plan then built a row for it, found no key for it, and reported
+        `depot 2415010: ... Not using it without --allow-suspect-key` -- a depot
+        that does not exist, blocking a title whose five real depots all resolved.
+        An app id and a depot id are separate id spaces and `plan.appid` is by
+        definition not a depot, so it is dropped in one place here rather than
+        filtered out of four call sites.
+        """
         seen = set(self.depots) | set(self.keys) | set(self.hashes) \
             | set(self.disabled_depots) | set(self.disabled_keys) \
             | set(self.names) | set(self.sizes)
+        if self.appid:
+            seen.discard(self.appid)
         return sorted(seen)
 
     def resolve_manifests(self, public: dict[int, int] | None = None
