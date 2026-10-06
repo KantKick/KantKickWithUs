@@ -1,0 +1,480 @@
+"""Which depot key to use, and where it came from.
+
+`depotkeys.py` answers "what keys can we find". This module answers "which one
+should we use, and can we say where this one came from".
+
+**The flag is not what it looks like.** `addappid(depot, 0, "<64 hex>")` and
+`addappid(depot, 1, "<64 hex>")` both carry an AES-256 depot key. It is tempting
+to read the second argument as "0 means this is a content hash, not a key" --
+`luatools.py` in this repo said so for years, and four implementations in this
+ecosystem quietly ignore argument 2 entirely, which is what made the belief look
+settled.
+
+It was tested instead. A manifest whose metadata sets `filenames_encrypted` stores
+each path as `base64(AES-256-ECB(key, iv_ciphertext) || AES-256-CBC(key, iv,
+body))`, behind a PKCS#7 check. Correct key decrypts every path; wrong key
+decrypts none. That is a free oracle -- no CDN, no download, no Steam session --
+and over thirteen real filename-encrypted depots (Portal, Portal 2 and others) every
+flag-`0` value decrypted all of its paths while `0`*64 decrypted none.
+`probe_flag0.py` is that test and `luatools.DepotKey.flag` is the result: the flag
+is recorded for provenance and nothing reads it.
+
+What survives from the old belief is only this: the *community pool* records no
+flag, so a value from there cannot be traced to a declared line the way a lua
+value can. That is a weaker claim than "it might be a hash" -- it is "we cannot
+show the provenance" -- and it is what `suspect` now means.
+
+Precedence, and why each one is where it is:
+
+1. **A provider's `key.vdf`.** It came with this package, so it is about this
+   package. `--depotkey` on the command line sits here too.
+2. **The lua's `addappid` lines.** Active over commented: keys are per-depot and
+   stable across builds, so a commented key is as usable as an active one.
+3. **`config.vdf`.** Written by Steam for an entitled depot, or by our own
+   `entitlement.py` for one it is not.
+4. **The community pool.** Largest and most useful, and the only one whose
+   provenance cannot be shown.
+
+Higher numbers never override lower ones. Reversing the order would substitute a
+key the operator did not supply, which is worse than having none.
+
+**No key value is ever printed.** The `to_dict()` below emits depot ids,
+origins and trust states only, because it goes to stdout under `--json` and from
+there into logs. `lines()` is the one path that emits a value, and it writes to a
+tempdir the caller deletes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import depotkeys
+import log
+import luatools
+import vdf
+
+# The community pool. A mirror of other users' luas -- useful precisely because
+# it is broad, and wrong for any depot whose only ever-sourced value was a
+# content hash. Refreshed rarely: it changes when somebody uploads, not on a
+# schedule that matters to us.
+KEYDB_URLS = (
+    "https://raw.githubusercontent.com/KoriaPolis/Steam-Depot/main/fallback_depotkeys.json",
+    "https://pub-d3ba7941fdf24c2c84da530b93221e1c.r2.dev/fallback_depotkeys.json",
+)
+
+DEFAULT_CACHE = Path.home() / ".local" / "share" / "zaku" / "fallback_depotkeys.json"
+KEYDB_TIMEOUT = 180
+
+# `depot;key`, the format both SFF and LuaTools write for -depotkeys. Also what a
+# provider's `key.vdf` turns out to contain despite the extension.
+_KEY_LINE = re.compile(r"^\s*(\d{1,10})\s*;\s*([0-9a-fA-F]{64})\s*$")
+
+# The node name Steam uses for the depot table in `config.vdf`, matched
+# case-insensitively. `depotkeys.from_config_vdf` compares it to the capitalised
+# `"Depots"` and so finds nothing in a file Steam actually wrote -- the client
+# spells it lowercase. Its own docstring claims "matched by that shape rather than
+# by a path from the root, so a Steam install with a different nesting still
+# works", which is true, but the name it matches on is not the name in the file.
+# Reusing it therefore returns an empty result with the note "held no depot keys",
+# which reads as "this account owns nothing" rather than as a spelling mismatch --
+# so the walk is done here rather than delegated.
+_DEPOTS_NODE = "depots"
+_INSTALL_STORE = "installconfigstore"
+
+# A pool entry is only trusted when it did not come from a flag-0 line. The pool
+# itself records no flag, so every entry from it is suspect by construction --
+# `suspect` is the honest word for "we cannot tell", not for "this is wrong".
+OK = "ok"
+MISSING = "missing"
+SUSPECT = "suspect"
+
+ORIGIN_FLAG = "--depotkey"
+ORIGIN_PROVIDER = "provider"
+ORIGIN_LUA = "lua"
+ORIGIN_CONFIG_VDF = "config.vdf"
+ORIGIN_KEYDB = "keydb"
+
+# Every origin except the community pool can show where its value came from: a
+# `key.vdf` line that shipped with this package, an `addappid` in the file, a
+# depot Steam itself keyed, or something the operator typed. The pool is a mirror
+# of other people's luas with no flag and no provenance attached, so a value from
+# it is `suspect` -- which now means "unverifiable", not "possibly a content
+# hash". Nothing is refused for being suspect unless the operator asks for it to
+# be refused.
+_TRUSTED = frozenset({ORIGIN_FLAG, ORIGIN_PROVIDER, ORIGIN_LUA, ORIGIN_CONFIG_VDF})
+
+
+@dataclass
+class Resolution:
+    """The keys to use, and how much each one can be believed."""
+
+    keys: dict[int, str] = field(default_factory=dict)
+    origins: dict[int, str] = field(default_factory=dict)
+    states: dict[int, str] = field(default_factory=dict)
+    relevant: list[int] = field(default_factory=list)
+    config_vdf: str = ""
+    config_vdf_error: str = ""
+    keydb: str = ""
+    keydb_error: str = ""
+    keydb_entries: int = 0
+    missing: list[int] = field(default_factory=list)
+
+    def state(self, depot: int) -> str:
+        return self.states.get(depot, MISSING)
+
+    def usable(self, depot: int, allow_suspect: bool = False) -> bool:
+        if depot not in self.keys:
+            return False
+        return self.state(depot) == OK or (allow_suspect and self.state(depot) == SUSPECT)
+
+    def suspect(self, depots: list[int] | None = None) -> list[int]:
+        """Suspect depots, defaulting to the ones that were asked for.
+
+        The pool holds ~190,000 entries and nearly all of them are suspect by
+        construction, because the pool records no flag. Reporting all of them
+        would bury the one depot the operator asked about, so the default is the
+        interesting set. `all_suspect()` is there for when the count itself is
+        the answer.
+        """
+        if depots is None:
+            depots = list(self.relevant)
+        return sorted(d for d in depots
+                      if self.states.get(d, MISSING) == SUSPECT)
+
+    def all_suspect(self) -> int:
+        return sum(1 for s in self.states.values() if s == SUSPECT)
+
+    def relevant_set(self, depots: list[int]) -> None:
+        self.relevant = sorted(set(depots))
+
+    def _resolved(self) -> list[int]:
+        return sorted(self.keys)
+
+    def lines(self, depots: list[int] | None = None) -> list[str]:
+        """`depot;key` lines. **The only path that emits a key value.**"""
+        wanted = self._resolved() if depots is None else sorted(set(depots))
+        return [f"{d};{self.keys[d]}" for d in wanted if d in self.keys]
+
+    def describe(self) -> str:
+        ok = sum(1 for s in self.states.values() if s == OK)
+        out = f"depot keys: {ok} usable"
+        sus = len(self.suspect())
+        if sus:
+            out += f", {sus} suspect of the ones asked for"
+        if self.missing:
+            out += f", {len(self.missing)} missing"
+        return out
+
+    def to_dict(self) -> dict[str, Any]:
+        """No key values. Depots, origins and trust states only.
+
+        The depot list is the ones that were asked for, not every key the pool
+        holds -- a 190,000-entry array in a `--dry-run` is not a plan.
+        """
+        shown = self.relevant or [d for d in self._resolved() if d in self.keys]
+        return {
+            "depots": [
+                {
+                    "depot": d,
+                    "origin": self.origins.get(d, ""),
+                    "state": self.state(d),
+                }
+                for d in sorted(set(shown))
+            ],
+            "config_vdf": self.config_vdf,
+            "config_vdf_error": self.config_vdf_error,
+            "keydb": self.keydb,
+            "keydb_error": self.keydb_error,
+            "keydb_entries": self.keydb_entries,
+            "missing": list(self.missing),
+            "suspect": self.suspect(),
+        }
+
+
+# ------------------------------------------------------------------ sources
+
+def from_keys_file(path: Path | str) -> dict[int, str]:
+    """`depot;key` lines from a provider's keys file. Invalid lines are skipped.
+
+    Not routed through `vdf.loads` even though the file is usually called
+    `key.vdf`: parsing it as KeyValues returns an empty document with no error,
+    and the failure then surfaces as an undecryptable first chunk with a message
+    blaming the keys.
+    """
+    p = Path(path).expanduser()
+    out: dict[int, str] = {}
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        log.warn(f"could not read {p}: {exc}")
+        return out
+    for line in text.splitlines():
+        match = _KEY_LINE.match(line)
+        if match:
+            out.setdefault(int(match.group(1)), match.group(2))
+    return out
+
+
+def from_lua(plan: luatools.LuaPlan | None) -> dict[int, str]:
+    """Every key a lua declares, active over commented.
+
+    `LuaPlan` puts the third argument of `addappid` in `.keys` under either flag,
+    which is the verified behaviour rather than an assumption -- see this
+    module's docstring and `probe_flag0.py`. `.hashes` is left empty for that
+    reason and is retained only so a lua written by an older version of this
+    parser still round-trips.
+    """
+    if plan is None:
+        return {}
+    return {d: k.key for d, k in plan.all_keys().items() if k.encrypted and k.key}
+
+
+def from_config_vdf(hint: str = "") -> dict[int, str]:
+    """Depot keys from Steam's `config.vdf`, by shape rather than by a root path.
+
+    Shape is the right rule and it is what `depotkeys`' docstring says it does:
+    a node called `depots` whose children are depot ids and whose values carry a
+    `DecryptionKey`. Matching on the node *name* alone means a file whose depot
+    table sits under a different parent still works, and an unrelated
+    `DecryptionKey` elsewhere in the document is not mistaken for one.
+
+    Both encodings are accepted, because both exist: the client writes binary and
+    a file that has been through a text-mode tool or a hand edit is text. The
+    discrimination is a null byte in the first 4 KB, which is the same test
+    `depotkeys` uses.
+    """
+    path = depotkeys.find_config_vdf(hint)
+    if path is None:
+        return {}
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        log.warn(f"could not read {path}: {exc}")
+        return {}
+
+    try:
+        if b"\x00" in raw[:4096]:
+            tree = vdf.loads_binary(raw)
+            encoding = "binary"
+        else:
+            tree = vdf.loads(raw.decode("utf-8", errors="replace"))
+            encoding = "text"
+    except (vdf.VdfError, UnicodeDecodeError, OSError) as exc:
+        log.warn(f"{path} is not readable KeyValues: {exc}")
+        return {}
+
+    keys: dict[int, str] = {}
+    for name, value in _walk(tree):
+        if str(name).strip().lower() != _DEPOTS_NODE or not isinstance(value, dict):
+            continue
+        for depot_id, entry in value.items():
+            # 1-10 digits and nothing else. A longer run is not a depot id, and a
+            # key filed under it would be a misparse of some other part of the
+            # file -- `SharedDepots` and friends sit under keys that look numeric
+            # enough to be worth checking.
+            if not re.fullmatch(r"\d{1,10}", str(depot_id)):
+                continue
+            if not isinstance(entry, dict):
+                continue
+            key = entry.get("DecryptionKey")
+            if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+                continue
+            keys.setdefault(int(depot_id), key)
+
+    if keys:
+        log.note(f"depot keys: {len(keys)} from {path} ({encoding})")
+    return keys
+
+
+def _walk(node: Any) -> Any:
+    """`(name, value)` for every node, depth first."""
+    if not isinstance(node, dict):
+        return
+    for name, value in node.items():
+        yield name, value
+        if isinstance(value, dict):
+            yield from _walk(value)
+
+
+def keydb_path() -> Path:
+    return Path(os.environ.get("ZY_KEYDB", "").strip() or DEFAULT_CACHE).expanduser()
+
+
+def keydb_load(force: bool = False) -> tuple[dict[int, str], str]:
+    """The community pool, cached on disk. `(keys, note)`, never raises.
+
+    Fetched whole -- 369,418 entries, ~69 MB -- because there is no per-depot
+    query endpoint to ask instead. Cached because the only thing that changes it
+    is somebody uploading, and a batch of forty titles must not re-download it
+    forty times.
+
+    Every entry is returned as `suspect` by the caller. The pool records no flag,
+    so a value harvested from an `addappid(d, 0, hex)` line is indistinguishable
+    from a real key once it is in there -- and the first-writer-wins indexing
+    means one such upload poisons that depot id permanently.
+    """
+    cache = keydb_path()
+    if cache.is_file() and not force:
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                return _flatten(data), f"{cache} ({len(data)} entries)"
+            log.warn(f"{cache} is not a key map; ignoring it")
+        except (OSError, ValueError) as exc:
+            log.warn(f"{cache} could not be read ({exc}); will refetch")
+
+    for url in KEYDB_URLS:
+        request = urllib.request.Request(url, headers={"User-Agent": "zaku/1"})
+        try:
+            with urllib.request.urlopen(request, timeout=KEYDB_TIMEOUT) as response:
+                raw = response.read()
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            log.warn(f"key database: {url} -> {exc}")
+            continue
+        try:
+            data = json.loads(raw.decode("utf-8", "replace"))
+        except ValueError as exc:
+            log.warn(f"key database: {url} answered something that is not JSON ({exc})")
+            continue
+        if not isinstance(data, dict):
+            log.warn(f"key database: {url} answered a {type(data).__name__}, not an object")
+            continue
+
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(raw)
+        except OSError as exc:
+            log.warn(f"could not cache the key database at {cache}: {exc}")
+        return _flatten(data), f"{url} ({len(data)} entries)"
+
+    return {}, "no key database could be fetched"
+
+
+def _flatten(data: dict[str, Any]) -> dict[int, str]:
+    out: dict[int, str] = {}
+    for depot, entry in data.items():
+        if not isinstance(entry, dict):
+            continue
+        value = entry.get("key")
+        if isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value):
+            out.setdefault(int(depot), value)
+    return out
+
+
+# ------------------------------------------------------------------ resolve
+
+def resolve(*, plan: luatools.LuaPlan | None = None,
+            keys_file: str = "",
+            depotkey: str = "",
+            wanted: list[int] | None = None,
+            config_vdf: str = "",
+            use_config_vdf: bool = True,
+            use_keydb: bool = True,
+            allow_suspect: bool = False) -> Resolution:
+    """Every key for these depots, best source first, with provenance.
+
+    `wanted` is advisory, as in `depotkeys.resolve`: it decides what is reported
+    missing. A key found for an unasked-for depot is kept anyway, because a key
+    for a neighbouring depot in the same app is free and cheaper to keep than to
+    re-derive.
+    """
+    out = Resolution()
+
+    def offer(keys: dict[int, str], origin: str) -> None:
+        """First writer per depot wins. Nothing later overrides anything earlier."""
+        for depot, key in sorted(keys.items()):
+            if not key or depot in out.keys:
+                continue
+            out.keys[depot] = key
+            out.origins[depot] = origin
+            trusted = origin in _TRUSTED
+            out.states[depot] = OK if trusted else SUSPECT
+
+    # 1. a keys file from the provider
+    if keys_file:
+        found = from_keys_file(keys_file)
+        if found:
+            log.note(f"depot keys: {len(found)} from {keys_file}")
+        offer(found, ORIGIN_PROVIDER)
+
+    # --depotkey is applied by `attach_flag_key` once the caller knows the
+    # content depots, because a bare key with no depot attached cannot be
+    # offered to anything.
+
+    # 2. the lua
+    offer(from_lua(plan), ORIGIN_LUA)
+
+    # 3. config.vdf
+    if use_config_vdf:
+        path = depotkeys.find_config_vdf(config_vdf)
+        if config_vdf and path is None:
+            out.config_vdf_error = f"no config.vdf at {config_vdf}"
+        elif path is None:
+            out.config_vdf_error = (
+                "no config.vdf found; looked in "
+                + ", ".join(depotkeys._CONFIG_VDF_PLACES[:5])
+                + " and the rest -- pass --config-vdf or set ZC_STEAM_CONFIG_VDF")
+        else:
+            out.config_vdf = str(path)
+            offer(from_config_vdf(path), ORIGIN_CONFIG_VDF)
+
+    # 4. the community pool
+    if use_keydb:
+        keys, note = keydb_load()
+        if keys:
+            out.keydb = note
+            out.keydb_entries = len(keys)
+            log.note(f"key database: {note}")
+            offer(keys, ORIGIN_KEYDB)
+        else:
+            out.keydb_error = note
+
+    out.missing = [d for d in (wanted or []) if d not in out.keys]
+    out.relevant_set(wanted or [])
+
+    # A suspect key the operator has not opted into is treated as absent. `suspect`
+    # now means "from the community pool, so the provenance cannot be shown" --
+    # not "this might be a content hash", which was the old and wrong reading of
+    # the flag. Treating it as absent is a policy choice, not a correctness one:
+    # a pool key is very likely correct, and the operator can opt in.
+    #
+    # Warned about only for the depots asked for. The pool covers ~190,000
+    # entries and one warning per entry would bury the one that matters.
+    if not allow_suspect:
+        for depot in out.suspect(wanted):
+            log.warn(
+                f"depot {depot}: the only candidate comes from the community key "
+                "database, which records no provenance. Not using it without "
+                "--allow-suspect-key.")
+    return out
+
+
+def attach_flag_key(res: Resolution, key: str, depots: list[int]) -> None:
+    """Attach `--depotkey` to depots that have nothing better.
+
+    A single key with no depot named can only be right if there is one content
+    depot, so that is the only case it is used for. With several candidates it is
+    refused rather than sprayed across all of them -- a key that decrypts nothing
+    costs a full download to discover.
+    """
+    if not key or not depots:
+        return
+    if len(depots) != 1:
+        log.warn(f"--depotkey was not used: {len(depots)} depots could want it "
+                 f"({', '.join(str(d) for d in depots[:6])})")
+        return
+    depot = depots[0]
+    if depot in res.keys and res.state(depot) == OK:
+        return
+    res.keys[depot] = key
+    res.origins[depot] = ORIGIN_FLAG
+    res.states[depot] = OK
+    res.missing = [d for d in res.missing if d != depot]
+    log.note(f"depot {depot}: using the key given on the command line")

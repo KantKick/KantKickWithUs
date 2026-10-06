@@ -1,0 +1,231 @@
+"""Deciding which depot keys are available, and where they came from.
+
+This is the question the whole LuaTools pathway turns on, and it is worth being
+precise about what answers it, because the honest answer is not "did you own
+this game".
+
+**A depot key is what proves ownership, not an account check.** DepotDownloader
+can be run anonymously -- it logs on as an anonymous SteamKit session and asks
+the CDN for content directly, with no licence check anywhere in the path. What
+it cannot do without a key is *decrypt* a depot: the key is a 256-bit AES key
+that Steam hands the Steam client for the depots of titles the account is
+entitled to, and the client writes it to disk. So possession of the key is both
+necessary and sufficient, and the two ways to have it are:
+
+- **The lua file.** `addappid(<depot>, 1, "<64 hex>")` carries the key
+  explicitly. This is what a LuaTools package supplies.
+- **`config/config.vdf`.** The Steam client records the keys it has been given
+  here, and it has one for every depot of every title the account owns -- which
+  is the case the lua does not cover, and the case this module exists for.
+
+**The lua wins where they disagree.** A key is per-depot and does not change
+between builds of that depot, so this is not usually a conflict of truth; where
+it is, the key in the package is the one the package was built to be used with,
+and `config.vdf` is the fallback for the depots the package says nothing about.
+Reversing that would silently substitute a key the requester did not supply.
+
+**Nothing here decides whether a download is permitted.** Reading a key off a
+local disk is not a licence check and this module does not pretend to be one: it
+reports what keys are present so a download can proceed or fail with a reason,
+and a key that is absent is reported as absent.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterator
+
+import log
+import vdf
+
+# A depot key is AES-256, hex-encoded, so exactly 64 hex characters. Steam writes
+# them in lower case and so does everything that has ever read them, so the
+# pattern is anchored on hex only and case is left to whoever uses the match.
+_KEY = re.compile(r"^[0-9a-fA-F]{64}$")
+
+# Depot ids are 1 to 10 digits. The upper bound is not arbitrary: a value that
+# long is not a depot id, and a key filed under it would be a misparse of some
+# other part of config.vdf that happened to have a `DecryptionKey` in it.
+_DEPOT = re.compile(r"^\d{1,10}$")
+
+# Where Steam puts config.vdf, most likely first. The flatpak and snap paths are
+# included because those are how Steam is installed on a current Linux desktop
+# and a path that misses both leaves the tool reporting no keys on a machine
+# that plainly has them.
+_CONFIG_VDF_PLACES = (
+    "~/.steam/steam/config/config.vdf",
+    "~/.steam/root/config/config.vdf",
+    "~/.local/share/Steam/config/config.vdf",
+    "~/.var/app/com.valvesoftware.Steam/config/config.vdf",
+    "~/snap/steam/common/.local/share/Steam/config/config.vdf",
+    "~/Library/Application Support/Steam/config/config.vdf",
+    "C:/Program Files (x86)/Steam/config/config.vdf",
+    "C:/Program Files/Steam/config/config.vdf",
+)
+
+
+@dataclass
+class Resolution:
+    """What was found, and what was wanted and not found."""
+
+    keys: dict[int, str] = field(default_factory=dict)
+    origins: dict[int, str] = field(default_factory=dict)
+    config_vdf: str = ""
+    config_vdf_error: str = ""
+    missing: list[int] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        """What was found, **without the keys**.
+
+        The values are decryption keys for depots the account is entitled to, and
+        this dict goes on stdout under `--json`, where it can end up in a log, a
+        pipe or a bug report. Which depots have a key, and where each came from,
+        is what a reader or a script needs; the values only ever need to reach
+        the `-depotkeys` file, and `lines()` is the only path that does that.
+        """
+        return {
+            "depots": sorted(self.keys),
+            "origins": {str(k): v for k, v in sorted(self.origins.items())},
+            "config_vdf": self.config_vdf,
+            "config_vdf_error": self.config_vdf_error,
+            "missing": sorted(self.missing),
+        }
+
+    def lines(self) -> list[str]:
+        """The `depot;key` lines a `-depotkeys` file holds.
+
+        Deliberately not the key values in anything a caller is likely to print
+        or log. `describe` and the result dict expose which depots have keys;
+        the values themselves go in a file that is deleted after the run.
+        """
+        return [f"{depot};{key}" for depot, key in sorted(self.keys.items())]
+
+
+def find_config_vdf(hint: str = "") -> Path | None:
+    """A `config.vdf` to read, or `None`.
+
+    `hint` first, so somebody whose Steam lives somewhere unusual can say so
+    rather than this guessing. `--config-vdf` and `ZC_STEAM_CONFIG_VDF` both
+    arrive here; a hint that does not exist is an error rather than a silent
+    fallback, because falling back would answer a different question than the
+    one asked and report it as though it were the answer.
+    """
+    if hint:
+        path = Path(hint).expanduser()
+        return path if path.is_file() else None
+    env = os.environ.get("ZC_STEAM_CONFIG_VDF", "").strip()
+    if env:
+        path = Path(env).expanduser()
+        return path if path.is_file() else None
+    for place in _CONFIG_VDF_PLACES:
+        candidate = Path(place).expanduser()
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _walk(node: Any) -> Iterator[tuple[str, Any]]:
+    """Every `(name, value)` in the tree, depth first."""
+    if not isinstance(node, dict):
+        return
+    for name, value in node.items():
+        yield name, value
+        if isinstance(value, dict):
+            yield from _walk(value)
+
+
+def from_config_vdf(path: Path | str) -> tuple[dict[int, str], str]:
+    """Depot keys recorded in a `config.vdf`, and a note about what happened.
+
+    Returns `({}, reason)` rather than raising for every failure, because
+    "there are no keys here" and "this file is unreadable" are different
+    answers and the caller has to be able to say which. A missing key for a
+    depot the lua *did* supply is not a failure at all, which is why this is
+    additive rather than authoritative.
+
+    The rule is Steam's shape: a `Depots` object whose child keys are depot ids
+    and whose value is a `DecryptionKey`. Matched by that shape rather than by
+    a path from the root, so a Steam install with a different nesting still
+    works, and so an unrelated object elsewhere in the file that happens to
+    hold a `DecryptionKey` is not mistaken for one.
+    """
+    p = Path(path).expanduser()
+    try:
+        raw = p.read_bytes()
+    except OSError as exc:
+        return {}, f"cannot read {p}: {exc}"
+
+    # Both encodings are accepted because both exist in the wild: the Steam
+    # client writes binary, and a config.vdf that has been through a text-mode
+    # tool or a hand edit may be text. `loads_binary` refuses a document with no
+    # null bytes and says so, which is exactly the discrimination wanted here.
+    try:
+        if b"\x00" in raw[:4096]:
+            tree = vdf.loads_binary(raw)
+            encoding = "binary"
+        else:
+            tree = vdf.loads(raw.decode("utf-8", errors="replace"))
+            encoding = "text"
+    except (vdf.VdfError, UnicodeDecodeError) as exc:
+        return {}, f"{p} is not readable KeyValues: {exc}"
+
+    keys: dict[int, str] = {}
+    for name, value in _walk(tree):
+        if name != "Depots" or not isinstance(value, dict):
+            continue
+        for depot_id, entry in value.items():
+            if not _DEPOT.match(depot_id) or not isinstance(entry, dict):
+                continue
+            key = entry.get("DecryptionKey")
+            if not isinstance(key, str) or not _KEY.match(key):
+                continue
+            keys.setdefault(int(depot_id), key)
+
+    if not keys:
+        return {}, f"{p} ({encoding}) held no depot keys"
+    return keys, f"{p} ({encoding})"
+
+
+def resolve(*, lua_keys: dict[int, str] | None = None,
+            wanted: list[int] | None = None,
+            config_vdf: str = "",
+            use_config_vdf: bool = True) -> Resolution:
+    """The keys to use, from the lua first and `config.vdf` for the rest.
+
+    `wanted` is advisory: it decides what gets reported as missing, and every
+    key found is kept whether or not it was asked for, because an unasked-for
+    key for a depot in the same app is free to use and cheaper to keep than to
+    re-derive.
+    """
+    out = Resolution()
+    out.keys.update(lua_keys or {})
+    out.origins.update({depot: "lua" for depot in out.keys})
+
+    if use_config_vdf:
+        found_path = find_config_vdf(config_vdf)
+        if config_vdf and found_path is None:
+            out.config_vdf_error = (
+                f"no config.vdf at {config_vdf}; pass a path Steam actually has")
+        elif found_path is None:
+            out.config_vdf_error = (
+                "no config.vdf found; looked in "
+                + ", ".join(_CONFIG_VDF_PLACES[:5])
+                + " and the rest -- pass --config-vdf or set "
+                "ZC_STEAM_CONFIG_VDF")
+        else:
+            out.config_vdf = str(found_path)
+            found, note = from_config_vdf(found_path)
+            for depot, key in found.items():
+                if depot not in out.keys:
+                    out.keys[depot] = key
+                    out.origins[depot] = "config.vdf"
+            if found:
+                log.note(f"depot keys: {len(found)} from {note}")
+            else:
+                out.config_vdf_error = note
+
+    out.missing = [d for d in (wanted or []) if d not in out.keys]
+    return out

@@ -1,0 +1,765 @@
+"""The `get` command: an app id in, depot contents on disk.
+
+Thin on purpose. Everything it decides lives in `plan.py`, every judgement about
+a key in `keys.py`, every manifest question in `cdn.py`, and every byte of the
+transfer in `depotdownloader.py`. What is left here is argument handling, the
+order of operations, and the report -- which means `zaku plan` and `zaku get`
+run the identical decision path and a dry run is a rehearsal rather than a
+parallel implementation that drifts.
+
+The order matters and is worth stating, because getting it wrong costs gigabytes:
+
+1. Fetch the package. Nothing else can be decided without it.
+2. Build the plan. This reports which depots have no usable key *before* any
+   download starts, which is the only cheap moment to say so.
+3. If depots are blocked and `--entitlement auto`, try to key them. This is the
+   step that can need a Steam restart, so it happens before the CDN is touched
+   rather than halfway through a download.
+4. Re-resolve keys, because step 3 may have added some.
+5. Resolve each depot's manifest -- provider sidecar, else the mirror in
+   `cdn.py` -- and hand the file to DepotDownloaderMod.
+6. One DepotDownloaderMod process per depot.
+
+`--dry-run` stops between 2 and 3 and prints the plan a real run would act on.
+
+**Why the transfer is a subprocess.** Chunks are addressed by a CDN auth token
+that only a Steam CM session can issue. DepotDownloaderMod opens that session;
+`cdn.py` cannot, and its own header says so rather than pretending. So one
+process per depot, `-manifestfile` each, which is also why they cannot be
+batched: that flag takes a single manifest, and passing several files would hand
+every depot the same one.
+
+**Exit codes are distinct** because a script needs to tell them apart: `0` all
+fine, `2` something failed, `3` nothing was fetchable, `4` a depot has a manifest
+but no usable key, `130` stopped.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import stat
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import appinfo as appinfo_mod
+import cdn
+import depotdownloader as dd
+import entitlement
+import keys as keys_mod
+import log
+import plan as plan_mod
+import provider as provider_mod
+import steamapi
+import steamcmd
+
+OK = 0
+FAILED = 2
+NOTHING_FETCHABLE = 3
+NO_KEY = 4
+STOPPED = 130
+
+DEFAULT_CONNECTIONS = 4
+
+
+@dataclass
+class Options:
+    provider: str = ""
+    out: str = ""
+    os_target: str = plan_mod.DEFAULT_OS
+    branch: str = plan_mod.DEFAULT_BRANCH
+    emit: str = "files"
+    only: list[int] = field(default_factory=list)
+    exclude: list[int] = field(default_factory=list)
+    include_language: bool = False
+    include_shared: bool = False
+    # App info is off by default. It is one network round trip to Steam and one
+    # more dependency (steamcmd, which on Linux needs a 32-bit self-install before
+    # its first run), and the package usually already carries everything needed to
+    # fetch the right thing. It buys depot names and `oslist`, which is what
+    # platform filtering falls back on, so a box without steamcmd gets a plan that
+    # says which depots it could not classify rather than an error.
+    use_app_info: bool = False
+    allow_suspect: bool = False
+    use_config_vdf: bool = True
+    use_keydb: bool = True
+    config_vdf: str = ""
+    depotkey: str = ""
+    keys_file: str = ""
+    entitlement_mode: str = "auto"
+    steam_root: str = ""
+    library: str = ""
+    connections: int = DEFAULT_CONNECTIONS
+    dry_run: bool = False
+    keep_going: bool = False
+    validate: bool = True
+    # DepotDownloaderMod. It needs a .NET 9 runtime, which `tools.py` installs on
+    # request; the path is exposed so a second install can be pointed at.
+    depotdownloader: str = ""
+    max_threads: int = 0
+    username: str = ""
+    password: str = ""
+    # One JSONL line per depot. Off by default because it records *what* was
+    # fetched, and a log of everything you have downloaded is a list worth keeping
+    # private. Key values are never written -- see `run_log`.
+    log_run: bool = False
+
+
+@dataclass
+class Outcome:
+    appid: int = 0
+    name: str = ""
+    ok: bool = False
+    dest: str = ""
+    package_source: str = ""
+    files: int = 0
+    bytes_on_disk: int = 0
+    depots_ok: list[int] = field(default_factory=list)
+    would_fetch: list[int] = field(default_factory=list)
+    depots_failed: list[dict[str, Any]] = field(default_factory=list)
+    depots_blocked: list[int] = field(default_factory=list)
+    depots_suspect: list[int] = field(default_factory=list)
+    note: str = ""
+    error: str = ""
+    run_log: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"appid": self.appid, "name": self.name, "ok": self.ok,
+                "dest": self.dest, "package_source": self.package_source,
+                "files": self.files,
+                "bytes_on_disk": self.bytes_on_disk,
+                "depots_ok": list(self.depots_ok),
+                "would_fetch": list(self.would_fetch),
+                "depots_failed": list(self.depots_failed),
+                "depots_blocked": list(self.depots_blocked),
+                "depots_suspect": list(self.depots_suspect),
+                "run_log": self.run_log,
+                "note": self.note, "error": self.error}
+
+
+# ------------------------------------------------------------------ helpers
+
+def resolve_appid(text: str) -> int:
+    """An app id from an id or a name. Steam's own endpoints, no scraping.
+
+    The store is the authority on what an app id is called; SteamDB is not
+    consulted, because it is a scraping target behind an anti-bot front and a name
+    is not worth that. 658620 answers as "Wonderful Everyday Down the Rabbit-Hole"
+    on both, and the store is the one that costs nothing.
+    """
+    text = (text or "").strip()
+    if text.isdigit():
+        return int(text)
+    found = steamapi.resolve(text)
+    if found is None:
+        raise SystemExit(f"could not turn {text!r} into an app id; "
+                         "Steam's store did not know it")
+    log.note(f"{text!r} is app {found.appid} ({found.name})")
+    return int(found.appid)
+
+
+def fetch_package(appid: int, options: Options) -> provider_mod.Package:
+    """The lua and its sidecars. A local path is tried before any network."""
+    spec = options.provider
+    if spec.startswith((".", "/", "C:", "~")) or spec.endswith((".zip", ".lua", ".manifest")):
+        return provider_mod.Local(spec).fetch(appid)  # type: ignore[return-value]
+
+    chosen = provider_mod.get(spec)
+    package = chosen.fetch(appid, branch=options.branch)
+    if package is None:
+        raise SystemExit(
+            f"{chosen.name} did not return a package for {appid}. A local "
+            "directory works too: --provider ./path/to/package")
+    return package
+
+
+def build(package: provider_mod.Package, options: Options,
+          app_info=None) -> plan_mod.Plan:
+    return plan_mod.build_plan(
+        package,
+        os_target=options.os_target,
+        branch=options.branch,
+        app_info=app_info,
+        keys_file=options.keys_file,
+        depotkey=options.depotkey,
+        use_config_vdf=options.use_config_vdf,
+        use_keydb=options.use_keydb,
+        allow_suspect=options.allow_suspect,
+        only=options.only,
+        exclude=options.exclude,
+        include_language=options.include_language,
+    )
+
+
+def _try_entitlement(package: provider_mod.Package, options: Options) -> str:
+    """Attempt to key the blocked depots. Returns what happened, for the report.
+
+    Never fatal. The whole point is that a depot without a key is reported rather
+    than attempted, so this returning False must not abort the run -- it just
+    means those depots stay blocked.
+    """
+    if options.entitlement_mode == "off":
+        return "skipped (--entitlement off)"
+    ok, why = entitlement.ensure(
+        package,
+        install_missing=(options.entitlement_mode == "on"),
+        steam_root=options.steam_root,
+    )
+    return why
+
+
+def _destination(root: Path, plan: plan_mod.Plan) -> Path:
+    """Where this game's files go. `<out>/<installdir>`, sanitised twice.
+
+    `plan.installdir` has already refused anything with a separator in it; the
+    `safe_segment` call here is the belt to that braces, because this value came
+    off the network and goes straight into a path that a download then writes tens
+    of gigabytes into.
+    """
+    from zakuro_cli import safe_component
+    folder = safe_component(plan.installdir, f"app_{plan.appid}")
+    return Path(root) / folder
+
+
+# --------------------------------------------------------------------- run
+
+def _stopped(cancel) -> bool:
+    """Has a stop been asked for? Accepts an Event, a callable, or nothing.
+
+    `Context.cancel` is a `threading.Event`; the download layers poll a plain
+    callable. Normalising once here is cheaper than remembering which is which at
+    each call site -- and the mismatch is invisible until the first depot, which is
+    after the key has been resolved and the destination created.
+    """
+    if cancel is None:
+        return False
+    if hasattr(cancel, "is_set"):
+        return bool(cancel.is_set())
+    try:
+        return bool(cancel())
+    except TypeError:
+        return False
+
+
+def run_one(appid: int, options: Options, *, emit=None,
+            cancel=None) -> Outcome:
+    """One app, start to finish. Never raises; the outcome carries the reason."""
+    outcome = Outcome(appid=appid)
+    package = fetch_package(appid, options)
+
+    # App info is optional, and silently falling back is worse than trying.
+    # The manifest id and the sidecar already decide the download; app info only
+    # adds the depot names, `oslist` and the current public manifest, and the
+    # sidecar supersedes the last of those. So its absence is a note, not a failure
+    # -- but "could not reach Steam" and "Steam is not installed" are different
+    # answers and the second one means `oslist` filtering will be guesswork.
+    app_info = None
+    try:
+        if not options.use_app_info:
+            raise steamcmd.SteamCmdMissing(
+                "not asked for; pass --app-info to use it")
+        app_info = steamcmd.app_info_print(appid)
+    except steamcmd.SteamCmdMissing as exc:
+        log.note(f"no app info for {appid}: {exc}. Planning from the package "
+                 "alone, so platform filtering falls back to depot names.")
+    except Exception as exc:  # noqa: BLE001 - appinfo is an enrichment here
+        log.note(f"no app info for {appid} ({exc}); planning from the package "
+                 "alone, so platform filtering is guesswork")
+
+    plan = build(package, options, app_info)
+    outcome.name = plan.name
+    outcome.dest = str(_destination(Path(options.out), plan))
+    outcome.package_source = package.source
+
+    if options.dry_run:
+        outcome.ok = True
+        outcome.note = "dry run; nothing was downloaded"
+        outcome.depots_blocked = [d.depot_id for d in plan.blocked]
+        outcome.depots_suspect = [d.depot_id for d in plan.suspect]
+        # `would_fetch` rather than `depots_ok`: on a dry run nothing was fetched,
+        # and reusing the success field is how "0 files, 0 B" ends up printed as
+        # though it were a result.
+        outcome.would_fetch = [d.depot_id for d in plan.fetchable]
+        if emit:
+            emit({"kind": "plan", "package": package.to_dict(),
+                  "plan": plan.to_dict(), "outcome": outcome.to_dict()})
+        return outcome
+
+    # Step 3, before the CDN is touched.
+    blocked = [d.depot_id for d in plan.blocked]
+    if blocked:
+        log.warn(f"{len(blocked)} depot(s) have a manifest but no usable key: "
+                 + ", ".join(str(d) for d in blocked))
+        why = _try_entitlement(package, options)
+        log.note(f"entitlement: {why}")
+        outcome.note = why
+        # Re-resolve: the entitlement step may have written keys.
+        if "already keyed" in why:
+            plan = build(package, options, app_info)
+
+    outcome.depots_blocked = [d.depot_id for d in plan.blocked]
+    outcome.depots_suspect = [d.depot_id for d in plan.suspect]
+
+    resolution = keys_mod.resolve(
+        plan=package.parsed(),
+        keys_file=options.keys_file or (str(package.keys_file) if package.keys_file else ""),
+        depotkey=options.depotkey,
+        wanted=[d.depot_id for d in plan.depots],
+        config_vdf=options.config_vdf,
+        use_config_vdf=options.use_config_vdf,
+        use_keydb=options.use_keydb,
+        allow_suspect=options.allow_suspect,
+    )
+    keys_mod.attach_flag_key(resolution, options.depotkey,
+                             [d.depot_id for d in plan.fetchable])
+
+    target = _destination(Path(options.out), plan)
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        outcome.error = f"could not create {target}: {exc}"
+        if emit:
+            emit({"kind": "result", "outcome": outcome.to_dict()})
+        return outcome
+
+    log.rule(f"downloading into {target}")
+    journal = run_log(Path(options.out), appid) if options.log_run else None
+    if journal:
+        outcome.run_log = str(journal)
+    log_event(journal, {"at": time.time(), "event": "start", "appid": appid,
+                        "name": plan.name, "dest": str(target),
+                        "package": package.source})
+
+    # Every depot gets one process. `-manifestfile` is single-valued, so batching
+    # them would hand each depot the same manifest.
+    keys_file: Path | None = None
+    wanted = [row for row in plan.depots
+              if not row.skipped
+              and resolution.usable(row.depot_id,
+                                    allow_suspect=options.allow_suspect)]
+    if wanted:
+        keys_file = _write_keys(target, plan, resolution, options, package)
+
+    for row in plan.depots:
+        if row.skipped:
+            log.note(f"depot {row.depot_id}: skipped, {row.skipped_reason}")
+            log_event(journal, {"at": time.time(), "event": "skipped",
+                                "depot": row.depot_id, "why": row.skipped_reason})
+            continue
+        if _stopped(cancel):
+            outcome.note = (outcome.note + "; stopped").strip("; ")
+            log_event(journal, {"at": time.time(), "event": "stopped"})
+            break
+        if not resolution.usable(row.depot_id, allow_suspect=options.allow_suspect):
+            log.warn(f"depot {row.depot_id}: no usable key "
+                     f"({resolution.state(row.depot_id)}); not downloaded")
+            log_event(journal, {"at": time.time(), "event": "no_key",
+                                "depot": row.depot_id,
+                                "state": resolution.state(row.depot_id)})
+            continue
+
+        # Step 5: the manifest, before the process. Fetching it first means a
+        # depot nobody can read is reported in a second rather than after a
+        # multi-gigabyte download of nothing.
+        manifest_file, manifest_source = _manifest_for(row, Path(options.out))
+        if not manifest_file:
+            why = (f"depot {row.depot_id}: no manifest for build "
+                   f"{row.manifest_id} from the package or the mirror")
+            log.warn(why)
+            outcome.depots_failed.append({"depot": row.depot_id, "why": why})
+            log_event(journal, {"at": time.time(), "event": "no_manifest",
+                                "depot": row.depot_id,
+                                "manifest": row.manifest_id})
+            if not options.keep_going:
+                outcome.error = why
+                break
+            continue
+
+        origin = resolution.origins.get(row.depot_id) or "unknown"
+        log.note(f"depot {row.depot_id} manifest {row.manifest_id} [{row.role}] "
+                 f"key from {origin}; manifest from {manifest_source}")
+        log_event(journal, {"at": time.time(), "event": "depot_start",
+                            "depot": row.depot_id, "manifest": row.manifest_id,
+                            "role": row.role, "key_origin": origin,
+                            "manifest_source": manifest_source})
+
+        result = _run_depot(row, plan, target, manifest_file, keys_file,
+                            resolution.keys.get(row.depot_id) or "", options,
+                            cancel, Path(options.out))
+
+        outcome.files += result.get("files", 0)
+        outcome.bytes_on_disk += result.get("bytes", 0)
+        log_event(journal, {"at": time.time(), "event": "depot_done", **result})
+
+        if result["ok"]:
+            outcome.depots_ok.append(row.depot_id)
+            log.note(f"depot {row.depot_id}: {result['files']} files, "
+                     f"{human(result['bytes'])} in {result['seconds']:.1f}s")
+            continue
+
+        why = result["why"]
+        outcome.depots_failed.append({"depot": row.depot_id, "why": why})
+        log.warn(f"depot {row.depot_id}: {why}")
+        if not options.keep_going:
+            outcome.error = why
+            break
+
+    outcome.ok = (not outcome.depots_failed and not outcome.depots_blocked
+                  and bool(outcome.depots_ok))
+    if not outcome.error and outcome.depots_failed:
+        outcome.error = f"{len(outcome.depots_failed)} depot(s) failed"
+
+    # After `outcome.ok` is settled, not before. Written earlier it always logged
+    # `ok: false` -- the field's default, because at that point nothing had
+    # decided it -- which puts a wrong answer at the end of every successful
+    # run's log. A log that contradicts the exit code is worse than no log.
+    log_event(journal, {"at": time.time(), "event": "end", "ok": outcome.ok,
+                        "error": outcome.error,
+                        "depots_ok": outcome.depots_ok,
+                        "depots_blocked": outcome.depots_blocked,
+                        "failed": outcome.depots_failed})
+
+    if emit and options.emit == "library" and outcome.ok:
+        try:
+            import acf
+            written = acf.emit_library(plan, target, options.library,
+                                       steam_root=options.steam_root)
+            log.note(f"wrote {written}")
+        except Exception as exc:  # noqa: BLE001 - never lose a good download
+            log.warn(f"the files are on disk but the library entry failed: {exc}")
+
+    if emit:
+        emit({"kind": "result", "package": package.to_dict(),
+              "plan": plan.to_dict(), "outcome": outcome.to_dict()})
+    return outcome
+
+
+def run(appids: list[int], options: Options, *, emit=None,
+        cancel=None) -> tuple[list[Outcome], int]:
+    """Several apps. Each fails alone; the rest carry on.
+
+    A refusal, an unknown id, a provider outage, a missing key -- each fails that
+    app alone. A batch that stops at the first problem is a batch that has to be
+    re-run to find out how many of the others worked.
+    """
+    outcomes: list[Outcome] = []
+    for index, appid in enumerate(appids, 1):
+        log.rule(f"[{index}/{len(appids)}] app {appid}")
+        try:
+            outcomes.append(run_one(appid, options, emit=emit, cancel=cancel))
+        except SystemExit as exc:
+            # The tool's own "here is what you should read" channel.
+            message = str(exc).strip() or "no message"
+            log.error(f"app {appid}: {message}")
+            outcomes.append(Outcome(appid=appid, ok=False, error=message))
+        except Exception as exc:  # noqa: BLE001 - one app must not end the batch
+            log.error(f"app {appid}: {type(exc).__name__}: {exc}")
+            outcomes.append(Outcome(appid=appid, ok=False,
+                                    error=f"{type(exc).__name__}: {exc}"))
+
+    return outcomes, summarise(outcomes)
+
+
+def summarise(outcomes: list[Outcome]) -> int:
+    """One exit code for a whole batch, most specific thing that went wrong."""
+    if any(o.ok for o in outcomes) and all(o.ok for o in outcomes):
+        return OK
+    if any(o.depots_blocked for o in outcomes) and not any(o.depots_failed for o in outcomes):
+        return NO_KEY
+    if any(o.depots_blocked for o in outcomes) and any(o.depots_failed for o in outcomes):
+        return FAILED
+    if any(o.depots_blocked for o in outcomes):
+        return NO_KEY
+    if any(o.error for o in outcomes):
+        return FAILED
+    return NOTHING_FETCHABLE
+
+
+def human(count: int) -> str:
+    """A size a person can read. Kept local rather than imported from the CLI,
+    because `zakuro_cli` imports this module and a cycle is worse than six
+    lines."""
+    step = 1024.0
+    value = float(max(int(count), 0))
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if value < step or unit == "TiB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.2f} {unit}"
+        value /= step
+    return f"{value:.2f} TiB"
+
+
+def free_bytes(path: Path) -> int | None:
+    """Free space on the volume holding `path`. None when it cannot be told."""
+    probe = Path(path)
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    try:
+        return shutil.disk_usage(probe).free
+    except OSError:
+        return None
+
+
+def env_connections() -> int:
+    raw = os.environ.get("ZY_CONNECTIONS", "").strip()
+    return int(raw) if raw.isdigit() and int(raw) > 0 else DEFAULT_CONNECTIONS
+
+
+# ------------------------------------------------------------------ run log
+
+def run_log(out: Path | str, appid: int) -> Path | None:
+    """A per-app JSONL log beside the destination, `0600` on POSIX.
+
+    Named with a timestamp so a re-run does not overwrite the record of the last
+    one -- the point of a log is that it survives the next attempt, and a download
+    that failed and was retried is exactly the pair you want to compare.
+
+    `0600` because the file sits next to the game, not because it is secret: it
+    records which depots, manifests and builds were fetched for this account,
+    which is a history rather than a credential. Key *values* are never written.
+
+    `None` if it cannot be opened -- not `Path("")`, which is `Path(".")`, truthy
+    and existing, so `if journal:` would write a log into the current directory.
+    """
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    target = Path(out).expanduser() / ".zaku" / "logs" / f"{appid}-{stamp}.jsonl"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.touch()
+        if os.name != "nt":
+            os.chmod(target, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError as exc:
+        log.warn(f"could not open a run log at {target}: {exc}")
+        return None
+    return target
+
+
+def log_event(path: Path | str | None, event: dict[str, Any]) -> None:
+    """Append one event. Never fatal: a run log that breaks a download is worse
+    than no run log, so every failure here is swallowed after a warning."""
+    if not path:
+        return
+    try:
+        with Path(path).open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(event, default=str) + "\n")
+    except (OSError, TypeError, ValueError) as exc:
+        log.warn(f"could not write to the run log: {exc}")
+
+
+# --------------------------------------------------------------- one depot
+
+def _manifest_for(row: plan_mod.DepotPlan, out: Path) -> tuple[Path | None, str]:
+    """The manifest file for one depot, from a sidecar or from the mirror.
+
+    `(None, "")` when there is no manifest anywhere. `None` and not `Path("")`:
+    `Path("")` is `Path(".")`, which is truthy and `exists()`, so a sentinel built
+    from it passes every `if not path` check in this file and then hands the
+    downloader a directory.
+
+    The sidecar wins when both exist: it came with the package and is what the
+    plan was built against, so its manifest id and the one being fetched are
+    guaranteed to be the same build. A mirror is only consulted when the provider
+    shipped nothing.
+    """
+    if row.sidecar is not None and Path(row.sidecar).is_file():
+        return Path(row.sidecar), f"package {Path(row.sidecar).name}"
+
+    raw, where = cdn.fetch_manifest(row.depot_id, row.manifest_id, out=out)
+    if not raw:
+        return None, ""
+    cached = Path(cdn.cache_dir(out)) / cdn.manifest_name(row.depot_id,
+                                                          row.manifest_id)
+    return cached, where
+
+
+def _depot_for(row: plan_mod.DepotPlan, appid: int) -> appinfo_mod.Depot:
+    """The `appinfo.Depot` shape DepotDownloaderMod's argv builder wants.
+
+    Built from the plan rather than from Steam, because the plan is the
+    authority here: it holds the manifest id the package asked for, which is the
+    one being fetched.
+    """
+    return appinfo_mod.Depot(depot_id=int(row.depot_id),
+                             manifest_id=int(row.manifest_id),
+                             name=row.role,
+                             oslist="",
+                             branch="")
+
+
+def _write_keys(target: Path, plan: plan_mod.Plan, resolution, options,
+                package: provider_mod.Package) -> Path | None:
+    """The `-depotkeys` file for this run, `0600` where that means anything.
+
+    One file for every depot in the run rather than one per depot, because the
+    flag is single-valued. Written in DepotDownloaderMod's own `depot;key` line
+    format, not as a VDF -- a VDF is what the first version of this wrote, and
+    the downloader accepted the flag and then failed per-depot with "Invalid
+    depot key line", which is a very late place to learn the format.
+
+    Only depots this run is actually going to download get a line. A key for a
+    depot that is not being fetched widens what a single process can reach for no
+    benefit, and the point of writing the file per run is that it contains
+    exactly this run's keys.
+
+    `None` when there is nothing to write -- never `Path("")`, which is
+    `Path(".")`: truthy, existing, and a directory.
+
+    Under `<dest>/.zaku/keys` rather than a temp dir because a resumed run has to
+    find the same file, and because that directory is created `0700` on POSIX.
+    """
+    lines = []
+    for row in plan.depots:
+        if row.skipped:
+            continue
+        if not resolution.usable(row.depot_id,
+                                 allow_suspect=options.allow_suspect):
+            continue
+        key = resolution.keys.get(row.depot_id) or ""
+        if key:
+            lines.append(f"{int(row.depot_id)};{key}")
+    if not lines:
+        return None
+    try:
+        secret = Path(target) / ".zaku" / "keys" / f"keys-{plan.appid}.txt"
+        secret.parent.mkdir(parents=True, exist_ok=True)
+        dd.write_keys_file(secret, lines)
+        if os.name != "nt":
+            os.chmod(secret.parent, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+            os.chmod(secret, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError as exc:
+        log.warn(f"could not write a depotkeys file: {exc}")
+        return None
+    return secret
+
+
+def _tool_name(options: Options) -> str:
+    """The downloader's own name, for a message about the downloader.
+
+    Falls back to locating it, because most runs do not pass
+    `--depotdownloader` and `Path("").name` is the empty string -- which would
+    produce a message that starts with a space and then a verb.
+    """
+    if options.depotdownloader:
+        return Path(options.depotdownloader).name
+    try:
+        return " + ".join(Path(part).name for part in dd.locate_any() if part)
+    except dd.DepotDownloaderMissing:
+        return "DepotDownloaderMod"
+
+
+def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
+               manifest_file: Path, keys_file: Path | None, key_hex: str,
+               options: Options, cancel, tally_root: Path) -> dict[str, Any]:
+    """One depot through DepotDownloaderMod. Returns a report dict, never raises.
+
+    `out` is the report in one dict rather than the driver's own dataclass
+    because it goes straight into the run log, and a dataclass would have to be
+    converted at the one place where a serialization bug would be invisible.
+
+    **The depot key never reaches this function as an argument.** It goes in the
+    keys file and the child reads it from there, so the key is not in this
+    process's argv, not in the child's argv, and not in `ps` output for any user
+    on the box.
+    """
+    report: dict[str, Any] = {"depot": int(row.depot_id),
+                              "manifest": int(row.manifest_id),
+                              "role": row.role,
+                              "ok": False, "files": 0, "bytes": 0,
+                              "seconds": 0.0, "why": "", "refused": "",
+                              "code": 0, "cancelled": False, "argv": [],
+                              "log": ""}
+    started = time.time()
+    try:
+        # Resolved here so `--username` actually reaches the child. Left to
+        # `download_depot` it would fall through to the environment and the file,
+        # and the flag would be one more thing accepted and silently ignored --
+        # which is worse than not having it, because the operator would believe
+        # they were fetching as one account and would be fetching as another.
+        creds = steamcmd.Credentials.read(options.username, options.password)
+        result = dd.download_depot(
+            int(plan.appid), _depot_for(row, plan.appid), target,
+            manifest_file=manifest_file,
+            keys_file=keys_file,
+            creds=creds,
+            app_token=plan.tokens.get(int(row.depot_id), ""),
+            exe=Path(options.depotdownloader) if options.depotdownloader else None,
+            max_threads=options.max_threads,
+            # `-validate` on a resume is not an optimisation, it is the whole
+            # mechanism: with `-manifestfile` the tool compares what is on disk
+            # against the manifest it was just handed, and without the flag a
+            # resumed run skips every existing file, finds nothing wrong, and
+            # exits 0 over a half-written directory.
+            validate=bool(options.validate),
+            cancel=None if cancel is None else cancel,
+            log_to=str(Path(target) / ".zaku" / "logs" / f"dd-{row.depot_id}.log"),
+        )
+    except dd.DepotDownloaderMissing as exc:
+        report["why"] = str(exc)
+        report["seconds"] = time.time() - started
+        return report
+    except PermissionError as exc:
+        # A binary the OS will not execute. Named separately from a generic
+        # OSError because the fix is entirely different: nothing about the depot,
+        # the key or the manifest is wrong.
+        #
+        # The name is read off the *located* tool, not off `--depotdownloader`,
+        # because that flag is usually empty and `Path("").name` is `""` -- which
+        # would produce a message beginning " will not run:".
+        report["why"] = (f"{_tool_name(options)} will not run: {exc}. "
+                         f"A downloaded executable is the likely cause -- "
+                         f"Unblock-File on it, or point --depotdownloader at a "
+                         f"build you trust")
+        report["seconds"] = time.time() - started
+        return report
+    except Exception as exc:  # noqa: BLE001 - one depot must not end the run
+        report["why"] = f"{type(exc).__name__}: {exc}"
+        report["seconds"] = time.time() - started
+        return report
+
+    report.update(ok=bool(result.ok), cancelled=bool(result.cancelled),
+                  code=int(result.code), refused=result.refused,
+                  argv=list(result.argv), log=result.log_path,
+                  seconds=round(result.seconds, 1))
+
+    if result.ok:
+        # Counted from the manifest against the directory, not from the child's
+        # own summary. The child reports bytes *transferred*, which is 0 for a
+        # resumed run that found everything already present -- and "0 files, 0 B"
+        # printed over a complete 3.4 GB depot is the same lie as reporting it as
+        # a failure. `tally` hashes, so `verified` is a real claim.
+        counted = cdn.tally(row.depot_id, row.manifest_id, key_hex, target,
+                            out=tally_root)
+        report["files"] = counted["verified"] or counted["files"]
+        report["bytes"] = counted["bytes"]
+        report["expected_files"] = counted["expected"]
+        report["verified"] = counted["verified"]
+        report["missing"] = len(counted["missing"])
+        report["wrong"] = len(counted["wrong"])
+        if counted["missing"] or counted["wrong"]:
+            report["ok"] = False
+            report["why"] = (
+                f"{len(counted['missing'])} file(s) absent and "
+                f"{len(counted['wrong'])} present but not matching the manifest, "
+                f"after the downloader reported success")
+    else:
+        report["why"] = result.refused or _tail_reason(result.tail)
+    return report
+
+
+def _tail_reason(tail: str) -> str:
+    """A reason from the tail of the child's output.
+
+    DepotDownloaderMod's refusal vocabulary is already mapped by
+    `depotdownloader._refusal`, so anything that reaches here is either a crash
+    or a message it does not recognise. Reporting the last non-empty line beats
+    "exit 1": the difference between "the CDN has no chunk for this build" and
+    "that manifest does not exist" is the difference between waiting and moving
+    on.
+    """
+    for line in reversed((tail or "").splitlines()):
+        stripped = line.strip()
+        if stripped:
+            return stripped[:200]
+    return "the downloader exited non-zero with no message"

@@ -1,0 +1,45 @@
+# Bytecode
+__pycache__/
+*.py[cod]
+
+# Downloaded depot contents. Tens of gigabytes per title, and they are not
+# source. Everything this tool produces lands under one of these.
+zakuro-depots/
+depot/
+*.log
+
+# The `.spans` sidecar for an in-progress resumable fetch. Stale the moment that
+# fetch stops, and actively misleading if it survives: a sidecar whose file is
+# gone makes the next run believe a hole is a prefix.
+*.spans
+
+# Per-app lock files, written while a download runs and stale immediately after.
+*.lock
+
+# Credentials. ZC_STEAM_USER / ZC_STEAM_PASS belong in the environment or in
+# ~/.steam/credentials; if either ever lands in a file beside this source, it
+# must not be committed.
+credentials
+.env
+*.env
+
+# The resolved app-id list, when one is used to drive a batch. Data, not source.
+apps.json
+apps.txt
+
+# Per-run state: the manifest cache, run logs. Written by `zaku get` beside the
+# destination, never source.
+.zaku/
+
+# The real config file, as opposed to `config.example.json` which is committed.
+# It is read from `./config.json` automatically, so the one path that would
+# actually be created is the one that must never be tracked. Its `pass` field is
+# never read by the tool, but `user` and the two tool paths are real machine
+# detail and belong outside version control.
+config.json
+
+# A depot key file written beside a download by `zaku get --log-run`. The depot
+# keys are the whole point of the exercise and are not secrets the way a password
+# is, but there is no reason for them in a history.
+keys*.vdf
+keys*.txt

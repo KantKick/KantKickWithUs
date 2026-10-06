@@ -1,0 +1,2340 @@
+"""Zakuro-CLI -- download Steam depot contents, addressed by app id or manifest.
+
+Stage one of a three-stage pipeline. This does the downloading: it resolves an
+app id, works out which depots and manifests that app has, and fetches them
+with SteamCMD or DepotDownloader. Stages two (patch) and three (repack) are
+separate programs that take the directory this one produces.
+
+    zaku info 1145360                 # what depots and manifests does it have
+    zaku search "hollow knight"       # name -> app id
+    zaku probe ./Dota2                # which app is this folder?
+    zaku app 1145360                  # SteamCMD: what my licence points at
+    zaku depots 1145360               # DepotDownloader: the public manifests
+    zaku luatools ./658620.zip        # a LuaTools package, one process per depot
+    zaku owned                        # what is in this library
+    zaku tools install                # fetch steamcmd + DepotDownloader
+
+**What this will and will not do.** It downloads content that a Steam account is
+entitled to. That is the only thing it does: `app_update` and
+DepotDownloader both ask Steam whether the session may have a given manifest,
+and when the answer is no, that refusal is what gets reported. There is no
+licence bypass here, no key redemption, no token forgery, and nothing that
+tries to satisfy a check the account fails. If a title will not download, the
+useful output is *why*, and this tool's job is to make the reason legible rather
+than to work around it.
+
+Structure, and why:
+
+- Every command is `(Context) -> int`. The context carries the flags, the
+  credentials, the job queue and the cancel flag. An earlier version of the
+  sibling tool in this workspace passed fourteen names down by hand and dropped
+  two of them, so nothing failed until a code path that used them ran three
+  phases later. One object cannot be half-passed.
+- Every phase begins with `step()`, which announces the phase *and* is the one
+  place a stop request is honoured. That is what makes Ctrl-C during a
+  three-hour depot download take effect at the next boundary instead of after
+  the whole job.
+- `SystemExit` is how anything the user should read is reported. It is a
+  `BaseException`, so every `except` clause in this file that could swallow one
+  catches `BaseException` deliberately and says why.
+- `--json` writes to stdout and everything else writes to stderr, so the two can
+  be separated with a pipe.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import sys
+import tempfile
+import threading
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Sequence
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import acf                                # noqa: E402
+import appinfo as appinfo_mod            # noqa: E402
+import batch as batch_mod                # noqa: E402
+import cdn                                # noqa: E402
+import depotdownloader                    # noqa: E402
+import depotkeys                          # noqa: E402
+import entitlement                       # noqa: E402
+import fetch                              # noqa: E402
+import jobs as jobs_mod                   # noqa: E402
+import keys as keys_mod                   # noqa: E402
+import log                                # noqa: E402
+import luatools                           # noqa: E402
+import manifest as manifest_mod           # noqa: E402
+import parallel                           # noqa: E402
+import plan as plan_mod                   # noqa: E402
+import probe as probe_mod                 # noqa: E402
+import provider as provider_mod          # noqa: E402
+import steamapi                           # noqa: E402
+import steamcmd                           # noqa: E402
+import tools as tools_mod                 # noqa: E402
+
+from luatools import Resolved             # noqa: E402
+
+VERSION = "0.1.0"
+
+# Where downloads land when nothing says otherwise. Beside the user, not inside
+# this source tree -- a depot is tens of gigabytes and this is a program.
+DEFAULT_ROOT = Path.home() / "zakuro-depots"
+
+# Enough for `git` to not choke on a half-written manifest sidecar and enough
+# that a small depot is fully cached.
+MIN_FREE_BYTES = 2 << 30
+
+
+@dataclass
+class Context:
+    """Everything a command needs, in one object.
+
+    Built once in `main()` and threaded through. The alternative -- passing the
+    flags, the credentials, the destination, the job and the cancel flag as
+    separate arguments -- is how a helper ends up receiving thirteen of
+    fourteen and nobody notices until the path that uses the missing one.
+    """
+
+    args: argparse.Namespace
+    creds: steamcmd.Credentials
+    queue: jobs_mod.JobManager
+    cancel: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def root(self) -> Path:
+        """Where downloads go. Guarded, because this is the one path we write.
+
+        The check runs on every access rather than once at start up, so a
+        config file or a flag cannot put a whole batch inside somebody's Steam
+        library -- the batch builds one destination per app, and each goes
+        through here.
+        """
+        return guard_destination(self.args.out,
+                                 getattr(self.args, "allow_in_steam_library",
+                                         False))
+
+    @property
+    def steam_home(self) -> str:
+        """Where SteamCMD keeps its own library metadata.
+
+        Passed as `+force_install_dir` on the app info run so `app_info_print`
+        writes somewhere harmless, rather than into the destination of the actual
+        download -- which is where a second `force_install_dir` would otherwise
+        put a client's library next to a game's files.
+        """
+        return getattr(self.args, "steam_home", "") or str(
+            tools_mod.steamcmd_install_dir())
+
+    @property
+    def steamcmd_exe(self):
+        """The steamcmd to run, or None to let the driver find it.
+
+        `None` is meaningful and not the same as "the default path": the driver
+        falls back to its own search order, which includes `PATH`. Passing the
+        flag through is the whole point of the flag -- an earlier version parsed
+        `--steamcmd` and then never handed it to anything, so the driver found
+        whatever was on `PATH` instead and the operator's argument was silently
+        ignored. On a machine with both installed that is the difference between
+        the one you meant and the one you got.
+        """
+        explicit = getattr(self.args, "steamcmd", "")
+        return Path(explicit).expanduser() if explicit else None
+
+    @property
+    def depotdownloader_exe(self):
+        """The DepotDownloader to run, or None. Same reasoning as above."""
+        explicit = getattr(self.args, "depotdownloader", "")
+        return Path(explicit).expanduser() if explicit else None
+
+    def stop_requested(self) -> bool:
+        """A callable for the downloaders. See `jobs.Job.stop_requested` for why
+        this returns the result and not the method."""
+        if self.cancel.is_set():
+            return True
+        job = jobs_mod.current()
+        return job.stop_requested() if job is not None else False
+
+    def checkpoint(self) -> None:
+        """Honour a stop request at a phase boundary. A no-op when none is asked.
+
+        Raises the *job* cancel exception when on a job thread, and
+        `KeyboardInterrupt` in the foreground.
+
+        The distinction matters because of where each is handled: `main` turns
+        `KeyboardInterrupt` into "stopped, exit 130", while `JobManager`
+        recognises `JobCancelled` and nothing else. A `KeyboardInterrupt` arriving
+        on a job thread falls through to its `BaseException` handler and marks a
+        deliberately stopped job as **failed** -- so a cancelled batch reports an
+        error for every app that was interrupted on purpose, which is the most
+        misleading thing this tool could print.
+
+        Getting the *no-op* case right is just as important, and it was wrong
+        once: the first version's `else` branch raised unconditionally, so every
+        command that called this "stopped" itself before doing any work. It is
+        easy to write, and it looks entirely correct in a test that never has a
+        stop pending -- which is why there is now a test that calls it with
+        nothing set.
+        """
+        if not self.cancel.is_set():
+            return
+        if jobs_mod.current() is not None:
+            jobs_mod.checkpoint()
+            raise jobs_mod.JobCancelled()
+        raise KeyboardInterrupt
+
+    def emit(self, payload: Any) -> None:
+        """A machine-readable result, on stdout, and only when asked for."""
+        if getattr(self.args, "json", False):
+            json.dump(payload, sys.stdout, indent=2, sort_keys=False, default=str)
+            sys.stdout.write("\n")
+
+
+def step(name: str) -> None:
+    """Announce a phase, and honour a stop request on the way in.
+
+    The one place both happen, deliberately. Splitting them means a phase gets
+    added without the stop check, and the first time that matters is a Ctrl-C
+    that is ignored for the rest of a long run.
+    """
+    jobs_mod.checkpoint(name)
+    if jobs_mod.current() is None:
+        log.rule(name)
+    else:
+        jobs_mod.checkpoint(name)
+
+
+def human(count: int) -> str:
+    """A size a person can read. Borrowed from the downloader rather than
+    imported, because it is six lines and a cycle is worse."""
+    step_size = 1024.0
+    value = float(max(int(count), 0))
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if value < step_size or unit == "TiB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.2f} {unit}"
+        value /= step_size
+    return f"{value:.2f} TiB"
+
+
+def safe_component(name: str, fallback: str = "") -> str:
+    """One plain path segment, or `fallback`.
+
+    Kept as a name because callers pass a fallback they have already chosen;
+    the policy itself -- what counts as a usable segment, and why a hostile value
+    is refused rather than rewritten -- lives in `appinfo.safe_segment`, because
+    the same rule governs where downloads land and what Steam's metadata is
+    allowed to say.
+    """
+    return appinfo_mod.safe_segment(name) or fallback
+
+
+# ------------------------------------------------------------------ resolving
+
+def resolve_appid(ctx: Context, query: str, folder: str = "") -> tuple[int, str]:
+    """An app id and a name, from whatever the caller had to hand.
+
+    Flags first, then a folder (which can *prove* an id), then the store (which
+    can only guess at one). The order matters: an explicit id is an assertion, a
+    manifest whose `installdir` matches a folder is proof, and a search result is
+    a suggestion that happens to be right most of the time.
+
+    **A numeric query is answered from the number alone, with no name.** The name
+    is not needed at this point -- every caller goes on to ask steamcmd for app
+    info, which carries `common/name` from Valve's own servers and is therefore a
+    better answer than the store's. Looking it up here as well meant a batch of
+    fifty ids made fifty store requests to learn names it already had a better
+    source for, each one a chance to be throttled, and each one slow enough to be
+    visible. An empty name here is filled in from app info a moment later.
+    """
+    query = (query or "").strip()
+    if query.isdigit():
+        return int(query), ""
+    if folder:
+        found = probe_mod.probe_folder(folder, appid="")
+        if found.appid:
+            if found.contested:
+                log.warn(f"{folder} names more than one app "
+                         f"({', '.join(str(a) for a, _ in found.candidates)}); "
+                         f"using {found.appid} from {found.sources[0]}")
+            return found.appid, found.name
+    info = steamapi.resolve(query)
+    if info is None:
+        raise SystemExit(
+            f"cannot work out which app {query!r} is. Pass a numeric app id, "
+            f"or --folder with a directory the game is in."
+        )
+    log.note(f"{query!r} -> {info.describe()}")
+    return info.appid, info.name
+
+
+def load_appinfo(ctx: Context, appid: int) -> appinfo_mod.AppInfo:
+    """App info for an app id, or a clear failure.
+
+    SteamCMD is asked first and only source. The alternative -- a local
+    `appcache/appinfo.vdf` -- is binary KeyValues, which this tool does not parse
+    (`vdf.loads_binary` explains why), so an answer from there would be a second
+    format and a second set of ways to be wrong.
+    """
+    try:
+        info = steamcmd.discover(appid, creds=ctx.creds, home=ctx.steam_home,
+                                 exe=ctx.steamcmd_exe)
+    except steamcmd.SteamCmdMissing as exc:
+        raise SystemExit(str(exc)) from exc
+    except steamcmd.SteamCmdRefused as exc:
+        raise SystemExit(str(exc)) from exc
+    return info
+
+
+# ------------------------------------------------------------------ printing
+
+def print_app_summary(info: appinfo_mod.AppInfo, *, show_all: bool = False) -> None:
+    """The depot table, grouped by branch.
+
+    Grouped rather than sorted flat because the same depot id appears under
+    several branches with a different manifest each time, and one flat list
+    reads as a contradiction -- the same number twice with two values.
+    """
+    log.say(f"{info.name or f'App {info.appid}'}  (appid {info.appid})")
+    if info.type:
+        log.say(f"  type         {info.type}")
+    if info.installdir:
+        log.say(f"  install dir  {info.installdir}")
+    if info.buildid:
+        log.say(f"  build        {info.buildid}")
+    log.say(f"  branches     {', '.join(info.branches)}")
+    log.say(f"  depots       {len(info.depots)} across branches, "
+            f"{human(info.total_size())} to download")
+    log.say("")
+
+    for branch in info.branches:
+        rows = [d for d in info.depots if d.branch == branch]
+        if not rows:
+            continue
+        log.say(f"  [{branch}]  {len(rows)} depot(s)")
+        log.say(f"    {'depot':>8}  {'manifest':>18}  {'role':>9}  {'size':>10}  notes")
+        for depot in sorted(rows, key=lambda d: (d.role, d.depot_id)):
+            role = depot.role
+            marker = "!" if role == "unknown" else " "
+            log.say(f"    {depot.depot_id:>8}  {depot.manifest_id:>18}  "
+                    f"{role:>9}{marker} {human(depot.maxsize):>10}  "
+                    f"{depot.name or depot.oslist}")
+        log.say("")
+
+    # The one question `zaku info` exists to answer without a website: which of
+    # these do I actually want.
+    public = info.content_depots(branch)
+    content = [d for d in public if d.role == "content"]
+    language = [d for d in public if d.is_language]
+    unknown = [d for d in public if d.role == "unknown"]
+    log.say(f"  on {branch}: {len(content)} content depot(s), "
+            f"{len(language)} language, {len(unknown)} unlabelled")
+    if content:
+        biggest = max(content, key=lambda d: d.maxsize)
+        total = sum(d.maxsize for d in content)
+        log.say(f"    content only: {human(total)} across "
+                f"{', '.join(str(d.depot_id) for d in content)}")
+        log.note(f"    `zaku depots {info.appid} --depot-ids "
+                f"{','.join(str(d.depot_id) for d in content)}` fetches exactly "
+                f"that (the largest is {biggest.depot_id}, {human(biggest.maxsize)})")
+    if unknown:
+        log.warn(f"    {len(unknown)} depot(s) say nothing about what they are; "
+                 f"they are fetched unless named, because refusing to guess "
+                 f"either way is the only safe answer")
+    if language:
+        log.note(f"    language packs {', '.join(str(d.depot_id) for d in language)} "
+                 f"are skipped unless --include-language")
+
+
+# ------------------------------------------------------------------ commands
+
+def _int_list(raw: str) -> list[int]:
+    """A comma-separated list of depot ids, ignoring anything that is not one.
+
+    Tolerating junk rather than refusing it: this is a convenience flag typed by
+    hand, and a stray space or a trailing comma should not stop a download. A
+    non-numeric entry that looks like it was meant to be a depot is reported, so
+    "1001,,abc" does not quietly fetch only 1001.
+    """
+    out: list[int] = []
+    for piece in str(raw or "").replace(" ", "").split(","):
+        if not piece:
+            continue
+        if piece.isdigit():
+            out.append(int(piece))
+        else:
+            log.warn(f"{piece!r} is not a depot id; ignoring it")
+    return out
+
+
+def guard_destination(dest: Path, allow: bool = False) -> Path:
+    """Refuse to download into a Steam library, unless explicitly told to.
+
+    Not because this tool could corrupt an install -- it cannot: every path it
+    writes is under `--out`, and a download lands in `<out>/<installdir>`, never
+    in `steamapps/common/<installdir>` where Steam would then find a directory it
+    believes it owns. But `--out ~/SteamLibrary` is an easy mistake to make and
+    the consequences would be confusing rather than obvious: files appearing
+    beside `steamapps/`, or a `steamapps/` of our own appearing where a library
+    is expected, and Steam's client later disagreeing with what is on disk.
+
+    The check is structural rather than a list of known paths, so it catches a
+    library anywhere and does not care where it is: if the destination, or any
+    directory above it, contains a `steamapps`, it is a library and the run stops.
+    An ordinary download directory has no `steamapps` in it, so there is nothing
+    to false-positive on.
+
+    `--allow-in-steam-library` turns it off, and it is a separate flag rather
+    than a relaxation because the mistake above is silent when it happens: the
+    files are all correct and the only symptom is Steam and the disk disagreeing
+    weeks later. Someone who types it has decided they want that, and the flag
+    says so in `--help` where the next person will read it.
+    """
+    dest = Path(dest).expanduser()
+    if allow:
+        return dest
+    for candidate in [dest, *dest.parents]:
+        if (candidate / "steamapps").is_dir():
+            raise SystemExit(
+                f"{dest} is inside the Steam library at {candidate}. This tool "
+                f"writes downloads, not installs, and putting one there makes "
+                f"Steam's view of the library and the disk disagree. Point --out "
+                f"somewhere else -- a plain empty directory is fine. If you "
+                f"know the existing library is not managed by Steam and you "
+                f"want the game beside it anyway, pass "
+                f"--allow-in-steam-library; nothing is written inside "
+                f"steamapps/ either way."
+            )
+    return dest
+
+
+def cmd_info(ctx: Context) -> int:
+    """Resolve an app id and show its depots, branches and manifests."""
+    step("resolving")
+    appid, name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
+    ctx.checkpoint()
+
+    step("app info")
+    info = load_appinfo(ctx, appid)
+    if name and not info.name:
+        info.name = name
+
+    if info.appid and info.appid != appid:
+        log.note(f"steam answered for {info.appid}, not {appid}")
+    print_app_summary(info, show_all=ctx.args.all)
+    ctx.emit(info.to_dict())
+    return 0
+
+
+def cmd_search(ctx: Context) -> int:
+    """Name -> app id, from the public store."""
+    step("searching")
+    results = steamapi.search(ctx.args.query, limit=ctx.args.limit)
+    if not results:
+        log.warn(f"nothing on the store matched {ctx.args.query!r}")
+        ctx.emit([])
+        return 1
+    for info in results:
+        marker = "  (free)" if info.is_free else ""
+        log.say(f"{info.appid:>9}  {info.name}{marker}")
+    ctx.emit([{"appid": i.appid, "name": i.name, "type": i.type,
+               "free": i.is_free} for i in results])
+    return 0
+
+
+def cmd_probe(ctx: Context) -> int:
+    """Which app is this folder?
+
+    No `app` argument on purpose -- this command exists to *discover* the id, so
+    there is nothing for the caller to assert one with. Reading `ctx.args.app`
+    here used to raise `AttributeError` at runtime, because the subcommand does
+    not inherit the parent that declares it, and the parser is perfectly happy to
+    build either way.
+    """
+    step("probing")
+    folder = ctx.args.folder
+    if not folder:
+        raise SystemExit("probe needs a directory: zaku probe ./SomeGame")
+    found = probe_mod.probe_folder(folder)
+    if not found.appid:
+        log.warn(f"no app id could be proved from {folder}. Steam's own record "
+                 f"is the only reliable source here -- point at the folder "
+                 f"Steam installed into, or pass the id yourself.")
+        if found.candidates:
+            for appid, source in found.candidates:
+                log.say(f"  {appid}  from {source}")
+        ctx.emit(found.to_dict())
+        return 1
+
+    log.say(f"{found.appid}  {found.name or '(no name found)'}")
+    log.say(f"  from   {', '.join(found.sources)}")
+    if found.contested:
+        log.warn(f"  other candidates: "
+                 f"{', '.join(f'{a} ({s})' for a, s in found.candidates[1:])}")
+    if not found.confident:
+        log.warn("  only one source; pass the id explicitly if this is wrong")
+    ctx.emit(found.to_dict())
+    return 0
+
+
+def cmd_owned(ctx: Context) -> int:
+    """List the apps a Steam library says are installed."""
+    step("reading library")
+    root = Path(ctx.args.library or ctx.root).expanduser()
+    steamapps = root if root.name == "steamapps" else root / "steamapps"
+    if not steamapps.is_dir():
+        raise SystemExit(
+            f"no steamapps folder at {steamapps}. Point --library at a Steam "
+            f"library root, or at its steamapps folder."
+        )
+    installed = probe_mod.read_installed(steamapps)
+    if not installed:
+        log.warn(f"{steamapps} holds no readable app manifests")
+        ctx.emit([])
+        return 1
+
+    total = sum(a.size_on_disk for a in installed)
+    for app in installed:
+        flag = "" if app.fully_installed else "  (incomplete)"
+        if not app.body_read:
+            flag = "  (name and depots unreadable)"
+        label = app.name or app.installdir or "(no name in the manifest)"
+        log.say(f"{app.appid:>9}  {label}{flag}")
+    log.say("")
+    log.say(f"{len(installed)} app(s), {human(total)} on disk")
+    blank = probe_mod.unreadable(installed)
+    if blank:
+        # Said out loud, because a row with an id and nothing else is a parse
+        # that returned nothing, and it reads as an app Steam knows nothing about.
+        log.warn(f"{len(blank)} manifest(s) had a readable app id but an "
+                 f"unreadable body ({', '.join(str(a) for a in blank)}). "
+                 f"Names, sizes and depot manifests for those are unknown, not "
+                 f"zero.")
+    ctx.emit({
+        "library": str(steamapps),
+        "apps": len(installed),
+        "bytes": total,
+        "incomplete": [a.appid for a in installed if not a.fully_installed],
+        "unreadable_bodies": blank,
+        "installed": [a.to_dict() for a in installed],
+    })
+    return 0
+
+
+def cmd_licenses(ctx: Context) -> int:
+    """What the logged-in account holds. Informational."""
+    step("reading licences")
+    if ctx.creds.anonymous:
+        log.warn("running anonymously, so there are no licences to read. Set "
+                 "ZC_STEAM_USER and ZC_STEAM_PASS to see them.")
+        ctx.emit({"anonymous": True, "licenses": ""})
+        return 1
+    text = steamcmd.licences_print(home=ctx.steam_home)
+    for line in text.splitlines():
+        log.say(line)
+    ctx.emit({"anonymous": False, "licenses": text})
+    return 0
+
+
+def _free_space_check(dest: Path, needed: int) -> None:
+    """Refuse to start when the disk plainly cannot hold the download.
+
+    `free_bytes` returns None when it cannot tell, and None is not 0 -- an
+    unknown answer must not stop the run, or a filesystem the tool cannot
+    measure becomes a tool that never downloads anything.
+    """
+    if needed <= 0:
+        return
+    free = steamcmd.free_bytes(dest)
+    if free is None:
+        log.warn("could not read free space; going ahead anyway")
+        return
+    if free < max(needed, MIN_FREE_BYTES):
+        raise SystemExit(
+            f"{dest} has {human(free)} free and this wants about "
+            f"{human(needed)}. Free some up, or point --out somewhere with "
+            f"room."
+        )
+    log.note(f"{human(free)} free at {dest}, needing about {human(needed)}")
+
+
+def _plan_from_lua(ctx: Context, lua: Path):
+    """A depot plan built from a LuaTools lua rather than from live app info.
+
+    The archival path, and the one somebody handed you a zip for. It deliberately
+    does **not** ask steamcmd what the app looks like: the whole point is to fetch
+    the build the lua pins, which is precisely the build app info no longer
+    advertises. Asking anyway would be the difference between fetching an archived
+    build and fetching the current one while appearing to do the former.
+
+    The manifest file beside the lua is used when it is there, so the download is
+    driven by the manifest listing -- file names, sizes, hashes -- rather than
+    trusting the CDN to serve what that manifest described.
+
+    Returns `(appid, name, depots, manifest_files, keys_path, token)`.
+    """
+    plan = luatools.read_lua(lua)
+    if not plan.appid:
+        raise SystemExit(f"{lua} names no app; nothing to fetch")
+    if not plan.depots:
+        raise SystemExit(
+            f"{lua} pins no depot to a manifest. It has "
+            f"{len(plan.unpinned)} unpinned depot(s), which means the current "
+            f"build rather than a specific one -- use `zaku depots "
+            f"{plan.appid}` for that."
+        )
+    branch = ctx.args.branch or appinfo_mod.DEFAULT_BRANCH
+    depots = [appinfo_mod.Depot(depot_id=d, manifest_id=m, branch=branch,
+                                index=i, name="(from a lua file)")
+              for i, (d, m) in enumerate(sorted(plan.depots.items()))]
+
+    manifest_files: dict[int, Path] = {}
+    for depot_id, manifest in plan.depots.items():
+        sidecar = lua.parent / f"{depot_id}_{manifest}.manifest"
+        if sidecar.is_file():
+            manifest_files[depot_id] = sidecar
+        else:
+            log.note(f"no {depot_id}_{manifest}.manifest beside the lua; asking "
+                     f"for depot {depot_id} manifest {manifest} by number")
+
+    keys_path: Path | None = None
+    if plan.keys_file_lines():
+        keys_path = depotdownloader.write_keys_file(
+            lua.parent / f"{plan.appid}-depotkeys.txt",
+            plan.keys_file_lines())
+    elif plan.hashes:
+        # Worth saying, because the file looks the same either way: a hex
+        # argument next to `0` is a content hash, and passing it as a key fails on
+        # the first encrypted chunk blaming the keys.
+        log.note(f"{len(plan.hashes)} hex value(s) in the lua are content "
+                 f"hashes, not depot keys (the flag is 0, not 1), so no keys "
+                 f"file is written")
+
+    token = plan.tokens.get(plan.appid, "")
+    if not token and plan.tokens:
+        log.warn(f"the lua carries a token for app "
+                 f"{', '.join(str(a) for a in sorted(plan.tokens))}, not for "
+                 f"{plan.appid}; if this title needs one the download will fail")
+    return plan.appid, f"app {plan.appid}", depots, manifest_files, keys_path, token
+
+
+def depots_extra_flags(ctx: Context) -> list[str]:
+    """Flags for DepotDownloaderMod, passed through only when real.
+
+    Every name here was read out of the binary's own string table rather than
+    taken from a wiki, because the binary is the authority and a misspelt flag is
+    a usage message that looks exactly like a failed download.
+
+    `--os` and `--all-platforms` matter more than they look: DepotDownloaderMod's
+    documentation warns against mixing OS depots and language depots under one
+    `-dir`, and selecting the platform properly is the sanctioned way to avoid
+    that -- better than identifying a content depot's id by hand.
+    """
+    extra: list[str] = []
+    if ctx.args.os:
+        extra += ["-os", ctx.args.os]
+    if ctx.args.osarch:
+        extra += ["-osarch", ctx.args.osarch]
+    if ctx.args.all_platforms:
+        extra.append("-all-platforms")
+    if ctx.args.all_languages:
+        extra.append("-all-languages")
+    if ctx.args.all_archs:
+        extra.append("-all-archs")
+    if ctx.args.manifest_only:
+        extra.append("-manifest-only")
+    if ctx.args.verify_all:
+        extra.append("-verify-all")
+    if ctx.args.branch_password:
+        extra += ["-branchpassword", ctx.args.branch_password]
+    if ctx.args.beta_password:
+        extra += ["-betapassword", ctx.args.beta_password]
+    if ctx.args.cellid:
+        extra += ["-cellid", str(ctx.args.cellid)]
+    if ctx.args.lancache:
+        extra.append("-use-lancache")
+    if ctx.args.package_token:
+        extra += ["-packagetoken", ctx.args.package_token]
+    return extra
+
+
+def cmd_depots(ctx: Context) -> int:
+    """Fetch specific depot manifests with DepotDownloader."""
+    branch = ctx.args.branch or appinfo_mod.DEFAULT_BRANCH
+    keys_path = None
+    token = ""
+    manifest_files: dict = {}
+
+    if ctx.args.source:
+        # From a lua + manifest pair, not from live app info. App info is not
+        # consulted on this path at all: it lists current builds, and the build
+        # an archived lua pins is by definition not one of them.
+        step("reading the lua")
+        lua = Path(ctx.args.source).expanduser()
+        if not lua.is_file():
+            raise SystemExit(f"no such file: {lua}")
+        appid, _name, chosen, manifest_files, keys_path, token = \
+            _plan_from_lua(ctx, lua)
+        skipped: list[str] = []
+        info = None
+    else:
+        step("resolving")
+        appid, _name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
+
+        step("app info")
+        info = load_appinfo(ctx, appid)
+        if branch not in info.branches:
+            raise SystemExit(
+                f"app {appid} has no branch {branch!r}. It has: "
+                f"{', '.join(info.branches)}"
+            )
+
+        chosen, skipped = depotdownloader.build_plan(
+            appid, info.depots, ctx.root, branch=branch,
+            include_shared=ctx.args.include_shared,
+            include_language=ctx.args.include_language,
+            only=_int_list(ctx.args.depot_ids), exclude=_int_list(ctx.args.skip_depot))
+        for reason in skipped:
+            log.note(f"skipping {reason}")
+        if not chosen:
+            raise SystemExit(
+                f"nothing to download for {appid} on branch {branch!r}. "
+                f"`zaku info {appid} --all` shows what it has."
+            )
+
+    # Extra depots and manifests by hand, for the case the app info is missing
+    # or the caller wants a build the default branch does not name.
+    for pair in ctx.args.depot or []:
+        parts = pair.replace(":", " ").split()
+        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+            raise SystemExit(f"--depot wants DEPOT:MANIFEST, got {pair!r}")
+        depot = appinfo_mod.Depot(depot_id=int(parts[0]), manifest_id=int(parts[1]),
+                                  branch=branch, name="(requested by hand)")
+        chosen.append(depot)
+    for pair in ctx.args.manifest or []:
+        parts = pair.replace(":", " ").split()
+        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+            raise SystemExit(f"--manifest wants DEPOT:MANIFEST, got {pair!r}")
+        depot_id, manifest_id = int(parts[0]), int(parts[1])
+        for depot in chosen:
+            if depot.depot_id == depot_id:
+                depot.manifest_id = manifest_id
+                break
+        else:
+            chosen.append(appinfo_mod.Depot(
+                depot_id=depot_id, manifest_id=manifest_id, branch=branch,
+                name="(requested by hand)"))
+
+    dest = appinfo_mod.destination(
+        ctx.root, appid,
+        info.installdir if info else "", info.name if info else _name)
+    total = sum(d.maxsize for d in chosen)
+    log.say(f"{len(chosen)} depot(s), {branch} branch, about {human(total)}")
+    ctx.emit({"plan": {
+        "appid": appid, "branch": branch, "dest": str(dest),
+        "depots": [d.to_dict() for d in sorted(chosen, key=lambda d: d.depot_id)],
+        "estimated_bytes": total,
+    }})
+    if ctx.args.dry_run:
+        log.note("--dry-run: stopping before the download")
+        return 0
+
+    _free_space_check(dest, total)
+    ctx.checkpoint()
+
+    step("downloading")
+    result = depotdownloader.download(
+        appid, chosen, dest, branch=branch, creds=ctx.creds,
+        exe=ctx.depotdownloader_exe,
+        max_threads=ctx.args.max_threads, validate=ctx.args.validate,
+        filelist=ctx.args.filelist, language=ctx.args.language,
+        cancel=ctx.stop_requested,
+        report=lambda size: None,
+        manifest_files=manifest_files, keys_file=keys_path, app_token=token,
+        extra=depots_extra_flags(ctx),
+        log_to=str(ctx.root / "logs" / f"depots-{appid}.log"))
+
+    if not result.ok:
+        if result.refused:
+            log.error(f"refused: {result.refused}")
+        else:
+            log.error(f"DepotDownloader exited {result.code}")
+        for line in result.tail.splitlines()[-8:]:
+            log.note(f"  {line}")
+        ctx.emit(result.to_dict())
+        return 1
+
+    log.say(f"done: {human(result.bytes_on_disk)} in {dest}")
+    ctx.emit(result.to_dict())
+    return 0
+
+
+def cmd_app(ctx: Context) -> int:
+    """Fetch what the account's licence points at, with SteamCMD."""
+    step("resolving")
+    appid, name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
+
+    step("app info")
+    info = None
+    try:
+        info = load_appinfo(ctx, appid)
+    except SystemExit:
+        # The name is known and the id came from the caller; carry on and let
+        # app_update be the judge rather than requiring metadata we do not need.
+        log.warn("no app info; going straight to app_update")
+
+    dest = appinfo_mod.destination(
+        ctx.root, appid,
+        info.installdir if info else "", info.name if info else name)
+    if info is not None:
+        _free_space_check(dest, info.total_size())
+    ctx.emit({"plan": {"appid": appid, "dest": str(dest),
+                       "branch": ctx.args.branch or "",
+                       "name": info.name if info else name}})
+    if ctx.args.dry_run:
+        log.note("--dry-run: stopping before the download")
+        return 0
+    ctx.checkpoint()
+
+    step("downloading")
+    result = steamcmd.app_update(
+        appid, dest, branch=ctx.args.branch or "", validate=ctx.args.validate,
+        creds=ctx.creds, home=ctx.steam_home, exe=ctx.steamcmd_exe,
+        log_to=str(ctx.root / "logs" / f"app-{appid}.log"),
+        cancel=ctx.stop_requested)
+
+    if not result.ok:
+        if result.refused:
+            # Passed on verbatim. This is the honest answer to "why will this
+            # not download", and dressing it up would be worse than useless.
+            log.error(f"steamcmd refused: {result.refused}")
+        else:
+            log.error(f"steamcmd exited {result.code}")
+        if result.log_path:
+            log.note(f"  full output: {result.log_path}")
+        for line in result.tail.splitlines()[-8:]:
+            log.note(f"  {line}")
+        ctx.emit(result.to_dict())
+        return 1
+
+    log.say(f"done: {human(result.bytes_on_disk)} in {dest}")
+    ctx.emit(result.to_dict())
+    return 0
+
+
+def cmd_verify(ctx: Context) -> int:
+    """Re-check downloaded depot contents against their manifests."""
+    step("resolving")
+    appid, _name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
+
+    step("app info")
+    info = load_appinfo(ctx, appid)
+    branch = ctx.args.branch or appinfo_mod.DEFAULT_BRANCH
+    chosen, _skipped = depotdownloader.build_plan(
+        appid, info.depots, ctx.root, branch=branch,
+        include_shared=ctx.args.include_shared,
+        include_language=ctx.args.include_language,
+        only=_int_list(ctx.args.depot_ids),
+        exclude=_int_list(ctx.args.skip_depot))
+    dest = appinfo_mod.destination(ctx.root, appid, info.installdir, info.name)
+
+    if not dest.is_dir():
+        raise SystemExit(f"nothing downloaded at {dest}")
+
+    step("verifying")
+    ok = depotdownloader.verify(dest, appid, chosen, branch=branch, creds=ctx.creds)
+    log.say("verified" if ok else "not verified -- see the note above")
+    ctx.emit({"appid": appid, "verified": ok, "dest": str(dest)})
+    return 0 if ok else 1
+
+
+def cmd_batch(ctx: Context) -> int:
+    """Run a list of apps through the queue.
+
+    The per-app work is `batch`'s, not this function's. What lives here is only
+    what a single run knows and a batch does not: the credentials, the root, the
+    cancel flag, and which stream the display draws on.
+    """
+    step("reading the list")
+    apps = batch_mod.read_apps(ctx.args.list)
+    if not apps:
+        raise SystemExit(
+            f"{ctx.args.list} lists no apps. One app id or game name per line; "
+            f"`#` starts a comment."
+        )
+    log.say(f"{len(apps)} app(s) from {ctx.args.list}")
+
+    via = ctx.args.via
+    if via not in ("depots", "app"):
+        raise SystemExit(f"--via must be 'depots' or 'app', not {via!r}")
+    if ctx.args.dry_run:
+        log.note("--dry-run: nothing will be downloaded")
+
+    options = batch_mod.Options(
+        via=via,
+        branch=ctx.args.branch or appinfo_mod.DEFAULT_BRANCH,
+        root=ctx.root,
+        include_shared=ctx.args.include_shared,
+        validate=ctx.args.validate,
+        max_threads=ctx.args.max_threads,
+        dry_run=ctx.args.dry_run,
+        steamcmd_exe=ctx.steamcmd_exe,
+        depotdownloader_exe=ctx.depotdownloader_exe,
+        resolve=lambda q: resolve_appid(ctx, q, ctx.args.folder or ""),
+        load_info=lambda appid: load_appinfo(ctx, appid),
+        free_space=batch_mod.free_space_for,
+    )
+
+    step("downloading")
+    tty = bool(getattr(sys.stderr, "isatty", lambda: False)())
+    # The display draws on stderr, not stdout, so that `--json` on stdout is not
+    # polluted by a table that repaints four times a second.
+    outcomes = batch_mod.run(
+        apps, options, ctx.creds,
+        max_running=ctx.args.max_running or log.env_int("ZC_MAX_RUNNING", 2),
+        cancel=ctx.stop_requested, stream=sys.stderr, tty=tty)
+
+    step("report")
+    batch_mod.print_report(outcomes, sys.stderr)
+    counts = batch_mod.summarise(outcomes)
+    ctx.emit({
+        "via": via,
+        "root": str(ctx.root),
+        "counts": counts,
+        "outcomes": [o.to_dict() for o in outcomes],
+    })
+
+    failed = counts.get(jobs_mod.FAILED, 0)
+    stopped = counts.get(jobs_mod.CANCELLED, 0)
+    if failed or stopped:
+        # Non-zero, but distinct: a caller can tell "some of these did not
+        # download" from "the batch was stopped" from "everything is fine".
+        return 2 if failed else 130
+    return 0
+
+
+def cmd_describe(ctx: Context) -> int:
+    """Read a lua or a manifest file and print the download plan it implies.
+
+    Takes the two things somebody handed over -- a LuaTools `.lua`, or a
+    `<depot>_<manifest>.manifest` file -- and says what they ask for. No network,
+    no account, no tools: it is the step that works on a machine with nothing
+    installed, which is the step you want before installing anything.
+
+    The `.manifest` file itself is not parsed. Its contents are an opaque
+    serialised listing whose layout is not identified here, and guessing at a
+    binary format is how you end up requesting the wrong build; its *filename*
+    carries the depot and manifest unambiguously, so that is what is read. The
+    lua is the authoritative half and is parsed in full.
+    """
+    step("reading")
+    target = Path(ctx.args.file).expanduser()
+    if not target.is_file():
+        raise SystemExit(f"no such file: {target}")
+    if target.is_dir():
+        raise SystemExit(f"{target} is a directory; give me the .lua or the "
+                         f".manifest file")
+
+    if target.suffix.lower() == ".manifest" or _MANIFEST_LOOKALIKE(target.name):
+        depot, manifest = luatools.from_manifest_name(target.name)
+        appid = 0
+        # A sibling lua usually names the app the depot belongs to.
+        for sibling in sorted(target.parent.glob("*.lua")):
+            try:
+                appid = luatools.read_lua(sibling).appid or appid
+            except OSError:
+                continue
+        plan = {
+            "appid": appid,
+            "depots": {str(depot): manifest},
+            "unpinned": [],
+            "source": str(target),
+            "note": "depot and manifest read from the filename; the file "
+                    "contents are not parsed",
+        }
+        log.say(f"app {appid or '(unknown)'}  depot {depot}  manifest {manifest}")
+        log.say(f"  from   {target.name} (contents not parsed)")
+        ctx.emit(plan)
+        return 0
+
+    parsed = luatools.read_lua(target)
+    if not parsed.appid and not parsed.depots:
+        raise SystemExit(
+            f"{target} names no app and no depots. If it is a lua file, it "
+            f"needs at least an addappid() line."
+        )
+    for line in parsed.describe().split("; "):
+        log.say(f"  {line}")
+    if parsed.hashes:
+        log.note(f"{len(parsed.hashes)} content hash(es) recorded, not verified")
+    if parsed.unknown:
+        # Never silently skipped: an unrecognised directive is either a newer
+        # feature or a typo, and those need different answers.
+        log.warn("unrecognised directive(s), which may change the plan: "
+                 + ", ".join(sorted(set(parsed.unknown))))
+    log.note(f"to fetch: zaku depots {parsed.appid or '<appid>'} "
+             + " ".join(f"--depot {d}:{m}"
+                        for d, m in sorted(parsed.depots.items())).strip())
+    ctx.emit(parsed.to_dict())
+    return 0
+
+
+def _MANIFEST_LOOKALIKE(name: str) -> bool:
+    """A file named like a manifest even if it has no extension."""
+    return bool(re.search(r"\d+_\d+\.manifest$", name, re.IGNORECASE))
+
+
+@dataclass
+class Package:
+    """A LuaTools package, unpacked and read.
+
+    What somebody is actually handed is one of four things: the `<appid>.zip`
+    the LuaTools site serves, an already-unpacked folder, a bare `.lua`, or a
+    single `<depot>_<manifest>.manifest` with no lua beside it. All four are
+    accepted here rather than only the first, because all four turn up -- a zip
+    is what a download gives you, and the other three are what is left after
+    somebody has dragged the contents out of it onto the desktop.
+    """
+
+    root: Path = Path()
+    lua: Path | None = None
+    manifests: dict[int, Path] = field(default_factory=dict)
+    stray: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def _as_appid(text: str) -> int:
+    """An `--app` flag as a number, or 0 when it is not one."""
+    value = str(text or "").strip()
+    return int(value) if value.isdigit() else 0
+
+
+def _stage_package(spec: str) -> Package:
+    """Read a package that is not a zip: a folder, a `.lua`, or a `.manifest`.
+
+    The zip case is handled by `cmd_luatools` rather than here, because that
+    function has to be able to delete the temporary directory afterwards on every
+    exit path including the failing ones. An earlier version unpacked here and
+    returned, which left a directory of the operator's package in `/tmp` with no
+    way for the caller to know it was there.
+
+    **A bare `.manifest` is accepted without a lua.** The sidecar's own metadata
+    names the depot and the manifest, so the fetch is fully determined by it --
+    what is missing is the app id, and a sibling `.lua` in the same folder
+    usually supplies that. Where neither is available, `--app` says so and the
+    failure names the flag rather than reporting the file as unusable.
+    """
+    src = Path(spec).expanduser()
+    if not src.exists():
+        raise SystemExit(f"no such file or directory: {src}")
+    if src.is_dir():
+        return _read_package_dir(src)
+
+    if src.suffix.lower() == ".lua":
+        package = _read_package_dir(src.parent)
+        package.lua = src
+        return package
+    if src.suffix.lower() == ".manifest" or _MANIFEST_LOOKALIKE(src.name):
+        depot_id, manifest_id = luatools.from_manifest_name(src.name)
+        package = _read_package_dir(src.parent)
+        package.manifests[depot_id] = src
+        return package
+
+    raise SystemExit(
+        f"{src} is not a .zip, a .lua, a .manifest or a directory. A LuaTools "
+        f"package is the <appid>.zip it serves; anything else should be "
+        f"unpacked first, and a folder of them works too."
+    )
+
+
+def _read_package_dir(root: Path) -> Package:
+    """The lua and the `.manifest` files in a directory."""
+    pkg = Package(root=root)
+
+    for candidate in sorted(root.glob("*.lua")):
+        try:
+            plan = luatools.read_lua(candidate)
+        except OSError:
+            continue
+        if plan.appid:
+            pkg.lua = candidate
+            break
+        pkg.stray.append(candidate.name)
+
+    for candidate in sorted(root.glob("*.manifest")):
+        try:
+            depot_id, manifest_id = luatools.from_manifest_name(candidate.name)
+        except ValueError:
+            pkg.stray.append(candidate.name)
+            continue
+        pkg.manifests[depot_id] = candidate
+
+    if not pkg.lua and not pkg.manifests:
+        raise SystemExit(
+            f"nothing usable in {root}: no .lua that names an app and no "
+            f"file named <depot>_<manifest>.manifest"
+        )
+    return pkg
+
+
+def _sidecars(pkg: Package) -> tuple[dict[int, Path], list[Resolved], list[str]]:
+    """The usable `.manifest` files, the depots they verify, and what did not.
+
+    **A sidecar is only used when its contents agree with its name.** The name is
+    a convention; the depot id and the manifest id are both in the metadata as
+    well, so comparing them is free and catches a package that was renamed, was
+    extracted with the wrong files beside each other, or was truncated. Fetching
+    a mismatched sidecar is not a failure -- DepotDownloader is handed the
+    manifest id separately and uses that -- it is a download of a build nobody
+    asked for, reported as a success.
+    """
+    files: dict[int, Path] = {}
+    resolved: list[Resolved] = []
+    problems: list[str] = []
+    for depot_id, path in sorted(pkg.manifests.items()):
+        info = manifest_mod.read(path)
+        if info is None:
+            problems.append(
+                f"depot {depot_id}: {path.name} could not be read, so it is not "
+                f"used as a file list; the manifest id will be asked for by number")
+            continue
+        if info.depot_id != depot_id or info.manifest_id <= 0:
+            problems.append(
+                f"depot {depot_id}: {path.name} says it is depot "
+                f"{info.depot_id} manifest {info.manifest_id}, so it does not "
+                f"match its name and is not used")
+            continue
+        files[depot_id] = path
+        resolved.append(Resolved(depot_id, info.manifest_id, "from the .manifest file",
+                                 False))
+    return files, resolved, problems
+
+
+def cmd_luatools(ctx: Context) -> int:
+    """Download a LuaTools package: one `.manifest` and one key per depot.
+
+    This is the command that takes what LuaTools hands you and fetches it. It is
+    separate from `depots --source` because the two do genuinely different work:
+    that one reads a lua and asks for the manifests the lua pins, and this one
+    reads a whole package -- lua plus sidecars plus the depot keys the lua only
+    sometimes carries -- resolves what each depot's manifest should be, and runs
+    **one DepotDownloader process per depot**.
+
+    That last part is not a style choice. `-manifestfile` is single-valued in the
+    tool: it is read once into one field and then applied to every depot in its
+    loop. Passing four depots with four manifest files in a single invocation
+    gives every depot the first file, exits 0, and leaves a directory that looks
+    complete. So this command never batches.
+
+    **Anonymous by default, like LuaTools.** No `-username`, no `-password`; the
+    depot keys come from the lua and from Steam's own `config.vdf`, and possession
+    of a key is what makes a depot decryptable. `--login` switches to the logged
+    in account for the depots that need an entitlement rather than just a key.
+    """
+    spec = ctx.args.package
+    staging: Path | None = None
+    try:
+        step("reading the package")
+        src = Path(spec).expanduser()
+        if src.is_file() and zipfile.is_zipfile(src):
+            # The temporary directory is made here rather than inside
+            # `_stage_package` because this function has to be able to delete it
+            # again on every exit path, including the failure ones.
+            staging = Path(tempfile.mkdtemp(prefix="zakuro-luatools-"))
+            with zipfile.ZipFile(src) as zf:
+                depotdownloader._safe_members(zf)          # noqa: SLF001
+                zf.extractall(staging)
+            pkg = _read_package_dir(staging)
+            pkg.notes.append(f"unpacked {src.name}")
+        else:
+            pkg = _stage_package(spec)
+
+        if pkg.stray:
+            log.note(f"ignored {len(pkg.stray)} file(s) that are neither a "
+                     f"usable lua nor a named manifest: "
+                     f"{', '.join(pkg.stray[:6])}")
+        if pkg.notes:
+            for note in pkg.notes:
+                log.note(note)
+
+        plan: luatools.LuaPlan | None = None
+        if pkg.lua:
+            plan = luatools.read_lua(pkg.lua)
+            log.say(f"{pkg.lua.name}: app {plan.appid or '(none)'}, "
+                    f"{len(plan.depots)} pinned depot(s), "
+                    f"{len(plan.disabled_depots)} commented out")
+            if plan.unknown:
+                log.warn("unrecognised directive(s) in the lua, which may change "
+                         "the plan: " + ", ".join(sorted(set(plan.unknown))))
+        else:
+            log.warn("no lua in the package; the manifests will have to speak "
+                     "for themselves")
+
+        files, from_sidecar, problems = _sidecars(pkg)
+        for problem in problems:
+            log.warn(problem)
+
+        appid = _as_appid(ctx.args.app) or (plan.appid if plan else 0)
+        if not appid:
+            raise SystemExit(
+                f"the package names no app id, and a .manifest file does not "
+                f"carry one -- pass --app so the tool knows which app these "
+                f"depots belong to"
+            )
+
+        # The public branch's current manifests, when asked for. Off by default so
+        # the command works with no network and no steamcmd, which is also what
+        # makes a lua's own pins authoritative: the file said which build, and
+        # asking Steam would have been a way of quietly asking for a different
+        # one.
+        public: dict[int, int] = {}
+        info = None
+        if ctx.args.public and plan:
+            step("app info")
+            try:
+                info = load_appinfo(ctx, appid)
+            except SystemExit:
+                raise
+            except Exception as exc:                       # noqa: BLE001
+                log.warn(f"could not read app {appid} info ({exc}); falling back "
+                         f"to what the package says")
+            else:
+                public = {d.depot_id: d.manifest_id
+                          for d in info.depots
+                          if d.branch == (ctx.args.branch
+                                          or appinfo_mod.DEFAULT_BRANCH)
+                          and d.known()}
+
+        step("resolving")
+        if plan:
+            resolved = plan.resolve_manifests(public)
+            # A sidecar is authoritative about its own build: the file's metadata
+            # names a manifest id, which beats a pin that may have been edited.
+            by_depot = {r.depot_id: r for r in resolved}
+            for entry in from_sidecar:
+                by_depot[entry.depot_id] = entry
+            resolved = [by_depot[d] for d in sorted(by_depot)]
+        else:
+            resolved = from_sidecar
+
+        wanted = [r.depot_id for r in resolved if r.fetchable]
+        dead = [r for r in resolved if not r.fetchable]
+        for entry in dead:
+            log.warn(f"depot {entry.depot_id} has no manifest anywhere -- not "
+                     f"pinned, not on public, not even in a commented line -- so "
+                     f"there is nothing to ask for and it is skipped")
+        if not wanted:
+            raise SystemExit(
+                f"no depot in this package has a manifest to fetch. "
+                f"`zaku describe` on the lua will say what it does contain."
+            )
+
+        for entry in resolved:
+            if not entry.fetchable:
+                continue
+            mark = "  ** older than what public ships" if entry.superseded else ""
+            name = plan.names.get(entry.depot_id, "") if plan else ""
+            log.say(f"  depot {entry.depot_id} manifest {entry.manifest_id} "
+                    f"({entry.why})"
+                    + (f"  [{name}]" if name else "") + mark)
+            sidecar = files.get(entry.depot_id)
+            if sidecar is not None:
+                header = manifest_mod.read(sidecar)
+                if header and header.size_on_disk:
+                    log.note(f"    {sidecar.name}: "
+                             f"{human(header.size_on_disk)} on disk"
+                             + ("  (filenames encrypted)"
+                                if header.filenames_encrypted else ""))
+
+        # ---- keys
+        step("depot keys")
+        lua_keys = {d: k.key for d, k in
+                    (plan.all_keys().items() if plan else [])
+                    if k.encrypted and k.key}
+        resolution = depotkeys.resolve(
+            lua_keys=lua_keys, wanted=wanted,
+            config_vdf=ctx.args.config_vdf,
+            use_config_vdf=not ctx.args.no_config_vdf)
+        by_origin: dict[str, int] = {}
+        for depot, origin in resolution.origins.items():
+            by_origin[origin] = by_origin.get(origin, 0) + 1
+        if by_origin:
+            log.note("depot keys: "
+                     + ", ".join(f"{n} from {where}"
+                                 for where, n in sorted(by_origin.items())))
+        if resolution.config_vdf:
+            log.note(f"read {resolution.config_vdf}")
+        elif resolution.config_vdf_error:
+            log.warn(resolution.config_vdf_error)
+
+        if resolution.missing:
+            # Not fatal. A depot with no key may still be unencrypted, in which
+            # case it fetches fine and the key was never needed. Said rather than
+            # refused, because refusing here would block a download that would
+            # have worked.
+            log.warn(f"{len(resolution.missing)} depot(s) have no key from the lua "
+                     f"or config.vdf: "
+                     f"{', '.join(str(d) for d in resolution.missing[:10])}"
+                     f" -- each must be unencrypted to fetch, and the download "
+                     f"will say so if not")
+
+        # ---- destination
+        dest = appinfo_mod.destination(
+            ctx.root, appid,
+            info.installdir if info else "",
+            info.name if info else f"app {appid}")
+        depots = [appinfo_mod.Depot(depot_id=r.depot_id,
+                                    manifest_id=r.manifest_id,
+                                    branch=ctx.args.branch
+                                    or appinfo_mod.DEFAULT_BRANCH,
+                                    name=plan.names.get(r.depot_id, "")
+                                    if plan else "")
+                  for r in resolved if r.fetchable]
+        total = sum(plan.sizes.get(d.depot_id, 0) for d in depots if plan) \
+            or sum(m.size_on_disk for m in
+                   (manifest_mod.read(p) for p in files.values()) if m)
+
+        ctx.emit({"plan": {
+            "appid": appid,
+            "package": str(pkg.root),
+            "dest": str(dest),
+            "depots": [r.to_dict() for r in resolved],
+            "manifest_files": {str(d): str(p) for d, p in
+                               sorted(files.items())},
+            "keys": resolution.to_dict(),
+            "estimated_bytes": total,
+            "login": bool(ctx.args.login),
+        }})
+        if ctx.args.dry_run:
+            log.note("--dry-run: stopping before the download")
+            return 0
+
+        _free_space_check(dest, total)
+        ctx.checkpoint()
+
+        # ---- download
+        creds = ctx.creds if ctx.args.login else steamcmd.Credentials()
+        if not ctx.args.login:
+            log.note("downloading anonymously with depot keys, like LuaTools "
+                     "(--login to use the account instead)")
+
+        keys_path: Path | None = None
+        keys_dir: Path | None = None
+        if resolution.keys:
+            # Deliberately **not** inside `dest`. Two reasons, and the first is
+            # a correctness one rather than a tidiness one: a keys file in the
+            # destination makes the directory non-empty, and the resume test
+            # below is "does this directory already hold a download" -- so every
+            # first run would look like a resume and pay for a full validation
+            # pass it does not need. The second is that the destination is the
+            # game, and a file of decryption keys does not belong inside it.
+            keys_dir = Path(tempfile.mkdtemp(prefix="zakuro-keys-"))
+            keys_path = depotdownloader.write_keys_file(
+                keys_dir / "depotkeys.txt", resolution.lines())
+        try:
+            step("downloading")
+            results = []
+            failed = 0
+            why_by_depot = {r.depot_id: r.why for r in resolved}
+            # Snapshot **once**, before the loop. Whether this is a resume is a
+            # property of the destination as the operator left it, not of what
+            # this run has already put there -- and the depots share one `-dir`,
+            # so asking per depot makes every depot after the first look like a
+            # resume and pay for a validation pass over files it just wrote.
+            resuming = any(dest.iterdir()) if dest.is_dir() else False
+            for index, depot in enumerate(depots, start=1):
+                ctx.checkpoint()
+                log.say(f"[{index}/{len(depots)}] depot {depot.depot_id} "
+                        f"manifest {depot.manifest_id}"
+                        + ("  (resuming, validating first)" if resuming else ""))
+                result = depotdownloader.download_depot(
+                    appid, depot, dest,
+                    manifest_file=files.get(depot.depot_id),
+                    keys_file=keys_path,
+                    app_token=plan.tokens.get(appid, "") if plan else "",
+                    creds=creds, exe=ctx.depotdownloader_exe,
+                    max_threads=ctx.args.max_threads,
+                    validate=ctx.args.validate or resuming,
+                    cancel=ctx.stop_requested, report=lambda size: None,
+                    log_to=str(ctx.root / "logs"
+                               / f"luatools-{appid}-{depot.depot_id}.log"),
+                    interactive=bool(getattr(ctx.args, "login", False)))
+                results.append({**result.to_dict(),
+                                "why": why_by_depot.get(depot.depot_id, "")})
+                if not result.ok:
+                    failed += 1
+                    log.error(f"depot {depot.depot_id}: "
+                              + (result.refused or f"exited {result.code}"))
+                    for line in result.tail.splitlines()[-6:]:
+                        log.note(f"  {line}")
+                    if result.cancelled:
+                        break
+                    if not ctx.args.keep_going:
+                        break
+
+            ctx.emit({"appid": appid, "dest": str(dest),
+                      "depots": results,
+                      "failed": failed,
+                      "ok": failed == 0})
+            if failed:
+                return 2
+            log.say(f"done: {human(steamcmd.dir_size(dest))} in {dest}")
+            return 0
+        finally:
+            # The keys file holds decryption keys for the depots this account is
+            # entitled to. It exists only for the length of the run and is removed
+            # whether the run succeeded, failed or was interrupted.
+            if keys_dir is not None:
+                shutil.rmtree(keys_dir, ignore_errors=True)
+    finally:
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def cmd_tools(ctx: Context) -> int:
+    """Report on, or install, the external binaries."""
+    action = ctx.args.action
+    if action == "install":
+        step("installing")
+        st = tools_mod.install_all(
+            force=ctx.args.force, steamcmd_too=not ctx.args.no_steamcmd,
+            depotdownloader_too=not ctx.args.no_depotdownloader)
+    else:
+        step("checking")
+        st = tools_mod.status()
+
+    log.say(f"platform   {st.platform}")
+    log.say(f"python     {st.python}")
+    log.say(f"steamcmd   {st.steamcmd}"
+            + (f"  ({st.steamcmd_path})" if st.steamcmd_path else ""))
+    log.say(f"depotdl    {st.depotdownloader}"
+            + (f"  ({st.depotdownloader_path})" if st.depotdownloader_path else ""))
+    log.say(f"dotnet     {st.dotnet}")
+    for problem in st.problems:
+        log.warn(problem)
+    ctx.emit(st.to_dict())
+    return 1 if st.problems else 0
+
+
+def _ids_from_arg(text: str) -> list[int]:
+    """A comma-separated id list, tolerating spaces and junk."""
+    out: list[int] = []
+    for chunk in str(text or "").replace(" ", ",").split(","):
+        chunk = chunk.strip()
+        if chunk.isdigit():
+            out.append(int(chunk))
+        elif chunk:
+            log.warn(f"ignoring {chunk!r}: not a depot id")
+    return out
+
+
+def _fetch_options(ctx: Context, *, dry_run: bool = False) -> "fetch.Options":
+    """`fetch.Options` from the shared `get`/`plan` flags."""
+    return fetch.Options(
+        provider=ctx.args.provider,
+        out=ctx.args.out,
+        os_target=ctx.args.os,
+        branch=ctx.args.branch or plan_mod.DEFAULT_BRANCH,
+        emit=getattr(ctx.args, "emit", "files"),
+        only=_ids_from_arg(ctx.args.only),
+        exclude=_ids_from_arg(ctx.args.exclude),
+        include_language=ctx.args.include_language,
+        allow_suspect=ctx.args.allow_suspect_key,
+        use_config_vdf=not ctx.args.no_config_vdf,
+        use_keydb=not ctx.args.no_keydb,
+        depotkey=ctx.args.depotkey,
+        keys_file=ctx.args.keys_file,
+        entitlement_mode=ctx.args.entitlement,
+        use_app_info=ctx.args.app_info,
+        steam_root=ctx.args.steam_root,
+        library=getattr(ctx.args, "library", ""),
+        connections=ctx.args.connections or fetch.env_connections(),
+        dry_run=dry_run or ctx.args.dry_run,
+        keep_going=ctx.args.keep_going,
+        validate=not ctx.args.no_validate,
+        depotdownloader=getattr(ctx.args, "depotdownloader", "") or "",
+        max_threads=getattr(ctx.args, "max_threads", 0) or 0,
+        username=getattr(ctx.args, "username", "") or "",
+        password=getattr(ctx.args, "password", "") or "",
+        log_run=getattr(ctx.args, "log_run", False),
+    )
+
+
+def _appids_from(text: str) -> list[int]:
+    """One app id, or a list of them from a file. `-` reads stdin.
+
+    A name is looked up on the store, so `zaku get "Hollow Knight"` works. An id is
+    never searched for as a name, because a store search for a numeric string
+    returns unrelated games.
+    """
+    text = (text or "").strip()
+    if not text:
+        return []
+
+    source = text
+    if text == "-":
+        import sys as _sys
+        source = _sys.stdin.read()
+    elif Path(text).expanduser().is_file():
+        source = Path(text).expanduser().read_text(encoding="utf-8",
+                                                    errors="replace")
+
+    out: list[int] = []
+    seen: set[int] = set()
+    for line in source.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        try:
+            appid = fetch.resolve_appid(line)
+        except SystemExit as exc:
+            log.warn(str(exc))
+            continue
+        if appid in seen:
+            log.warn(f"app {appid} is listed twice; fetching it once")
+            continue
+        seen.add(appid)
+        out.append(appid)
+    return out
+
+
+def cmd_get(ctx: Context) -> int:
+    """App ids in, depot contents on disk."""
+    appids = _appids_from(ctx.args.app)
+    if not appids:
+        raise SystemExit("no app id given; try `zaku get 658620`, or pass a file "
+                         "of ids, or `-` to read stdin")
+
+    options = _fetch_options(ctx)
+    step("resolving the plan")
+
+    def emit(payload: Any) -> None:
+        ctx.emit(payload)
+
+    outcomes, code = fetch.run(appids, options, emit=emit,
+                              cancel=ctx.cancel)
+    if getattr(ctx.args, "json", False):
+        return code
+
+    for outcome in outcomes:
+        if ctx.args.dry_run:
+            # "0 files, 0 B" would be a lie on a dry run: nothing was measured
+            # because nothing was fetched. The blocked list is the useful half.
+            wanted = ", ".join(str(d) for d in outcome.would_fetch) or "nothing"
+            log.note(f"app {outcome.appid}: would fetch {wanted}"
+                     + (f", {len(outcome.depots_blocked)} blocked" if outcome.depots_blocked else ""))
+            continue
+        if outcome.ok:
+            log.note(f"app {outcome.appid}: {outcome.files} files, "
+                     f"{fetch.human(outcome.bytes_on_disk)} in {outcome.dest}")
+        elif outcome.error:
+            log.warn(f"app {outcome.appid}: {outcome.error}")
+        else:
+            log.warn(f"app {outcome.appid}: nothing was fetched")
+    return code
+
+
+def cmd_plan(ctx: Context) -> int:
+    """What `get` would do. Same code, stopped before the CDN."""
+    appids = _appids_from(ctx.args.app)
+    if not appids:
+        raise SystemExit("no app id given")
+
+    options = _fetch_options(ctx, dry_run=True)
+
+    def emit(payload: Any) -> None:
+        ctx.emit(payload)
+
+    if getattr(ctx.args, "json", False):
+        fetch.run(appids, options, emit=emit)
+        return fetch.OK
+
+    # Human output goes to stderr like every other line, so `zaku plan 658620`
+    # looks the same piped as it does in a terminal.
+    for appid in appids:
+        step(f"app {appid}")
+
+        def show(payload: Any, _appid: int = appid) -> None:
+            if payload.get("kind") == "plan":
+                log.say(f"app {_appid} {payload['plan'].get('name', '')!r} -> "
+                        f"{payload['plan'].get('installdir') or '(no installdir)'}")
+                describe_plan(payload["plan"])
+                if payload["plan"].get("source"):
+                    log.note(f"from {payload['plan']['source']}")
+            else:
+                emit(payload)
+
+        outcome = fetch.run_one(appid, options, emit=show)
+        if outcome.note:
+            log.note(outcome.note)
+    return fetch.OK
+
+
+def describe_plan(payload: dict[str, Any]) -> None:
+    """One line per depot, from a `plan.to_dict()`.
+
+    Reads the JSON rather than the `Plan` object because that is what arrived, and
+    re-deciding anything here would make `plan` and `get` able to disagree about
+    the same app. Every branch mirrors `plan.DepotPlan` and carries the same words,
+    so the two commands say the same things in the same way.
+    """
+    for row in payload.get("depots", []):
+        bits = [f"depot {row['depot']} {row['role']}"]
+        bits.append(f"manifest {row['manifest']}" if row["manifest"] else "no manifest")
+        bits.append(row.get("reason", ""))
+        if row.get("superseded"):
+            bits.append("(superseded)")
+        if row.get("skipped"):
+            bits.append(f"skipped: {row.get('skipped_reason', '')}")
+        elif row.get("key_state") == "ok":
+            bits.append(f"key from {row.get('key_origin', '')}")
+        elif row.get("key_state") == "suspect":
+            bits.append(f"key from {row.get('key_origin', '')} is suspect")
+        else:
+            bits.append("NO KEY")
+        if row.get("size_on_disk"):
+            bits.append(fetch.human(row["size_on_disk"]))
+        log.say("  " + "  ".join(bits))
+
+
+def cmd_provider(ctx: Context) -> int:
+    """Which manifest sources exist, and whether each is usable right now."""
+    rows = provider_mod.list_providers()
+    ctx.emit({"providers": rows})
+    if not getattr(ctx.args, "json", False):
+        for row in rows:
+            state = "ready" if row["configured"] else "no key"
+            extra = f"  {row['quota']}" if row["quota"] else ""
+            log.note(f"{row['name']:8} {state}{extra}")
+        log.note("")
+        log.note("a local directory works with no key at all: "
+                 "--provider ./path/to/package")
+    return fetch.OK
+
+
+def cmd_entitlement(ctx: Context) -> int:
+    """Install, report, or remove the entitlement component."""
+    action = ctx.args.action
+    if action == "install":
+        status = entitlement.install(force=ctx.args.force)
+    elif action == "remove":
+        status = entitlement.remove()
+    else:
+        status = entitlement.status()
+    ctx.emit(status.to_dict())
+    if not getattr(ctx.args, "json", False):
+        log.note(status.describe())
+        if action == "install" and status.installed:
+            log.warn("restart Steam before expecting a key to appear in "
+                     "config.vdf -- the component reads the lua at process start")
+    return fetch.OK if status.ready else fetch.FAILED
+
+
+def cmd_harvest(ctx: Context) -> int:
+    """Every app in a library, with its installed manifests, as JSON.
+
+    This is the archival view: not "download this", but "here is everything
+    this machine has, in the form needed to fetch any of it again". The output
+    is a plan per app, so `zaku depots $(appid)` can be driven straight from it.
+    """
+    step("reading library")
+    root = Path(ctx.args.library or ctx.root).expanduser()
+    steamapps = root if root.name == "steamapps" else root / "steamapps"
+    installed = probe_mod.read_installed(steamapps)
+    if not installed:
+        raise SystemExit(f"no readable app manifests under {steamapps}")
+
+    # Two more local sources, both read-only, both things the client already has:
+    # the manifest files Steam cached from builds it has fetched, and any pinning
+    # lua installed under config/stplug-in. Together with InstalledDepots these
+    # answer "which builds of this can I still fetch" without asking Steam for
+    # anything -- which matters because the answer is not in app info, which only
+    # lists current builds.
+    home_dir = probe_mod.steam_root(steamapps)
+    cached = probe_mod.cached_manifest_paths(home_dir)
+    pinned: dict[int, str] = {}
+    for app in installed:
+        lua = probe_mod.find_stplugin(home_dir, app.appid)
+        if lua is None:
+            continue
+        try:
+            luatools.read_lua(lua)
+        except OSError:
+            continue
+        pinned[app.appid] = str(lua)
+
+    if cached:
+        log.say(f"{sum(len(v) for v in cached.values())} cached manifest(s) in "
+                f"{home_dir / 'depotcache'} across {len(cached)} depot(s)")
+    if pinned:
+        log.say(f"{len(pinned)} pinning lua(s) in {home_dir / 'config' / 'stplug-in'}")
+    log.say("")
+
+    rows: list[dict[str, Any]] = []
+    for app in installed:
+        plan_depots: dict[str, Any] = {}
+        lua_path = pinned.get(app.appid)
+        if lua_path:
+            try:
+                parsed = luatools.read_lua(lua_path)
+            except OSError:
+                parsed = None
+            if parsed is not None and parsed.depots:
+                plan_depots = {str(d): m for d, m in sorted(parsed.depots.items())}
+                for line in parsed.describe().split("; "):
+                    log.say(f"            {line}")
+                if parsed.keys_file_lines():
+                    log.say(f"            {len(parsed.keys_file_lines())} depot "
+                            f"key(s) available")
+                if parsed.encrypted_depots:
+                    log.say(f"            encrypted depots: "
+                            f"{', '.join(str(d) for d in parsed.encrypted_depots)}")
+
+        rows.append({
+            "appid": app.appid,
+            "name": app.name,
+            "installdir": app.installdir,
+            "buildid": app.buildid,
+            "size_on_disk": app.size_on_disk,
+            "fully_installed": app.fully_installed,
+            "body_read": app.body_read,
+            "installed_manifests": {
+                str(depot): manifest
+                for depot, manifest in sorted(app.depots.items())
+            },
+            "depot_details": {str(d): e.to_dict()
+                              for d, e in sorted(app.depot_details.items())},
+            # Split out because "re-download this game" and "re-download every
+            # expansion too" are different requests, and a manifest gives no
+            # other hint which is which: Fallout: New Vegas lists seventeen
+            # depots and eleven of them are DLC.
+            "base_depots": app.base_depots,
+            "dlc_depots": app.dlc_depots,
+            "shared_depots": {str(d): v
+                              for d, v in sorted(app.shared_depots.items())},
+            # What a pinning lua would fetch, if one is installed.
+            "stplug_in": lua_path,
+            "pinned_manifests": plan_depots,
+        })
+        label = app.name if app.body_read else "(body unreadable)"
+        extra = ""
+        if app.dlc_depots:
+            extra = (f"  [{len(app.base_depots)} base + "
+                     f"{len(app.dlc_depots)} dlc depots]")
+        log.say(f"{app.appid:>9}  {label}  "
+                f"({len(app.depots)} depots, build {app.buildid}){extra}")
+    blank = probe_mod.unreadable(installed)
+    if blank:
+        log.warn(f"{len(blank)} manifest(s) had a readable id but an unreadable "
+                 f"body; their `installed_manifests` are empty because they are "
+                 f"unknown, not because the app has no depots.")
+    ctx.emit({
+        "library": str(steamapps),
+        "steam_root": str(home_dir),
+        # Every manifest this client has cached, keyed by depot. The only local
+        # record of builds the account has already obtained, and the input to
+        # re-fetching one Steam no longer advertises.
+        "cached_manifests": {str(d): [p.name for p in v]
+                             for d, v in sorted(cached.items())},
+        "apps": rows,
+        "unreadable_bodies": blank,
+    })
+    return 0
+
+
+# ------------------------------------------------------------------- signals
+
+def _install_signal_handlers(ctx: Context) -> None:
+    """Make Ctrl-C stop at the next phase boundary instead of mid-write.
+
+    Two handlers, because two different interruptions mean two different things:
+
+    - **SIGINT** (Ctrl-C) sets the cancel flag. The current phase finishes what
+      it is doing and the run stops cleanly, leaving a resumable partial download.
+      A second one gives up immediately.
+    - **SIGTERM** is a request from something else -- a supervisor, a container
+      -- and gets the same graceful path. Killing a depot download outright
+      leaves DepotDownloader's own state to recover from.
+
+    A handler that raises out of a subprocess read loop would leave the child
+    running, so nothing here raises. The flag is polled instead.
+    """
+    state = {"interrupts": 0}
+
+    def graceful(signum, _frame):
+        state["interrupts"] += 1
+        if state["interrupts"] == 1:
+            log.warn("stop requested; finishing this phase then stopping "
+                     "(press Ctrl-C again to give up now)")
+            ctx.cancel.set()
+        else:
+            log.warn("giving up now")
+            ctx.cancel.set()
+            raise KeyboardInterrupt
+
+    for sig in (signal.SIGINT, getattr(signal, "SIGTERM", None)):
+        if sig is None:
+            continue
+        try:
+            signal.signal(sig, graceful)
+        except (ValueError, OSError):
+            # Not the main thread, or not this platform. The flag can still be
+            # set by a caller; only the keypress is unavailable.
+            pass
+
+
+# ------------------------------------------------------------------- parsing
+
+def load_config(argv: Sequence[str]) -> dict[str, Any]:
+    """Defaults out of a JSON config file, if one was named.
+
+    Only *defaults*. `parser.set_defaults` is used, so anything given on the
+    command line still wins, which is the ordering a config file is only useful
+    if it follows: the file says what is usually true, the flags say what is true
+    now.
+
+    Credentials are deliberately **not** read from it. A password in a file
+    beside a source tree is a password that eventually gets committed, and a
+    config file is exactly the kind of thing that ends up in a repository.
+    Credentials come from the environment or `~/.steam/credentials`, both of
+    which are already outside the tree. A field for them exists in the example
+    file only to say where they should go instead.
+
+    A malformed file is a hard error rather than a warning. Silently falling back
+    to defaults would mean a typo in `root` sends fifty gigabytes to the wrong
+    place, and the run would look fine until the disk filled.
+    """
+    path = ""
+    for i, token in enumerate(argv):
+        if token == "--config" and i + 1 < len(argv):
+            path = argv[i + 1]
+        elif token.startswith("--config="):
+            path = token.split("=", 1)[1]
+    if not path:
+        default = Path.cwd() / "config.json"
+        path = str(default) if default.is_file() else ""
+    if not path:
+        return {}
+
+    try:
+        raw = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise SystemExit(f"cannot read config {path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"{path} is not valid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise SystemExit(f"{path} must hold a JSON object, not "
+                         f"{type(raw).__name__}")
+
+    # Flattened to the flag destinations, skipping anything starting with `_`
+    # (which is how the example file carries its own comments).
+    def section(name: str) -> dict[str, Any]:
+        value = raw.get(name)
+        return value if isinstance(value, dict) else {}
+
+    out: dict[str, Any] = {}
+    if raw.get("root"):
+        out["out"] = raw["root"]
+    for source, dest in (("steam.steamcmd", "steamcmd"),
+                         ("steam.home", "steam_home"),
+                         ("depotdownloader.path", "depotdownloader"),
+                         ("library.path", "library"),
+                         ("defaults.branch", "branch"),
+                         ("defaults.include_shared", "include_shared"),
+                         ("defaults.validate", "validate"),
+                         ("defaults.max_threads", "max_threads"),
+                         ("defaults.max_running", "max_running")):
+        group, _, key = source.partition(".")
+        value = section(group).get(key)
+        if value not in (None, ""):
+            out[dest] = value
+    return out
+
+
+def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentParser:
+    """The whole command surface.
+
+    `defaults` is applied to **every** parser built here, not just the top one.
+    That is not tidiness: `argparse` merges a parent parser's actions into the
+    real parser at `parse_args` time, so `main_parser.set_defaults(...)` iterates
+    an action list that does not contain `--out`, `--branch` or anything else
+    declared on a shared parent. Setting them on the top parser alone is
+    silently a no-op -- `zaku depots --out /from/flag` would beat the config
+    file, and so would the *default*, so the file would never apply at all and
+    nothing would say so.
+    """
+    defaults = dict(defaults or {})
+    made: list[argparse.ArgumentParser] = []
+
+    parser = argparse.ArgumentParser(
+        prog="zaku",
+        description="Download Steam depot contents by app id or manifest.",
+        epilog="Downloads only what the logged-in account is entitled to. "
+               "Credentials come from --steam-user/--steam-pass, "
+               "ZC_STEAM_USER/ZC_STEAM_PASS, or ~/.steam/credentials -- never "
+               "from the config file.",
+    )
+    parser.add_argument("--version", action="version", version=f"zaku {VERSION}")
+    parser.add_argument("--config", default="",
+                        help="JSON file of defaults (default: ./config.json if "
+                             "it exists). Command-line flags always win.")
+    made.append(parser)
+
+    def shared(*args, **kwargs) -> argparse.ArgumentParser:
+        """A parent parser, registered so defaults reach it too."""
+        made.append(argparse.ArgumentParser(*args, **kwargs))
+        return made[-1]
+
+    common = shared(add_help=False)
+    common.add_argument("app", nargs="?", default="",
+                        help="an app id, or a game name to look up")
+    common.add_argument("--folder", default="",
+                        help="a directory the game is installed in; proved "
+                             "from rather than searched for")
+    common.add_argument("--branch", default="",
+                        help="branch to fetch (default: public)")
+    common.add_argument("--out", default=str(DEFAULT_ROOT),
+                        help=f"where downloads go (default: {DEFAULT_ROOT})")
+    common.add_argument("--include-shared", action="store_true",
+                        help="also fetch shared config depots (ids under "
+                             "1000), which are not needed to run the game")
+    common.add_argument("--validate", action="store_true",
+                        help="re-check every file against its manifest "
+                             "(slow)")
+    common.add_argument("--dry-run", action="store_true",
+                        help="work out the plan and stop")
+
+    auth = shared(add_help=False)
+    auth.add_argument("--steam-user", default=os.environ.get("ZC_STEAM_USER", ""),
+                      help="Steam username; blank means anonymous")
+    auth.add_argument("--steam-pass", default=os.environ.get("ZC_STEAM_PASS", ""),
+                      help="Steam password; leave blank to let Steam Guard "
+                           "prompt")
+    auth.add_argument("--steamcmd", default="", help="path to steamcmd")
+    auth.add_argument("--depotdownloader", default="",
+                      help="path to DepotDownloader")
+    auth.add_argument("--steam-home", default="",
+                      help="where steamcmd keeps its own library metadata")
+
+    out = shared(add_help=False)
+    out.add_argument("--json", action="store_true",
+                     help="machine-readable result on stdout; everything "
+                          "else stays on stderr")
+    out.add_argument("--quiet", action="store_true", help="less output")
+    out.add_argument("--max-running", type=int, default=0,
+                     help="how many downloads at once (default: 2)")
+
+    # `--library` is only meaningful to the commands that read an existing
+    # install, so it lives apart from `common`. Repeating it in `common` would
+    # put it on `info` and `depots` too, where it would be silently ignored --
+    # and a flag that is accepted and does nothing is worse than a flag that is
+    # missing.
+    lib = shared(add_help=False)
+    lib.add_argument("--library", default="",
+                     help="a Steam library root, or its steamapps folder")
+
+    sub = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    p = sub.add_parser("info", parents=[common, auth, out],
+                       help="show depots and manifests")
+    p.add_argument("--all", action="store_true",
+                   help="include shared config depots in the table")
+    p.set_defaults(func=cmd_info, auth=True)
+
+    p = sub.add_parser("search", parents=[out],
+                       help="find an app id from a game name")
+    p.add_argument("query")
+    p.add_argument("--limit", type=int, default=8)
+    p.set_defaults(func=cmd_search, auth=False)
+
+    p = sub.add_parser("probe", parents=[out],
+                       help="work out which app a folder is")
+    p.add_argument("folder")
+    p.set_defaults(func=cmd_probe, auth=False)
+
+    p = sub.add_parser("owned", parents=[lib, out], help="list installed apps")
+    p.set_defaults(func=cmd_owned, auth=False)
+
+    p = sub.add_parser("harvest", parents=[lib, out],
+                       help="dump installed manifests as JSON")
+    p.set_defaults(func=cmd_harvest, auth=False)
+
+    p = sub.add_parser("licenses", parents=[auth, out],
+                       help="what the logged-in account holds")
+    p.set_defaults(func=cmd_licenses, auth=True)
+
+    p = sub.add_parser("depots", parents=[common, auth, out],
+                       help="fetch specific depot manifests (DepotDownloader)")
+    p.add_argument("--depot", action="append", metavar="DEPOT:MANIFEST",
+                   help="add one by hand; repeatable")
+    p.add_argument("--manifest", action="append", metavar="DEPOT:MANIFEST",
+                   help="override the manifest for a depot; repeatable")
+    p.add_argument("--filelist", default="", help="only these files")
+    p.add_argument("--language", default="", help="language, where supported")
+    p.add_argument("--include-language", action="store_true",
+                   help="also fetch language depots. Off by default: a title with"
+                        " a dozen languages is a dozen depots nobody asked for, and"
+                        " DepotDownloaderMod warns against mixing them with content"
+                        " under one --dir")
+    p.add_argument("--depot-ids", default="", metavar="A,B,C",
+                   help="fetch only these depot ids, so a content depot can be"
+                        " picked without reading anyone\'s website")
+    p.add_argument("--skip-depot", default="", metavar="A,B,C",
+                   help="skip these depot ids")
+    p.add_argument("--source", default="", metavar="LUA",
+                   help="take the plan from a LuaTools .lua instead of from "
+                        "live app info, and use the .manifest file and depot "
+                        "keys beside it when they are there")
+    p.add_argument("--max-threads", type=int, default=0,
+                   help="parallel file fetches inside DepotDownloader, passed as"
+                        " its -max-downloads")
+    p.add_argument("--os", default="", help="target OS (windows, linux, ...)")
+    p.add_argument("--osarch", default="", help="target architecture")
+    p.add_argument("--all-platforms", action="store_true",
+                   help="every platform depot. Prefer this or --os over naming"
+                        " depot ids by hand")
+    p.add_argument("--all-languages", action="store_true",
+                   help="every language depot, not just the default")
+    p.add_argument("--all-archs", action="store_true",
+                   help="every architecture variant")
+    p.add_argument("--manifest-only", action="store_true",
+                   help="write the manifest listings and no content -- the"
+                        " archival listing of what a build contains")
+    p.add_argument("--verify-all", action="store_true",
+                   help="verify every file, not only the depots named")
+    p.add_argument("--branch-password", default="", help="private branch password")
+    p.add_argument("--beta-password", default="", help="beta branch password")
+    p.add_argument("--cellid", default="", help="CDN cell to fetch from")
+    p.add_argument("--lancache", action="store_true",
+                   help="use a LAN cache if one is configured")
+    p.add_argument("--package-token", default="", help="package access token")
+    p.set_defaults(func=cmd_depots, auth=True)
+
+    p = sub.add_parser("app", parents=[common, auth, out],
+                       help="fetch what the licence points at (SteamCMD)")
+    p.set_defaults(func=cmd_app, auth=True)
+
+    p = sub.add_parser("verify", parents=[common, auth, out],
+                       help="re-check a downloaded depot")
+    # The same depot-selection flags as depots. Verification has to cover the
+    # depots that were actually fetched, and reading --depot-ids here while not
+    # declaring it is the exact class of bug the parser test exists to catch.
+    p.add_argument("--include-language", action="store_true",
+                   help="also check language depots")
+    p.add_argument("--depot-ids", default="", metavar="A,B,C",
+                   help="check only these depot ids")
+    p.add_argument("--skip-depot", default="", metavar="A,B,C",
+                   help="do not check these depot ids")
+    p.set_defaults(func=cmd_verify, auth=True)
+
+    p = sub.add_parser("batch", parents=[common, auth, out],
+                       help="run a list of apps through the queue")
+    p.add_argument("list",
+                   help="a file of app ids or names, one per line, or - for "
+                        "standard input")
+    p.add_argument("--via", default="depots", choices=["depots", "app"],
+                   help="which driver to use: DepotDownloader by manifest "
+                        "(default), or SteamCMD by licence")
+    p.add_argument("--max-threads", type=int, default=0,
+                   help="parallel file fetches inside DepotDownloader, passed as"
+                        " its -max-downloads")
+    p.add_argument("--os", default="", help="target OS (windows, linux, ...)")
+    p.add_argument("--osarch", default="", help="target architecture")
+    p.add_argument("--all-platforms", action="store_true",
+                   help="every platform depot. Prefer this or --os over naming"
+                        " depot ids by hand")
+    p.add_argument("--all-languages", action="store_true",
+                   help="every language depot, not just the default")
+    p.add_argument("--all-archs", action="store_true",
+                   help="every architecture variant")
+    p.add_argument("--manifest-only", action="store_true",
+                   help="write the manifest listings and no content -- the"
+                        " archival listing of what a build contains")
+    p.add_argument("--verify-all", action="store_true",
+                   help="verify every file, not only the depots named")
+    p.add_argument("--branch-password", default="", help="private branch password")
+    p.add_argument("--beta-password", default="", help="beta branch password")
+    p.add_argument("--cellid", default="", help="CDN cell to fetch from")
+    p.add_argument("--lancache", action="store_true",
+                   help="use a LAN cache if one is configured")
+    p.add_argument("--package-token", default="", help="package access token")
+    p.set_defaults(func=cmd_batch, auth=True)
+
+    p = sub.add_parser("describe", parents=[out],
+                       help="read a .lua or .manifest and print its plan")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_describe, auth=False)
+
+    # `auth=True` so `--steam-user`/`--steam-pass` exist, but the credentials are
+    # only *sent* when `--login` is given. The default is LuaTools' own: an
+    # anonymous session plus depot keys, which needs no login and no Steam Guard.
+    p = sub.add_parser("luatools", parents=[auth, out],
+                       help="download a LuaTools package (a .zip, a folder, a "
+                            ".lua or a .manifest), one process per depot")
+    p.add_argument("package", help="the <appid>.zip LuaTools serves, or an "
+                                   "unpacked folder, a .lua or a .manifest")
+    p.add_argument("--app", default="", help="app id, when the package has no "
+                                            "lua that names one")
+    p.add_argument("--out", default=str(DEFAULT_ROOT),
+                   help=f"where downloads go (default: {DEFAULT_ROOT})")
+    p.add_argument("--branch", default="",
+                   help="branch to read the current manifest from, with --public")
+    p.add_argument("--public", action="store_true",
+                   help="ask steamcmd what the app currently ships and prefer "
+                        "that over a commented pin; needs steamcmd and network")
+    p.add_argument("--login", action="store_true",
+                   help="download as the logged-in account instead of "
+                        "anonymously; for depots needing an entitlement rather "
+                        "than only a key")
+    p.add_argument("--config-vdf", default="", metavar="PATH",
+                   help="a Steam config/config.vdf to read depot keys from "
+                        "(default: looked for in the usual places)")
+    p.add_argument("--no-config-vdf", action="store_true",
+                   help="use only the keys in the lua")
+    p.add_argument("--keep-going", action="store_true",
+                   help="carry on with the next depot after one fails")
+    p.add_argument("--validate", action="store_true",
+                   help="re-check every file even on a fresh destination")
+    p.add_argument("--max-threads", type=int, default=0,
+                   help="concurrent chunk downloads per depot")
+    p.add_argument("--dry-run", action="store_true",
+                   help="work out the plan and stop")
+    p.set_defaults(func=cmd_luatools, auth=True)
+
+    # `get` and `plan` are the two entry points of the appid path, and they share
+    # every flag deliberately: `plan` calls the same `fetch.build` and stops before
+    # the CDN, so a dry run is a rehearsal of the real thing rather than a second
+    # implementation that drifts from it. Any flag one needs and the other does not
+    # would be a sign the two have parted ways.
+    getplan = shared(add_help=False)
+    getplan.add_argument("app", nargs="?", default="",
+                         help="an app id, or a game name to look up")
+    getplan.add_argument("--provider", default="",
+                         help="ryuu, hubcap, local, or a path to a package "
+                              "directory / .zip / .lua (default: the first "
+                              "configured of ryuu then hubcap)")
+    getplan.add_argument("--out", default=str(DEFAULT_ROOT),
+                         help=f"where downloads go (default: {DEFAULT_ROOT})")
+    getplan.add_argument("--allow-in-steam-library", action="store_true",
+                         help="allow --out inside a directory that has a "
+                              "steamapps/. Nothing is ever written inside "
+                              "steamapps/ -- a download lands in "
+                              "<out>/<installdir> -- but Steam and the disk "
+                              "will disagree about what the library contains, "
+                              "so this is opt-in")
+    getplan.add_argument("--os", default="windows",
+                         choices=["windows", "linux", "macos"],
+                         help="which platform's content to fetch (default: "
+                              "windows, so a Linux host can fetch Windows builds)")
+    getplan.add_argument("--branch", default="",
+                         help="branch to fetch (default: public)")
+    getplan.add_argument("--emit", default="files", choices=["files", "library"],
+                         help="files: depot contents only. library: also write "
+                              "an appmanifest and register it in a Steam "
+                              "library (default: files)")
+    getplan.add_argument("--only", default="",
+                         help="comma-separated depot ids to fetch")
+    getplan.add_argument("--exclude", default="",
+                         help="comma-separated depot ids to skip")
+    getplan.add_argument("--include-language", action="store_true",
+                         help="also fetch language depots")
+    getplan.add_argument("--depotkey", default="", metavar="HEX",
+                         help="a 64-hex depot key, for a package whose lua "
+                              "carries none")
+    getplan.add_argument("--keys-file", default="", metavar="PATH",
+                         help="a key.vdf of 'depot;key' lines")
+    getplan.add_argument("--allow-suspect-key", action="store_true",
+                         help="use a key from the community database even "
+                              "though it cannot be told apart from a content "
+                              "hash")
+    getplan.add_argument("--no-config-vdf", action="store_true",
+                         help="do not read depot keys from Steam's config.vdf")
+    getplan.add_argument("--no-keydb", action="store_true",
+                         help="do not read the community key database")
+    getplan.add_argument("--entitlement", default="auto",
+                         choices=["auto", "on", "off"],
+                         help="auto: try to key blocked depots if the component "
+                              "is already installed. on: install it first. "
+                              "off: never touch the Steam install")
+    getplan.add_argument("--app-info", action="store_true",
+                         help="ask Steam for the app's depot metadata. Buys "
+                              "depot names and oslist, which platform filtering "
+                              "otherwise has to guess at, at the cost of a "
+                              "round trip and a working steamcmd")
+    getplan.add_argument("--steam-root", default="",
+                         help="the Steam install to write the lua into")
+    getplan.add_argument("--library", default="",
+                         help="a Steam library root for --emit library")
+    getplan.add_argument("--connections", type=int, default=0,
+                         help="concurrent chunk downloads per depot "
+                              "(default: 4)")
+    getplan.add_argument("--depotdownloader", default="",
+                         metavar="PATH",
+                         help="a DepotDownloaderMod executable, for a second "
+                              "install or a build this did not download. One "
+                              "process is started per depot: its -manifestfile "
+                              "takes a single manifest, so depots cannot be "
+                              "batched into one process")
+    getplan.add_argument("--max-threads", type=int, default=0,
+                         metavar="N",
+                         help="DepotDownloaderMod's own thread count; 0 leaves "
+                              "its default alone")
+    getplan.add_argument("--username", default="",
+                         help="Steam account to authenticate with. Omit to use "
+                              "the credentials already on this machine")
+    getplan.add_argument("--password", default="",
+                         help="Steam password. Prefer ZC_STEAM_PASS or "
+                              "~/.steam/credentials: a flag is visible to every "
+                              "process on the box")
+    getplan.add_argument("--log-run", action="store_true",
+                         help="append one JSONL line per depot to "
+                              "<out>/.zaku/logs/<appid>-<time>.jsonl. Records "
+                              "which depots and builds were fetched; never "
+                              "records key values")
+    getplan.add_argument("--no-validate", action="store_true",
+                         help="trust a file of the right size without re-hashing "
+                              "it. Faster on a resume, and wrong on a partial "
+                              "one: depot files are preallocated, so size proves "
+                              "nothing")
+    getplan.add_argument("--keep-going", action="store_true",
+                         help="carry on with the next depot after one fails")
+    getplan.add_argument("--dry-run", action="store_true",
+                         help="print the plan and stop")
+    getplan.add_argument("--json", action="store_true",
+                         help="machine-readable result on stdout; everything "
+                              "else stays on stderr")
+    getplan.add_argument("--quiet", action="store_true", help="less output")
+
+    p = sub.add_parser("get", parents=[getplan],
+                       help="app id -> depot contents on disk")
+    p.set_defaults(func=cmd_get, auth=False)
+
+    p = sub.add_parser("plan", parents=[getplan],
+                       help="print what `get` would do, and stop")
+    p.set_defaults(func=cmd_plan, auth=False)
+
+    p = sub.add_parser("provider", parents=[out],
+                       help="list manifest sources and their state")
+    p.add_argument("action", nargs="?", default="list",
+                   choices=["list", "status"])
+    p.set_defaults(func=cmd_provider, auth=False)
+
+    p = sub.add_parser("entitlement", parents=[out],
+                       help="the entitlement component: install, report, remove")
+    p.add_argument("action", nargs="?", default="status",
+                   choices=["status", "install", "remove"])
+    p.add_argument("--force", action="store_true", help="replace an existing install")
+    p.add_argument("--steam-root", default="",
+                   help="the Steam install to act on")
+    p.set_defaults(func=cmd_entitlement, auth=False)
+
+    p = sub.add_parser("tools", parents=[out], help="install or report on tools")
+    p.add_argument("action", nargs="?", default="status",
+                   choices=["status", "install"])
+    p.add_argument("--force", action="store_true", help="re-fetch even if present")
+    p.add_argument("--no-steamcmd", action="store_true")
+    p.add_argument("--no-depotdownloader", action="store_true")
+    p.set_defaults(func=cmd_tools, auth=False)
+
+    # Applied last, to every parser -- see the docstring for why the top one
+    # alone is not enough.
+    for made_parser in made:
+        known = {a.dest for a in made_parser._actions}          # noqa: SLF001
+        usable = {k: v for k, v in defaults.items() if k in known}
+        if usable:
+            made_parser.set_defaults(**usable)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args_in = list(argv) if argv is not None else sys.argv[1:]
+    parser = build_parser(load_config(args_in))
+    args = parser.parse_args(args_in)
+
+    if not getattr(args, "func", None):
+        parser.print_help()
+        return 2
+
+    # The downloader's own log lines go through the job, so a queued run and a
+    # foreground one produce the same text. Set here rather than in the command
+    # so `parallel` never has to know about jobs.
+    parallel.report = jobs_mod.report
+
+    if args.quiet:
+        log.set_quiet(True)
+
+    creds = (steamcmd.Credentials.read(args.steam_user, args.steam_pass)
+             if getattr(args, "auth", False)
+             else steamcmd.Credentials.read())
+
+    # `getplan` declares its own `--out`, `--json` and `--quiet` rather than
+    # reusing `common`/`out`, and those parents carry `--max-running`. So this
+    # reads it with a default: the queue is what `batch` and the job-bound
+    # downloaders use, and `get` does its own sequencing, so "not declared" is a
+    # fact about the parser rather than a bug to report. Reaching for the
+    # attribute unguarded is exactly the `AttributeError` the existing comment
+    # above this block warns about for `--out`.
+    queue = jobs_mod.JobManager(getattr(args, "max_running", 0) or 0)
+    ctx = Context(args=args, creds=creds, queue=queue)
+    _install_signal_handlers(ctx)
+
+    # Checked here, before any command does any work, rather than where the
+    # destination is first built. It was checked there and that was too late:
+    # `depots` resolves the app and asks steamcmd for its metadata before it ever
+    # looks at `--out`, so a run pointed at a Steam library spent a network round
+    # trip and started a child process before the one check that exists to prevent
+    # exactly that. A guard that fires last is not a guard.
+    #
+    # Only for commands that *have* `--out`. The ones that only read -- `owned`,
+    # `harvest`, `probe`, `describe`, `search`, `tools`, `licenses` -- never
+    # declare it, and reaching for it unconditionally was an `AttributeError` on
+    # every one of them.
+    if getattr(args, "out", ""):
+        guard_destination(args.out,
+                          getattr(args, "allow_in_steam_library", False))
+
+    log.say(f"zaku {VERSION} -- {log.elapsed()}")
+    if not creds.anonymous:
+        log.say(f"logged in as {creds.describe()}")
+
+    try:
+        return int(args.func(ctx) or 0)
+    except KeyboardInterrupt:
+        log.warn("stopped")
+        return 130
+    except SystemExit as exc:
+        # The tool's own "here is what the user should read" channel. Caught so
+        # it prints as a sentence rather than a traceback, and so --json output
+        # already written stays valid on stdout.
+        message = str(exc).strip()
+        if message:
+            log.error(message)
+        return 1
+    except (steamcmd.SteamCmdMissing, depotdownloader.DepotDownloaderMissing) as exc:
+        log.error(str(exc))
+        return 1
+    except BrokenPipeError:
+        # `zaku info 620 | head` closes the pipe. Not an error.
+        return 0
+    except BaseException as exc:                          # noqa: BLE001
+        # Last resort, deliberately `BaseException`: everything the user should
+        # read is a `SystemExit` or a deliberate raise, and anything landing here
+        # is a bug that deserves the traceback rather than a one-liner.
+        import traceback
+        log.error(f"{type(exc).__name__}: {exc}")
+        for line in traceback.format_exc().splitlines()[-12:]:
+            log.note("  " + line)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

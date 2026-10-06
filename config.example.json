@@ -1,0 +1,42 @@
+{
+  "_comment": [
+    "Example configuration for Zakuro-CLI. Nothing here is required -- every",
+    "value has a default, and this file is only read if it is named with",
+    "--config or sits at ./config.json. Command-line flags always beat it.",
+    "",
+    "The `pass` field is here only to say where a password should NOT go. It is",
+    "never read. Use ZC_STEAM_USER / ZC_STEAM_PASS, or ~/.steam/credentials,",
+    "both of which are outside a source tree -- and this file is exactly the sort",
+    "of thing that ends up committed."
+  ],
+
+  "root": "~/zakuro-depots",
+
+  "steam": {
+    "_comment": "Leave user empty for an anonymous session. Anonymous is enough for public app info and for free titles; anything else needs an account, supplied through the environment.",
+    "user": "",
+    "pass": "",
+    "steamcmd": "",
+    "home": "~/.local/share/zakuro-cli/steamcmd"
+  },
+
+  "depotdownloader": {
+    "_comment": "Path to the binary, if it is not on PATH. `zaku tools install` puts it under tools_dir.",
+    "path": "",
+    "tools_dir": "~/.local/share/zakuro-cli/tools"
+  },
+
+  "defaults": {
+    "_comment": "Applied to every command unless the flag says otherwise.",
+    "branch": "public",
+    "include_shared": false,
+    "validate": false,
+    "max_threads": 0,
+    "max_running": 2
+  },
+
+  "library": {
+    "_comment": "Where `owned` and `harvest` look for appmanifest_*.acf. A Steam library root, or its steamapps folder. Empty means ./steamapps.",
+    "path": ""
+  }
+}

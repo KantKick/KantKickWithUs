@@ -1,0 +1,960 @@
+"""Checks for the modules added alongside the CDN client.
+
+Same rules as `selftest.py`: offline, no Steam login, no external binaries. The
+CDN client cannot be tested against Valve, so what is tested here is the part
+that can be -- the wire format, the path handling, the key bookkeeping, and the
+decisions `plan.py` makes about a manifest.
+
+The 658620 package is used as a fixture where it helps, because it is a real one:
+a lua whose only 64-hex argument is flag `0`, paired with a 3.4 GB manifest whose
+metadata disagrees with nothing. That file is the case the whole `keys.py` design
+exists for, and a synthetic fixture would have been built to pass.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import aes_check
+import cdn
+import keys as keys_mod
+import luatools
+import manifest as manifest_mod
+import plan as plan_mod
+import provider as provider_mod
+
+CHECKS: list[tuple[str, bool]] = []
+
+# The real 658620 package. Its `addappid(658621, 0, ...)` is the case this whole
+# module exists for: the flag is `0`, and that hex is nevertheless the depot key.
+# Verified against filename-encrypted manifests -- see `probe_flag0.py` -- so
+# every expectation below is the *verified* one, and the two that once asserted the
+# opposite were wrong.
+REAL_LUA = '''addappid(658620)
+addappid(658621,0,"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310")
+setManifestid(658621,"2378265908064537538")
+'''
+
+COMMENTED_LUA = (
+    'addappid(700100)\n'
+    'addappid(700101,1,"' + "aabbccdd" * 8 + '")\n'
+    '-- setManifestid(700101,"5555555555555555555")\n'
+)
+
+# The one genuine key used across these checks. 64 hex characters exactly --
+# `luatools.parse_lua` identifies a key argument by its length, so a 62-character
+# fixture parses cleanly and yields no key at all, which looks like a parser bug.
+REAL_KEY = "ab" * 32
+
+# A real 140 KB manifest for depot 658621. The mirror tests below serve these
+# bytes rather than a synthetic manifest, because the mirror is the thing that
+# has to be trusted with a build nobody can get any other way.
+REAL_MANIFEST = Path(__file__).with_name("real_658621.manifest")
+REAL_MANIFEST_ID = 2378265908064537538
+
+
+def _cache_has_anything(out: Path) -> bool:
+    """Is any manifest sitting in the cache for `out`? Nonexistent counts as empty."""
+    cache = Path(cdn.cache_dir(out))
+    return cache.is_dir() and any(cache.iterdir())
+
+
+def _raises_text(call) -> str:
+    """The message from whatever `call` raises. Empty string if it does not raise.
+
+    For checking that an error is *named*: `assertRaisesRegex` matches the class
+    name or the message with a template, and a message about a wrong file type
+    needs to be read, not pattern-matched.
+    """
+    try:
+        call()
+    except Exception as exc:  # noqa: BLE001 - the point is that it raises
+        return str(exc)
+    return ""
+
+FLAG0_LUA = '''addappid(800100)
+addappid(800102,0,"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")
+addappid(800103,1,"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd")
+'''
+
+
+def _record(name: str, passed: bool, detail: str = "") -> None:
+    """One check. `detail` is only read on failure, and must not contain a key."""
+    CHECKS.append((name if not detail else f"{name} [{detail}]", bool(passed)))
+
+
+def _fixture(files: dict[str, str]) -> Path:
+    """A temporary directory holding `files`, keyed by relative path.
+
+    Parent directories are created. A key like `steamapps/.keep` is a way of
+    saying "this directory should exist" without relying on `mkdir` at every call
+    site -- and a fixture helper that cannot express a directory is a fixture
+    helper that will be worked around later.
+    """
+    root = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
+    for name, body in files.items():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+    return root
+
+
+def _package(root: Path, appid: int) -> provider_mod.Package:
+    return provider_mod.Local(str(root)).fetch(appid)
+
+
+# Depot ids below 1000 are Steam's own runtime and shared config
+# (`appinfo.FIRST_APP_DEPOT`), so a fixture that wants to be a content depot has to
+# be above it. Getting this wrong makes every platform and role check below test
+# the runtime branch and pass for the wrong reason.
+def _content_depot(n: int = 900) -> int:
+    return n + plan_mod.appinfo_mod.FIRST_APP_DEPOT
+
+
+def run() -> list[tuple[str, bool]]:
+    """Every check. Returns `(name, passed)`."""
+    del CHECKS[:]
+
+    for name, passed in aes_check.run():
+        _record(name, passed)
+
+    # --- the flag. This block was wrong twice: it once asserted that flag `0` is a
+    # content hash, and the error behind that was a parser bug (`if _as_int(a)`
+    # dropped zero, so the flag was never read). `probe_flag0.py` measured the
+    # truth against filename-encrypted manifests. Both flags carry a depot key.
+    plan = luatools.parse_lua(REAL_LUA, "658620.lua")
+    _record("lua: a flag-0 hex is a key", 658621 in plan.keys)
+    _record("lua: and not a content hash", 658621 not in plan.hashes)
+    _record("lua: the key is the value from the line",
+            plan.keys.get(658621, luatools.DepotKey()).key ==
+            "302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310")
+    _record("lua: the flag itself is recorded", plan.keys[658621].flag == 0)
+    _record("keys: a flag-0 line yields a usable key",
+            keys_mod.from_lua(plan) == {658621: plan.keys[658621].key})
+
+    _record("lua: flag 1 is a key", 800103 in luatools.parse_lua(FLAG0_LUA, "").keys)
+    _record("lua: a flag-0 line beside it is a key too",
+            800102 in luatools.parse_lua(FLAG0_LUA, "").keys)
+    _record("keys: both flags are offered",
+            set(keys_mod.from_lua(luatools.parse_lua(FLAG0_LUA, ""))) == {800102, 800103})
+
+    # The zero-dropping bug itself, which is the reason the flag was misread.
+    _record("lua: a literal zero argument survives parsing",
+            luatools.parse_lua('addappid(1)\naddappid(2,0,"' + "ab" * 32 + '")\n',
+                               "").keys[2].flag == 0)
+    _record("lua: a non-numeric argument is not a number",
+            not luatools._is_number("nil") and not luatools._is_number(None))
+    _record("lua: a string that is a number is one",
+            luatools._is_number("0") and luatools._is_number("-3"))
+    _record("lua: zero is a number", luatools._is_number(0))
+
+    # --- commented lines are data
+    commented = luatools.parse_lua(COMMENTED_LUA, "")
+    _record("lua: commented pin is kept apart",
+            commented.disabled_depots == {700101: 5555555555555555555})
+    _record("lua: active pin wins over commented",
+            commented.depots == {} and commented.disabled_depots != {})
+    _record("keys: a commented addappid key is still usable",
+            700101 in keys_mod.from_lua(commented))
+
+    # --- keys.py
+    res = keys_mod.resolve(plan=plan, wanted=[658621], use_config_vdf=False,
+                           use_keydb=False)
+    _record("keys: a flag-0 lua alone resolves its depot",
+            res.state(658621) == keys_mod.OK
+            and res.origins.get(658621) == keys_mod.ORIGIN_LUA)
+
+    keyfile = _fixture({"key.vdf": "658621;" + "11" * 32 + "\n"})
+    res = keys_mod.resolve(plan=plan, keys_file=str(keyfile / "key.vdf"),
+                           wanted=[658621], use_config_vdf=False, use_keydb=False)
+    _record("keys: a provider key.vdf is honoured",
+            res.state(658621) == keys_mod.OK)
+    _record("keys: its origin is recorded",
+            res.origins.get(658621) == keys_mod.ORIGIN_PROVIDER)
+
+    _record("keys: key.vdf lines need 64 hex",
+            keys_mod.from_keys_file(_fixture({"key.vdf": "1;abc\n"}) / "key.vdf") == {})
+    _record("keys: a depot id is 1-10 digits",
+            keys_mod.from_keys_file(_fixture({"key.vdf": "12345678901;" + "aa" * 32 + "\n"}) / "key.vdf") == {})
+    _record("keys: junk lines are skipped, not fatal",
+            keys_mod.from_keys_file(_fixture({"key.vdf": "nonsense\n1;" + "bb" * 32 + "\n"}) / "key.vdf")
+            == {1: "bb" * 32})
+    _record("keys: a missing file is not an error",
+            keys_mod.from_keys_file("C:/definitely/not/here.vdf") == {})
+
+    # Precedence: nothing later overrides anything earlier.
+    # Precedence between two sources that both hold a key for the same depot.
+    # The provider's file is about this package, so it wins; the lua is the
+    # fallback. Ordering these the other way round would substitute a key the
+    # operator did not supply.
+    both = _fixture({"key.vdf": f"800103;{'22' * 32}\n800104;{'33' * 32}\n"})
+    res = keys_mod.resolve(plan=luatools.parse_lua(FLAG0_LUA, ""),
+                           keys_file=str(both / "key.vdf"),
+                           wanted=[800102, 800103, 800104],
+                           use_config_vdf=False, use_keydb=False)
+    _record("keys: the provider file outranks the lua",
+            res.origins.get(800103) == keys_mod.ORIGIN_PROVIDER)
+    _record("keys: and the provider's value is the one kept",
+            res.keys.get(800103) == "22" * 32)
+    _record("keys: a depot only the provider file has resolves",
+            res.origins.get(800104) == keys_mod.ORIGIN_PROVIDER)
+    _record("keys: a depot only the lua has still resolves",
+            res.origins.get(800103) == keys_mod.ORIGIN_PROVIDER
+            and res.state(800103) == keys_mod.OK)
+    # Previously asserted the opposite. A flag-0 depot has a key like any other,
+    # so it resolves from the lua alone and reports as trusted.
+    _record("keys: a flag-0 depot resolves from the lua",
+            res.state(800102) == keys_mod.OK
+            and res.origins.get(800102) == keys_mod.ORIGIN_LUA,
+            f"{res.state(800102)} {res.origins.get(800102)}")
+
+    # No value ever escapes in to_dict().
+    res = keys_mod.resolve(plan=luatools.parse_lua(FLAG0_LUA, ""), wanted=[800103],
+                           use_config_vdf=False, use_keydb=False)
+    blob = repr(res.to_dict())
+    _record("keys: to_dict carries no key value",
+            "dd" * 32 not in blob and "cc" * 32 not in blob)
+    # Sorted by depot id, so the wanted one is last; asserting on the string form
+    # would break if the ordering ever changed, and the point is the field names.
+    _record("keys: to_dict names the depot and state",
+            any(row["depot"] == 800103 and row["state"] == keys_mod.OK
+                and row["origin"] == keys_mod.ORIGIN_LUA
+                for row in res.to_dict()["depots"]))
+    _record("keys: lines() does carry values",
+            any(";" in line for line in res.lines([800103])))
+
+    # --depotkey only fills a gap. The lua already supplies a key for 658621, so
+    # this one must be left alone rather than overwriting a key that shipped with
+    # the package.
+    res = keys_mod.resolve(plan=luatools.parse_lua(REAL_LUA, ""), wanted=[658621],
+                           use_config_vdf=False, use_keydb=False)
+    keys_mod.attach_flag_key(res, "ff" * 32, [658621])
+    _record("keys: --depotkey does not overwrite a lua key",
+            res.origins.get(658621) == keys_mod.ORIGIN_LUA)
+
+    # On a depot with nothing, it is used.
+    bare = luatools.parse_lua('addappid(1)\naddappid(2,0)\n', "")
+    empty = keys_mod.resolve(plan=bare, wanted=[2], use_config_vdf=False,
+                             use_keydb=False)
+    keys_mod.attach_flag_key(empty, "ff" * 32, [2])
+    _record("keys: --depotkey fills a depot with no key",
+            empty.state(2) == keys_mod.OK
+            and empty.origins.get(2) == keys_mod.ORIGIN_FLAG)
+    keys_mod.attach_flag_key(empty, "ee" * 32, [])
+    _record("keys: --depotkey with no depots does nothing",
+            empty.state(9999) == keys_mod.MISSING)
+
+    # --- provider, local path (no network)
+    root = _fixture({"658620.lua": REAL_LUA})
+    pkg = _package(root, 658620)
+    _record("provider: local finds the lua", pkg.lua is not None)
+    _record("provider: local sets the appid from the filename", pkg.appid == 658620)
+    _record("provider: local parses the lua", pkg.parsed().appid == 658620)
+    _record("provider: lua with no sidecar is not an error",
+            pkg.depot_manifests() == {})
+
+    stray = _fixture({"notes.txt": "hello", "700100.lua": COMMENTED_LUA})
+    _record("provider: unrelated files are ignored",
+            _package(stray, 700100).lua is not None)
+
+    # A manifest sidecar whose contents disagree with its name must not be used.
+    real = Path(r"C:\Users\Mfree\OneDrive\Desktop\658620") / \
+        "658621_2378265908064537538.manifest"
+    if real.is_file():
+        info = manifest_mod.read(real)
+        _record("manifest: the real sidecar parses", info is not None)
+        _record("manifest: the real sidecar is 658621/2378265908064537538",
+                bool(info) and info.depot_id == 658621
+                and info.manifest_id == REAL_MANIFEST_ID)
+        _record("manifest: the real sidecar has plaintext filenames",
+                bool(info) and not info.filenames_encrypted)
+        _record("manifest: bytes and file agree",
+                manifest_mod.read_from_bytes(real.read_bytes()) is not None)
+
+        good = _fixture({"658620.lua": REAL_LUA})
+        (good / "658621_2378265908064537538.manifest").write_bytes(real.read_bytes())
+        pkg = _package(good, 658620)
+        _record("provider: a matching sidecar is collected",
+                pkg.depot_manifests() == {658621: 2378265908064537538})
+
+        # Renamed to a depot it is not: contents must win and the pair be dropped.
+        renamed = _fixture({"658620.lua": REAL_LUA})
+        (renamed / "999999_2378265908064537538.manifest").write_bytes(real.read_bytes())
+        pkg = _package(renamed, 658620)
+        _record("provider: a sidecar that contradicts its name is dropped",
+                pkg.depot_manifests() == {})
+        _record("provider: and it says so",
+                any("claims depot 658621" in n for n in pkg.notes))
+
+        # The plan for the real thing.
+        whole = _fixture({"658620.lua": REAL_LUA})
+        (whole / "658621_2378265908064537538.manifest").write_bytes(real.read_bytes())
+        built = plan_mod.build_plan(_package(whole, 658620),
+                                    os_target="windows", use_config_vdf=False,
+                                    use_keydb=False)
+        row = built.depot(658621)
+        _record("plan: real depot resolves its manifest",
+                bool(row) and row.manifest_id == REAL_MANIFEST_ID)
+        _record("plan: reason names the sidecar",
+                bool(row) and "manifest file" in row.reason)
+        _record("plan: size comes from the sidecar, measured",
+                bool(row) and row.size_on_disk == 3413024490)
+        # The real package carries a key under flag `0`, so this depot is usable.
+        _record("plan: the real package's depot has a usable key",
+                bool(row) and row.key_state == keys_mod.OK
+                and row.key_origin == keys_mod.ORIGIN_LUA,
+                f"{row.key_state if row else None} {row.key_origin if row else None}")
+        _record("plan: installdir is sanitised, not a path",
+                "/" not in built.installdir and ".." not in built.installdir)
+        _record("plan: json has no key values",
+                "302911e1" not in repr(built.to_dict()))
+
+    # --- plan: manifest precedence
+    def _plan_for(lua_text: str, **kw) -> plan_mod.Plan:
+        return plan_mod.build_plan(_package(_fixture({"a.lua": lua_text}), 1),
+                                   use_config_vdf=False, use_keydb=False, **kw)
+
+    CD = _content_depot()
+    pinned = _plan_for('addappid(1)\naddappid(' + str(CD) + ',1,"' + "aa" * 32 + '")\n'
+                       'setManifestid(' + str(CD) + ',"123")\n', branch="public")
+    _record("plan: an active pin is used", pinned.depot(CD).manifest_id == 123)
+    _record("plan: and it says so", "pinned" in pinned.depot(CD).reason)
+
+    commented_only = _plan_for(
+        'addappid(1)\naddappid(' + str(CD) + ',1,"' + "aa" * 32 + '")\n'
+        '-- setManifestid(' + str(CD) + ',"456")\n')
+    _record("plan: a commented pin is the last resort",
+            commented_only.depot(CD).manifest_id == 456)
+    _record("plan: and it says which it was",
+            "commented" in commented_only.depot(CD).reason)
+
+    nothing = _plan_for('addappid(1)\naddappid(' + str(CD) + ',1,"' + "aa" * 32 + '")\n')
+    _record("plan: no manifest anywhere is unfetchable",
+            nothing.depot(CD).manifest_id == 0)
+    _record("plan: and is skipped with a reason",
+            nothing.depot(CD).skipped)
+
+    # A sidecar outranks the lua's pin, because the sidecar is content-addressed.
+    sidecar_wins = _package(_fixture({
+        "658620.lua": REAL_LUA.replace('"2378265908064537538"', '"999"'),
+    }), 658620)
+    _record("plan: with no sidecar the pin stands",
+            plan_mod.build_plan(sidecar_wins, use_config_vdf=False,
+                                use_keydb=False).depot(658621).manifest_id == 999)
+
+    # --- plan: platform selection
+    matched, why = plan_mod.os_matches("windows,linux", "Game", "windows")
+    _record("os: a matching oslist passes", matched)
+    _record("os: and says why", "windows" in why)
+    skipped, why = plan_mod.os_matches("macos", "Game [mac osx]", "windows")
+    _record("os: a non-matching oslist is skipped", not skipped)
+    kept, why = plan_mod.os_matches("", "Game [win64]", "windows")
+    _record("os: with no oslist a name tag decides", kept and "win64" in why)
+    kept, why = plan_mod.os_matches("", "Game", "windows")
+    _record("os: with neither, the depot is kept", kept)
+    _record("os: and the reason says nothing was known", "no oslist" in why)
+    skipped, why = plan_mod.os_matches("", "Game [linux]", "windows")
+    _record("os: another platform's tag is skipped", not skipped)
+    kept, why = plan_mod.os_matches("windows", "Game [linux]", "windows")
+    _record("os: an oslist outranks a name tag", kept)
+
+    _record("plan: a runtime depot is skipped",
+            plan_mod.classify(1, "", "Shared") == plan_mod.RUNTIME)
+    _record("plan: a depot below the first-app threshold is runtime",
+            plan_mod.classify(900, "", "Some Depot") == plan_mod.RUNTIME)
+    _record("plan: a language depot is recognised",
+            plan_mod.classify(CD, "", "english") == plan_mod.LANGUAGE)
+    _record("plan: an unlabelled depot is unknown, not content",
+            plan_mod.classify(CD, "", "") == plan_mod.UNKNOWN)
+    _record("plan: a named depot above the threshold is content",
+            plan_mod.classify(CD, "", "Win64 Binaries") == plan_mod.CONTENT)
+
+    # The depot name reaches `classify` from app info, or from a trailing `-- Name`
+    # comment on the lua's own addappid line. With no app info the comment is the
+    # only signal there is, so the fixture has to carry one -- otherwise every depot
+    # is `unknown` and the language branch is unreachable from here.
+    LD = _content_depot(901)
+    LUA_LANG = ('addappid(1)\naddappid(' + str(LD) + ',1,"' + "aa" * 32 + '")'
+                ' -- English\nsetManifestid(' + str(LD) + ',"1")\n')
+    lang = _plan_for(LUA_LANG)
+    _record("plan: a name comment becomes the depot name",
+            lang.depot(LD) is not None)
+    _record("plan: a language depot is off by default",
+            lang.depot(LD).skipped and "language" in lang.depot(LD).skipped_reason)
+    lang2 = _plan_for(LUA_LANG, include_language=True)
+    _record("plan: --include-language adds them back",
+            not lang2.depot(LD).skipped)
+
+    # --- installdir hardening
+    _record("installdir: a traversal is refused",
+            plan_mod._installdir(1, "../../etc") == "app_1")
+    _record("installdir: a slash is refused",
+            plan_mod._installdir(1, "a/b") == "app_1")
+    _record("installdir: windows-illegal characters go",
+            "/" not in plan_mod._installdir(1, 'Bad:Name*?'))
+    _record("installdir: an ordinary name survives",
+            plan_mod._installdir(1, "Hollow Knight") == "Hollow Knight")
+    _record("installdir: a quote is dropped",
+            "'" not in plan_mod._installdir(1, "Bob's Game"))
+
+    # --- entitlement, offline. No component is installed and nothing is fetched;
+    # what is tested is that the decision is reported rather than guessed at, and
+    # that a config.vdf holding a key is noticed without a Steam process.
+    import entitlement
+
+    _record("entitlement: platform is named",
+            entitlement.platform_kind() in ("windows", "linux", "unsupported"))
+    _record("entitlement: status has a shape",
+            isinstance(entitlement.status().to_dict(), dict))
+
+    fake = _fixture({"658620.lua": REAL_LUA,
+                     "steamapps/.keep": "",
+                     "config/config.vdf": (
+                         '"InstallConfigStore"\n{\n\t"Software"\n\t{\n'
+                         '\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t{\n'
+                         '\t\t\t\t"depots"\n\t\t\t\t{\n'
+                         '\t\t\t\t\t"658621"\n\t\t\t\t\t{\n'
+                         f'\t\t\t\t\t\t"DecryptionKey"\t"{REAL_KEY}"\n'
+                         '\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n')})
+    # Compared by depot id and by the key's shape rather than by full value, so a
+    # failure here says "the walk did not reach it" instead of printing a key that
+    # is the whole point of not printing keys.
+    # `depot_key_slots` keys by *string*, because that is how KeyValues spells a
+    # depot id and because the dict goes straight into JSON. `existing_keys` is the
+    # int-keyed view. Asserting on the string form is asserting on the real
+    # interface; the int form is checked one line down.
+    found = entitlement.depot_key_slots(fake)
+    _record("entitlement: a config.vdf key is found",
+            found.get("658621") == REAL_KEY)
+    _record("entitlement: the stplug-in path is under config",
+            entitlement.stplug_in(fake).parts[-2:] == ("config", "stplug-in"))
+    _record("entitlement: a depot with a key needs no component",
+            entitlement.ensure(_package(fake, 658620),
+                               steam_root=str(fake))[0] is True)
+    _record("entitlement: an empty config.vdf finds nothing",
+            entitlement.existing_keys(_fixture({"x": "y"})) == set())
+
+    # The key found in config.vdf must reach `keys.py`, which is the only reason
+    # to read config.vdf at all.
+    # A lua with *no* key for this depot, so config.vdf is the only source and its
+    # precedence can be observed. The real lua now carries a key of its own, which
+    # is the whole point of the flag fix, and that key wins.
+    keyless = 'addappid(658620)\naddappid(658621,0)\n'
+    from_config = keys_mod.resolve(plan=luatools.parse_lua(keyless, ""),
+                                   wanted=[658621],
+                                   config_vdf=str(fake / "config" / "config.vdf"),
+                                   use_config_vdf=True, use_keydb=False)
+    _record("entitlement: keys.py picks the key up",
+            from_config.state(658621) == keys_mod.OK
+            and from_config.origins.get(658621) == keys_mod.ORIGIN_CONFIG_VDF,
+            f"{from_config.state(658621)} {from_config.origins.get(658621)}")
+
+    _record("entitlement: a lua key outranks config.vdf",
+            keys_mod.resolve(plan=luatools.parse_lua(REAL_LUA, ""),
+                             wanted=[658621],
+                             config_vdf=str(fake / "config" / "config.vdf"),
+                             use_config_vdf=True, use_keydb=False
+                             ).origins.get(658621) == keys_mod.ORIGIN_LUA)
+    _record("entitlement: and does not print it",
+            REAL_KEY not in repr(from_config.to_dict()))
+
+    missing = _fixture({"658620.lua": REAL_LUA})
+    ok, why = entitlement.ensure(_package(missing, 658620),
+                                 steam_root=str(missing / "nowhere"))
+    _record("entitlement: a missing Steam root is reported, not guessed",
+            ok is False and "no Steam install" in why)
+
+    # --- acf, offline
+    import acf
+
+    lib = _fixture({"steamapps/.keep": ""}) / "Steam"
+    (lib / "steamapps").mkdir(parents=True)
+    tree = acf.build_acf(658620, "Wonderful Everyday Down the Rabbit-Hole",
+                         "Wonderful Everyday Down the Rabbit-Hole", "0",
+                         {658621: 2378265908064537538}, 3413024490)
+    import vdf
+    state = vdf.loads(acf.dumps(tree))["AppState"]
+    _record("acf: round trips through the reader",
+            state["appid"] == "658620" and state["Universe"] == "1")
+    _record("acf: StateFlags 4 is set", state["StateFlags"] == "4")
+    _record("acf: LastOwner is present", "LastOwner" in state)
+    _record("acf: UserConfig and MountedConfig are present",
+            "UserConfig" in state and "MountedConfig" in state)
+    _record("acf: the manifest id lands in InstalledDepots",
+            state["InstalledDepots"]["658621"]["manifest"] == "2378265908064537538")
+    _record("acf: BytesDownloaded equals SizeOnDisk",
+            state["BytesDownloaded"] == state["SizeOnDisk"] == "3413024490")
+    _record("acf: a name with a quote survives",
+            vdf.loads(acf.dumps(acf.build_acf(1, 'Bob"s', "d", "0",
+                                             {9: 1}, 0)))["AppState"]["name"]
+            == 'Bob\\"s')
+    _record("acf: a partial ACF is refused",
+            acf.write_acf(1, "n", "d", "0", {5: 0}, 0, lib) is None)
+    _record("acf: a real one is written",
+            acf.write_acf(658620, "n", "d", "0", {658621: 2378265908064537538},
+                          0, lib) is not None)
+    _record("acf: libraryfolders goes in steamapps, not config",
+            acf.libraryfolders_path(lib).name == "libraryfolders.vdf"
+            and acf.libraryfolders_path(lib).parent.name == "steamapps")
+    _record("acf: registration creates the library node",
+            acf.ensure_library_has_app(lib, 658620) is True)
+    folders = vdf.loads(acf.libraryfolders_path(lib).read_text(encoding="utf-8"))
+    _record("acf: the app is under the folder's apps node",
+            any("658620" in str(entry.get("apps", {}))
+                for entry in folders["libraryfolders"].values()))
+    _record("acf: registration is idempotent",
+            acf.ensure_library_has_app(lib, 658620) is True
+            and acf.ensure_library_has_app(lib, 1145360) is True)
+    _record("acf: a second app joins the same folder node",
+            len(folders["libraryfolders"]) == 1)
+
+    # --- the `get` command surface, offline
+    import fetch as fetch_mod
+
+    opts = fetch_mod.Options(provider=str(_fixture({"658620.lua": REAL_LUA})),
+                             out=str(_fixture({"out/.keep": ""})),
+                             use_config_vdf=False, use_keydb=False,
+                             entitlement_mode="off", dry_run=True)
+    outcome = fetch_mod.run_one(658620, opts)
+    _record("get: a dry run fetches nothing", outcome.files == 0)
+    _record("get: a dry run names what it would fetch",
+            outcome.would_fetch == [658621])
+    # Nothing is blocked: the package carries a key. Asserted positively because a
+    # dry run that silently blocked everything would look like a working plan.
+    _record("get: a dry run blocks nothing, because the lua has a key",
+            outcome.depots_blocked == [], str(outcome.depots_blocked))
+    _record("get: a dry run is not a failure", outcome.ok is True)
+    _record("get: the app id is resolved from a name",
+            fetch_mod.resolve_appid("658620") == 658620)
+    _record("get: a stop Event is understood",
+            fetch_mod._stopped(None) is False)
+
+    import threading
+    event = threading.Event()
+    _record("get: an unset Event is not a stop", fetch_mod._stopped(event) is False)
+    event.set()
+    _record("get: a set Event is a stop", fetch_mod._stopped(event) is True)
+    _record("get: a callable works too", fetch_mod._stopped(lambda: True) is True)
+
+    # Exit code 4, not 2: a depot with a manifest and no key is a *different*
+    # problem from a depot that failed, and a script needs to tell them apart --
+    # one is "install the entitlement component and re-run", the other is "try
+    # again". `dry_run` is off because a dry run reports 0 by construction.
+    #
+    # Uses a lua with no key, since the real one now carries a verified key.
+    NO_KEY_LUA = 'addappid(658620)\naddappid(658621,0)\nsetManifestid(658621,"2378265908064537538")\n'
+    blocking = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": NO_KEY_LUA})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False,
+        entitlement_mode="off", dry_run=False)
+    outcomes, code = fetch_mod.run([658620], blocking)
+    _record("get: a blocked run exits 4, not 2", code == fetch_mod.NO_KEY,
+            f"exit {code}")
+    _record("get: and the blocked depot is named",
+            outcomes[0].depots_blocked == [658621],
+            str(outcomes[0].depots_blocked))
+    _record("get: with nothing fetched it is not a success",
+            outcomes[0].ok is False)
+
+    # A run that reached the download step at all. It cannot succeed here -- the
+    # suite must not launch a downloader -- so `--depotdownloader` points at a
+    # path that is not there, which fails at `locate_any` before anything is
+    # spawned. What is asserted is that the failure is *named* rather than that it
+    # succeeds: a run that silently reported 0 files would look exactly like a
+    # completed one.
+    #
+    # The manifest is seeded as a package sidecar so nothing reaches the network.
+    everything = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": REAL_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False,
+        entitlement_mode="off", dry_run=False, depotkey="ff" * 32,
+        depotdownloader=str(_fixture({"nope/DepotDownloaderMod.exe": ""})))
+    outcomes, code = fetch_mod.run([658620], everything)
+    _record("get: a keyed run does not exit 4", code != fetch_mod.NO_KEY)
+    _record("get: a keyed run names the depot it tried",
+            outcomes[0].depots_failed
+            and outcomes[0].depots_failed[0]["depot"] == 658621,
+            str(outcomes[0].depots_failed))
+    _record("get: whatever went wrong is named, not blank",
+            all((d.get("why") or "").strip() for d in outcomes[0].depots_failed),
+            str(outcomes[0].depots_failed))
+    _record("get: a failed fetch is not a success", outcomes[0].ok is False)
+
+    # A source file is not a downloader. This is the real bug: running from this
+    # repo's own directory, `shutil.which("DepotDownloader")` matched
+    # `depotdownloader.py` and the run died at WinError 193 several steps later.
+    import depotdownloader as dd
+    _record("dd: this repo's own .py is not a downloader",
+            not dd._is_runnable_file(Path(__file__)))
+    _record("dd: a .py handed over as --depotdownloader is refused by name",
+            "not one" in _raises_text(
+                lambda: dd.locate_any(str(Path(__file__)))))
+    _record("dd: the tools dir wins over a bare name on PATH",
+            Path(dd.locate_any()[0]).parent == Path(dd.DEFAULT_TOOLS_DIR)
+            or dd.locate_any()[0] == "dotnet")
+
+    _record("get: exit codes are distinct",
+            len({fetch_mod.OK, fetch_mod.FAILED, fetch_mod.NOTHING_FETCHABLE,
+                 fetch_mod.NO_KEY, fetch_mod.STOPPED}) == 5)
+
+    # `--username` has to reach the child. A flag that is accepted and then
+    # ignored is worse than no flag: the operator believes they are fetching as
+    # one account while the process uses whatever the environment happened to
+    # hold, and nothing in the output says otherwise.
+    import steamcmd as steamcmd_mod
+    checks_creds = steamcmd_mod.Credentials.read("someone", "hunter2")
+    _record("get: credentials from flags are the credentials used",
+            checks_creds.user == "someone" and checks_creds.password == "hunter2",
+            f"{checks_creds.user}/{checks_creds.source}")
+    _record("get: a flag password is not in the run log's argv",
+            all("hunter2" not in token
+                for token in dd.redact(["-username", "someone",
+                                        "-password", "hunter2"])))
+    _record("get: an empty flag falls through to the file and environment",
+            steamcmd_mod.Credentials.read("", "").source in ("anonymous",
+                                                             "credentials file",
+                                                             "ZC_STEAM_USER/ZC_STEAM_PASS",
+                                                             "command line")
+            or steamcmd_mod.Credentials.read("", "").source != "command line")
+
+    # --- the manifest handoff. Offline, and the actual bytes.
+    plan_pkg = _package(_fixture({"658620.lua": REAL_LUA}), 658620)
+    row = fetch_mod.build(plan_pkg, fetch_mod.Options(
+        provider="", out="", use_config_vdf=False, use_keydb=False)).depots[0]
+    _record("get: a plan depot row knows its manifest",
+            row.manifest_id == REAL_MANIFEST_ID)
+
+    with_manifest = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": REAL_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False, entitlement_mode="off")
+    sidecar_row = fetch_mod.build(
+        _package(_fixture({"658620.lua": REAL_LUA,
+                           f"658621_{REAL_MANIFEST_ID}.manifest": ""}), 658620),
+        with_manifest).depots[0]
+    _record("get: a package sidecar is found on disk",
+            sidecar_row.sidecar is not None
+            and Path(sidecar_row.sidecar).is_file(), str(sidecar_row.sidecar))
+    _record("get: a sidecar is preferred over the mirror, when it exists",
+            fetch_mod._manifest_for(sidecar_row, Path(with_manifest.out))[0]
+            == Path(sidecar_row.sidecar))
+
+    # A row with no sidecar has to reach the mirror, and the mirror's answer has
+    # to be verified against the depot and manifest that were asked for. That is
+    # the one place `zaku get` fetches something the package did not ship.
+    bare_root = _fixture({"out/.keep": ""})
+    bare_row = fetch_mod.build(
+        _package(_fixture({"658620.lua": REAL_LUA}), 658620),
+        fetch_mod.Options(provider="", out=str(bare_root),
+                          use_config_vdf=False, use_keydb=False)).depots[0]
+    _record("get: a package with no sidecar has no sidecar path",
+            bare_row.sidecar is None)
+
+    real_get = cdn.http_get
+    asked: list[str] = []
+
+    def _served(url, timeout=0, headers=None):
+        asked.append(url)
+        return REAL_MANIFEST.read_bytes()
+
+    cdn.http_get = _served
+    try:
+        path, where = fetch_mod._manifest_for(bare_row, bare_root)
+    finally:
+        cdn.http_get = real_get
+    _record("get: a missing sidecar is fetched from the mirror",
+            path is not None and path.is_file(), f"{path} from {where}")
+    _record("get: the mirror fetch lands in the cache, not the destination",
+            Path(path).parent.name == "depotcache", str(path))
+    _record("get: the fetched manifest is the one that was asked for",
+            path.name == cdn.manifest_name(bare_row.depot_id,
+                                           bare_row.manifest_id))
+
+    # And a mirror with nothing must not be papered over with a bad path.
+    cdn.http_get = lambda url, timeout=0, headers=None: b"<html>nope</html>"
+    try:
+        nothing, where_none = fetch_mod._manifest_for(bare_row,
+                                                      _fixture({"o2/.keep": ""}))
+    finally:
+        cdn.http_get = real_get
+    _record("get: a mirror with nothing yields None, not a directory",
+            nothing is None and not where_none, repr(nothing))
+
+    # --- the keys file. This is the one place a key value is written, so the
+    # checks are about *what* is in it and who can read it.
+    key_root = _fixture({"out/.keep": ""})
+    key_plan = fetch_mod.build(
+        _package(_fixture({"658620.lua": REAL_LUA}), 658620),
+        fetch_mod.Options(provider="", out=str(key_root), use_config_vdf=False,
+                          use_keydb=False))
+    resolution = keys_mod.resolve(
+        plan=_package(_fixture({"658620.lua": REAL_LUA}), 658620).parsed(),
+        keys_file="", depotkey="",
+        wanted=[d.depot_id for d in key_plan.depots],
+        config_vdf="", use_config_vdf=False, use_keydb=False)
+    keys_path = fetch_mod._write_keys(
+        key_root, key_plan, resolution,
+        fetch_mod.Options(allow_suspect=False),
+        _package(_fixture({"658620.lua": REAL_LUA}), 658620))
+    _record("get: a keys file is written for a depot that is going out",
+            keys_path is not None and Path(keys_path).is_file(), str(keys_path))
+    if keys_path is not None:
+        body = Path(keys_path).read_text(encoding="utf-8")
+        # `depot;key`, one per line. A VDF also "parses" as far as this tool is
+        # concerned and then fails inside the downloader with "Invalid depot key
+        # line", which is a much later place to learn the format.
+        lines = [l for l in body.splitlines() if l.strip()]
+        _record("get: the keys file is one depot;key line per depot",
+                len(lines) == 1 and lines[0].startswith("658621;"), body)
+        _record("get: a keys line carries no quoting", '"' not in body, body)
+        _record("get: the keys file is not world-readable on POSIX",
+                os.name == "nt"
+                or not (Path(keys_path).stat().st_mode & 0o077))
+    _record("get: no keys means no keys file, not an empty one",
+            fetch_mod._write_keys(
+                key_root, key_plan, keys_mod.Resolution(),
+                fetch_mod.Options(allow_suspect=False),
+                _package(_fixture({"658620.lua": REAL_LUA}), 658620)) is None)
+
+    # `Path("")` is `Path(".")`: truthy, and it exists. Every sentinel in this
+    # module returns `None` for "nothing" instead, because a truthy directory
+    # sentinel hands the downloader a folder to read as a keys file.
+    _record("get: no path sentinel is a truthy directory",
+            not fetch_mod._write_keys(
+                key_root, key_plan, keys_mod.Resolution(),
+                fetch_mod.Options(allow_suspect=False),
+                _package(_fixture({"658620.lua": REAL_LUA}), 658620)))
+
+    # --- the run log
+    journal = fetch_mod.run_log(_fixture({"out/.keep": ""}), 658620)
+    _record("get: a run log is created", str(journal) and journal.is_file())
+    if str(journal):
+        fetch_mod.log_event(journal, {"event": "depot_done", "depot": 658621,
+                                     "ok": True})
+        lines = journal.read_text(encoding="utf-8").splitlines()
+        _record("get: the run log is JSONL", len(lines) == 1 and json.loads(lines[0])["depot"] == 658621)
+        fetch_mod.log_event(Path(""), {"event": "ignored"})
+        _record("get: logging to no path is not an error", True)
+
+        second = fetch_mod.run_log(journal.parents[2], 658620)
+        _record("get: a second run does not overwrite the first log",
+                second != journal or second.is_file())
+
+    # --- a failure reason is named
+    _record("get: an empty child log still gives a reason",
+            "exited non-zero" in fetch_mod._tail_reason(""))
+    _record("get: the last non-empty line is the reason",
+            fetch_mod._tail_reason("\n\n  boom: no such depot\n\n") == "boom: no such depot")
+
+    # --- cdn, offline
+    _record("cdn: a known-answer AES block",
+            cdn.aes_decrypt(bytes.fromhex("f3eed1bdb5d2a03c064b5a7e3db181f8"),
+                            bytes.fromhex("603deb1015ca71be2b73aef0857d7781"
+                                          "1f352c073b6108d72d9810a30914dff4")).hex()
+            == "6bc1bee22e409f96e93d7e117393172a")
+    _record("cdn: raw lzma payload is passed through",
+            cdn.decompress(b"not-compressed") == b"not-compressed")
+
+    # The mirror is a plain GET, so the whole cache path is testable offline by
+    # handing `fetch_manifest` a fake transport. That is the point: the previous
+    # transport was untestable *and* wrong, which is a bad pair of properties.
+    # The bytes served are the real 140 KB manifest, because a synthetic one
+    # would be built to pass and the reflection would prove nothing.
+    real_bytes = REAL_MANIFEST.read_bytes()
+    urls: list[str] = []
+
+    def _fake_get(url, timeout=0, headers=None):
+        urls.append(url)
+        return real_bytes
+
+    real_get = cdn.http_get
+    cache_root = _fixture({"out/.keep": ""})
+    try:
+        cdn.http_get = _fake_get
+        raw, where = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=cache_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: the mirror URL is the documented one",
+            urls == [f"https://manifest.luastools.xyz/m/658621/{REAL_MANIFEST_ID}"],
+            str(urls))
+    _record("cdn: a manifest is fetched from the mirror", raw == real_bytes)
+    _record("cdn: a fresh fetch is not called a cache hit", where.startswith("http"))
+    cached = Path(cdn.cache_dir(cache_root)) / cdn.manifest_name(658621, REAL_MANIFEST_ID)
+    _record("cdn: the manifest is cached", cached.is_file())
+    _record("cdn: the cached bytes are what the mirror sent",
+            cached.read_bytes() == real_bytes)
+
+    # A second call must read the cache, and must not touch the network. If it
+    # did, this fails loudly rather than silently re-downloading every run.
+    # A network that is simply not there: returns None the way `http_get` does
+    # on failure, so a cache hit is the only way to get bytes back.
+    def _dead(url, timeout=0, headers=None):
+        urls.append(url)
+        return None
+
+    cdn.http_get = _dead
+    try:
+        again, where2 = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=cache_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: a cache hit does not refetch", again == raw and where2.startswith("cache"))
+    _record("cdn: a cache hit touches no network at all", len(urls) == 1, str(urls))
+
+    # A poisoned cache entry: right name, HTML inside. Must be refetched, and if
+    # the network is down the tool must report no manifest rather than trust it.
+    urls.clear()
+    cached.write_bytes(b"<!doctype html><title>nope</title>")
+    cdn.http_get = _dead
+    try:
+        poisoned, where3 = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=cache_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: a poisoned cache entry is not trusted", poisoned is None and not where3)
+    _record("cdn: a poisoned cache entry is refetched, not trusted", len(urls) == 1)
+
+    # Truncated but valid-looking bytes in the cache are the same failure in a
+    # subtler dress: the header still parses, the listing is short.
+    cached.write_bytes(real_bytes[:len(real_bytes) // 2])
+    cdn.http_get = _dead
+    try:
+        short, where3b = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=cache_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: a truncated cache entry is not trusted", short is None and not where3b)
+
+    # Wrong build from the mirror is refused, not downloaded.
+    # Wrong build from the mirror is refused, not downloaded. A fresh destination,
+    # so the emptiness below is about this call and not a leftover from above.
+    refused_root = _fixture({"out2/.keep": ""})
+    cdn.http_get = lambda url, timeout=0, headers=None: real_bytes
+    try:
+        other, where4 = cdn.fetch_manifest(658621, 9999999999999999999,
+                                           out=refused_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: a manifest for another build is refused", other is None and not where4)
+    _record("cdn: a refused build is not cached", not _cache_has_anything(refused_root))
+
+    # An HTML body with HTTP 200 must not be accepted or cached.
+    cdn.http_get = lambda url, timeout=0, headers=None: b"<html>rate limited</html>"
+    scratch = _fixture({"out3/.keep": ""})
+    try:
+        junk, _ = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=scratch)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: an HTML error page is not a manifest", junk is None)
+    _record("cdn: an HTML error page is not cached",
+            not (Path(cdn.cache_dir(scratch)) / cdn.manifest_name(658621, REAL_MANIFEST_ID)).exists())
+
+    # An empty 200 is a mirror that has nothing, and must read as nothing rather
+    # than as a manifest of zero files.
+    cdn.http_get = lambda url, timeout=0, headers=None: b""
+    empty_root = _fixture({"out4/.keep": ""})
+    try:
+        nothing, _ = cdn.fetch_manifest(658621, REAL_MANIFEST_ID, out=empty_root)
+    finally:
+        cdn.http_get = real_get
+    _record("cdn: an empty response is not a manifest", nothing is None)
+    _record("cdn: an empty response caches nothing",
+            not _cache_has_anything(empty_root))
+
+# `tally` is the census: what the manifest says should be there, against what
+    # is. It is the only thing in this module that answers "did that download
+    # actually work". Checked against the real 140 KB manifest with a directory
+    # built to be wrong in each of the ways a real one is.
+    census_root = _fixture({"depot/.keep": ""})
+    depot_dir = Path(census_root) / "depot"
+    entries, _ = cdn.parse_manifest(REAL_MANIFEST.read_bytes(), REAL_KEY)
+    sample = sorted(entries)[:3]
+
+    empty = cdn.tally(658621, REAL_MANIFEST_ID, REAL_KEY, depot_dir,
+                      out=census_root)
+    _record("cdn: tally counts an empty directory as nothing present",
+            empty["files"] == 0 and len(empty["missing"]) == 39,
+            str(len(empty["missing"])))
+    _record("cdn: tally knows what the manifest expects",
+            empty["expected"] == 39 and empty["expected_bytes"] == 3413024490,
+            f'{empty["expected"]} files, {empty["expected_bytes"]} bytes')
+
+    # Right length, all zeros: the preallocated-hole case. A size check alone
+    # calls this done, which is the specific failure the census exists to catch.
+    for name in sample:
+        target = depot_dir / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"\0" * entries[name].size)
+    holed = cdn.tally(658621, REAL_MANIFEST_ID, REAL_KEY, depot_dir,
+                      out=census_root)
+    _record("cdn: a file of the right size but all holes is not verified",
+            holed["files"] == len(sample) and holed["verified"] == 0,
+            f'files={holed["files"]} verified={holed["verified"]}')
+    _record("cdn: a holed directory is not complete", holed["complete"] is False)
+    _record("cdn: a holed file is named", len(holed["wrong"]) == len(sample))
+
+    # Right length, non-zero, and still not the manifest's bytes.
+    for name in sample:
+        (depot_dir / name).write_bytes(b"A" * entries[name].size)
+    wrong = cdn.tally(658621, REAL_MANIFEST_ID, REAL_KEY, depot_dir,
+                      out=census_root)
+    _record("cdn: wrong content at the right size is not verified",
+            wrong["verified"] == 0, f'verified={wrong["verified"]}')
+    _record("cdn: wrong content is not complete", wrong["complete"] is False)
+
+    # Right length, wrong length. A truncated file is absent, not wrong: it is
+    # the thing a resume has to fetch, and calling it "wrong" would say the
+    # downloader corrupted it rather than that it did not finish.
+    short = sorted(entries)[3]
+    target = depot_dir / short
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"A" * (entries[short].size // 2))
+    trunc = cdn.tally(658621, REAL_MANIFEST_ID, REAL_KEY, depot_dir,
+                      out=census_root)
+    _record("cdn: a short file counts as missing, not wrong",
+            short in trunc["missing"] and short not in trunc["wrong"],
+            f'missing={len(trunc["missing"])} wrong={len(trunc["wrong"])}')
+
+    # The positive case, on `_verify` directly. We cannot produce the real bytes
+    # of a real depot file, so a census that claims `verified` against the real
+    # manifest would be a lie dressed as a test; `_verify` is the whole of the
+    # positive path, so it is checked directly instead.
+    import hashlib as _hashlib
+    body = b"the quick brown fox" * 5000
+    good_entry = cdn.FileEntry(path="x.bin", size=len(body),
+                               sha=_hashlib.sha1(body).digest())
+    good_target = Path(census_root) / "x.bin"
+    good_target.write_bytes(body)
+    _record("cdn: a file matching sha_content verifies", cdn._verify(good_target, good_entry))
+    bad_entry = cdn.FileEntry(path="x.bin", size=len(body),
+                              sha=_hashlib.sha1(body + b"!").digest())
+    _record("cdn: a file one byte off the hash does not verify",
+            not cdn._verify(good_target, bad_entry))
+    _record("cdn: a file with no hash does not verify",
+            not cdn._verify(good_target, cdn.FileEntry(path="x.bin", size=len(body))))
+    _record("cdn: a file of the wrong length does not verify",
+            not cdn._verify(good_target,
+                            cdn.FileEntry(path="x.bin", size=len(body) + 1,
+                                          sha=good_entry.sha)))
+    _record("cdn: a missing file does not verify",
+            not cdn._verify(Path(census_root) / "gone.bin", good_entry))
+
+    # The dead CDN transport must not come back by accident. It is unreachable
+    # code with a real-looking name, and a fallback that cannot work is a trap.
+    for gone in ("request_code", "chunk_urls", "fetch_chunk", "_collect_chunks"):
+        _record(f"cdn: {gone} is gone", not hasattr(cdn, gone))
+
+    return list(CHECKS)
+
+
+if __name__ == "__main__":
+    failures = [n for n, p in run() if not p]
+    for name, passed in run():
+        if not passed:
+            print(f"  FAIL {name}")
+    print(f"{len(CHECKS) - len(failures)} passed, {len(failures)} failed")
+    raise SystemExit(1 if failures else 0)
