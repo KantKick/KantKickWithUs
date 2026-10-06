@@ -103,7 +103,7 @@ class Package:
             return ""
 
     def parsed(self) -> luatools.LuaPlan:
-        return luatools.parse_lua(self.lua_text(), str(self.lua or ""))
+        return luatools.parse_lua(self.lua_text(), str(self.lua or ""), self.appid)
 
     def depot_manifests(self) -> dict[int, int]:
         """depot id -> manifest id, from the sidecars on disk.

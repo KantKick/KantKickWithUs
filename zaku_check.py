@@ -80,6 +80,21 @@ addappid(800102,0,"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 addappid(800103,1,"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd")
 '''
 
+# The real shape of 2415010's package: depots first, app last. Which `addappid`
+# names the app is not a rule -- it is how one file happens to be ordered -- and
+# this ordering is what Morrenus/ManifestHub3 emit. Taking the first `addappid` as
+# the app made depot 2415011 the app, which dropped its own key line and left the
+# largest depot in the package unkeyed and blocked. Real depot ids, real keys, so
+# a failure here names the depot it lost rather than a synthetic one.
+DEPOT_FIRST_LUA = '''addappid(2415011,0,"613d651db4abc6681f394e414aef667e7812c245238c23abd9aa9daf57351de4")
+setManifestid(2415011,"3810534691662957884")
+addappid(2696090,0,"e642f64bfab46ea985ab05bbe020bdae3514198c7dfd9bc20566df49cbf63d8d")
+setManifestid(2696090,"3785656254349150056")
+addappid(2415010)
+'''
+DEPOT_FIRST_APP = 2415010
+DEPOT_FIRST_DEPOTS = (2415011, 2696090)
+
 
 def _record(name: str, passed: bool, detail: str = "") -> None:
     """One check. `detail` is only read on failure, and must not contain a key."""
@@ -259,6 +274,51 @@ def run() -> list[tuple[str, bool]]:
     stray = _fixture({"notes.txt": "hello", "700100.lua": COMMENTED_LUA})
     _record("provider: unrelated files are ignored",
             _package(stray, 700100).lua is not None)
+
+    # --- which addappid names the app is not a rule
+    #
+    # A caller who knows the app id passes it, and every other addappid is then a
+    # depot. Without it the first-addappid guess stands, which is right for an
+    # app-first file and wrong for a depot-first one -- and wrong in the way that
+    # costs a download, because the depot mistaken for the app has its key line
+    # skipped and arrives unkeyed.
+    guessed = luatools.parse_lua(DEPOT_FIRST_LUA, "2415010.lua")
+    _record("lua: a depot-first file defeats the first-addappid guess",
+            guessed.appid == DEPOT_FIRST_DEPOTS[0]
+            and guessed.appid != DEPOT_FIRST_APP)
+    _record("lua: and that guess costs the depot its key",
+            DEPOT_FIRST_DEPOTS[0] not in guessed.keys)
+
+    told = luatools.parse_lua(DEPOT_FIRST_LUA, "2415010.lua", DEPOT_FIRST_APP)
+    _record("lua: told the app id, the plan knows it", told.appid == DEPOT_FIRST_APP)
+    _record("lua: every other addappid is a depot",
+            set(told.depot_ids()) == set(DEPOT_FIRST_DEPOTS))
+    _record("lua: the depot-first depot keeps its key",
+            DEPOT_FIRST_DEPOTS[0] in told.keys)
+    _record("lua: every keyed depot in the file is keyed",
+            set(told.keys) == set(DEPOT_FIRST_DEPOTS))
+    _record("lua: and nothing is left unpinned", told.unpinned == [])
+    _record("lua: an explicit app id does not invent depots",
+            luatools.parse_lua(REAL_LUA, "658620.lua", 658620).appid == 658620
+            and 658621 in luatools.parse_lua(REAL_LUA, "658620.lua", 658620).keys)
+
+    # `Package.parsed()` is where the caller's id has to reach the parser, because
+    # everything downstream -- `plan.build_plan` included -- goes through it.
+    first = _package(_fixture({"2415010.lua": DEPOT_FIRST_LUA}), DEPOT_FIRST_APP)
+    _record("provider: package threads its appid into the parse",
+            first.parsed().appid == DEPOT_FIRST_APP)
+    _record("provider: so the package's largest depot is keyed",
+            set(first.parsed().keys) == set(DEPOT_FIRST_DEPOTS))
+    _record("provider: a package with no appid still falls back to the guess",
+            _package(_fixture({"anon.lua": REAL_LUA}), 0).parsed().appid == 658620)
+
+    # The plan is what turns a missing key into a blocked depot, so this is where
+    # the guess would have cost bytes.
+    built = plan_mod.build_plan(first, use_config_vdf=False, use_keydb=False)
+    _record("plan: a depot-first package plans every depot",
+            built.appid == DEPOT_FIRST_APP
+            and [d.depot_id for d in built.fetchable] == list(DEPOT_FIRST_DEPOTS))
+    _record("plan: and blocks nothing", built.blocked == [])
 
     # A manifest sidecar whose contents disagree with its name must not be used.
     real = Path(r"C:\Users\Mfree\OneDrive\Desktop\658620") / \
@@ -723,6 +783,75 @@ def run() -> list[tuple[str, bool]]:
                 fetch_mod.Options(allow_suspect=False),
                 _package(_fixture({"658620.lua": REAL_LUA}), 658620)) is None)
 
+    # --- nothing a run needs is written inside the game directory
+    #
+    # Twice now the keys file and the downloader's per-depot logs landed in the
+    # game's own folder, which is the folder the operator is about to patch, launch
+    # and hand to somebody else -- and the keys file is every depot key in the run,
+    # in plaintext. `_work_dir` is the one decision, so it is what gets checked, and
+    # `build()` is checked structurally because the bug being guarded against is
+    # re-pointing its `_write_keys` argument at the destination: that would leave
+    # every test here green, since `_write_keys` itself would still behave.
+    import inspect as _inspect
+    _record("get: the keys file is written under --out, not the game's directory",
+            "_write_keys(Path(options.out)" in _inspect.getsource(fetch_mod.run_one))
+    _record("get: run_one does not hand the destination to the keys writer",
+            "_write_keys(target" not in _inspect.getsource(fetch_mod.run_one))
+
+    _record("get: _work_dir is under the --out root",
+            fetch_mod._work_dir(key_root, "logs") == Path(key_root) / ".zaku" / "logs")
+    _record("get: _work_dir takes several parts",
+            fetch_mod._work_dir(key_root, "keys", "k.txt")
+            == Path(key_root) / ".zaku" / "keys" / "k.txt")
+    _record("get: the downloader's log is named per depot under --out",
+            fetch_mod._depot_log(key_root, 658621)
+            == Path(key_root) / ".zaku" / "logs" / "dd-658621.log")
+    _journal = fetch_mod.run_log(key_root, 658620)
+    _record("get: the run log is under --out too",
+            _journal is not None
+            and Path(_journal).is_relative_to(Path(key_root) / ".zaku" / "logs"))
+
+    # A destination that is a *different* directory from the --out root, which is
+    # the normal shape: `<out>/<installdir>`. Whatever the keys writer is handed,
+    # nothing may appear inside it.
+    inside = _fixture({"game/.keep": ""})
+    game_dir = inside / "game"
+    keys_elsewhere = fetch_mod._write_keys(
+        inside, key_plan, resolution,
+        fetch_mod.Options(allow_suspect=False),
+        _package(_fixture({"658620.lua": REAL_LUA}), 658620))
+    _record("get: the keys file lands under the --out root",
+            keys_elsewhere is not None
+            and Path(keys_elsewhere).is_relative_to(inside / ".zaku" / "keys"))
+    _record("get: and nothing at all lands in the game directory",
+            not (game_dir / ".zaku").exists()
+            and sorted(p.name for p in game_dir.iterdir()) == [".keep"])
+
+    # --- DepotDownloaderMod's scratch directory, and only on success
+    #
+    # It is created under `-dir`, which is the game's own folder, so unlike the
+    # keys file and the downloader's logs it cannot be redirected to `<out>/.zaku/`.
+    # It is removed after a run that actually succeeded and left alone after one
+    # that did not, because an interrupted run's state belongs to the next
+    # attempt. So the condition matters more than the removal, and it is checked
+    # structurally: a helper test cannot tell whether the caller remembered.
+    _dd = _fixture({"game/BGI.exe": "x", "game/.DepotDownloader/depot.config": "y",
+                    "game/.DepotDownloader/staging/game": ""})
+    _dd_game = _dd / "game"
+    _record("get: the downloader's scratch directory is removed once it exists",
+            fetch_mod._drop_downloader_state(_dd_game)
+            and not (_dd_game / fetch_mod.DOWNLOADER_STATE).exists())
+    _record("get: and the game's own files are untouched by that",
+            sorted(p.name for p in _dd_game.iterdir()) == ["BGI.exe"])
+    _record("get: removing it when there is nothing to remove says so",
+            not fetch_mod._drop_downloader_state(_dd_game))
+    _run_one_src = _inspect.getsource(fetch_mod.run_one)
+    _record("get: it is only removed when the run succeeded",
+            "    if outcome.ok:\n"
+            "        outcome.downloader_state_removed = _drop_downloader_state(target)"
+            in _run_one_src
+            and _run_one_src.count("_drop_downloader_state(") == 1)
+
     # `Path("")` is `Path(".")`: truthy, and it exists. Every sentinel in this
     # module returns `None` for "nothing" instead, because a truthy directory
     # sentinel hands the downloader a folder to read as a keys file.
@@ -942,6 +1071,64 @@ def run() -> list[tuple[str, bool]]:
                                           sha=good_entry.sha)))
     _record("cdn: a missing file does not verify",
             not cdn._verify(Path(census_root) / "gone.bin", good_entry))
+
+    # --- a zero-length mapping is a directory, not an empty file
+    #
+    # Steam lists every directory in a depot as a FileMapping with `cb_original` 0
+    # and the SHA-1 of no bytes -- 226 of depot 2415011's 4,417 entries. Deciding
+    # those by `stat().st_size == 0` asks the filesystem a question whose answer
+    # depends on the filesystem: Windows reports some directories as 0 and others
+    # as non-zero, Linux reports 4096. The old census split 2415011's 226 at 112
+    # "present but not matching" (a directory cannot be opened `rb`) and 114
+    # "absent", declared a depot that had downloaded perfectly broken, and
+    # `fetch.py` -- which marks a depot failed on exactly that -- abandoned the
+    # four depots that had not started yet.
+    #
+    # Existence is the test, and both shapes are accepted because the manifest
+    # cannot tell them apart: a directory and an empty file both hash to the
+    # SHA-1 of no bytes.
+    empty_sha = _hashlib.sha1(b"").digest()
+    dir_entry = cdn.FileEntry(path="sub/dir", size=0, sha=empty_sha)
+    (Path(census_root) / "sub").mkdir(parents=True, exist_ok=True)
+    (Path(census_root) / "sub" / "dir").mkdir(parents=True, exist_ok=True)
+    _record("cdn: a directory satisfies a zero-length mapping",
+            cdn.census_entry(Path(census_root) / "sub" / "dir", dir_entry) == "ok")
+    _record("cdn: and does so without hashing it",
+            cdn.census_entry(Path(census_root) / "sub" / "dir", dir_entry, verify=False)
+            == "ok")
+    (Path(census_root) / "empty.bin").write_bytes(b"")
+    _record("cdn: so does a genuinely empty file",
+            cdn.census_entry(Path(census_root) / "empty.bin",
+                             cdn.FileEntry(path="empty.bin", size=0, sha=empty_sha))
+            == "ok")
+    _record("cdn: and an empty file with the wrong hash is wrong",
+            cdn.census_entry(Path(census_root) / "empty.bin",
+                             cdn.FileEntry(path="empty.bin", size=0,
+                                           sha=good_entry.sha)) == "wrong")
+    _record("cdn: a zero-length mapping with nothing there is missing",
+            cdn.census_entry(Path(census_root) / "nope" / "dir", dir_entry) == "missing")
+    (Path(census_root) / "full.bin").write_bytes(b"not empty")
+    _record("cdn: a file with bytes cannot satisfy a zero-length mapping",
+            cdn.census_entry(Path(census_root) / "full.bin",
+                             cdn.FileEntry(path="full.bin", size=0, sha=empty_sha))
+            == "missing")
+    _record("cdn: a file is not a substitute for a directory",
+            cdn.census_entry(Path(census_root) / "full.bin",
+                             cdn.FileEntry(path="full.bin", size=9, sha=empty_sha))
+            != "ok")
+    # The non-zero branch is unchanged, and has to stay that way: this is the check
+    # that catches a preallocated file full of holes.
+    _record("cdn: a real file matching its hash is ok",
+            cdn.census_entry(good_target, good_entry) == "ok")
+    _record("cdn: a real file at the right size with the wrong bytes is wrong",
+            cdn.census_entry(good_target, bad_entry) == "wrong")
+    _record("cdn: a real file of the wrong size is missing",
+            cdn.census_entry(good_target,
+                             cdn.FileEntry(path="x.bin", size=len(body) + 1,
+                                           sha=good_entry.sha)) == "missing")
+    _record("cdn: a real file is judged on size alone when verify is off",
+            cdn.census_entry(good_target, bad_entry, verify=False) == "ok")
+
 
     # The dead CDN transport must not come back by accident. It is unreachable
     # code with a real-looking name, and a fallback that cannot work is a trap.

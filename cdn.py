@@ -1128,6 +1128,52 @@ def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
     return entries, source
 
 
+def census_entry(target: Path, entry: FileEntry, verify: bool = True) -> str:
+    """`"missing"`, `"wrong"` or `"ok"` for one manifest entry against disk.
+
+    A zero-length `FileMapping` is a **directory**, not an empty file, and that
+    distinction is not cosmetic. Steam lists every directory in a depot as a
+    mapping with `cb_original` 0 and the SHA-1 of no bytes -- including the
+    intermediate ones that hold nothing. On 2415010's depot 2415011 that is 226
+    of the manifest's 4,417 entries.
+
+    Comparing `stat().st_size` against 0 therefore asks the filesystem a question
+    whose answer depends on the filesystem: Windows reports a directory's size as
+    0 for some directories and as a non-zero value for others, and Linux reports
+    4096. So the comparison splits those 226 arbitrarily -- 112 counted as present
+    and then failed hashing, because a directory cannot be opened for reading,
+    and 114 counted as absent -- and the depot is reported as broken after the
+    downloader correctly downloaded every byte of it. That is the worst shape a
+    bug in a *checker* takes: it does not merely miss a problem, it manufactures
+    one, and then `tally`'s caller marks a finished depot failed and abandons the
+    depots that had not started yet.
+
+    Existence is the test instead, and either shape is accepted -- a directory, or
+    a genuinely empty file, because a depot may contain one of those too and the
+    manifest cannot tell the two apart: both hash to the SHA-1 of no bytes.
+    """
+    if entry.size == 0:
+        try:
+            if target.is_dir():
+                return "ok"
+            if target.is_file() and target.stat().st_size == 0:
+                if not verify or not entry.sha:
+                    return "ok"
+                return "ok" if _verify(target, entry) else "wrong"
+        except OSError:
+            return "missing"
+        return "missing"
+
+    try:
+        if not target.is_file() or target.stat().st_size != entry.size:
+            return "missing"
+    except OSError:
+        return "missing"
+    if not verify:
+        return "ok"
+    return "ok" if _verify(target, entry) else "wrong"
+
+
 def tally(depot_id: int, manifest_id: int, key_hex: str, dest: Path | str,
           out: Path | str = "", verify: bool = True) -> dict[str, Any]:
     """What is actually on disk for one depot, against what the manifest says.
@@ -1167,20 +1213,22 @@ def tally(depot_id: int, manifest_id: int, key_hex: str, dest: Path | str,
         if target is None:
             result["unsafe"].append(path)
             continue
-        try:
-            size = target.stat().st_size
-        except OSError:
-            result["missing"].append(path)
-            continue
-        if size != entry.size:
+        state = census_entry(target, entry, verify)
+        if state == "missing":
             result["missing"].append(path)
             continue
         result["files"] += 1
-        result["bytes"] += size
-        if verify and _verify(target, entry):
-            result["verified"] += 1
-        elif verify:
-            result["wrong"].append(path)
+        # The manifest's size, not the file's. They are equal for a real file --
+        # `census_entry` has already established that -- and for a directory the
+        # manifest says 0 while the filesystem says whatever it likes, so summing
+        # the stat is how `bytes` came to exceed `expected_bytes` on a depot that
+        # was entirely correct.
+        result["bytes"] += entry.size
+        if verify:
+            if state == "ok":
+                result["verified"] += 1
+            else:
+                result["wrong"].append(path)
     result["complete"] = (not result["missing"] and not result["wrong"]
                           and result["files"] == result["expected"])
     return result

@@ -419,7 +419,7 @@ class LuaPlan:
         return "; ".join(bits)
 
 
-def parse_lua(text: str, source: str = "") -> LuaPlan:
+def parse_lua(text: str, source: str = "", appid: int = 0) -> LuaPlan:
     """Read the plan out of a lua file. Never raises on malformed input.
 
     Tolerant by design. A file that has been hand-edited, or cut short by an
@@ -427,8 +427,33 @@ def parse_lua(text: str, source: str = "") -> LuaPlan:
     an empty result plus a list of unrecognised names is a far more useful
     failure than an exception, because it tells the reader which of the two
     happened.
+
+    `appid` is the app the caller is asking about. It matters because **which
+    `addappid` names the app is not a rule, it is a coincidence of how a given
+    file happens to be ordered.** This used to take the first `addappid` in the
+    file as the app and treat every other one as a depot, which is right for a
+    file written app-first:
+
+        addappid(658620)
+        addappid(658621,0,"3029...")
+
+    and wrong for a file written depot-first, which is what Morrenus/ManifestHub3
+    emit and what 2415010's package ships:
+
+        addappid(2415011,0,"613d...")
+        setManifestid(2415011,"3810...")
+        ...
+        addappid(2415010)
+
+    On that file the guess made depot 2415011 the app, and because the depot
+    branch is `if appid != plan.appid`, 2415011's own key line was skipped as if
+    it were the app's. The largest content depot in the package -- 4,417 files,
+    1.48 GB -- came out unkeyed and blocked, while the real app id was filed as an
+    unpinned depot. A positional guess that silently drops the biggest depot is
+    worse than no guess, so a caller who knows the answer passes it and this only
+    falls back to the guess when nobody does.
     """
-    plan = LuaPlan(source=source)
+    plan = LuaPlan(source=source, appid=int(appid or 0))
 
     for match in _CALL.finditer(_strip_comments(text)):
         name = match.group("name")

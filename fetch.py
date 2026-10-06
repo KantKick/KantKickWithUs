@@ -125,6 +125,7 @@ class Outcome:
     note: str = ""
     error: str = ""
     run_log: str = ""
+    downloader_state_removed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {"appid": self.appid, "name": self.name, "ok": self.ok,
@@ -137,6 +138,7 @@ class Outcome:
                 "depots_blocked": list(self.depots_blocked),
                 "depots_suspect": list(self.depots_suspect),
                 "run_log": self.run_log,
+                "downloader_state_removed": self.downloader_state_removed,
                 "note": self.note, "error": self.error}
 
 
@@ -341,7 +343,7 @@ def run_one(appid: int, options: Options, *, emit=None,
               and resolution.usable(row.depot_id,
                                     allow_suspect=options.allow_suspect)]
     if wanted:
-        keys_file = _write_keys(target, plan, resolution, options, package)
+        keys_file = _write_keys(Path(options.out), plan, resolution, options, package)
 
     for row in plan.depots:
         if row.skipped:
@@ -411,6 +413,29 @@ def run_one(appid: int, options: Options, *, emit=None,
                   and bool(outcome.depots_ok))
     if not outcome.error and outcome.depots_failed:
         outcome.error = f"{len(outcome.depots_failed)} depot(s) failed"
+
+    # DepotDownloaderMod's scratch directory goes once the run has actually
+    # succeeded, and stays when it has not.
+    #
+    # It is created under `-dir`, which is the game's own directory, so it is the
+    # one thing this tool cannot put under `<out>/.zaku/` with everything else.
+    # What is in it is not worth having there: a `depot.config` of 19 bytes for a
+    # 249-chunk depot and 90 bytes for a 5,470-chunk one -- so it is a header, not
+    # a per-chunk ledger, and a re-run without it re-validates by hashing what is
+    # already on disk rather than trusting a record of it. And `staging/`, which is
+    # the other half, is nothing but empty directories -- 226 of them for depot
+    # 2415011, mirroring the manifest's own directory entries, including the macOS
+    # `.app` tree and the Linux-only paths that are not part of a Windows install.
+    #
+    # Kept on any failure, cancellation or stop, because that is the case it is
+    # for: an interrupted run's state belongs to the next attempt. This is also
+    # what LuaTools does -- `SteamService.cs` removes the same directory once a
+    # download succeeds.
+    if outcome.ok:
+        outcome.downloader_state_removed = _drop_downloader_state(target)
+    else:
+        log.note(f"left {target / '.DepotDownloader'} in place: the run did not "
+                 f"finish, so the next attempt may want it")
 
     # After `outcome.ok` is settled, not before. Written earlier it always logged
     # `ok: false` -- the field's default, because at that point nothing had
@@ -509,22 +534,79 @@ def env_connections() -> int:
 
 # ------------------------------------------------------------------ run log
 
+def _work_dir(out: Path | str, *parts: str) -> Path:
+    """`<out>/.zaku/...` -- everything a run needs that is not a game file.
+
+    One function, so the three places that used to disagree cannot drift again.
+    The run log, the manifest cache and the downloader's own per-depot logs all
+    belong under the `--out` root, and none of them belongs inside the game
+    directory: a depot's contents are what the operator pointed `--out` at, and
+    anything else written there is something they have to delete before handing
+    the folder to a launcher, a patcher or anybody else. The keys file matters
+    most -- it holds every depot key in the run, in plaintext, and a game's own
+    directory is the one place it gets copied to a USB stick or a screenshot.
+
+    `out` is the `--out` root rather than the game's directory, so two games
+    downloaded into one library share the cache without sharing a namespace.
+    """
+    return Path(out).expanduser().joinpath(".zaku", *parts)
+
+
+def _depot_log(out_root: Path | str, depot_id: int) -> Path:
+    """Where DepotDownloaderMod writes its own log for one depot.
+
+    Named by depot rather than stamped, because `-log_to` overwrites: one file per
+    depot holds this attempt, and the run log beside it holds every attempt.
+    """
+    return _work_dir(out_root, "logs", f"dd-{int(depot_id)}.log")
+
+
+DOWNLOADER_STATE = ".DepotDownloader"
+
+
+def _drop_downloader_state(target: Path | str) -> bool:
+    """Remove DepotDownloaderMod's scratch directory from a finished game folder.
+
+    Returns whether anything was removed. Called only once a run has succeeded --
+    see the note at the call site for why that is the condition, and what is
+    actually in the directory.
+
+    `shutil.rmtree` on a path this tool did not create is the one genuinely
+    destructive thing in the download path, so it is narrow on purpose: the name
+    is fixed, the caller has already established the run succeeded, and a failure
+    is reported rather than raised. A game folder that legitimately contained a
+    `.DepotDownloader` of its own would be the one thing this could destroy, and
+    nothing in Steam's depot layout uses that name for anything else.
+    """
+    path = Path(target).expanduser() / DOWNLOADER_STATE
+    if not path.is_dir():
+        return False
+    try:
+        shutil.rmtree(path)
+    except OSError as exc:
+        log.warn(f"could not remove {path}: {exc}")
+        return False
+    log.note(f"removed {path}: the download finished, so the downloader's "
+             f"resume state is not needed")
+    return True
+
+
 def run_log(out: Path | str, appid: int) -> Path | None:
-    """A per-app JSONL log beside the destination, `0600` on POSIX.
+    """A per-app JSONL log under `<out>/.zaku/logs`, `0600` on POSIX.
 
     Named with a timestamp so a re-run does not overwrite the record of the last
     one -- the point of a log is that it survives the next attempt, and a download
     that failed and was retried is exactly the pair you want to compare.
 
-    `0600` because the file sits next to the game, not because it is secret: it
-    records which depots, manifests and builds were fetched for this account,
-    which is a history rather than a credential. Key *values* are never written.
+    `0600` because the file records which depots, manifests and builds were
+    fetched for this account, which is a history rather than a credential. Key
+    *values* are never written.
 
     `None` if it cannot be opened -- not `Path("")`, which is `Path(".")`, truthy
     and existing, so `if journal:` would write a log into the current directory.
     """
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    target = Path(out).expanduser() / ".zaku" / "logs" / f"{appid}-{stamp}.jsonl"
+    target = _work_dir(out, "logs", f"{appid}-{stamp}.jsonl")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.touch()
@@ -588,7 +670,7 @@ def _depot_for(row: plan_mod.DepotPlan, appid: int) -> appinfo_mod.Depot:
                              branch="")
 
 
-def _write_keys(target: Path, plan: plan_mod.Plan, resolution, options,
+def _write_keys(out_root: Path, plan: plan_mod.Plan, resolution, options,
                 package: provider_mod.Package) -> Path | None:
     """The `-depotkeys` file for this run, `0600` where that means anything.
 
@@ -606,8 +688,11 @@ def _write_keys(target: Path, plan: plan_mod.Plan, resolution, options,
     `None` when there is nothing to write -- never `Path("")`, which is
     `Path(".")`: truthy, existing, and a directory.
 
-    Under `<dest>/.zaku/keys` rather than a temp dir because a resumed run has to
+    Under `<out>/.zaku/keys` rather than a temp dir because a resumed run has to
     find the same file, and because that directory is created `0700` on POSIX.
+    It used to go under the **game's** own directory, which put every depot key
+    in the run in plaintext inside the folder the operator is going to patch,
+    launch and hand around. `_work_dir` is why that cannot come back.
     """
     lines = []
     for row in plan.depots:
@@ -622,7 +707,7 @@ def _write_keys(target: Path, plan: plan_mod.Plan, resolution, options,
     if not lines:
         return None
     try:
-        secret = Path(target) / ".zaku" / "keys" / f"keys-{plan.appid}.txt"
+        secret = _work_dir(out_root, "keys", f"keys-{plan.appid}.txt")
         secret.parent.mkdir(parents=True, exist_ok=True)
         dd.write_keys_file(secret, lines)
         if os.name != "nt":
@@ -651,12 +736,17 @@ def _tool_name(options: Options) -> str:
 
 def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
                manifest_file: Path, keys_file: Path | None, key_hex: str,
-               options: Options, cancel, tally_root: Path) -> dict[str, Any]:
+               options: Options, cancel, out_root: Path) -> dict[str, Any]:
     """One depot through DepotDownloaderMod. Returns a report dict, never raises.
 
-    `out` is the report in one dict rather than the driver's own dataclass
-    because it goes straight into the run log, and a dataclass would have to be
-    converted at the one place where a serialization bug would be invisible.
+    The report is one dict rather than the driver's own dataclass because it goes
+    straight into the run log, and a dataclass would have to be converted at the
+    one place where a serialization bug would be invisible.
+
+    `out_root` is the `--out` root, and it is here for two reasons that used to
+    be one wrong one: it is where the manifest cache lives, so the census reads
+    the build this run already fetched, and it is where the downloader's own log
+    goes. That log used to be written into the game's directory.
 
     **The depot key never reaches this function as an argument.** It goes in the
     keys file and the child reads it from there, so the key is not in this
@@ -693,7 +783,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
             # exits 0 over a half-written directory.
             validate=bool(options.validate),
             cancel=None if cancel is None else cancel,
-            log_to=str(Path(target) / ".zaku" / "logs" / f"dd-{row.depot_id}.log"),
+            log_to=str(_depot_log(out_root, row.depot_id)),
         )
     except dd.DepotDownloaderMissing as exc:
         report["why"] = str(exc)
@@ -730,7 +820,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
         # printed over a complete 3.4 GB depot is the same lie as reporting it as
         # a failure. `tally` hashes, so `verified` is a real claim.
         counted = cdn.tally(row.depot_id, row.manifest_id, key_hex, target,
-                            out=tally_root)
+                            out=out_root)
         report["files"] = counted["verified"] or counted["files"]
         report["bytes"] = counted["bytes"]
         report["expected_files"] = counted["expected"]

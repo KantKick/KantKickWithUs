@@ -306,7 +306,39 @@ What survives in `cdn.py` is the half that is genuinely useful and testable:
 | `cdn.fetch_manifest` | `GET https://manifest.luastools.xyz/m/{depot}/{manifest}` — a plain HTTPS GET, no session, no key. Verified byte-identical (140,655 bytes, sha256 `8b506229…`) to a provider's own sidecar. |
 | `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch — a poisoned or truncated entry is refetched, never trusted. |
 | `cdn.parse_manifest` | The payload is plain protobuf. Field numbers come from SteamKit's generated schema, not from a guess. |
-| `cdn.tally` | What is on disk against what the manifest says: `files`, `verified`, `missing`, `wrong`. This is what answers "did that download work". |
+| `cdn.tally` | What is on disk against what the manifest says: `files`, `verified`, `missing`, `wrong`. This is what answers "did that download work". One entry's worth of it is `cdn.census_entry`, which both `tally` and `verify_depot.py` go through. |
+
+**Nothing a run needs is written inside the game directory.** `<out>` is where
+the depot contents land, and everything else the run produces goes under
+`<out>/.zaku/` instead:
+
+| | |
+|---|---|
+| `<out>/.zaku/depotcache/` | manifests, content-addressed |
+| `<out>/.zaku/logs/<appid>-<timestamp>.jsonl` | the run log |
+| `<out>/.zaku/logs/dd-<depot>.log` | DepotDownloaderMod's own log |
+| `<out>/.zaku/keys/keys-<appid>.txt` | `-depotkeys`, `0600` |
+
+`fetch._work_dir` is the only thing that decides this. The keys file and the
+downloader logs used to go in the game's own folder, which put every depot key in
+the run in plaintext inside the directory the operator is about to patch, launch
+and hand to somebody else.
+
+One thing cannot be redirected, because DepotDownloaderMod creates it under `-dir`
+and offers no flag for it: its `.DepotDownloader` scratch directory. It is removed
+after a run that **succeeded** and left in place after one that did not, since an
+interrupted run's state belongs to the next attempt.
+
+What is in it is not worth having. `depot.config` measures 19 bytes for 658620's
+249-chunk depot and 90 bytes for depot 2415011's 5,470 — a header, not a
+per-chunk ledger — and `staging/` is nothing but empty directories, 226 of them
+for depot 2415011, mirroring the manifest's own directory entries including the
+macOS `.app` tree. Removing it costs no resume capability: a re-run validates by
+hashing what is already on disk, and a run that deleted its own state and then
+reported `Downloaded 0 bytes` on all five depots is what that looks like.
+
+This is also what LuaTools does — `SteamService.cs` removes the same directory
+once a download succeeds.
 
 **One process per depot** because `-manifestfile` is single-valued. Passing
 several manifests would hand every depot the same one.
@@ -670,11 +702,11 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       228 checks over the modules above
+zaku_check.py       252 checks over the modules above
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
-verify_depot.py     audit a downloaded directory against the manifest, trusting
-                    nothing the downloader said about it
+verify_depot.py     audit a downloaded directory against a package's manifests,
+                    trusting nothing the downloader said about it
 probe_flag0.py      the flag test: needs a provider key, no download
 ```
 
@@ -682,22 +714,47 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 228 checks over provider/plan/keys/cdn/acf/fetch
+python zaku_check.py     # 252 checks over provider/plan/keys/cdn/acf/fetch
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 ```
 
 `verify_depot.py` is not a test but the audit that makes the others mean
-something:
+something. Give it the package, and it checks **every depot in it**:
+
+```
+python verify_depot.py "<out>/A Date with Death" --package 2415010.zip
+```
+
+Without `--package` it falls back to the bundled 658621 fixture, which is what
+the one-depot form does:
 
 ```
 python verify_depot.py "<out>/Wonderful Everyday Down the Rabbit-Hole"
 ```
 
-It SHA-1s every file against `sha_content` and exits non-zero on any mismatch.
-Checked against a real 3,413,024,490-byte depot (39/39) and against a copy with
-one byte of `sysprg.arc` flipped (38/39, exit 1) — which is the failure a size
-check cannot see and the reason `-validate` is on by default.
+It SHA-1s every entry against `sha_content` and exits non-zero on any mismatch.
+A depot with no sidecar in the package is reported as unverified rather than
+skipped, because a silent skip reads exactly like a pass. Checked against a real
+3,413,024,490-byte depot (39/39) and against a copy with one byte of `sysprg.arc`
+flipped (38/39, exit 1) — which is the failure a size check cannot see and the
+reason `-validate` is on by default.
+
+Two things a Steam manifest contains that a file listing does not, both of which
+this audit has to get right or it invents failures:
+
+- **A zero-length `FileMapping` is a directory**, not an empty file. Steam lists
+  every directory in a depot — down to the intermediate ones holding nothing —
+  with `cb_original` 0 and the SHA-1 of no bytes. That is 226 of depot 2415011's
+  4,417 entries. `cdn.census_entry` is the single implementation of the rule, and
+  both `cdn.tally` and this audit go through it, because they answer the same
+  question and `fetch.py` marks a depot failed when `tally` disagrees with disk.
+- **Which `addappid` names the app is not a rule.** Some luas are written
+  app-first and some depot-first; Morrenus/ManifestHub3 write depot-first. Take
+  the first `addappid` as the app — which is what `luatools` used to do — and on
+  2415010's package it makes depot 2415011 the app, drops that depot's own key
+  line, and leaves the largest depot in the package unkeyed and blocked. Every
+  caller knows the app id, so it is passed in and the guess is only a fallback.
 
 All offline. `zaku_check.py` uses the real 658620 package as a fixture where it
 helps, because it is the case the whole `keys.py` design exists for: a lua whose
