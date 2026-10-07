@@ -70,6 +70,7 @@ import depotkeys                          # noqa: E402
 import entitlement                       # noqa: E402
 import engines                            # noqa: E402
 import fetch                              # noqa: E402
+import fixjournal                         # noqa: E402
 import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
 import keys as keys_mod                   # noqa: E402
@@ -83,6 +84,7 @@ import probe as probe_mod                 # noqa: E402
 import provider as provider_mod          # noqa: E402
 import steamapi                           # noqa: E402
 import steamcmd                           # noqa: E402
+import steamless_unpack                   # noqa: E402
 import tools as tools_mod                 # noqa: E402
 
 from luatools import Resolved             # noqa: E402
@@ -1417,32 +1419,48 @@ def cmd_fix(ctx: Context) -> int:
     step("detecting")
     report = prep.scan(game)
     log.say(report.describe())
+
+    # Restore is handled before the "nothing to do" early return below, and has
+    # to be. A successful fix is exactly the state where detection says nothing
+    # is needed -- that is what success looks like -- so returning there first
+    # would make `--restore` unreachable for a game that had been fixed, which
+    # is the only situation in which anybody runs it.
+    if ctx.args.restore:
+        step("restoring")
+        result = _restore_one(game, goldberg.restore, emit=log.note)
+        log.say(result.message)
+        return 0 if result else 2
+
     if report.verdict == "nothing":
         log.say("")
         log.say("Nothing to do. If this game still will not start, the problem "
                 "is not a Steamworks API or SteamStub.")
         return 0
 
-    if ctx.args.restore:
-        step("restoring")
-        result = goldberg.restore(game, emit=log.note)
-        log.say(result.message)
-        return 0 if result else 2
-
-    if not ctx.args.api_emulator and report.needs_api:
+    wants_api = ctx.args.api_emulator
+    wants_unpack = ctx.args.steamless
+    blocked = []
+    if report.needs_api and not wants_api:
+        blocked.append("a Steamworks API emulator (--api-emulator)")
+    if report.packed and not wants_unpack:
+        blocked.append("a SteamStub unpack (--steamless)")
+    if blocked:
         log.say("")
-        log.say("This game needs a Steamworks API emulator but --api-emulator "
-                "was not given, so nothing was changed.")
+        log.say("This game needs " + " and ".join(blocked) +
+                ", which was not requested, so nothing was changed.")
         return 2
 
     if ctx.args.dry_run:
         step("would do")
+        if report.packed:
+            for entry in report.packed:
+                log.say(f"  unpack {entry.path.name} (SteamStub "
+                        f"{entry.variant}) via "
+                        f"{engines.steamless_dir(ctx.args.engine_dir)}")
         if report.needs_api:
             log.say(f"  replace steam_api DLL(s) with gbe_fork from "
                     f"{engines.gbe_dir(ctx.args.gbe_dir)}")
             log.say("  write steam_settings/ and steam_interfaces.txt")
-        if report.packed:
-            log.say("  unpack SteamStub with Steamless (not implemented yet)")
         log.say("")
         log.say("dry run: nothing was written.")
         return 0
@@ -1451,6 +1469,35 @@ def cmd_fix(ctx: Context) -> int:
     for line in engines.describe():
         log.say("  " + line)
 
+    # Unpack first. A SteamStub hides the executable's imports, so what the game
+    # will turn out to need is only knowable once the packing is gone -- and
+    # asking that question after unpacking rather than before is the whole reason
+    # this is ordered this way.
+    if report.packed:
+        step("unpacking SteamStub")
+        for entry in report.packed:
+            result = steamless_unpack.unpack(entry.path,
+                                            engine=ctx.args.engine_dir,
+                                            emit=log.note)
+            log.say(result.message)
+            if not result:
+                return 2
+        # Re-detect: the answer can only change now.
+        step("re-detecting")
+        report = prep.scan(game)
+        log.say(report.describe())
+        if report.packed:
+            log.say("")
+            log.say("Something is still SteamStub-packed after unpacking; "
+                    "stopping rather than patching around it.")
+            return 2
+
+    if report.needs_api and not wants_api:
+        log.say("")
+        log.say("The unpacked game imports the Steamworks API, so it also needs "
+                "gbe_fork. Nothing further was changed.")
+        return 2
+
     if report.needs_api:
         step("applying gbe_fork")
         result = goldberg.apply(game, gbe=ctx.args.gbe_dir, emit=log.note)
@@ -1458,16 +1505,23 @@ def cmd_fix(ctx: Context) -> int:
         if not result:
             return 2
 
-    if report.packed:
-        log.warn("this game is also SteamStub-packed; unpacking is not "
-                 "implemented in this tool yet, so it will still not start")
-
     step("done")
     appid = goldberg.appid_of(game)
     if appid:
         log.say(f"appid {appid}")
     log.say("Launch it. `zaku fix <dir> --restore` undoes everything above.")
     return 0
+
+
+def _restore_one(game: Path, fn, *, emit) -> "object":
+    """Undo everything in the journal, not one module's share of it.
+
+    `goldberg.restore` and `steamless_unpack.restore` both read the same journal,
+    so one is enough to undo the whole run and the choice of which to call is
+    arbitrary. It is made once, here, rather than by guessing from which engines
+    the game happens to still have.
+    """
+    return fn(game, emit=emit)
 
 
 def cmd_tools(ctx: Context) -> int:
@@ -2321,6 +2375,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="answer the Steamworks API with gbe_fork. Off by "
                         "default so that detection alone cannot change a game "
                         "directory")
+    p.add_argument("--steamless", action="store_true",
+                   help="unpack Valve's SteamStub DRM with Steamless. Off by "
+                        "default for the same reason")
     p.add_argument("--restore", action="store_true",
                    help="undo a previous fix, using its journal")
     p.add_argument("--dry-run", action="store_true",
@@ -2328,6 +2385,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--gbe-dir", default="", metavar="PATH",
                    help="where gbe_fork lives (default: vendor/gbe_fork, or "
                         "$ZAKU_GBE_DIR)")
+    p.add_argument("--engine-dir", default="", metavar="PATH",
+                   help="where Steamless lives (default: vendor/steamless, or "
+                        "$ZAKU_STEAMLESS_DIR)")
     p.set_defaults(func=cmd_fix, auth=False)
 
     # Applied last, to every parser -- see the docstring for why the top one

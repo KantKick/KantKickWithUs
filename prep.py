@@ -618,11 +618,25 @@ class Scan:
 
 
 def scan(folder: Path | str, *, recursive: bool = True) -> Scan:
-    """Every executable under `folder`. Deterministic order."""
+    """Every executable under `folder`, or `folder` itself if it is one file.
+
+    Accepting a file is not a convenience. Handed a path that is not a directory
+    this used to return an empty scan, so `prep.py game.exe` printed "0
+    executable(s), no executables" for a binary that was in fact SteamStub-packed
+    -- a conclusion, with an exit code, that pointed the wrong way. That is the
+    one thing this module exists to avoid saying, and it said it because the
+    argument was a file rather than a folder.
+    """
     root = Path(folder).expanduser()
     out = Scan(folder=root)
+    if root.is_file():
+        if root.suffix.lower() == ".exe":
+            report = scan_exe(root)
+            if not report.readable:
+                out.unreadable += 1
+            out.exes.append(report)
+        return out
     if not root.is_dir():
-        out.unreadable = 0
         return out
     globber = root.rglob if recursive else root.glob
     for path in sorted(globber("*")):

@@ -1,0 +1,312 @@
+"""Removing Valve's SteamStub packing from an executable.
+
+SteamStub is the wrapper Valve's Steamworks DRM tool puts around the game
+binary itself: a `.bind` section holds a stub that runs before the entry point,
+verifies ownership through the live Steam client, and decrypts `.text` on the way
+in. A game carrying one will not start without Steam running.
+
+Steamless removes it. This module drives the vendored Steamless CLI to do that,
+and -- the part that matters -- decides whether it actually worked.
+
+    python steamless_unpack.py "<game dir>"
+    python steamless_unpack.py "<game dir>" --dry-run
+
+**Success is not "a new file appeared".** Steamless has two exit codes and every
+plugin wraps its work in a catch-and-return-false, so "no plugin matched" and "a
+plugin matched and then threw" are indistinguishable from the exit code and
+nearly from the console text. The acceptance test here is therefore to re-run
+`prep` on the unpacked binary and require that the SteamStub is *gone* --
+`prep` reads the decoded header, not a byte pattern, so it is an independent
+opinion rather than a restatement of what Steamless claimed.
+
+**The output filename is `{filename}.unpacked.exe`, not `{stem}.unpacked.exe`.**
+`BGI.exe` unpacks to `BGI.exe.unpacked.exe`. This is worth stating because the
+obvious spelling is wrong, and getting it wrong is invisible: the unpack
+succeeds, the expected file is not there, and the caller concludes Steamless
+failed. The tool this was ported from makes exactly that mistake, which means
+its unpack step never succeeds for any title.
+
+Windows only. The upstream tool also runs under `dotnet` on Linux .NET 9 or
+`wine`, and those branches are not ported here rather than stubbed into
+something that has never been run.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import engines
+import fixjournal
+import log
+import prep
+
+BACKUP_SUFFIX = ".steamstub.bak"
+
+# Steamless writes beside its input, so this is relative to the executable.
+OUTPUT_SUFFIX = ".unpacked.exe"
+
+TIMEOUT = 180
+
+# The flag set Steamless documents. `--realign` and `--recalcchecksum` rebuild
+# section alignment and the PE checksum after `.text` is decrypted in place;
+# `--exp` enables variants that have not been promoted to the main code path,
+# which is what a 3.1 build on an older kit needs.
+FLAGS = ("--exp", "--realign", "--recalcchecksum")
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
+
+class Result:
+    def __init__(self, ok: bool, message: str, *, changed: list[str] | None = None):
+        self.ok = ok
+        self.message = message
+        self.changed = changed or []
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+    def __str__(self) -> str:
+        return self.message
+
+
+def output_path(exe: Path) -> Path:
+    """Where Steamless writes the unpacked binary for `exe`.
+
+    `{name}.unpacked.exe` -- the whole filename, extension included. Steamless
+    appends to the name rather than replacing the stem.
+    """
+    return exe.with_name(exe.name + OUTPUT_SUFFIX)
+
+
+def _run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    """Run Steamless with no console window of its own.
+
+    `creationflags` rather than `startupinfo`: it is one named argument, so it
+    cannot be splatted in as a bare int, and building a STARTUPINFO just to hide
+    a window is more code than the problem deserves.
+    """
+    return subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT,
+                          cwd=str(cwd), creationflags=_CREATE_NO_WINDOW)
+
+
+def unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result:
+    """Unpack one SteamStub executable in place, keeping a backup.
+
+    Returns a failure without touching anything unless the unpacked binary is
+    independently confirmed clean, so a Steamless run that produces garbage
+    leaves the game exactly as it was.
+    """
+    target = Path(exe)
+    if not target.is_file():
+        return Result(False, f"{target} is not a file")
+
+    engine_dir = Path(engine) if engine else engines.steamless_dir()
+    problem = engines.steamless_ready(engine_dir)
+    if problem is not None:
+        return Result(False, problem.explain())
+    cli = engine_dir / "Steamless.CLI.exe"
+    if not cli.is_file():
+        return Result(False, f"{cli} is missing")
+
+    # Gate on our own detection rather than trusting Steamless to decline. Not
+    # only does it cost nothing, it is the only way to tell "nothing to do here"
+    # apart from "tried all eight plugins and every one failed".
+    before = prep.scan_exe(target)
+    if not before.needs_steamless:
+        return Result(False,
+                      f"{target.name} is not SteamStub-packed as far as prep can "
+                      f"tell"
+                      + (f" (a {before.bind_size:,}-byte .bind section, but "
+                         f"{before.variant_why})" if before.bind else ""),
+                      )
+
+    produced = output_path(target)
+    if produced.exists():
+        # A leftover from an interrupted run would be mistaken for this run's
+        # output. Removing it first is what makes "did Steamless write a file"
+        # mean something.
+        emit(f"removing stale {produced.name} from an earlier run")
+        produced.unlink()
+
+    argv = [str(cli), *FLAGS, str(target)]
+    emit("running " + " ".join(argv))
+    try:
+        done = _run(argv, engine_dir)
+    except subprocess.TimeoutExpired:
+        return Result(False, f"Steamless did not finish within {TIMEOUT}s")
+    except OSError as exc:
+        return Result(False, f"could not run {cli}: {exc}")
+
+    if not produced.is_file():
+        detail = (done.stdout or done.stderr or "").strip().splitlines()
+        tail = detail[-1] if detail else "no output"
+        return Result(False,
+                      f"Steamless produced no {produced.name} (exit "
+                      f"{done.returncode}): {tail}")
+
+    # The independent check. `prep` decodes the SteamStub header; if the header
+    # is gone, so is the packing.
+    after = prep.scan_exe(produced)
+    if after.needs_steamless:
+        return Result(False,
+                      f"Steamless wrote {produced.name} but prep still reads a "
+                      f"SteamStub in it ({after.variant_why}); leaving "
+                      f"{target.name} untouched")
+
+    emit(f"verified: prep now reports {produced.name} as "
+         f"{after.verdict if hasattr(after, 'verdict') else 'clean'}")
+
+    backup = target.with_name(target.name + BACKUP_SUFFIX)
+    if backup.exists():
+        emit(f"backup already present for {target.name}, keeping it")
+    else:
+        shutil.copy2(target, backup)
+        emit(f"backed up {target.name} -> {backup.name}")
+
+    try:
+        shutil.move(str(produced), str(target))
+    except OSError as exc:
+        if exc.errno in (13, 32):        # EACCES / sharing violation
+            return Result(False,
+                          f"could not replace {target.name}, which is probably "
+                          f"running. Close the game and run this again -- the "
+                          f"backup at {backup.name} is intact.")
+        return Result(False, f"could not replace {target}: {exc}")
+
+    fixjournal.record(target.parent, created=[f"{target.name}{BACKUP_SUFFIX}"],
+                      steamstub={"file": target.name, "before": before.variant,
+                                 "after": "none", "engine": str(engine_dir),
+                                 "backup_suffix": BACKUP_SUFFIX})
+    fixjournal.note_replacement(target.parent, target.name,
+                                f"{target.name}{BACKUP_SUFFIX}")
+
+    extra = ""
+    if not after.api_dlls:
+        extra = ("  The unpacked binary imports no steam_api DLL, so no API "
+                 "emulator is needed -- the unpack is the whole fix.")
+    return Result(True, f"unpacked {target.name} (was SteamStub "
+                        f"{before.variant}, now clean).{extra}",
+                  changed=[target.name])
+
+
+def unpack_directory(game_dir: Path | str, *, engine: Path | str = "",
+                     emit=log.note) -> list[Result]:
+    """Unpack every SteamStub executable under a game directory."""
+    root = Path(game_dir)
+    report = prep.scan(root)
+    results: list[Result] = []
+    for entry in report.packed:
+        results.append(unpack(entry.path, engine=engine, emit=emit))
+    if not report.packed:
+        results.append(Result(False, f"nothing under {root} is SteamStub-packed"))
+    return results
+
+
+def restore(game_dir: Path | str, *, emit=log.note) -> Result:
+    """Put back everything this tool replaced in `game_dir`.
+
+    Reads the shared journal rather than scanning for `*.steamstub.bak`, so a
+    backup this tool did not write is never restored, and a file the game shipped
+    is never deleted. Entries with no matching backup are reported rather than
+    skipped silently -- a journal claiming a replacement whose backup has gone is
+    a directory that cannot be put back, and that needs saying out loud.
+    """
+    root = Path(game_dir)
+    journal = fixjournal.read(root)
+    if not journal:
+        return Result(False,
+                      f"no journal in {root}, so there is nothing of ours to "
+                      f"undo. Files this tool did not write are not touched.")
+
+    created = journal.get("created") or []
+    pairs = fixjournal.replacements(root)
+
+    undone: list[str] = []
+    problems: list[str] = []
+    for name, backup_name in pairs:
+        target = root / name
+        backup_name = backup_name or (name + BACKUP_SUFFIX)
+        backup = root / backup_name
+        if not backup.is_file():
+            problems.append(f"{name}: backup {backup_name} is missing")
+            continue
+        try:
+            shutil.copy2(backup, target)
+            undone.append(name)
+        except OSError as exc:
+            problems.append(f"{name}: {exc}")
+
+    for entry in created:
+        path = root / entry.replace("/", "\\")
+        if not path.exists():
+            continue
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            undone.append(entry)
+        except OSError as exc:
+            problems.append(f"{entry}: {exc}")
+
+    # The journal goes last, and only when nothing failed. While it is present a
+    # restore can be retried; removing it first would make an interrupted undo
+    # unrecoverable, because the evidence of what was changed would be gone.
+    if not problems:
+        fixjournal.forget(root)
+
+    for note in problems:
+        emit(f"  ! {note}")
+    message = (f"restored {len(undone)} path(s)" if not problems
+               else f"restored {len(undone)} path(s), {len(problems)} problem(s)")
+    return Result(not problems, message, changed=undone)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Remove SteamStub packing from a game's executables.")
+    parser.add_argument("game", help="the game's directory, or one .exe")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="say what would be done and stop")
+    parser.add_argument("--restore", action="store_true",
+                        help="undo a previous unpack")
+    parser.add_argument("--engine-dir", default="", metavar="PATH",
+                        help="where Steamless lives (default: vendor/steamless, "
+                             "or $ZAKU_STEAMLESS_DIR)")
+    args = parser.parse_args(argv)
+
+    report = prep.scan(args.game)
+    log.say(report.describe())
+
+    if args.restore:
+        result = restore(args.game, emit=log.note)
+        log.say(result.message)
+        return 0 if result else 2
+
+    if not report.packed:
+        return 0 if report.verdict == "nothing" else 1
+
+    if args.dry_run:
+        for entry in report.packed:
+            log.say(f"  would unpack {entry.path.name} "
+                    f"(SteamStub {entry.variant}) via "
+                    f"{engines.steamless_dir(args.engine_dir)}")
+        return 0
+
+    worst = 0
+    for entry in report.packed:
+        result = unpack(entry.path, engine=args.engine_dir)
+        log.say(result.message)
+        if not result:
+            worst = 1
+    return worst
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

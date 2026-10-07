@@ -17,17 +17,6 @@ a `steam_settings/` seeded from the vendored template, plus
 overwritten.** Two runs must produce the same result, and a second run that
 copied the backup over the top would be one `zaku fix` away from a game that no
 longer has a Steam API at all.
-
-**Restore undoes exactly what apply did, and nothing else.** That is the whole
-reason this module keeps a journal (`<game>/steam_settings/.zaku-journal.json`)
-instead of guessing from the filesystem the way a scan for `*.bak` does. A
-guess is wrong in a way that is invisible afterwards, and for this title it is
-wrong immediately: depot `1481081` **ships its own `steam_appid.txt`**, so a
-restore that deletes "the steam_appid.txt" as part of undoing the crack deletes a
-file the game arrived with, and the game is then one file short of the state the
-depot describes. Every entry in the journal is either a file we created (delete
-it) or a file we replaced (put the backup back), and a file we did not touch is
-not mentioned, so it cannot be touched.
 """
 
 from __future__ import annotations
@@ -41,12 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import engines
+import fixjournal
 import log
-
-# The journal lives inside steam_settings/ because that directory is created and
-# removed wholesale by the crack, so it cannot collide with anything the game
-# shipped, and a restore that finds no journal knows it has nothing to undo.
-JOURNAL = ".zaku-journal.json"
 
 BACKUP_SUFFIX = ".zaku.bak"
 
@@ -229,21 +214,12 @@ def appid_of(game_dir: Path | str) -> int:
 
 
 def read_journal(game_dir: Path | str) -> dict:
-    """The journal for a game, or an empty one. Never raises."""
-    path = Path(game_dir) / "steam_settings" / JOURNAL
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    """The journal for a game, or an empty one. Never raises.
 
-
-def write_journal(game_dir: Path | str, data: dict) -> Path:
-    path = Path(game_dir) / "steam_settings" / JOURNAL
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n",
-                    encoding="utf-8")
-    return path
+    Kept as a name here because `zaku_check` and callers read it; the journal
+    itself is shared with `steamless_unpack` and lives in `fixjournal`.
+    """
+    return fixjournal.read(game_dir)
 
 
 def apply(game_dir: Path | str, *, gbe: Path | str = "",
@@ -270,8 +246,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "",
                       f"is no Steamworks API here to answer")
 
     journal = read_journal(root)
-    created: list[str] = journal.get("created", [])
-    replaced: list[str] = journal.get("replaced", [])
+    created: list[str] = list(journal.get("created") or [])
 
     settings = root / "steam_settings"
     if not settings.is_dir():
@@ -364,19 +339,14 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "",
             created.append(f"{target.name}{BACKUP_SUFFIX}")
             emit(f"backed up {target.name} -> {backup.name}")
         _retry_copy(donor, target, f"replacement of {target.name}")
-        if f"{target.name}" not in replaced:
-            replaced.append(target.name)
         done.append(target.name)
 
     if not done:
         return Result(False, "nothing was replaced")
 
-    write_journal(root, {
-        "created": sorted(set(created)),
-        "replaced": sorted(set(replaced)),
-        "backup_suffix": BACKUP_SUFFIX,
-        "gbe_dir": str(source),
-    })
+    fixjournal.record(root, created=created, gbe_dir=str(source))
+    for name in done:
+        fixjournal.note_replacement(root, name, f"{name}{BACKUP_SUFFIX}")
     return Result(True,
                   f"applied gbe_fork to {len(done)} DLL(s): {', '.join(done)}",
                   changed=done)
@@ -391,10 +361,9 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
     root = Path(game_dir)
     journal = read_journal(root)
     created = journal.get("created") or []
-    replaced = journal.get("replaced") or []
-    suffix = journal.get("backup_suffix") or BACKUP_SUFFIX
+    pairs = fixjournal.replacements(root)
 
-    if not created and not replaced:
+    if not created and not pairs:
         return Result(False,
                       f"no journal in {root}, so there is nothing of ours to "
                       f"undo. Files this tool did not write are not touched.")
@@ -403,11 +372,12 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
     problems: list[str] = []
 
     # Put the originals back before deleting the backups.
-    for name in replaced:
+    for name, backup_name in pairs:
         target = root / name
-        backup = target.with_name(name + suffix)
+        backup_name = backup_name or (name + BACKUP_SUFFIX)
+        backup = root / backup_name
         if not backup.is_file():
-            problems.append(f"{name}: backup {backup.name} is missing")
+            problems.append(f"{name}: backup {backup_name} is missing")
             continue
         try:
             _retry_copy(backup, target, f"restore of {name}")
@@ -431,6 +401,12 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
     settings = root / "steam_settings"
     if settings.is_dir() and not any(settings.iterdir()):
         settings.rmdir()
+
+    # Only forget the journal once the directory is back. While it is present a
+    # restore can be retried; removing it first would make an interrupted undo
+    # unrecoverable, because the evidence of what was changed would be gone.
+    if not problems:
+        fixjournal.forget(root)
 
     for note in problems:
         emit(f"  ! {note}")

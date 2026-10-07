@@ -467,18 +467,79 @@ the game one file short of the state the manifest describes. Verified round-trip
 on a manifest-verified copy of DRAMAtical Murder: after `fix` then `--restore`,
 all 16 depot files SHA-1 match the manifest with nothing extra left behind.
 
-### Steamless is not implemented yet
+### SteamStub unpacking
 
-A SteamStub-packed executable is detected and reported, and `fix` says so rather
-than half-treating it:
+A SteamStub-packed executable is Valve's DRM wrapper around the game binary
+itself: a `.bind` section runs before the entry point, verifies ownership through
+the live Steam client, and decrypts `.text` on the way in. Such a game will not
+start without Steam running.
 
 ```
-WARN  this game is also SteamStub-packed; unpacking is not implemented in this
-      tool yet, so it will still not start
+zaku fix "<game dir>" --steamless
 ```
 
-The binaries are vendored and `vendor/steamless/Steamless.CLI.exe` is present and
-runnable. Only the driving code is missing.
+`--steamless` is a separate flag from `--api-emulator` because the two fix
+different things and a game may need either, both, or neither.
+
+**Unpacking runs first, then the game is re-detected.** That order is the point.
+A SteamStub binary resolves everything at runtime and hides its imports, so
+static detection *cannot* say what the game will turn out to need — the answer
+only exists once the packing is gone. `zaku fix` therefore asks again afterwards
+and applies gbe_fork only if the unpacked binary actually imports `steam_api`.
+For `BGI.exe` (658620) it does not, and the unpack is the entire fix; that is
+determined by the re-scan, not assumed.
+
+**Success is not "a file appeared."** Steamless has two exit codes and every
+plugin wraps its work in a catch-and-return-false, so "no plugin matched" and
+"a plugin matched and then threw" are indistinguishable from the exit code and
+nearly from the console text. `steamless_unpack` therefore gates on its own
+detection, and then requires `prep` — which decodes the SteamStub header rather
+than pattern-matching it — to agree that the packing is **gone** from the
+unpacked binary. If it does not, the game is left exactly as it was.
+
+Verified on a staged copy of 658620: `BGI.exe` SteamStub 3.1 → clean, no
+`.bind`, no `steam_api` import, and after `--restore` the directory is
+byte-identical to the untouched original.
+
+#### The output filename is `{filename}.unpacked.exe`
+
+`BGI.exe` unpacks to `BGI.exe.unpacked.exe` — the whole filename, extension
+included. The natural spelling, `{stem}.unpacked.exe`, never appears. This is
+worth stating because getting it wrong is *invisible*: the unpack succeeds, the
+expected file is not there, and the caller concludes Steamless failed. The tool
+this was ported from guesses the stem, so its unpack step reports failure for
+every title regardless of what Steamless actually did.
+
+A stale `.unpacked.exe` from an interrupted run is deleted before invoking
+Steamless, so "did Steamless write a file" means something.
+
+### The journal
+
+`zaku fix` writes `<game>/.zaku-fix.json` recording every file it created and
+every file it replaced, paired with the name of that file's backup. `zaku fix
+<dir> --restore` replays it.
+
+It lives at the game root, not inside `steam_settings/`, because unpacking a
+SteamStub happens before any `steam_settings/` exists and a SteamStub-only game
+may never have one — a journal that cannot be written on the first of the two
+operations is a journal for one of them.
+
+Two details that matter:
+
+- **Each replaced file is paired with its own backup.** `goldberg` writes
+  `.zaku.bak` and the unpacker writes `.steamstub.bak`; a single journal-wide
+  suffix can only describe one of them. An older journal with an unpaired name
+  resolves by probing the disk rather than guessing.
+- **The journal is removed only after a clean restore.** While it exists a
+  restore can be retried; removing it first would make an interrupted undo
+  unrecoverable, because the evidence of what was changed would be gone.
+
+### `prep` accepts a file, not only a folder
+
+`python prep.py game.exe` used to print `0 executable(s), no executables` for a
+binary that was in fact SteamStub-packed, because `scan` returned an empty
+result for anything that was not a directory. That is the one thing the module
+exists to avoid saying, and it said it because the argument was a file.
 
 ### Reading flags out of the binary
 
@@ -833,7 +894,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       340 checks over the modules above (includes aes_check and
+zaku_check.py       355 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -850,6 +911,9 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 goldberg.py         put gbe_fork in a game: replace steam_api, write
                     steam_settings, and a journal so restore is exact
+steamless_unpack.py drive the vendored Steamless CLI; success is decided by
+                    re-detecting, not by a file appearing
+fixjournal.py       what fix changed, shared by both, so restore is exact
 engines.py          where Steamless and gbe_fork live, and whether they are whole
 vendor/steamless/   Steamless.CLI.exe + Plugins/  (1.7 MiB)
 vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
@@ -859,7 +923,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 340 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 355 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  39 checks, mostly synthetic PEs

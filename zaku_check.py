@@ -21,8 +21,11 @@ from pathlib import Path
 import aes_check
 import cdn
 import engines
+import fixjournal
 import goldberg
 import keys as keys_mod
+import prep
+import steamless_unpack
 import luatools
 import manifest as manifest_mod
 import plan as plan_mod
@@ -122,6 +125,51 @@ def _fixture(files: dict[str, str]) -> Path:
 
 def _package(root: Path, appid: int) -> provider_mod.Package:
     return provider_mod.Local(str(root)).fetch(appid)
+
+
+def _record_corrupt_journal(game_dir: Path) -> dict:
+    """Write rubbish over a journal and read it back.
+
+    The journal is the only record of what `zaku fix` changed, so it is written
+    by hand-editable JSON and can be truncated by anything that touches the
+    directory. Reading it must degrade to "nothing recorded" -- the alternative
+    is refusing to restore because a file this tool wrote is malformed, which
+    strands a patched game with no documented way back.
+    """
+    fixjournal.write(game_dir, {"created": ["x"], "replaced": ["y"]})
+    fixjournal.path_for(game_dir).write_text("{not json", encoding="utf-8")
+    return fixjournal.read(game_dir)
+
+
+def _packed_ish_pe() -> bytes:
+    """A PE with a `.bind` section, so `prep.scan_exe` reads it as a candidate.
+
+    Not a real SteamStub -- fabricating the decrypted header would mean
+    reproducing the SteamXor chain, and a fixture that agreed with the decoder
+    would be testing itself. This is enough for the arithmetic under test, which
+    is "one file given, one report made".
+    """
+    import struct
+    head = bytearray(b"\x00" * 0x400)
+    head[0:2] = b"MZ"
+    struct.pack_into("<I", head, 0x3C, 0x80)
+    head[0x80:0x84] = b"PE\x00\x00"
+    struct.pack_into("<H", head, 0x84, 0x14C)          # machine: i386
+    struct.pack_into("<H", head, 0x86, 1)              # one section
+    struct.pack_into("<H", head, 0x94, 0xE0)           # SizeOfOptionalHeader
+    struct.pack_into("<H", head, 0x96, 0x2102)         # magic: PE32
+    opt = 0x98
+    struct.pack_into("<I", head, opt + 16, 0x2000)     # AddressOfEntryPoint
+    struct.pack_into("<I", head, opt + 28, 0x400000)   # ImageBase
+    struct.pack_into("<I", head, opt + 56, 0x2000)     # SizeOfHeaders
+    struct.pack_into("<I", head, opt + 92, 16)          # NumberOfRvaAndSizes
+    sec = opt + 0xE0
+    head[sec:sec + 8] = b".bind\x00\x00\x00"
+    struct.pack_into("<I", head, sec + 8, 0x1000)      # VirtualSize
+    struct.pack_into("<I", head, sec + 12, 0x1000)     # VirtualAddress
+    struct.pack_into("<I", head, sec + 16, 0x200)      # SizeOfRawData
+    struct.pack_into("<I", head, sec + 20, 0x400)      # PointerToRawData
+    return bytes(head)
 
 
 # Depot ids below 1000 are Steam's own runtime and shared config
@@ -1273,6 +1321,73 @@ def run() -> list[tuple[str, bool]]:
             not goldberg.apply(fix_root, gbe=str(gbe), emit=quiet).ok)
     _record("goldberg: an incomplete gbe_fork is refused rather than half-applied",
             not goldberg.apply(game_dir, gbe=str(fix_root), emit=quiet).ok)
+
+    # --- zaku fix: the journal, and Steamless ---
+    #
+    # The journal has to live outside `steam_settings/`, because unpacking a
+    # SteamStub happens before that directory exists and a SteamStub-only game
+    # may never have one.
+    _record("fixjournal: it is at the game root, not inside steam_settings",
+            fixjournal.path_for(game_dir).name == fixjournal.JOURNAL_NAME
+            and fixjournal.path_for(game_dir).parent == Path(game_dir))
+    _record("fixjournal: a game with no journal reads as empty, not an error",
+            fixjournal.read(fix_root) == {})
+
+    # Two operations, two backup suffixes, one journal. Pairing each replaced
+    # file with its backup name is what stops a restore looking for
+    # `game.exe.zaku.bak` when the unpacker wrote `game.exe.steamstub.bak` --
+    # which fails in the direction of "cannot undo" rather than "undid the wrong
+    # thing", but still strands a patched game.
+    jr = fix_root / "journalled"
+    jr.mkdir()
+    fixjournal.note_replacement(jr, "BGI.exe", "BGI.exe.steamstub.bak")
+    fixjournal.note_replacement(jr, "steam_api.dll", "steam_api.dll.zaku.bak")
+    fixjournal.record(jr, created=["steam_settings"])
+    paired = dict(fixjournal.replacements(jr))
+    _record("fixjournal: a Steamless replacement keeps its own suffix",
+            paired.get("BGI.exe") == "BGI.exe.steamstub.bak")
+    _record("fixjournal: a Goldberg replacement keeps its own suffix",
+            paired.get("steam_api.dll") == "steam_api.dll.zaku.bak")
+    _record("fixjournal: recording twice does not duplicate",
+            len(fixjournal.replacements(jr)) == 2
+            and len(fixjournal.note_replacement(jr, "BGI.exe",
+                                               "BGI.exe.steamstub.bak")
+                   .get("replaced", [])) == 2)
+    _record("fixjournal: an unpaired name resolves by probing the disk",
+            fixjournal.replacements(jr) != [] and
+            fixjournal.replacements(fix_root) == [])
+    _record("fixjournal: a corrupt journal reads as empty rather than raising",
+            _record_corrupt_journal(jr) == {})
+    _record("fixjournal: the journal is removed only by forget()",
+            fixjournal.forget(jr) and not fixjournal.path_for(jr).exists())
+
+    # The Steamless output name. `{name}.unpacked.exe`, not `{stem}.unpacked.exe`
+    # -- the tool this was ported from guesses the stem, so its unpack step never
+    # finds the file it just made and reports failure for every title.
+    _record("steamless: output is {filename}.unpacked.exe, extension included",
+            steamless_unpack.output_path(Path("BGI.exe")).name
+            == "BGI.exe.unpacked.exe")
+    _record("steamless: and not {stem}.unpacked.exe",
+            steamless_unpack.output_path(Path("BGI.exe")).name
+            != "BGI.unpacked.exe")
+    _record("steamless: a clean binary is refused rather than handed to Steamless",
+            not steamless_unpack.unpack(game_dir / "steam_api.dll",
+                                        emit=quiet).ok)
+    _record("steamless: the vendored CLI is present",
+            (engines.steamless_dir() / "Steamless.CLI.exe").is_file())
+    _record("steamless: restoring with no journal touches nothing",
+            not steamless_unpack.restore(fix_root, emit=quiet).ok)
+
+    # prep accepts a file as well as a directory. It used to return an empty
+    # scan for anything that was not a directory, so `prep.py game.exe` printed
+    # "0 executable(s), no executables" for a SteamStub-packed binary -- a
+    # conclusion, with an exit code, pointing the wrong way.
+    lone = fix_root / "lone.exe"
+    lone.write_bytes(_packed_ish_pe())
+    _record("prep: a file argument is scanned, not silently skipped",
+            len(prep.scan(lone).exes) == 1)
+    _record("prep: and the empty-scan verdict is reserved for a real directory",
+            prep.scan(fix_root / "nothing-here").verdict == "no executables")
 
     return list(CHECKS)
 
