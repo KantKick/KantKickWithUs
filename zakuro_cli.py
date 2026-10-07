@@ -898,6 +898,17 @@ def cmd_batch(ctx: Context) -> int:
         resolve=lambda q: resolve_appid(ctx, q, ctx.args.folder or ""),
         load_info=lambda appid: load_appinfo(ctx, appid),
         free_space=batch_mod.free_space_for,
+        fix=bool(getattr(ctx.args, "fix", False)),
+        fix_options=fix_mod.Options(
+            api_emulator=bool(getattr(ctx.args, "api_emulator", False)),
+            steamless=bool(getattr(ctx.args, "steamless", False)),
+            # The engines are checked once per job here rather than skipped: a
+            # queue that has silently patched nothing for fifty apps because a
+            # vendor directory was missing is the worst possible outcome, and
+            # saying it fifty times is the cheapest way to notice.
+            check_engines=True,
+        ),
+        apply_fix=fix_mod.game,
     )
 
     step("downloading")
@@ -2290,6 +2301,16 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--cellid", default="", help="CDN cell to fetch from")
     p.add_argument("--lancache", action="store_true",
                    help="use a LAN cache if one is configured")
+    p.add_argument("--fix", action="store_true",
+                   help="patch each game after it is downloaded: answer its "
+                        "Steamworks API, and unpack it if it is SteamStub "
+                        "packed. Needs --api-emulator or --steamless to change "
+                        "anything; without either it is still detected and "
+                        "reported")
+    p.add_argument("--api-emulator", action="store_true",
+                   help="with --fix: deploy gbe_fork for the Steamworks API")
+    p.add_argument("--steamless", action="store_true",
+                   help="with --fix: remove SteamStub packing with Steamless")
     p.add_argument("--package-token", default="", help="package access token")
     p.set_defaults(func=cmd_batch, auth=True)
 

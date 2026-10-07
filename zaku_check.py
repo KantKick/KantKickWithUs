@@ -19,12 +19,14 @@ import tempfile
 from pathlib import Path
 
 import aes_check
+import batch as batch_mod
 import cdn
 import engines
 import fix as fix_mod
 import fixjournal
 import gamedirs
 import goldberg
+import jobs as jobs_mod
 import keys as keys_mod
 import prep
 import steamless_unpack
@@ -1628,6 +1630,103 @@ def run() -> list[tuple[str, bool]]:
     _record("gamedirs: unrelated directories are all kept",
             len(gamedirs.resolve([gamedirs.Listed(lib / "GameA"),
                                   gamedirs.Listed(lib / "GameB")])[0]) == 2)
+
+    # --- batch --fix: the two halves of a job stay independent -----------
+    #
+    # The download succeeded and the patch failed is a real outcome, and one
+    # field cannot hold it: `state = failed` tells the operator the download is
+    # gone, `state = done` tells them the game works. So the patch gets its own
+    # state on the outcome and the two are counted separately.
+    class _FakeFix:
+        def __init__(self, ok, state, detail="", reason=""):
+            self._d = {"ok": ok, "state": state, "detail": detail,
+                       "reason": reason, "detected": "an api emulator",
+                       "unpacked": [], "emulated": ["steam_api.dll"]}
+
+        def to_dict(self):
+            return dict(self._d)
+
+    def _job(dest=True, state=jobs_mod.DONE):
+        return jobs_mod.Job(id="j", index=1, title="1",
+                            payload={"dest": str(lib)} if dest else {},
+                            state=state)
+
+    off = batch_mod.Options(fix=False)
+    _record("batch: with --fix off the download line is untouched",
+            batch_mod._chain_fix(_job(), off, "3 depots, 5 GiB")
+            == "3 depots, 5 GiB")
+    _record("batch: --fix defaults to off",
+            not batch_mod.Options().fix)
+
+    good = batch_mod.Options(fix=True, fix_options="OPTS",
+                             apply_fix=lambda d, o: _FakeFix(
+                                 True, "patched", "emulated steam_api.dll"))
+    chained = _job()
+    line = batch_mod._chain_fix(chained, good, "3 depots, 5 GiB")
+    _record("batch: a successful patch is appended to the download's line",
+            line == "3 depots, 5 GiB; emulated steam_api.dll", line)
+    _record("batch: and recorded on the payload",
+            chained.payload["fix_state"] == "patched"
+            and chained.payload["emulated"] == ["steam_api.dll"])
+    _record("batch: and the detected verdict is recorded too",
+            chained.payload["detected"] == "an api emulator")
+
+    bad = batch_mod.Options(fix=True, fix_options="OPTS",
+                            apply_fix=lambda d, o: _FakeFix(
+                                False, "failed", "", "needs an emulated steamclient"))
+    failed_job = _job()
+    line = batch_mod._chain_fix(failed_job, bad, "3 depots, 5 GiB")
+    _record("batch: a failed patch does not make the download read as failed",
+            line.startswith("3 depots, 5 GiB")
+            and "did not finish" in line, line)
+    _record("batch: and the failure is recorded with its reason",
+            failed_job.payload["fix_state"] == "failed"
+            and "steamclient" in failed_job.payload["fix_reason"])
+
+    boom = batch_mod.Options(
+        fix=True, fix_options="OPTS",
+        apply_fix=lambda d, o: (_ for _ in ()).throw(RuntimeError("boom")))
+    raised_job = _job()
+    line = batch_mod._chain_fix(raised_job, boom, "3 depots, 5 GiB")
+    _record("batch: a patch that raises is contained, not propagated",
+            line.startswith("3 depots, 5 GiB") and "patching failed" in line, line)
+    _record("batch: and the job still carries a failed fix_state",
+            raised_job.payload["fix_state"] == "failed")
+
+    calls: list[Path] = []
+    watched = batch_mod.Options(
+        fix=True, fix_options="OPTS",
+        apply_fix=lambda d, o: (calls.append(d), _FakeFix(True, "patched"))[1])
+    _record("batch: a failed download is never patched",
+            batch_mod._chain_fix(_job(dest=False, state=jobs_mod.FAILED),
+                                 watched, "refused") == "refused"
+            and calls == [], str(calls))
+
+    # The report counts the two halves apart.
+    mixed = [batch_mod.Outcome(app="1", appid=1, state=jobs_mod.DONE,
+                               fix_state="patched"),
+             batch_mod.Outcome(app="2", appid=2, state=jobs_mod.DONE,
+                               fix_state="failed",
+                               detected="a steamclient emulator",
+                               fix_reason="needs an emulated steamclient"),
+             batch_mod.Outcome(app="3", appid=3, state=jobs_mod.DONE)]
+    import io
+
+    report = io.StringIO()
+    batch_mod.print_report(mixed, report)
+    text = report.getvalue()
+    # One patched, one attempted and failed, one never patched at all -- the
+    # third is not "not patched", it is outside the count entirely, which is why
+    # the total is 3 and the two halves do not sum to it.
+    _record("batch: the report counts patched and not-patched separately",
+            "1 patched, 1 not patched, of 3 total" in text, text[-260:])
+    _record("batch: and names the game that was not patched",
+            "steamclient" in text)
+    plain = io.StringIO()
+    batch_mod.print_report([batch_mod.Outcome(app="1", appid=1,
+                                              state=jobs_mod.DONE)], plain)
+    _record("batch: a run with no patching at all says nothing about patching",
+            "not patched" not in plain.getvalue())
 
     # --- prep accepts a file as well as a directory. It used to return an empty
     # scan for anything that was not a directory, so `prep.py game.exe` printed

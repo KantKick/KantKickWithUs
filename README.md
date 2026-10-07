@@ -531,6 +531,52 @@ rare category — 0 of the 41 executables in a real game library import it.
 Nothing in your library is affected either way. This is insurance against a wrong
 answer, not a fix for a broken game.
 
+### Download and patch in one queue
+
+```
+zaku batch games.txt --fix --api-emulator
+zaku batch games.txt --fix --steamless
+```
+
+`--fix` is **off by default**, so `zaku batch` does exactly what it did before.
+With it, each job patches the game it just downloaded, in place, and one list of
+app ids goes in and playable games come out.
+
+The hook already existed: `_work_depots` records the destination at
+`job.payload["dest"]` (batch.py), so the patch chains onto whatever the download
+half decided, which is the same directory `appinfo.destination` chose.
+
+**The two halves of a job are counted separately, because they can genuinely
+differ.** A download that succeeded and a patch that failed is a real and common
+outcome, and one field cannot hold it honestly — mark the job failed and the
+operator thinks the download is gone; mark it done and they think the game works.
+So `state` stays the download's answer and `fix_state` is the patch's:
+
+```
+3 ok, 0 failed, 0 stopped, 3 total
+1 patched, 1 not patched, of 3 total
+         2  a steamclient emulator  needs an emulated steamclient
+```
+
+Note the total is 3 and the two halves do not sum to it: a game never patched
+because it needed nothing is outside the count, not a failure.
+
+**A patch failure can never cost you the download.** The patch runs after the
+download has finished, never before and never instead of it. A patch that fails
+*or raises* is recorded on the job and the line still reads as a successful
+download with "; patching did not finish" after it. A failed download is never
+patched at all — there is nothing at `dest` — and that is pinned by a check that
+counts the calls.
+
+The engine check is **not** skipped here, unlike `fix.game`'s quiet mode: a queue
+that had silently patched nothing for fifty apps because `vendor/` was missing is
+the worst possible outcome, and saying it fifty times is the cheapest way to
+notice.
+
+What it inherits is the 401 wall — a title you do not own fails at the download
+and never reaches the patch. That is now reported **per job** instead of failing
+the run, which is an improvement.
+
 ### Several games at once
 
 ```
@@ -1058,7 +1104,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       413 checks over the modules above (includes aes_check and
+zaku_check.py       426 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1091,7 +1137,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 413 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 426 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs

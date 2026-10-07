@@ -134,6 +134,17 @@ class Options:
     # as a bar stuck at nothing.
     estimate: Callable[[appinfo_mod.AppInfo, Sequence[appinfo_mod.Depot]], int] \
         | None = None
+    # Patch the downloaded game before the job reports success. Off by default so
+    # `zaku batch` keeps doing exactly what it did, and this flag is the only
+    # thing that can turn the path on.
+    fix: bool = False
+    # `fix.Options`, carried whole rather than unpacked into a signature here, for
+    # the same reason as everything else in this object.
+    fix_options: Any = None
+    # Called as (game_dir, fix.Options) and returning a `fix.Outcome`. Injected
+    # rather than imported so this module does not depend on the patch half, and so
+    # the chain can be driven in a test without either engine present.
+    apply_fix: Callable[[Path, Any], Any] | None = None
 
     def __post_init__(self) -> None:
         self.root = Path(self.root).expanduser()
@@ -162,6 +173,19 @@ class Outcome:
     detail: str = ""
     reason: str = ""
     log: list[str] = field(default_factory=list)
+    # The patching half, kept separate from `state` rather than folded into it.
+    #
+    # A download that succeeded and a patch that failed is a real and common
+    # outcome, and one field cannot hold it honestly: mark the job failed and the
+    # operator thinks the download is gone; mark it done and the operator thinks
+    # the game works. So `state` stays the download's answer and `fix_state` is
+    # the patch's, and the report shows them in separate columns.
+    fix_state: str = ""
+    fix_detail: str = ""
+    fix_reason: str = ""
+    detected: str = ""
+    unpacked: list[str] = field(default_factory=list)
+    emulated: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -175,6 +199,12 @@ class Outcome:
             "seconds": round(self.seconds, 1),
             "detail": self.detail,
             "reason": self.reason,
+            "fix_state": self.fix_state,
+            "fix_detail": self.fix_detail,
+            "fix_reason": self.fix_reason,
+            "detected": self.detected,
+            "unpacked": list(self.unpacked),
+            "emulated": list(self.emulated),
             "log": list(self.log),
         }
 
@@ -211,10 +241,50 @@ def make_worker(options: Options, creds: steamcmd.Credentials,
             info.name = name
 
         if options.via == "depots":
-            return _work_depots(job, options, creds, cancel, info, started)
-        return _work_app(job, options, creds, cancel, info, started)
+            line = _work_depots(job, options, creds, cancel, info, started)
+        else:
+            line = _work_app(job, options, creds, cancel, info, started)
+        return _chain_fix(job, options, line)
 
     return work
+
+
+def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str:
+    """Patch what was just downloaded, if `--fix` was asked for.
+
+    The patch runs after the download has finished, never before, and never
+    instead of it: a failure here leaves the downloaded game exactly where it is
+    and is recorded on the job rather than raised. The download is the expensive
+    half and the one the operator definitely wanted, so a patching problem must
+    not be able to throw it away or be mistaken for it.
+
+    A job that failed to download is not patched -- there is nothing at
+    `job.payload["dest"]` -- and the failure is left as the job's outcome.
+    """
+    if not options.fix:
+        return download_line
+    dest = job.payload.get("dest")
+    if not dest or job.state == jobs_mod.FAILED:
+        return download_line
+
+    job.set_phase("patching")
+    try:
+        outcome = options.apply_fix(Path(dest), options.fix_options)
+    except Exception as exc:  # noqa: BLE001 - a patch problem is not a download one
+        job.payload["fix_state"] = "failed"
+        job.payload["fix_reason"] = f"{type(exc).__name__}: {exc}"
+        return download_line + "; patching failed"
+
+    data = outcome.to_dict() if hasattr(outcome, "to_dict") else {}
+    job.payload["fix_state"] = data.get("state", "")
+    job.payload["fix_detail"] = data.get("detail", "")
+    job.payload["fix_reason"] = data.get("reason", "")
+    job.payload["detected"] = data.get("detected", "")
+    job.payload["unpacked"] = data.get("unpacked", [])
+    job.payload["emulated"] = data.get("emulated", [])
+    if not data.get("ok", True):
+        return download_line + f"; patching did not finish ({data.get('reason')})"
+    return download_line + "; " + (data.get("detail") or "nothing to patch")
 
 
 def _work_depots(job: jobs_mod.Job, options: Options, creds, cancel,
@@ -485,6 +555,12 @@ def outcome_for(job: jobs_mod.Job, app: str) -> Outcome:
         seconds=job.seconds,
         detail=job.result,
         reason=job.error,
+        fix_state=str(job.payload.get("fix_state") or ""),
+        fix_detail=str(job.payload.get("fix_detail") or ""),
+        fix_reason=str(job.payload.get("fix_reason") or ""),
+        detected=str(job.payload.get("detected") or ""),
+        unpacked=list(job.payload.get("unpacked") or []),
+        emulated=list(job.payload.get("emulated") or []),
         log=list(job.log[-FAILURE_LOG_LINES:]) if job.state != jobs_mod.DONE else [],
     )
 
@@ -540,6 +616,21 @@ def print_report(outcomes: Sequence[Outcome], stream=None) -> None:
         f"{counts.get(jobs_mod.FAILED, 0)} failed, "
         f"{counts.get(jobs_mod.CANCELLED, 0)} stopped, "
         f"{len(outcomes)} total\n")
+
+    # The patching half, counted separately from the download half, because a
+    # downloaded game that would not patch is not a failed download. Rolling the
+    # two into one total would either hide the games that need attention or claim
+    # more went wrong than did.
+    patched = [o for o in outcomes if o.fix_state]
+    if patched:
+        unfixed = [o for o in patched if o.fix_state != "patched"]
+        out.write(f"{len(patched) - len(unfixed)} patched, "
+                  f"{len(unfixed)} not patched, of {len(outcomes)} total\n")
+        for outcome in unfixed:
+            out.write(f"{'':>9}  {outcome.appid or outcome.app}  "
+                      f"{outcome.detected or outcome.fix_state}"
+                      f"{'  ' + outcome.fix_reason if outcome.fix_reason else ''}"
+                      "\n")
     out.flush()
 
 
