@@ -329,6 +329,7 @@ def build_plan(package: provider_mod.Package, *,
                resolution: keys_mod.Resolution | None = None,
                keys_file: str = "",
                depotkey: str = "",
+               config_vdf: str = "",
                use_config_vdf: bool = True,
                use_keydb: bool = True,
                allow_suspect: bool = False,
@@ -356,7 +357,7 @@ def build_plan(package: provider_mod.Package, *,
         plan=lua,
         keys_file=keys_file or (str(package.keys_file) if package.keys_file else ""),
         wanted=sorted(set(sidecar_manifests) | set(lua.depot_ids())),
-        config_vdf="",
+        config_vdf=config_vdf,
         use_config_vdf=use_config_vdf,
         use_keydb=use_keydb,
         allow_suspect=allow_suspect,
@@ -413,7 +414,18 @@ def build_plan(package: provider_mod.Package, *,
         plan.depots.append(row)
 
     plan.installdir = _installdir(plan.appid, plan.name)
-    plan.notes.extend(resolution.config_vdf_error.split("; ")[:0] or [])
+    # `config_vdf_error` is the reason no keys came from Steam, and on a box with
+    # no Steam installed it is set on every single run -- it is what carries the
+    # hint to pass `--config-vdf`. This line used to be
+    #
+    #     plan.notes.extend(resolution.config_vdf_error.split("; ")[:0] or [])
+    #
+    # and `[:0]` is `[]`, so the note was discarded on every run and the hint went
+    # with it. A dry run is supposed to be "a genuine rehearsal rather than a
+    # different code path" (README, Design notes); it was the one place that could
+    # not say why a depot had no key.
+    if resolution.config_vdf_error:
+        plan.notes.append(resolution.config_vdf_error)
     return plan
 
 

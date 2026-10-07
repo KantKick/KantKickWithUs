@@ -412,6 +412,62 @@ def run() -> list[tuple[str, bool]]:
             and [d.depot_id for d in built.fetchable] == list(DEPOT_FIRST_DEPOTS))
     _record("plan: and blocks nothing", built.blocked == [])
 
+    # --config-vdf has to reach the plan, not just the download.
+    #
+    # `build_plan` used to hardcode `config_vdf=""`, so the operator's named path
+    # was consulted only by the *second* resolution in `fetch.run_one`. A dry run
+    # therefore used the default search while the real run used the named file --
+    # so `--dry-run` could report depots as unkeyed that the run then keyed. The
+    # README calls a dry run "a genuine rehearsal rather than a different code
+    # path"; this is the place that was not one.
+    #
+    # The lua carries no key of its own, so config.vdf is the only source and the
+    # plan's own key_state is the observable. Asserting the *origin* as well as
+    # the state means a real Steam install on the machine running this cannot turn
+    # the guard green by accident.
+    keyed_cfg = _fixture({"config.vdf": (
+        '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n'
+        '\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"depots"\n\t\t\t\t{\n'
+        '\t\t\t\t\t"658621"\n\t\t\t\t\t{\n'
+        f'\t\t\t\t\t\t"DecryptionKey"\t"{REAL_KEY}"\n'
+        '\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n')})
+    # A depot with a manifest and no key of its own, so config.vdf is the only
+    # source. `setManifestid` is what makes it a row at all -- `addappid(658621,0)`
+    # on its own registers no depot, because there is no key behind it.
+    keyless_pkg = _package(_fixture({"658620.lua": (
+        'addappid(658620)\naddappid(658621,0)\n'
+        'setManifestid(658621,"2378265908064537538")\n')}), 658620)
+    missing_cfg = _fixture({"nothing/.keep": ""}) / "config.vdf"
+    named = plan_mod.build_plan(
+        keyless_pkg, config_vdf=str(keyed_cfg / "config.vdf"),
+        use_config_vdf=True, use_keydb=False)
+    named_row = named.depot(658621)
+    _record("plan: a named config.vdf is read by the plan, not only by the run",
+            bool(named_row) and named_row.key_state == keys_mod.OK
+            and named_row.key_origin == keys_mod.ORIGIN_CONFIG_VDF,
+            f"{named_row.key_state if named_row else 'no row'} "
+            f"{named_row.key_origin if named_row else ''}")
+
+    # Without the named file the same depot is blocked -- so the guard above is
+    # reading the config.vdf rather than finding the key somewhere else.
+    blocked_row = plan_mod.build_plan(
+        keyless_pkg, config_vdf=str(missing_cfg), use_config_vdf=True,
+        use_keydb=False).depot(658621)
+    _record("plan: and the same depot is blocked without it",
+            bool(blocked_row) and blocked_row.key_state == keys_mod.MISSING,
+            f"{blocked_row.key_state if blocked_row else 'no row'}")
+
+    # And the reason there was no key has to survive into the plan. This used to be
+    # `plan.notes.extend(resolution.config_vdf_error.split("; ")[:0] or [])`, and
+    # `[:0]` is `[]`, so the message was dropped on every run -- including the hint
+    # to pass --config-vdf, which is this very flag.
+    unnamed = plan_mod.build_plan(
+        keyless_pkg, config_vdf=str(missing_cfg),
+        use_config_vdf=True, use_keydb=False)
+    _record("plan: a config.vdf that is not there becomes a plan note",
+            any("no config.vdf at" in n for n in unnamed.notes),
+            str(unnamed.notes))
+
     # A manifest sidecar whose contents disagree with its name must not be used.
     real = Path(r"C:\Users\Mfree\OneDrive\Desktop\658620") / \
         "658621_2378265908064537538.manifest"

@@ -187,6 +187,11 @@ def build(package: provider_mod.Package, options: Options,
         app_info=app_info,
         keys_file=options.keys_file,
         depotkey=options.depotkey,
+        # Forwarded because the plan is what `--dry-run` prints. It used to be
+        # dropped here, so a named config.vdf was consulted only by the second
+        # resolution at run_one, and a dry run could report depots as unkeyed that
+        # the real run then keyed -- which is the one thing a dry run must not do.
+        config_vdf=options.config_vdf,
         use_config_vdf=options.use_config_vdf,
         use_keydb=options.use_keydb,
         allow_suspect=options.allow_suspect,
