@@ -68,7 +68,9 @@ import cdn                                # noqa: E402
 import depotdownloader                    # noqa: E402
 import depotkeys                          # noqa: E402
 import entitlement                       # noqa: E402
+import engines                            # noqa: E402
 import fetch                              # noqa: E402
+import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
 import keys as keys_mod                   # noqa: E402
 import log                                # noqa: E402
@@ -76,6 +78,7 @@ import luatools                           # noqa: E402
 import manifest as manifest_mod           # noqa: E402
 import parallel                           # noqa: E402
 import plan as plan_mod                   # noqa: E402
+import prep                               # noqa: E402
 import probe as probe_mod                 # noqa: E402
 import provider as provider_mod          # noqa: E402
 import steamapi                           # noqa: E402
@@ -1399,6 +1402,74 @@ def cmd_luatools(ctx: Context) -> int:
             shutil.rmtree(staging, ignore_errors=True)
 
 
+def cmd_fix(ctx: Context) -> int:
+    """Act on what `zaku prep` detected, or undo it.
+
+    Detection and action are separate commands on purpose. `prep` never writes
+    -- that is what makes its answer safe to run against a game somebody cares
+    about -- so `fix` reads the same verdict and then does something about it,
+    and `--dry-run` shows what it would do without doing it.
+    """
+    game = Path(ctx.args.game)
+    if not game.is_dir():
+        raise SystemExit(f"{game} is not a directory")
+
+    step("detecting")
+    report = prep.scan(game)
+    log.say(report.describe())
+    if report.verdict == "nothing":
+        log.say("")
+        log.say("Nothing to do. If this game still will not start, the problem "
+                "is not a Steamworks API or SteamStub.")
+        return 0
+
+    if ctx.args.restore:
+        step("restoring")
+        result = goldberg.restore(game, emit=log.note)
+        log.say(result.message)
+        return 0 if result else 2
+
+    if not ctx.args.api_emulator and report.needs_api:
+        log.say("")
+        log.say("This game needs a Steamworks API emulator but --api-emulator "
+                "was not given, so nothing was changed.")
+        return 2
+
+    if ctx.args.dry_run:
+        step("would do")
+        if report.needs_api:
+            log.say(f"  replace steam_api DLL(s) with gbe_fork from "
+                    f"{engines.gbe_dir(ctx.args.gbe_dir)}")
+            log.say("  write steam_settings/ and steam_interfaces.txt")
+        if report.packed:
+            log.say("  unpack SteamStub with Steamless (not implemented yet)")
+        log.say("")
+        log.say("dry run: nothing was written.")
+        return 0
+
+    step("checking engines")
+    for line in engines.describe():
+        log.say("  " + line)
+
+    if report.needs_api:
+        step("applying gbe_fork")
+        result = goldberg.apply(game, gbe=ctx.args.gbe_dir, emit=log.note)
+        log.say(result.message)
+        if not result:
+            return 2
+
+    if report.packed:
+        log.warn("this game is also SteamStub-packed; unpacking is not "
+                 "implemented in this tool yet, so it will still not start")
+
+    step("done")
+    appid = goldberg.appid_of(game)
+    if appid:
+        log.say(f"appid {appid}")
+    log.say("Launch it. `zaku fix <dir> --restore` undoes everything above.")
+    return 0
+
+
 def cmd_tools(ctx: Context) -> int:
     """Report on, or install, the external binaries."""
     action = ctx.args.action
@@ -2244,6 +2315,21 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-depotdownloader", action="store_true")
     p.set_defaults(func=cmd_tools, auth=False)
 
+    p = sub.add_parser("fix", help="act on what `zaku prep` detected, or undo it")
+    p.add_argument("game", help="the game directory")
+    p.add_argument("--api-emulator", action="store_true",
+                   help="answer the Steamworks API with gbe_fork. Off by "
+                        "default so that detection alone cannot change a game "
+                        "directory")
+    p.add_argument("--restore", action="store_true",
+                   help="undo a previous fix, using its journal")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would be done and stop")
+    p.add_argument("--gbe-dir", default="", metavar="PATH",
+                   help="where gbe_fork lives (default: vendor/gbe_fork, or "
+                        "$ZAKU_GBE_DIR)")
+    p.set_defaults(func=cmd_fix, auth=False)
+
     # Applied last, to every parser -- see the docstring for why the top one
     # alone is not enough.
     for made_parser in made:
@@ -2269,7 +2355,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     # so `parallel` never has to know about jobs.
     parallel.report = jobs_mod.report
 
-    if args.quiet:
+    # `getattr` rather than `args.quiet`: a command that takes no download
+    # options -- `fix` operates on one directory and offers no --json or
+    # --max-running -- legitimately inherits neither flag, and main() reading a
+    # flag it did not check for is a crash in an unrelated command.
+    if getattr(args, "quiet", False):
         log.set_quiet(True)
 
     creds = (steamcmd.Credentials.read(args.steam_user, args.steam_pass)

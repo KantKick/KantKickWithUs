@@ -402,6 +402,84 @@ compares what is on disk against the manifest it was just handed, so without
 over a half-written directory. It is on by default for that reason;
 `--no-validate` trades a real risk for a little speed and says so.
 
+## `zaku fix` — answering the Steamworks API
+
+```
+zaku fix "<game dir>" --dry-run          # say what would happen
+zaku fix "<game dir>" --api-emulator     # do it
+zaku fix "<game dir>" --restore          # undo it
+```
+
+`prep` says what a game needs; `fix` acts on it. They are separate commands
+because `prep` never writes anything, which is what makes it safe to point at a
+game you care about — and because a command that reports *and* patches gives you
+no way to see the report before the patch.
+
+`--api-emulator` is required rather than implied by the verdict. Detection
+finding something and the tool acting on it are different decisions, and the
+person who owns the game directory should be the one making the second one.
+
+### What gets deployed
+
+The gbe_fork `steam_api.dll` for the bitness the game ships, a `steam_settings/`
+directory seeded from the vendored template, and `steam_interfaces.txt`
+regenerated from the game's **own** original DLL — before it is replaced, since
+scanning the copy about to be overwritten would describe gbe_fork's interfaces
+rather than the game's. The original is kept as `steam_api.dll.zaku.bak`.
+
+Both binaries are vendored under `vendor/` (47.7 MiB) rather than downloaded at
+run time. A crack has to work when the network does not and when the upstream
+release moves; a tool that silently downloads a different binary on a different
+day is one whose behaviour nobody can reproduce. Override with `--gbe-dir` or
+`$ZAKU_GBE_DIR`. An override pointing nowhere is reported as missing rather than
+falling back to the vendored copy, because building the crack from a different
+engine than the one you asked for is not a thing that should happen quietly.
+
+### The template is not copied wholesale
+
+`vendor/gbe_fork/steam_settings/` is gbe_fork's **example** directory, not a
+neutral starting point, and seeding it wholesale produces a crack that looks
+right and behaves wrongly. What is actually in there:
+
+| file | contents |
+|---|---|
+| `steam_appid.txt` | `1337` — a placeholder app id |
+| `achievements.json` | 69 KB belonging to *The Dishwasher* |
+| `configs.app.ini` | `[app::dlcs]` `1234=DLCNAME`; `[app::paths]` `556760=../DLCRoot0`; `publisher_name/some_game` cloud saves |
+| `depots.txt`, `installed_app_ids.txt` | Steam's shared depots; a readme |
+
+So `goldberg.py` seeds an explicit allowlist — `configs.main.ini` and the
+`controller`/`sounds`/`fonts` asset directories, which are the only entries with
+no app-specific content — and writes `configs.app.ini` itself. A wrong
+`steam_appid.txt` under `steam_settings/` outranks the one at the game root, so
+copying the template's would make the game report itself as app 1337 while every
+other sign said the crack was fine.
+
+### Restore undoes what apply did, and nothing else
+
+`apply` writes `steam_settings/.zaku-journal.json` listing every file it created
+and every file it replaced. `restore` replays that and deletes the rest.
+
+A restore that guesses — scanning for `*.bak`, deleting `steam_appid.txt`
+because that is a thing a crack writes — is wrong here immediately: **depot
+`1481081` ships its own `steam_appid.txt`**, so deleting it as collateral leaves
+the game one file short of the state the manifest describes. Verified round-trip
+on a manifest-verified copy of DRAMAtical Murder: after `fix` then `--restore`,
+all 16 depot files SHA-1 match the manifest with nothing extra left behind.
+
+### Steamless is not implemented yet
+
+A SteamStub-packed executable is detected and reported, and `fix` says so rather
+than half-treating it:
+
+```
+WARN  this game is also SteamStub-packed; unpacking is not implemented in this
+      tool yet, so it will still not start
+```
+
+The binaries are vendored and `vendor/steamless/Steamless.CLI.exe` is present and
+runnable. Only the driving code is missing.
+
 ### Reading flags out of the binary
 
 `depotdownloader.probe_version` asks the binary which flags it accepts, rather
@@ -755,7 +833,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       309 checks over the modules above (includes aes_check and
+zaku_check.py       340 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -767,13 +845,21 @@ prep_check.py       39 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
 probe_flag0.py      the flag test: needs a provider key, no download
+
+--- the crack (zaku fix) ---
+
+goldberg.py         put gbe_fork in a game: replace steam_api, write
+                    steam_settings, and a journal so restore is exact
+engines.py          where Steamless and gbe_fork live, and whether they are whole
+vendor/steamless/   Steamless.CLI.exe + Plugins/  (1.7 MiB)
+vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 ```
 
 ### Tests
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 309 checks over provider/plan/keys/cdn/acf/fetch/prep
+python zaku_check.py     # 340 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  39 checks, mostly synthetic PEs

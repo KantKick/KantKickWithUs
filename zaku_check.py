@@ -20,6 +20,8 @@ from pathlib import Path
 
 import aes_check
 import cdn
+import engines
+import goldberg
 import keys as keys_mod
 import luatools
 import manifest as manifest_mod
@@ -1175,6 +1177,102 @@ def run() -> list[tuple[str, bool]]:
     # code with a real-looking name, and a fallback that cannot work is a trap.
     for gone in ("request_code", "chunk_urls", "fetch_chunk", "_collect_chunks"):
         _record(f"cdn: {gone} is gone", not hasattr(cdn, gone))
+
+    # --- zaku fix: engines, seeding, journal, restore ---
+    #
+    # These are here because each one fails *silently*. A wrong app id, a
+    # stranger's achievement file, or a restore that eats a file the game shipped
+    # all produce a crack that looks correct and misbehaves later, and none of
+    # them raises.
+    _record("engines: the vendored steamless resolves",
+            engines.steamless_ready() is None)
+    _record("engines: the vendored gbe_fork resolves", engines.gbe_ready() is None)
+    _record("engines: a missing engine names what it wanted",
+            "steam_api.dll" in engines.Missing("gbe_fork", "/nope",
+                                              ("steam_api.dll",)).explain())
+    _record("engines: an override path that does not exist is reported, not "
+            "silently replaced by the default",
+            engines.gbe_dir("/nonexistent/gbe") != engines.GBE_DIR
+            and not engines.gbe_dir("/nonexistent/gbe").is_dir())
+
+    gbe = engines.gbe_dir()
+    template = gbe / "steam_settings"
+    # The template ships example content for other games and other app ids. If
+    # the allowlist ever grows to include one of these, the crack starts
+    # reporting the wrong app id or thousands of achievements that do not exist.
+    for poison in ("steam_appid.txt", "achievements.json", "depots.txt",
+                   "installed_app_ids.txt", "configs.app.ini"):
+        _record(f"goldberg: the template's {poison} is not seeded",
+                poison not in goldberg.GENERIC_CONFIG_FILES
+                and poison not in goldberg.GENERIC_ASSET_DIRS)
+    _record("goldberg: configs.main.ini is seeded, it being the one template "
+            "file with no app-specific content",
+            "configs.main.ini" in goldberg.GENERIC_CONFIG_FILES)
+
+    fix_root = Path(tempfile.mkdtemp(prefix="zaku-fix-"))
+    (fix_root / "game").mkdir()
+    game_dir = fix_root / "game"
+    # A depot-shipped steam_appid.txt, and a Steam API DLL to stand in for one.
+    # The appid file is the whole point: depot 1481081 ships it, so a restore
+    # that deletes it as part of undoing the crack leaves the game short a file
+    # the manifest says must be there.
+    (game_dir / "steam_appid.txt").write_bytes(b"1481080")
+    original_api = b"MZ" + b"\x00" * 64 + b"ORIGINAL-STEAM-API-DLL"
+    (game_dir / "steam_api.dll").write_bytes(original_api)
+    quiet = lambda _message: None
+
+    _record("goldberg: appid is read from the game's own file",
+            goldberg.appid_of(game_dir) == 1481080)
+    _record("goldberg: a game with no appid file reports 0, not a crash",
+            goldberg.appid_of(fix_root) == 0)
+    _record("goldberg: interfaces are read out of the game's DLL",
+            goldberg.scan_interfaces(game_dir / "steam_api.dll") == [])
+
+    applied = goldberg.apply(game_dir, gbe=str(gbe), emit=quiet)
+    _record("goldberg: apply reports success", applied.ok)
+    _record("goldberg: the game's DLL was replaced",
+            (game_dir / "steam_api.dll").read_bytes() != original_api)
+    _record("goldberg: the original was kept as a backup",
+            (game_dir / f"steam_api.dll{goldberg.BACKUP_SUFFIX}").read_bytes()
+            == original_api)
+    _record("goldberg: steam_settings was written",
+            (game_dir / "steam_settings").is_dir())
+    _record("goldberg: and the placeholder appid was NOT seeded over it",
+            not (game_dir / "steam_settings" / "steam_appid.txt").exists())
+    _record("goldberg: and no foreign achievements came with it",
+            not (game_dir / "steam_settings" / "achievements.json").exists())
+    _record("goldberg: the journal records what it replaced",
+            goldberg.read_journal(game_dir).get("replaced") == ["steam_api.dll"])
+
+    # Second run must be a no-op, and above all must not overwrite the backup
+    # with the emulator -- that would leave nothing to restore to.
+    again = goldberg.apply(game_dir, gbe=str(gbe), emit=quiet)
+    _record("goldberg: applying twice succeeds", again.ok)
+    _record("goldberg: and the backup is still the original",
+            (game_dir / f"steam_api.dll{goldberg.BACKUP_SUFFIX}").read_bytes()
+            == original_api)
+
+    restored = goldberg.restore(game_dir, emit=quiet)
+    _record("goldberg: restore reports success", restored.ok)
+    _record("goldberg: the original DLL is back",
+            (game_dir / "steam_api.dll").read_bytes() == original_api)
+    _record("goldberg: the backup is gone", not any(
+        game_dir.glob(f"*{goldberg.BACKUP_SUFFIX}")))
+    _record("goldberg: steam_settings is gone",
+            not (game_dir / "steam_settings").exists())
+    _record("goldberg: the appid file the depot shipped SURVIVED restore",
+            (game_dir / "steam_appid.txt").is_file()
+            and (game_dir / "steam_appid.txt").read_bytes() == b"1481080")
+    _record("goldberg: nothing but the game files is left",
+            sorted(p.name for p in game_dir.iterdir())
+            == ["steam_api.dll", "steam_appid.txt"])
+
+    _record("goldberg: restoring again finds nothing to undo and says so",
+            not goldberg.restore(game_dir, emit=quiet).ok)
+    _record("goldberg: a directory with no steam_api DLLs is not patched",
+            not goldberg.apply(fix_root, gbe=str(gbe), emit=quiet).ok)
+    _record("goldberg: an incomplete gbe_fork is refused rather than half-applied",
+            not goldberg.apply(game_dir, gbe=str(fix_root), emit=quiet).ok)
 
     return list(CHECKS)
 

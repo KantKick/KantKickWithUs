@@ -43,3 +43,8 @@ config.json
 # is, but there is no reason for them in a history.
 keys*.vdf
 keys*.txt
+
+# `zaku fix` backups: the game's original steam_api DLL, kept next to the
+# emulator so `--restore` can put it back. Recoverable from the depot, so never
+# source -- and 9 MB of Valve's DLL per title adds up.
+*.zaku.bak

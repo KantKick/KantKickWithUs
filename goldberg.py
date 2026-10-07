@@ -1,0 +1,439 @@
+"""Putting gbe_fork in a game: the Steamworks API answered locally.
+
+A game that imports `steam_api.dll` will not start without something answering
+it. This module puts gbe_fork's copy of that DLL in place and writes the
+`steam_settings/` directory that tells it what to report. That is the whole
+job, and it is the ordinary case -- most Steam titles are unpacked and merely
+need the API answered.
+
+    python goldberg.py "<game dir>"          # apply
+    python goldberg.py "<game dir>" --restore
+
+**What gets deployed** is the DLL for the bitness the game actually ships, plus
+a `steam_settings/` seeded from the vendored template, plus
+`steam_interfaces.txt` regenerated from the game's own original DLL.
+
+**The original DLL is kept as `<name>.bak`, written once and never
+overwritten.** Two runs must produce the same result, and a second run that
+copied the backup over the top would be one `zaku fix` away from a game that no
+longer has a Steam API at all.
+
+**Restore undoes exactly what apply did, and nothing else.** That is the whole
+reason this module keeps a journal (`<game>/steam_settings/.zaku-journal.json`)
+instead of guessing from the filesystem the way a scan for `*.bak` does. A
+guess is wrong in a way that is invisible afterwards, and for this title it is
+wrong immediately: depot `1481081` **ships its own `steam_appid.txt`**, so a
+restore that deletes "the steam_appid.txt" as part of undoing the crack deletes a
+file the game arrived with, and the game is then one file short of the state the
+depot describes. Every entry in the journal is either a file we created (delete
+it) or a file we replaced (put the backup back), and a file we did not touch is
+not mentioned, so it cannot be touched.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import engines
+import log
+
+# The journal lives inside steam_settings/ because that directory is created and
+# removed wholesale by the crack, so it cannot collide with anything the game
+# shipped, and a restore that finds no journal knows it has nothing to undo.
+JOURNAL = ".zaku-journal.json"
+
+BACKUP_SUFFIX = ".zaku.bak"
+
+# Interface version strings, for steam_interfaces.txt. Read out of the DLLs
+# rather than hard-coded per title, because the number of them varies and a
+# title that asks for an interface the file does not mention gets a null pointer
+# inside the emulator instead of an answer.
+_INTERFACE_NAMES = (
+    b"SteamClient", b"SteamGameServer", b"SteamGameServerStats", b"SteamUser",
+    b"SteamFriends", b"SteamUtils", b"SteamMatchMaking",
+    b"SteamMatchMakingServers", b"SteamUserStats", b"SteamApps",
+    b"SteamNetworking", b"SteamRemoteStorage", b"SteamScreenshots",
+    b"SteamHTTP", b"SteamController", b"SteamUGC", b"SteamAppList",
+    b"SteamMusic", b"SteamMusicRemote", b"SteamHTMLSurface",
+    b"SteamInventory", b"SteamVideo", b"SteamParentalSettings",
+    b"SteamInput", b"SteamParties", b"SteamRemotePlay",
+    b"SteamNetworkingMessages", b"SteamNetworkingSockets",
+    b"SteamNetworkingUtils", b"SteamGameSearch", b"SteamTimeline",
+)
+
+INTERFACE_REGEX = re.compile(rb"((?:" + b"|".join(_INTERFACE_NAMES) + rb")\d{3})")
+
+# Copied out of the vendored steam_settings/ because they contain nothing
+# app-specific. Everything else in that directory is either an example or
+# belongs to another game -- see the comment in apply().
+GENERIC_CONFIG_FILES = ("configs.main.ini",)
+
+GENERIC_ASSET_DIRS = ("controller", "sounds", "fonts")
+
+# Written from the app id rather than copied. `[app::dlcs]` is populated from
+# whatever the caller knows about the title; an empty section is correct for a
+# game with no DLC, which is the common case and is a truthful answer rather
+# than a missing one.
+APP_CONFIG = """\
+; Written by zaku fix. Goldberg's per-application settings.
+[app::general]
+is_beta_branch = 0
+branch_name = public
+
+[app::dlcs]
+unlock_all = 0
+
+[app::controller]
+steam_input = 0
+type = XBOX360
+
+[app::cloud_save::general]
+create_default_dir = 0
+create_specific_dirs = 0
+"""
+
+
+class Result:
+    """What an apply or a restore did. Carries the exit code the CLI returns."""
+
+    def __init__(self, ok: bool, message: str, *, changed: list[str] | None = None):
+        self.ok = ok
+        self.message = message
+        self.changed = changed or []
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+    def __str__(self) -> str:
+        return self.message
+
+
+def _retry_copy(src: Path | str, target: Path | str, description: str = "file",
+                attempts: int = 4) -> None:
+    """`shutil.copy2`, retried through the file lock a running game holds.
+
+    Windows refuses to write over a mapped image with `[WinError 32]`, and the
+    overwhelmingly common reason is that the operator has the game open. Four
+    tries over ~1.8s covers a game that is still closing; past that the failure
+    is real and the message names the file rather than raising a bare errno.
+    """
+    delays = (0.1, 0.2, 0.5, 1.0)
+    for attempt in range(attempts):
+        try:
+            shutil.copy2(src, target)
+            return
+        except (OSError, PermissionError) as exc:
+            if attempt == attempts - 1:
+                raise OSError(
+                    f"could not write {target} ({description}): {exc}. If the "
+                    f"game is running, close it and run this again."
+                ) from exc
+            time.sleep(delays[min(attempt, len(delays) - 1)])
+
+
+def scan_interfaces(dll: Path | str) -> list[str]:
+    """Interface names in a `steam_api` DLL: `SteamUser021`, `SteamUtils009`...
+
+    Read from the DLL rather than supplied by us, because the game's own copy is
+    the authoritative statement of what it will ask for.
+    """
+    try:
+        data = Path(dll).read_bytes()
+    except OSError as exc:
+        log.warn(f"could not read {dll} to scan interfaces: {exc}")
+        return []
+    return sorted({m.group(1).decode("ascii", "replace")
+                   for m in INTERFACE_REGEX.finditer(data)})
+
+
+def api_dlls(game_dir: Path | str) -> list[Path]:
+    """Every `steam_api*.dll` belonging to this game, in a stable order.
+
+    The search is bounded to the directory named and to the directory each
+    detected executable sits in, and never escapes both. A bare `rglob` over
+    whatever it was handed would mean `zaku fix C:\\Games` patches every game in
+    the library, and a title whose Steam API lives in a `bin/` subdirectory
+    beside its exe -- which is common -- would be missed by a root-only search.
+    So the directories come from `prep`, which already knows which executable
+    imports the API, rather than from a guess in either direction.
+
+    `rglob` returns directory-traversal order, which is not stable across
+    platforms; sorting means a run's log reads the same way twice, and means the
+    journal's order is reproducible.
+    """
+    root = Path(game_dir)
+    try:
+        import prep
+    except Exception as exc:                       # detection must not block a patch
+        log.warn(f"could not import the detector ({exc}); searching {root} only")
+        return _steam_api_in([root], recursive=False)
+
+    # The named directory is searched but *not* descended into: that is what
+    # stops `zaku fix <library>` from reaching every game in it. Subdirectories
+    # are searched only where a detected executable lives, and the detector
+    # only ever reports executables under `root`, so the two rules together
+    # cannot leave the directory that was named.
+    roots = _steam_api_in([root], recursive=False)
+    exe_dirs: list[Path] = []
+    for exe in prep.scan(root).needs_api:
+        parent = exe.path.parent
+        if parent != root and parent not in exe_dirs and _within(parent, root):
+            exe_dirs.append(parent)
+    found = {str(p).lower(): p for p in roots}
+    for parent in exe_dirs:
+        for path in _steam_api_in([parent], recursive=True):
+            found.setdefault(str(path).lower(), path)
+    return sorted(found.values(), key=lambda p: str(p).lower())
+
+
+def _steam_api_in(bases: list[Path], *, recursive: bool) -> list[Path]:
+    out: list[Path] = []
+    for base in bases:
+        candidates = base.rglob("steam_api*.dll") if recursive else base.glob("steam_api*.dll")
+        for path in candidates:
+            if path.is_file() and path.name.lower() in (
+                    "steam_api.dll", "steam_api64.dll"):
+                out.append(path)
+    return out
+
+
+def _within(path: Path, root: Path) -> bool:
+    """Is `path` inside `root`, or `root` itself?"""
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def appid_of(game_dir: Path | str) -> int:
+    """The app id the game itself declares, or 0.
+
+    Read from the game's own `steam_appid.txt` rather than passed in, because
+    the file is what the emulator will read, and a caller-supplied id that
+    disagrees with it is a bug that shows up as the wrong game reporting the
+    wrong achievements.
+    """
+    try:
+        raw = (Path(game_dir) / "steam_appid.txt").read_text(
+            encoding="utf-8", errors="replace").strip()
+        return int(raw)
+    except (OSError, ValueError):
+        return 0
+
+
+def read_journal(game_dir: Path | str) -> dict:
+    """The journal for a game, or an empty one. Never raises."""
+    path = Path(game_dir) / "steam_settings" / JOURNAL
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_journal(game_dir: Path | str, data: dict) -> Path:
+    path = Path(game_dir) / "steam_settings" / JOURNAL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def apply(game_dir: Path | str, *, gbe: Path | str = "",
+          emit=log.note) -> Result:
+    """Put gbe_fork in `game_dir`. Idempotent.
+
+    `emit` takes a message because the caller may want them in the run log as
+    well as on the terminal, and a crack that prints to stdout is a crack whose
+    history nobody can read afterwards.
+    """
+    root = Path(game_dir)
+    if not root.is_dir():
+        return Result(False, f"{root} is not a directory")
+
+    source = Path(gbe) if gbe else engines.gbe_dir()
+    problem = engines.gbe_ready(source)
+    if problem is not None:
+        return Result(False, problem.explain())
+
+    targets = api_dlls(root)
+    if not targets:
+        return Result(False,
+                      f"no steam_api.dll or steam_api64.dll in {root}, so there "
+                      f"is no Steamworks API here to answer")
+
+    journal = read_journal(root)
+    created: list[str] = journal.get("created", [])
+    replaced: list[str] = journal.get("replaced", [])
+
+    settings = root / "steam_settings"
+    if not settings.is_dir():
+        settings.mkdir(parents=True, exist_ok=True)
+        created.append("steam_settings")
+
+    # Seed from the vendored template -- but only the parts that are genuinely
+    # generic, and this is the single most important judgement in this module.
+    #
+    # The vendored steam_settings/ is gbe_fork's *example* directory, not a
+    # neutral starting point, and copying it wholesale produces a crack that
+    # looks right and behaves wrongly. What is actually in there:
+    #
+    #   steam_appid.txt          "1337"  -- a placeholder app id
+    #   depots.txt               Steam's own shared depots, unrelated to you
+    #   installed_app_ids.txt    a readme telling you to edit it
+    #   configs.app.ini          [app::dlcs] 1234=DLCNAME, 56789=example
+    #                            [app::paths] 1337=, 556760=../DLCRoot0
+    #                            [app::cloud_save] publisher_name/some_game
+    #   achievements.json        69 KB belonging to The Dishwasher
+    #
+    # A wrong `steam_appid.txt` under steam_settings/ outranks the one at the
+    # game root, so copying it would make the game report itself as app 1337 and
+    # break every appid-dependent call while the crack otherwise looked fine.
+    # `configs.app.ini` would report DLCs that do not exist and point cloud saves
+    # at `publisher_name/some_game`, scattering save files outside the game.
+    #
+    # So: an explicit allowlist of files with no app-specific content, and the
+    # rest written by us from what we actually know.
+    seeded = 0
+    template = source / "steam_settings"
+    for name in GENERIC_CONFIG_FILES:
+        item = template / name
+        destination = settings / name
+        if not item.is_file() or destination.exists():
+            continue
+        shutil.copy2(item, destination)
+        seeded += 1
+    for name in GENERIC_ASSET_DIRS:
+        item = template / name
+        if not item.is_dir() or (settings / name).is_dir():
+            continue
+        shutil.copytree(item, settings / name)
+        seeded += 1
+    if seeded:
+        emit(f"seeded {seeded} generic file(s)/dir(s) from the vendored template")
+
+    # The per-app config, written rather than copied, for the reason the seed
+    # list explains. `steam_appid.txt` at the game root is deliberately left
+    # alone: the depot ships it, and Goldberg falls back to it when
+    # steam_settings/steam_appid.txt is absent.
+    app_config = settings / "configs.app.ini"
+    if not app_config.exists():
+        app_config.write_text(APP_CONFIG, encoding="utf-8")
+        if "steam_settings/configs.app.ini" not in created:
+            created.append("steam_settings/configs.app.ini")
+
+    appid = appid_of(root)
+    if appid:
+        emit(f"game declares appid {appid} in steam_appid.txt")
+
+    # The interfaces file is regenerated from the game's own DLL every run, and
+    # before the DLL is replaced -- scanning the copy we are about to overwrite
+    # would describe gbe_fork's interfaces rather than the game's.
+    interfaces = []
+    for target in targets:
+        interfaces = scan_interfaces(target)
+        if interfaces:
+            (settings / "steam_interfaces.txt").write_text(
+                "\n".join(interfaces) + "\n", encoding="utf-8")
+            if "steam_settings/steam_interfaces.txt" not in created:
+                created.append("steam_settings/steam_interfaces.txt")
+            emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
+                 f"read from {target.name}")
+            break
+
+    done: list[str] = []
+    for target in targets:
+        bitness = "64" if target.name.lower() == "steam_api64.dll" else "32"
+        donor = source / target.name
+        if not donor.is_file():
+            emit(f"skipped {target.name}: gbe_fork has no {bitness}-bit build "
+                 f"of it at {donor}")
+            continue
+        backup = target.with_name(target.name + BACKUP_SUFFIX)
+        if backup.exists():
+            emit(f"backup already present for {target.name}, keeping it")
+        else:
+            _retry_copy(target, backup, f"backup of {target.name}")
+            created.append(f"{target.name}{BACKUP_SUFFIX}")
+            emit(f"backed up {target.name} -> {backup.name}")
+        _retry_copy(donor, target, f"replacement of {target.name}")
+        if f"{target.name}" not in replaced:
+            replaced.append(target.name)
+        done.append(target.name)
+
+    if not done:
+        return Result(False, "nothing was replaced")
+
+    write_journal(root, {
+        "created": sorted(set(created)),
+        "replaced": sorted(set(replaced)),
+        "backup_suffix": BACKUP_SUFFIX,
+        "gbe_dir": str(source),
+    })
+    return Result(True,
+                  f"applied gbe_fork to {len(done)} DLL(s): {', '.join(done)}",
+                  changed=done)
+
+
+def restore(game_dir: Path | str, *, emit=log.note) -> Result:
+    """Undo an apply, using the journal rather than a guess.
+
+    Anything the journal does not mention is left alone, which is what keeps a
+    depot-shipped `steam_appid.txt` from being deleted as collateral.
+    """
+    root = Path(game_dir)
+    journal = read_journal(root)
+    created = journal.get("created") or []
+    replaced = journal.get("replaced") or []
+    suffix = journal.get("backup_suffix") or BACKUP_SUFFIX
+
+    if not created and not replaced:
+        return Result(False,
+                      f"no journal in {root}, so there is nothing of ours to "
+                      f"undo. Files this tool did not write are not touched.")
+
+    undone: list[str] = []
+    problems: list[str] = []
+
+    # Put the originals back before deleting the backups.
+    for name in replaced:
+        target = root / name
+        backup = target.with_name(name + suffix)
+        if not backup.is_file():
+            problems.append(f"{name}: backup {backup.name} is missing")
+            continue
+        try:
+            _retry_copy(backup, target, f"restore of {name}")
+            undone.append(name)
+        except OSError as exc:
+            problems.append(f"{name}: {exc}")
+
+    for entry in created:
+        path = root / entry.replace("/", os.sep)
+        if not path.exists():
+            continue
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            undone.append(entry)
+        except OSError as exc:
+            problems.append(f"{entry}: {exc}")
+
+    settings = root / "steam_settings"
+    if settings.is_dir() and not any(settings.iterdir()):
+        settings.rmdir()
+
+    for note in problems:
+        emit(f"  ! {note}")
+    message = (f"restored {len(undone)} path(s)" if not problems
+               else f"restored {len(undone)} path(s), {len(problems)} problem(s)")
+    return Result(not problems, message, changed=undone)
