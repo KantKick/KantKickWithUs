@@ -72,6 +72,7 @@ import engines                            # noqa: E402
 import fetch                              # noqa: E402
 import fix as fix_mod                     # noqa: E402
 import fixjournal                         # noqa: E402
+import gamedirs                           # noqa: E402
 import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
 import keys as keys_mod                   # noqa: E402
@@ -1418,16 +1419,51 @@ def cmd_scan(ctx: Context) -> int:
     printing a `zaku fix` invocation that would refuse would be an instruction
     that cannot be followed.
     """
-    game_dir = Path(ctx.args.game)
-    if not game_dir.is_dir():
-        raise SystemExit(f"{game_dir} is not a directory")
-
     step("scanning")
-    report = prep.scan(game_dir)
+    directories = _game_dirs(ctx, "game")
+    payloads = [_scan_one(d) for d in directories]
+    unreadable = sum(p["unreadable"] for p in payloads)
+    needed = any(p["verdict"] != "nothing" for p in payloads)
 
-    payload = {
-        "game": str(game_dir),
+    if len(payloads) > 1:
+        log.say("")
+    if ctx.args.json:
+        import json
+
+        document = payloads[0] if len(payloads) == 1 else payloads
+        print(json.dumps(document, indent=1))
+    else:
+        for payload in payloads:
+            log.say(_scan_text(payload))
+
+    if unreadable:
+        return 2
+    return 1 if needed else 0
+
+
+def _scan_one(directory: Path) -> dict:
+    """One game directory, as a JSON-able document.
+
+    Separated from the printing so the same structure serves `--json`, the human
+    rendering, and a caller driving this from a UI -- three consumers that
+    previously would each have walked the report themselves.
+    """
+    import prep as _prep
+
+    report = _prep.scan(directory)
+    # Detection answers "what does this game import", never "what has been done
+    # to it". A patched game still imports steam_api.dll -- the DLL was replaced,
+    # not the import table -- so a re-scan of an already-patched game reports the
+    # same verdict as a fresh one. Reading the journal is the only way to tell
+    # them apart, and without this a queue over a library would keep claiming to
+    # fix games it has already fixed.
+    journal = fixjournal.read(directory)
+    patched = bool(journal)
+    return {
+        "game": str(directory),
         "verdict": report.verdict,
+        "patched": patched,
+        "journal": str(fixjournal.path_for(directory)) if patched else "",
         "unreadable": report.unreadable,
         "exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
                   "why": e.why, "error": e.error,
@@ -1441,29 +1477,84 @@ def cmd_scan(ctx: Context) -> int:
                   "note": e.note}
                  for e in report.exes],
         "would_do": fix_mod.plan_for(report),
-        "command": fix_mod.suggested_command(game_dir, report),
+        "command": fix_mod.suggested_command(directory, report),
     }
 
-    if ctx.args.json:
-        import json
 
-        print(json.dumps(payload, indent=1))
-    else:
-        log.say(report.describe())
-        for line in payload["would_do"]:
-            log.say("  would " + line)
-        if payload["command"]:
-            log.say("")
-            log.say("  " + payload["command"])
-        elif report.needs_client:
-            log.say("")
-            log.warn("this game needs an emulated steamclient, which this tool "
-                     "detects but does not deploy; there is no `zaku fix` that "
-                     "would fix it")
+def _scan_text(payload: dict) -> str:
+    """The human rendering of one scan document."""
+    lines = [f"{payload['game']}: {len(payload['exes'])} executable(s), "
+             f"{payload['unreadable']} unreadable -- {payload['verdict']}"]
+    if payload.get("patched"):
+        lines.append("  already patched by this tool "
+                     f"(journal: {payload['journal']}); `zaku fix --restore` "
+                     f"undoes it")
+    for exe in payload["exes"]:
+        bits = [f"  {Path(exe['path']).name} ({exe['arch']})"]
+        if exe["variant"]:
+            bits.append(f"SteamStub {exe['variant']} -- {exe['variant_why']}")
+        if exe["api_dlls"]:
+            bits.append("imports " + ", ".join(exe["api_dlls"]))
+        if exe["client_dlls"]:
+            bits.append("imports " + ", ".join(exe["client_dlls"])
+                        + ", which needs the emulated client")
+        if not exe["readable"]:
+            bits.append(f"not a readable PE -- {exe['why']}")
+        elif not (exe["variant"] or exe["api_dlls"] or exe["client_dlls"]):
+            bits.append("nothing needed")
+        lines.append("; ".join(bits))
+    lines += ["  would " + line for line in payload["would_do"]]
+    if payload["command"]:
+        lines.append("  " + payload["command"])
+    elif any(e["needs_client_emulator"] for e in payload["exes"]):
+        lines.append("  ! needs an emulated steamclient, which this tool detects "
+                     "but does not deploy; no `zaku fix` would fix it")
+    return "\n".join(lines)
 
-    if report.unreadable:
-        return 2
-    return 0 if report.verdict == "nothing" else 1
+
+def _fix_options(ctx: Context) -> "fix_mod.Options":
+    return fix_mod.Options(
+        api_emulator=ctx.args.api_emulator,
+        steamless=ctx.args.steamless,
+        restore=ctx.args.restore,
+        dry_run=ctx.args.dry_run,
+        gbe_dir=ctx.args.gbe_dir,
+        engine_dir=ctx.args.engine_dir,
+    )
+
+
+def _game_dirs(ctx: Context, arg_name: str) -> list[Path]:
+    """The game directories a `fix`/`scan` invocation names.
+
+    Three sources -- explicit arguments, a list file, and a library root -- all
+    resolved through `gamedirs`, because the two things that must never happen
+    (two jobs on one directory, one job inside another) are not about where the
+    paths came from.
+    """
+    candidates: list[gamedirs.Listed] = []
+    given = list(getattr(ctx.args, arg_name, None) or [])
+    candidates.extend(gamedirs.Listed(Path(p), "command line") for p in given)
+    if getattr(ctx.args, "list", ""):
+        candidates.extend(gamedirs.read_list(ctx.args.list))
+    if getattr(ctx.args, "all_under", ""):
+        candidates.extend(gamedirs.under(ctx.args.all_under))
+
+    if not candidates:
+        raise SystemExit("no game directory given: pass one as an argument, or "
+                         "--list FILE, or --all-under DIR")
+
+    kept, notes = gamedirs.resolve(candidates, emit=log.note)
+    if not kept:
+        raise SystemExit("none of the given paths is a directory:\n  "
+                         + "\n  ".join(notes))
+    if len(kept) > 1 and getattr(ctx.args, "restore", False):
+        # Restoring a list is legitimate, but the journal decides what is undone,
+        # so a wrong entry here is unrecoverable in a way a wrong entry on apply
+        # is not. Said out loud rather than refused.
+        log.warn("restoring several directories at once: each is undone from "
+                 "its own journal, and only what those journals record will be "
+                 "touched")
+    return kept
 
 
 def cmd_fix(ctx: Context) -> int:
@@ -1474,45 +1565,50 @@ def cmd_fix(ctx: Context) -> int:
     about -- so `fix` reads the same verdict and then does something about it,
     and `--dry-run` shows what it would do without doing it.
 
-    All of it is `fix.game`. This builds an `Options` and prints an `Outcome`,
-    which is the same contract `fetch` offers the download side -- so a UI can
-    drive the pipeline by calling the function, without going through argparse.
+    All of it is `fix.game` (or `fix.many`, when several directories are named).
+    This builds an `Options` and prints an `Outcome`, which is the same contract
+    `fetch` offers the download side -- so a UI can drive the pipeline by calling
+    the function, without going through argparse.
     """
-    game_dir = Path(ctx.args.game)
-    if not game_dir.is_dir():
-        raise SystemExit(f"{game_dir} is not a directory")
-
-    step("fixing")
     quiet = bool(getattr(ctx.args, "quiet", False))
     as_json = bool(getattr(ctx.args, "json", False))
-    outcome = fix_mod.game(game_dir, fix_mod.Options(
-        api_emulator=ctx.args.api_emulator,
-        steamless=ctx.args.steamless,
-        restore=ctx.args.restore,
-        dry_run=ctx.args.dry_run,
-        gbe_dir=ctx.args.gbe_dir,
-        engine_dir=ctx.args.engine_dir,
-        # `--json` implies quiet: the narration would otherwise land on stdout
-        # alongside the document and break anything parsing it.
-    ), emit=_quiet_if(quiet or as_json))
+    directories = _game_dirs(ctx, "game")
+    options = _fix_options(ctx)
+
+    step("fixing")
+    if len(directories) == 1:
+        outcome = fix_mod.game(directories[0], options,
+                               emit=_quiet_if(quiet or as_json))
+        outcomes = [outcome]
+    else:
+        outcomes = fix_mod.many(directories, options,
+                                emit=_quiet_if(quiet or as_json),
+                                max_running=ctx.args.max_running,
+                                stream=sys.stdout if not (quiet or as_json) else None)
+        outcome = outcomes[0]
 
     if as_json:
         import json
 
-        print(json.dumps(outcome.to_dict(), indent=1))
+        print(json.dumps([o.to_dict() for o in outcomes], indent=1))
     elif quiet:
-        print(outcome.detail or outcome.reason)
+        for one in outcomes:
+            print(one.detail or one.reason)
     else:
         log.say("")
-        if outcome.appid:
-            log.say(f"appid {outcome.appid}")
+        for one in outcomes:
+            label = one.game if len(outcomes) > 1 else ""
+            if one.appid:
+                log.say(f"{label + '  ' if label else ''}appid {one.appid}")
+            if not one.ok and one.reason:
+                log.warn(one.reason)
         # Only for a real patch. A dry run changed nothing, and telling someone
         # to launch a game and then offering to undo it would be advice about an
         # event that did not happen.
         if outcome.state == fix_mod.PATCHED:
             log.say("Launch it. `zaku fix <dir> --restore` undoes everything "
                     "above.")
-    return 0 if outcome.ok else 2
+    return fix_mod.summarise(outcomes)
 
 
 def _quiet_if(quiet: bool):
@@ -2374,14 +2470,30 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.set_defaults(func=cmd_tools, auth=False)
 
     p = sub.add_parser("scan", help="report what a game needs, and change nothing")
-    p.add_argument("game", help="the game directory")
+    p.add_argument("game", nargs="*", help="one or more game directories")
+    p.add_argument("--list", default="",
+                   help="a file of game directories, one per line, or - for "
+                        "standard input")
+    p.add_argument("--all-under", default="", metavar="DIR",
+                   help="every directory under DIR that holds an executable "
+                        "directly")
     p.add_argument("--json", action="store_true",
                    help="machine-readable on stdout; everything else on stderr")
     p.add_argument("--quiet", action="store_true", help="less output")
     p.set_defaults(func=cmd_scan, auth=False)
 
     p = sub.add_parser("fix", help="act on what `zaku prep` detected, or undo it")
-    p.add_argument("game", help="the game directory")
+    p.add_argument("game", nargs="*",
+                   help="one or more game directories")
+    p.add_argument("--list", default="",
+                   help="a file of game directories, one per line, or - for "
+                        "standard input")
+    p.add_argument("--all-under", default="", metavar="DIR",
+                   help="every directory under DIR that holds an executable "
+                        "directly")
+    p.add_argument("--max-running", type=int, default=0,
+                   help=f"games to work on at once (default: "
+                        f"{fix_mod.DEFAULT_PARALLEL})")
     p.add_argument("--api-emulator", action="store_true",
                    help="answer the Steamworks API with gbe_fork. Off by "
                         "default so that detection alone cannot change a game "

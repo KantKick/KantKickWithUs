@@ -23,6 +23,7 @@ import cdn
 import engines
 import fix as fix_mod
 import fixjournal
+import gamedirs
 import goldberg
 import keys as keys_mod
 import prep
@@ -1500,10 +1501,26 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: and points at the journal it wrote",
             bool(seam_out.journal) and Path(seam_out.journal).is_file(),
             seam_out.journal)
+    # A patched game still imports steam_api.dll -- the DLL was replaced, not the
+    # import table -- so detection reports it identically before and after. Reading
+    # the journal is the only way to tell the two apart, and a queue over a
+    # library that cannot tell them apart keeps re-fixing games it has fixed.
+    # Checked before the restore below, which is what removes the journal.
+    _record("fix: a patched game is distinguishable by its journal alone",
+            bool(fixjournal.read(seam_dir)),
+            str(fixjournal.read(seam_dir)))
+    _record("fix: and an unpatched one has no journal",
+            not fixjournal.read(clean_dir))
     seam_back = fix_mod.game(seam_dir, fix_mod.Options(restore=True), emit=quiet)
     _record("fix: restore through the seam puts the original back",
             seam_back.ok
             and (seam_dir / "steam_api.dll").read_bytes() == seam_original)
+    _record("fix: and the journal is gone afterwards",
+            not fixjournal.read(seam_dir))
+    _record("fix: many() over a real pair runs both and reports both",
+            [o.game for o in fix_mod.many([clean_dir, wants_dir],
+                                          max_running=2, emit=quiet)]
+            == [str(clean_dir), str(wants_dir)])
     _record("fix: many() returns one outcome per directory, in order",
             [o.game for o in fix_mod.many([clean_dir, wants_dir], emit=quiet)]
             == [str(clean_dir), str(wants_dir)])
@@ -1553,7 +1570,66 @@ def run() -> list[tuple[str, bool]]:
             [l.split()[0] for l in fix_mod.plan_for(packed_report)][:2]
             == ["unpack", "replace"])
 
-    # prep accepts a file as well as a directory. It used to return an empty
+    # --- gamedirs: the guards that make concurrency safe -------------------
+    #
+    # Two jobs on one directory, or one job inside another, both corrupt the
+    # game. The containment test was written backwards once -- asking whether the
+    # parent started with the child -- and silently matched nothing, which is why
+    # it is pinned from both directions here.
+    lib = fix_root / "library"
+    (lib / "GameA").mkdir(parents=True)
+    (lib / "GameA" / "a.exe").write_bytes(b"MZ")
+    (lib / "GameB").mkdir()
+    (lib / "GameB" / "b.exe").write_bytes(b"MZ")
+    (lib / "Outer").mkdir()
+    (lib / "Outer" / "o.exe").write_bytes(b"MZ")
+    (lib / "Outer" / "Inner").mkdir()
+    (lib / "Outer" / "Inner" / "i.exe").write_bytes(b"MZ")
+    (lib / "NotAGame").mkdir()
+    (lib / "NotAGame" / "readme.txt").write_text("no exe", encoding="utf-8")
+
+    found = [p.path.name for p in gamedirs.under(lib)]
+    _record("gamedirs: under() finds directories holding an executable",
+            {"GameA", "GameB", "Outer"} <= set(found), str(found))
+    _record("gamedirs: and does not claim a directory with only data in it",
+            "NotAGame" not in found, str(found))
+    # The outer game wins and the walk never enters it, so an inner game is not
+    # reported twice over the same files.
+    _record("gamedirs: a game inside a game is not reported as two",
+            "Inner" not in found, str(found))
+
+    listed = [gamedirs.Listed(lib / "GameA"), gamedirs.Listed(lib / "GameA"),
+              gamedirs.Listed(lib / "Outer"),
+              gamedirs.Listed(lib / "Outer" / "Inner"),
+              gamedirs.Listed(lib / "Nope")]
+    kept, notes = gamedirs.resolve(listed)
+    names = [p.name for p in kept]
+    _record("gamedirs: the same directory twice becomes one job",
+            names.count("GameA") == 1, str(names))
+    _record("gamedirs: and the skip says why",
+            any("corrupts it" in n for n in notes))
+    _record("gamedirs: a directory nested in another is dropped",
+            "Inner" not in names, str(names))
+    _record("gamedirs: and the skip names the directory it sits inside",
+            any("inside" in n for n in notes))
+    _record("gamedirs: a path that is not a directory is skipped",
+            "Nope" not in names and any("not a directory" in n for n in notes))
+    # The same directory spelled differently is the same directory.
+    _record("gamedirs: a repeated path differing only in case collapses",
+            len(gamedirs.resolve([gamedirs.Listed(lib / "GameA"),
+                                  gamedirs.Listed(lib / "gamea")])[0]) == 1)
+    _record("gamedirs: and so does one spelled with a redundant separator",
+            len(gamedirs.resolve([gamedirs.Listed(lib / "GameA"),
+                                  gamedirs.Listed(lib / "GameA" / ".")])[0]) == 1)
+    _record("gamedirs: an empty list is not an error",
+            gamedirs.resolve([]) == ([], []))
+    # Two genuinely separate games must both survive, or the guard is over-eager
+    # and silently refuses to patch half a library.
+    _record("gamedirs: unrelated directories are all kept",
+            len(gamedirs.resolve([gamedirs.Listed(lib / "GameA"),
+                                  gamedirs.Listed(lib / "GameB")])[0]) == 2)
+
+    # --- prep accepts a file as well as a directory. It used to return an empty
     # scan for anything that was not a directory, so `prep.py game.exe` printed
     # "0 executable(s), no executables" for a SteamStub-packed binary -- a
     # conclusion, with an exit code, pointing the wrong way.

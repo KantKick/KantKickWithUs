@@ -59,6 +59,14 @@ NOTHING = "nothing"
 DRY_RUN = "would"
 FAILED_STATE = "failed"
 
+# Concurrency ceiling for `many`. Two, matching `batch`, because the expensive
+# case -- Steamless -- starts a .NET process per executable rather than moving
+# bytes, and there is no reason to assume more is better.
+DEFAULT_PARALLEL = 2
+
+# From `batch`, so the live table repaints at the same rate in both queues.
+REDRAW_INTERVAL = 0.25
+
 
 @dataclass
 class Options:
@@ -343,13 +351,101 @@ def summarise(outcomes: list[Outcome]) -> int:
 
 
 def many(directories: list[Path | str], options: Options | None = None, *,
-         emit=log.note) -> list[Outcome]:
-    """Fix several directories, one at a time.
+         emit=log.note, max_running: int = 0,
+         stream=None) -> list[Outcome]:
+    """Fix several directories, through the same queue the downloads use.
 
-    Sequential on purpose: `fix.many` is the honest single-threaded entry point,
-    and the queue in `batch` is what adds concurrency. A loop here means a caller
-    with no interest in a queue still gets a list of outcomes rather than having
-    to learn the job machinery to avoid it.
+    Sequential when `max_running` is 1 or less, concurrent otherwise. The
+    concurrency itself is not new: `jobs.JobManager` is a thread pool that
+    `batch.run` already drives for downloads, and `batch.Display` already renders
+    a live table from any `Job` -- neither mentions an app id anywhere, so both
+    transfer as they are rather than being rebuilt for the patch half.
+
+    Two threads touching two different game directories share nothing: the
+    engines are read-only, and each game writes only inside itself. The reason
+    this is safe at all is `gamedirs.resolve`, which guarantees no two jobs are
+    the same directory or nested inside one another.
+
+    The default is 2, matching downloads. Steamless is heavier than a download --
+    it starts a .NET process per executable and holds the file in memory -- so
+    this is a ceiling on doing something expensive, not a free knob.
     """
-    opts = options or Options()
-    return [game(d, opts, emit=emit) for d in directories]
+    dirs = [Path(d) for d in directories]
+    if not dirs:
+        return []
+    limit = max(1, max_running or DEFAULT_PARALLEL)
+
+    if len(dirs) == 1 or limit == 1:
+        return [game(d, options, emit=emit) for d in dirs]
+
+    import batch as batch_mod
+    import jobs as jobs_mod
+
+    manager = jobs_mod.JobManager(max_running=limit)
+    display = batch_mod.Display(tty=bool(getattr(stream, "isatty", lambda: False)()),
+                                stream=stream)
+
+    def work(job: "jobs_mod.Job") -> str:
+        outcome = game(Path(job.title), options, emit=emit)
+        job.payload["fix"] = outcome.to_dict()
+        job.payload["name"] = Path(job.title).name
+        if not outcome.ok:
+            raise SystemExit(outcome.reason or outcome.detail or "failed")
+        return outcome.detail or "done"
+
+    submitted: list[jobs_mod.Job] = []
+    try:
+        for index, directory in enumerate(dirs, 1):
+            job = manager.submit(index, str(directory), work)
+            submitted.append(job)
+            while len(manager.active()) >= limit:
+                display.update(submitted)
+                time.sleep(REDRAW_INTERVAL)
+            display.update(submitted)
+        while manager.active():
+            display.update(submitted)
+            time.sleep(REDRAW_INTERVAL)
+        display.update(submitted)
+    finally:
+        display.clear()
+
+    outcomes: list[Outcome] = []
+    for job, directory in zip(submitted, dirs):
+        payload = job.payload.get("fix")
+        if isinstance(payload, dict):
+            outcomes.append(_outcome_from_dict(payload))
+            continue
+        # A job that raised before producing one: Steamless blowing up, say.
+        # Reported as a failure with its reason rather than dropped, so the count
+        # in the summary still matches the number of games asked for.
+        outcome = Outcome(game=str(directory))
+        outcome.state = FAILED_STATE
+        outcome.ok = False
+        outcome.reason = job.error or "the job stopped before reporting"
+        outcome.seconds = job.seconds
+        outcome.log = list(job.log)
+        outcomes.append(outcome)
+    return outcomes
+
+
+def _outcome_from_dict(payload: dict) -> Outcome:
+    """Rebuild an Outcome from the dict a job carried back.
+
+    The job passes it as JSON-able data because `Job.payload` is what survives
+    between the worker thread and the report. Round-tripping through a dict costs
+    a little and buys that the report cannot disagree with what the job recorded.
+    """
+    out = Outcome()
+    out.game = payload.get("game", "")
+    out.state = payload.get("state", FAILED_STATE)
+    out.ok = bool(payload.get("ok"))
+    out.detected = payload.get("detected", "")
+    out.unpacked = list(payload.get("unpacked") or [])
+    out.emulated = list(payload.get("emulated") or [])
+    out.journal = payload.get("journal", "")
+    out.appid = int(payload.get("appid") or 0)
+    out.seconds = float(payload.get("seconds") or 0.0)
+    out.detail = payload.get("detail", "")
+    out.reason = payload.get("reason", "")
+    out.log = list(payload.get("log") or [])
+    return out

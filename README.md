@@ -531,6 +531,63 @@ rare category — 0 of the 41 executables in a real game library import it.
 Nothing in your library is affected either way. This is insurance against a wrong
 answer, not a fix for a broken game.
 
+### Several games at once
+
+```
+zaku fix "C:\Games\A" "C:\Games\B" --api-emulator
+zaku fix --list games.txt --api-emulator          # one directory per line, or -
+zaku fix --all-under "C:\Games" --api-emulator     # every game in a library
+zaku scan --all-under "C:\Games"                  # read-only, same three forms
+```
+
+Concurrency is the queue downloads already use. `jobs.JobManager` is a thread pool
+and `batch.Display` renders a live table from any `Job` — **neither mentions an app
+id anywhere**, so both transfer as they are rather than being rebuilt for the patch
+half. Default `--max-running 2`, matching downloads; Steamless is heavier than a
+download (a .NET process per executable), so the knob is a ceiling on something
+expensive rather than a free setting.
+
+Two threads on two different game directories share nothing: the engines are
+read-only and each game writes only inside itself. That is only true because of
+the guards below, which is why they exist rather than being left to chance.
+
+**`gamedirs` refuses the two shapes that corrupt a game.** Both are dropped
+*loudly*, because a silently skipped entry is a job you believe ran:
+
+| input | outcome |
+|---|---|
+| the same directory twice, in any spelling | one job |
+| `C:\Games` **and** `C:\Games\SomeGame` | the outer one, the inner dropped |
+| a path that is not a directory | dropped, named in the notes |
+
+`--all-under` treats a directory as a game root only if it holds a `.exe`
+**directly**, and the walk does not descend into a directory it has already
+claimed — so a game shipping another inside its own folder is one game, not two,
+and a library costs one directory read per game rather than a tree scan each.
+
+Case folding and `normpath` are what make `GameA`, `gamea` and `GameA\.` one
+directory. The containment test was written backwards once — asking whether the
+*parent* started with the child — and matched nothing at all, silently, which is
+why it is pinned by a check from both directions.
+
+Restoring a list is allowed but warns first: the journal decides what is undone,
+so a wrong entry there is unrecoverable in a way a wrong entry on apply is not.
+
+### A patched game still looks unpatched
+
+Detection answers *"what does this game import"*, never *"what has been done to
+it"*. A patched game still imports `steam_api.dll` — the DLL was replaced, not the
+import table — so re-scanning an already-patched game gives the same verdict as a
+fresh one. The journal is the only record of the difference, so `scan` reports it:
+
+```
+.. C:\Games\DRAMAtical Murder: 1 executable(s), 0 unreadable -- an api emulator
+..   already patched by this tool (journal: ...\.zaku-fix.json); `zaku fix --restore` undoes it
+```
+
+Without that line a queue over a library would keep claiming to fix games it has
+already fixed.
+
 ### The shape a UI drives
 
 `fix` exists as a function with an `Options` and an `Outcome` for one reason: a
@@ -1001,7 +1058,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       397 checks over the modules above (includes aes_check and
+zaku_check.py       413 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1018,6 +1075,8 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 fix.py              the patch half as a function: Options/Outcome/game/many,
                     the contract a UI drives (mirrors fetch.py)
+gamedirs.py         which directories to act on: a list, a library root, and the
+                    two shapes that must never become two jobs on one game
 goldberg.py         put gbe_fork in a game: replace steam_api, write
                     steam_settings, and a journal so restore is exact
 steamless_unpack.py drive the vendored Steamless CLI; success is decided by
@@ -1032,7 +1091,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 397 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 413 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs
