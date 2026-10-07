@@ -70,6 +70,7 @@ import depotkeys                          # noqa: E402
 import entitlement                       # noqa: E402
 import engines                            # noqa: E402
 import fetch                              # noqa: E402
+import fix as fix_mod                     # noqa: E402
 import fixjournal                         # noqa: E402
 import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
@@ -1411,140 +1412,59 @@ def cmd_fix(ctx: Context) -> int:
     -- that is what makes its answer safe to run against a game somebody cares
     about -- so `fix` reads the same verdict and then does something about it,
     and `--dry-run` shows what it would do without doing it.
+
+    All of it is `fix.game`. This builds an `Options` and prints an `Outcome`,
+    which is the same contract `fetch` offers the download side -- so a UI can
+    drive the pipeline by calling the function, without going through argparse.
     """
-    game = Path(ctx.args.game)
-    if not game.is_dir():
-        raise SystemExit(f"{game} is not a directory")
+    game_dir = Path(ctx.args.game)
+    if not game_dir.is_dir():
+        raise SystemExit(f"{game_dir} is not a directory")
 
-    step("detecting")
-    report = prep.scan(game)
-    log.say(report.describe())
+    step("fixing")
+    quiet = bool(getattr(ctx.args, "quiet", False))
+    as_json = bool(getattr(ctx.args, "json", False))
+    outcome = fix_mod.game(game_dir, fix_mod.Options(
+        api_emulator=ctx.args.api_emulator,
+        steamless=ctx.args.steamless,
+        restore=ctx.args.restore,
+        dry_run=ctx.args.dry_run,
+        gbe_dir=ctx.args.gbe_dir,
+        engine_dir=ctx.args.engine_dir,
+        # `--json` implies quiet: the narration would otherwise land on stdout
+        # alongside the document and break anything parsing it.
+    ), emit=_quiet_if(quiet or as_json))
 
-    # Restore is handled before the "nothing to do" early return below, and has
-    # to be. A successful fix is exactly the state where detection says nothing
-    # is needed -- that is what success looks like -- so returning there first
-    # would make `--restore` unreachable for a game that had been fixed, which
-    # is the only situation in which anybody runs it.
-    if ctx.args.restore:
-        step("restoring")
-        result = _restore_one(game, goldberg.restore, emit=log.note)
-        log.say(result.message)
-        return 0 if result else 2
+    if as_json:
+        import json
 
-    if report.verdict == "nothing":
+        print(json.dumps(outcome.to_dict(), indent=1))
+    elif quiet:
+        print(outcome.detail or outcome.reason)
+    else:
         log.say("")
-        log.say("Nothing to do. If this game still will not start, the problem "
-                "is not a Steamworks API or SteamStub.")
-        return 0
-
-    wants_api = ctx.args.api_emulator
-    wants_unpack = ctx.args.steamless
-    blocked = []
-    if report.needs_api and not wants_api:
-        blocked.append("a Steamworks API emulator (--api-emulator)")
-    if report.packed and not wants_unpack:
-        blocked.append("a SteamStub unpack (--steamless)")
-    # Reported rather than silently skipped. A game that needs the emulated
-    # steamclient needs *something* done to it, and quietly doing the half we
-    # can and returning a success code would be the most misleading result this
-    # command could produce.
-    if report.needs_client:
-        blocked.append("an emulated steamclient, which this tool detects but "
-                       "does not deploy")
-    if blocked:
-        log.say("")
-        log.say("This game needs " + _join_and(blocked) +
-                ", which was not requested or is not implemented, so nothing "
-                "was changed.")
-        return 2
-
-    if ctx.args.dry_run:
-        step("would do")
-        if report.packed:
-            for entry in report.packed:
-                log.say(f"  unpack {entry.path.name} (SteamStub "
-                        f"{entry.variant}) via "
-                        f"{engines.steamless_dir(ctx.args.engine_dir)}")
-        if report.needs_api:
-            log.say(f"  replace steam_api DLL(s) with gbe_fork from "
-                    f"{engines.gbe_dir(ctx.args.gbe_dir)}")
-            log.say("  write steam_settings/ and steam_interfaces.txt")
-        log.say("")
-        log.say("dry run: nothing was written.")
-        return 0
-
-    step("checking engines")
-    for line in engines.describe():
-        log.say("  " + line)
-
-    # Unpack first. A SteamStub hides the executable's imports, so what the game
-    # will turn out to need is only knowable once the packing is gone -- and
-    # asking that question after unpacking rather than before is the whole reason
-    # this is ordered this way.
-    if report.packed:
-        step("unpacking SteamStub")
-        for entry in report.packed:
-            result = steamless_unpack.unpack(entry.path,
-                                            engine=ctx.args.engine_dir,
-                                            emit=log.note)
-            log.say(result.message)
-            if not result:
-                return 2
-        # Re-detect: the answer can only change now.
-        step("re-detecting")
-        report = prep.scan(game)
-        log.say(report.describe())
-        if report.packed:
-            log.say("")
-            log.say("Something is still SteamStub-packed after unpacking; "
-                    "stopping rather than patching around it.")
-            return 2
-
-    # After an unpack the answer can be a different one than it was before, so
-    # both emulator families are re-checked here rather than only the API. A
-    # SteamStub hides its imports, which is the whole reason this branch exists.
-    still = []
-    if report.needs_api and not wants_api:
-        still.append("a Steamworks API emulator")
-    if report.needs_client:
-        still.append("an emulated steamclient, which this tool does not deploy")
-    if still:
-        log.say("")
-        log.say("The unpacked game needs " + _join_and(still) +
-                ". Nothing further was changed.")
-        return 2
-
-    if report.needs_api:
-        step("applying gbe_fork")
-        result = goldberg.apply(game, gbe=ctx.args.gbe_dir, emit=log.note)
-        log.say(result.message)
-        if not result:
-            return 2
-
-    step("done")
-    appid = goldberg.appid_of(game)
-    if appid:
-        log.say(f"appid {appid}")
-    log.say("Launch it. `zaku fix <dir> --restore` undoes everything above.")
-    return 0
+        if outcome.appid:
+            log.say(f"appid {outcome.appid}")
+        # Only for a real patch. A dry run changed nothing, and telling someone
+        # to launch a game and then offering to undo it would be advice about an
+        # event that did not happen.
+        if outcome.state == fix_mod.PATCHED:
+            log.say("Launch it. `zaku fix <dir> --restore` undoes everything "
+                    "above.")
+    return 0 if outcome.ok else 2
 
 
-def _join_and(items: list[str]) -> str:
-    """`a`, `a and b`, `a, b and c` -- for a list of things a game needs."""
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
+def _quiet_if(quiet: bool):
+    """`log.note` normally, a silent collector when the caller wants quiet.
 
-
-def _restore_one(game: Path, fn, *, emit) -> "object":
-    """Undo everything in the journal, not one module's share of it.
-
-    `goldberg.restore` and `steamless_unpack.restore` both read the same journal,
-    so one is enough to undo the whole run and the choice of which to call is
-    arbitrary. It is made once, here, rather than by guessing from which engines
-    the game happens to still have.
+    The per-stage chatter goes to `log.note` while the CLI prints its own
+    summary, so a quiet run must not lose the stage lines -- they are the record
+    of what was done, and `Outcome.log` already holds a copy for a UI.
     """
-    return fn(game, emit=emit)
+    if not quiet:
+        return log.note
+    collected: list[str] = []
+    return collected.append
 
 
 def cmd_tools(ctx: Context) -> int:
@@ -2411,6 +2331,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--engine-dir", default="", metavar="PATH",
                    help="where Steamless lives (default: vendor/steamless, or "
                         "$ZAKU_STEAMLESS_DIR)")
+    p.add_argument("--quiet", action="store_true",
+                   help="print the outcome only, not the per-stage narration")
+    p.add_argument("--json", action="store_true",
+                   help="print the outcome as JSON on stdout; everything else "
+                        "stays on stderr")
     p.set_defaults(func=cmd_fix, auth=False)
 
     # Applied last, to every parser -- see the docstring for why the top one

@@ -21,6 +21,7 @@ from pathlib import Path
 import aes_check
 import cdn
 import engines
+import fix as fix_mod
 import fixjournal
 import goldberg
 import keys as keys_mod
@@ -1410,6 +1411,106 @@ def run() -> list[tuple[str, bool]]:
             (engines.steamless_dir() / "Steamless.CLI.exe").is_file())
     _record("steamless: restoring with no journal touches nothing",
             not steamless_unpack.restore(fix_root, emit=quiet).ok)
+
+    # --- fix.game(): the seam a UI will call -------------------------------
+    #
+    # The point of these is the *contract*, not the patching: `fix.game` takes
+    # Options and returns an Outcome, exactly as `fetch.run_one` does, so the
+    # pipeline can be driven by something other than argparse.
+    _record("fix: Outcome round-trips through to_dict",
+            fix_mod.Outcome(game="x", state=fix_mod.PATCHED, ok=True,
+                            detected="an api emulator",
+                            unpacked=["a.exe"]).to_dict()
+            == {"game": "x", "state": "patched", "ok": True,
+                "detected": "an api emulator", "unpacked": ["a.exe"],
+                "emulated": [], "journal": "", "appid": 0, "seconds": 0.0,
+                "detail": "", "reason": "", "log": []})
+    _record("fix: the default Options change nothing",
+            not any((fix_mod.Options().api_emulator, fix_mod.Options().steamless,
+                     fix_mod.Options().restore, fix_mod.Options().dry_run)))
+    _record("fix: a missing directory fails rather than raising",
+            not fix_mod.game(fix_root / "nope").ok)
+    _record("fix: and says so in its reason",
+            "is not a directory" in fix_mod.game(fix_root / "nope").reason)
+
+    # A clean game is a *success* and says which kind: `nothing` is not `patched`,
+    # so a caller can tell "already fine" from "I fixed it" without parsing text.
+    clean_dir = fix_root / "cleangame"
+    clean_dir.mkdir()
+    _client_pe(clean_dir / "game.exe", "kernel32.dll")
+    clean_out = fix_mod.game(clean_dir, emit=quiet)
+    _record("fix: a game needing nothing succeeds",
+            clean_out.ok and clean_out.state == fix_mod.NOTHING,
+            clean_out.state)
+    _record("fix: and is distinguishable from one that was patched",
+            clean_out.state != fix_mod.PATCHED)
+
+    # A game needing something, with nothing authorised, must not touch it.
+    wants_dir = fix_root / "wantsgame"
+    wants_dir.mkdir()
+    _client_pe(wants_dir / "game.exe", "steamclient64.dll")
+    untouched = sorted(p.name for p in wants_dir.iterdir())
+    wants_out = fix_mod.game(wants_dir, emit=quiet)
+    _record("fix: an unpatchable game fails rather than reporting success",
+            not wants_out.ok, wants_out.state)
+    _record("fix: and the reason names the missing capability",
+            "steamclient" in wants_out.reason, wants_out.reason)
+    _record("fix: and nothing on disk moved",
+            sorted(p.name for p in wants_dir.iterdir()) == untouched)
+
+    # A directory with no executable at all must not be reported as patched.
+    # It fell through to `finish(PATCHED, ...)` with the detail "nothing to do",
+    # which claims a patch that never happened -- and in a queue that is how a
+    # mistyped path in the list hides itself.
+    empty_dir = fix_root / "emptydir"
+    empty_dir.mkdir()
+    (empty_dir / "notes.txt").write_text("no exe", encoding="utf-8")
+    empty_out = fix_mod.game(empty_dir, emit=quiet)
+    _record("fix: a directory with no executable is not a success",
+            not empty_out.ok, empty_out.state)
+    _record("fix: and is not reported as patched",
+            empty_out.state != fix_mod.PATCHED, empty_out.state)
+    _record("fix: and the reason says there was no executable",
+            "no readable executable" in empty_out.reason, empty_out.reason)
+
+    # The full api-emulator path, through the seam rather than the CLI.
+    seam_dir = fix_root / "seamgame"
+    seam_dir.mkdir()
+    (seam_dir / "steam_appid.txt").write_bytes(b"1481080")
+    # Real PEs, not stubs of bytes: `fix.game` goes through detection, and
+    # detection has to see both an executable importing steam_api.dll and a
+    # steam_api.dll to find, or the correct behaviour is to decide there is
+    # nothing to do. A directory with no executable is covered separately above.
+    _client_pe(seam_dir / "game.exe", "steam_api.dll")
+    _client_pe(seam_dir / "steam_api.dll", "steam_api.dll")
+    seam_original = (seam_dir / "steam_api.dll").read_bytes()
+    seam_out = fix_mod.game(seam_dir,
+                            fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
+                                            check_engines=False),
+                            emit=quiet)
+    _record("fix: a patch through the seam reports patched",
+            seam_out.ok and seam_out.state == fix_mod.PATCHED, seam_out.reason)
+    _record("fix: and names what it replaced",
+            seam_out.emulated == ["steam_api.dll"], str(seam_out.emulated))
+    _record("fix: and the game's own DLL was what got backed up",
+            (seam_dir / f"steam_api.dll{goldberg.BACKUP_SUFFIX}").read_bytes()
+            == seam_original)
+    _record("fix: and knows the appid from the game's own file",
+            seam_out.appid == 1481080)
+    _record("fix: and points at the journal it wrote",
+            bool(seam_out.journal) and Path(seam_out.journal).is_file(),
+            seam_out.journal)
+    seam_back = fix_mod.game(seam_dir, fix_mod.Options(restore=True), emit=quiet)
+    _record("fix: restore through the seam puts the original back",
+            seam_back.ok
+            and (seam_dir / "steam_api.dll").read_bytes() == seam_original)
+    _record("fix: many() returns one outcome per directory, in order",
+            [o.game for o in fix_mod.many([clean_dir, wants_dir], emit=quiet)]
+            == [str(clean_dir), str(wants_dir)])
+    _record("fix: a dry run writes nothing",
+            not fix_mod.game(wants_dir, fix_mod.Options(dry_run=True),
+                             emit=quiet).ok
+            and sorted(p.name for p in wants_dir.iterdir()) == untouched)
 
     # prep accepts a file as well as a directory. It used to return an empty
     # scan for anything that was not a directory, so `prep.py game.exe` printed

@@ -499,6 +499,49 @@ rare category — 0 of the 41 executables in a real game library import it.
 Nothing in your library is affected either way. This is insurance against a wrong
 answer, not a fix for a broken game.
 
+### The shape a UI drives
+
+`fix` exists as a function with an `Options` and an `Outcome` for one reason: a
+future UI has to be able to call it, and a function buried in a `cmd_*` cannot be
+called by anything except argparse. It deliberately mirrors `fetch.py`, which is
+already the download side's version of the same contract:
+
+| download | patch |
+|---|---|
+| `fetch.Options` / `fetch.Outcome` | `fix.Options` / `fix.Outcome` |
+| `fetch.run_one(appid, options)` | `fix.game(dir, options)` |
+| `fetch.run(appids, options)` | `fix.many(dirs, options)` |
+| `fetch.summarise(outcomes)` | `fix.summarise(outcomes)` |
+
+`cmd_fix` builds an `Options` and prints an `Outcome`, and contains no logic of
+its own. So `zaku fix <dir> --json` is a real machine-readable outcome, which is
+the shape a UI wants:
+
+```json
+{
+  "game": "C:\\Games\\DRAMAtical Murder",
+  "state": "patched",
+  "ok": true,
+  "detected": "an api emulator",
+  "unpacked": [],
+  "emulated": ["steam_api.dll"],
+  "journal": "C:\\Games\\DRAMAtical Murder\\.zaku-fix.json",
+  "appid": 1481080,
+  "detail": "emulated steam_api.dll",
+  "reason": ""
+}
+```
+
+`state` separates `patched` from `nothing`, so a caller can tell "I fixed it" from
+"it was already fine" without parsing prose. `detail` and `reason` are separate
+fields for the same reason `fetch.Outcome` has them separate: one is what was
+*done*, the other why it *stopped*.
+
+**A directory with no readable executable is a failure, not a success.** It is
+not a game directory, and in a queue that is nearly always a mistyped path — so it
+is reported as a failure rather than quietly skipped, since a success there hides
+a bad entry in the list.
+
 ### SteamStub unpacking
 
 A SteamStub-packed executable is Valve's DRM wrapper around the game binary
@@ -926,7 +969,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       369 checks over the modules above (includes aes_check and
+zaku_check.py       389 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -941,6 +984,8 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 --- the crack (zaku fix) ---
 
+fix.py              the patch half as a function: Options/Outcome/game/many,
+                    the contract a UI drives (mirrors fetch.py)
 goldberg.py         put gbe_fork in a game: replace steam_api, write
                     steam_settings, and a journal so restore is exact
 steamless_unpack.py drive the vendored Steamless CLI; success is decided by
@@ -955,7 +1000,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 369 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 389 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs
