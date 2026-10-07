@@ -443,10 +443,15 @@ def _covered(dest: Path) -> int:
 # One budget for the whole process, not one per download.
 #
 # The throttle that matters is per IP, so N downloads each taking four
-# connections is N times four sockets against a single limit. `ZC_CONNECTIONS`
-# is how many a single download would like; this is how many the process may
-# actually have at once, shared out between whatever is running. Run one thing
-# and it is the same as before.
+# connections is N times four sockets against a single limit. This is how many the
+# process may actually have at once, shared out between whatever is running.
+#
+# **No environment variable sets this.** `set_budget` is the only way in, and only
+# something running in-process calls it. This comment used to name
+# `ZC_CONNECTIONS` as the per-download half of a pair with it; that variable was read
+# by nothing, and the per-download number the code does read is `ZY_CONNECTIONS`,
+# which `fetch` forwards to DepotDownloaderMod's `-max-downloads` and which never
+# reaches this budget. They are two separate mechanisms, not two halves of one knob.
 #
 # Counted rather than capped with a semaphore, because a download that is
 # waiting for a slot should not be holding a worker thread while it waits --

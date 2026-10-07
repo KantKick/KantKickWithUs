@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -136,6 +137,33 @@ def _fixture(files: dict[str, str]) -> Path:
 
 def _package(root: Path, appid: int) -> provider_mod.Package:
     return provider_mod.Local(str(root)).fetch(appid)
+
+
+# Every environment variable the source reads, and where. `os.environ.get` and the
+# `log.env_*` wrappers are the two ways it is done here; anything else is a bug.
+_ENV_READ = re.compile(
+    r'(?:os\.environ\.get|environ\.get|env_path|env_int|env_flag)\(\s*'
+    r'["\']([A-Z][A-Z0-9_]*)["\']')
+
+# Test scaffolding. `fakestack.py` reads these to slow the stand-in binaries down and
+# point them at a scratch directory; nobody sets them outside the suite, and
+# documenting them would be actively misleading.
+_ENV_TEST_PREFIX = "ZAKURO_FAKE_"
+
+
+def _env_vars_read() -> dict[str, list[str]]:
+    """`{"VAR": ["file.py:12", ...]}` for every environment variable the code reads."""
+    found: dict[str, list[str]] = {}
+    for path in sorted(Path(__file__).resolve().parent.glob("*.py")):
+        if path.name == Path(__file__).name:
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for match in _ENV_READ.finditer(line):
+                name = match.group(1)
+                if not name.startswith("Z"):
+                    continue
+                found.setdefault(name, []).append(f"{path.name}:{number}")
+    return found
 
 
 def _record_corrupt_journal(game_dir: Path) -> dict:
@@ -2036,6 +2064,43 @@ def run() -> list[tuple[str, bool]]:
             len(prep.scan(lone).exes) == 1)
     _record("prep: and the empty-scan verdict is reserved for a real directory",
             prep.scan(fix_root / "nothing-here").verdict == "no executables")
+
+    # --- the Environment table matches what the code reads.
+    #
+    # This has been wrong twice in two days, in both directions. The table named
+    # `ZC_CONNECTIONS` and `ZC_TOTAL_CONNECTIONS`, which nothing reads, while the
+    # variable `--connections` actually consults (`ZY_CONNECTIONS`) was undocumented
+    # along with six others. A flag that silently does nothing and a variable
+    # nothing reads look the same from the outside: both are a setting that does not
+    # take effect.
+    #
+    # One direction only. Every variable the code reads must be documented -- that
+    # is the one that bites, because it leaves an operator with a knob that does
+    # nothing. The reverse (a table entry nothing reads) is not mechanically
+    # checkable without an allowlist of variables legitimately documented outside
+    # the table, so it is pinned by the one-off assertion below instead.
+    read_vars = {name: where for name, where in _env_vars_read().items()
+                 if not name.startswith(_ENV_TEST_PREFIX)}
+    readme_path = Path(__file__).resolve().parent / "README.md"
+    readme = readme_path.read_text(encoding="utf-8")
+    undocumented = sorted(name for name in read_vars if name not in readme)
+    _record("docs: every environment variable the code reads is in the README",
+            not undocumented,
+            "undocumented: " + ", ".join(
+                f"{n} ({', '.join(read_vars[n][:2])})" for n in undocumented))
+
+    # Scoped to the table's **rows**, not the prose around them. A sentence
+    # explaining that a variable used to be listed here is not a listing, and the
+    # section's own note names both of the offenders on purpose. Parsing rows is
+    # what "the table names it" actually means.
+    _section = readme.split("## Environment", 1)[-1].split("\n## ", 1)[0]
+    _rows = "".join(line + "\n" for line in _section.splitlines()
+                    if line.lstrip().startswith("| `"))
+    _dead = [n for n in ("ZC_CONNECTIONS", "ZC_TOTAL_CONNECTIONS") if n in _rows]
+    _record("docs: the Environment table does not list a variable nothing reads",
+            not _dead, str(_dead))
+    _record("docs: and the test scaffolding is kept out of it",
+            not [n for n in read_vars if n.startswith(_ENV_TEST_PREFIX)])
 
     return list(CHECKS)
 

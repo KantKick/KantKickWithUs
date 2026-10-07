@@ -42,8 +42,20 @@ end to find a pattern that lives in a section of a few kilobytes.
 
     python prep.py "<out>/A Date with Death"
 
-Exits 0 when nothing is needed, 1 when something is, 2 when it cannot tell. That
-is a *report*, not a verdict: `zaku prep` is the thing that acts on it, and it
+Exits 0 when nothing is needed and 1 when something is -- **and never 2**, which
+this docstring used to promise for "when it cannot tell" and `main` has never
+returned. The condition is real and is reported in the text (`unreadable`, counting
+files that would not parse as PE), but this script has no exit code for it: it has
+two, and folding "cannot tell" into "something is needed" would be a lie in the
+direction that matters, since the whole point of the count is that a file nobody
+could read is not a clean result.
+
+`zaku scan` is the one that gives it a code -- `cmd_scan` returns 2 when any
+executable in the scanned directories was unreadable -- and that is the exit code to
+script against. A `--list` that cannot be read is not a 2 from either; it raises
+`SystemExit`, which `main` prints as a sentence.
+
+This is a *report*, not a verdict: `zaku fix` is the thing that acts on it, and it
 acts explicitly.
 """
 

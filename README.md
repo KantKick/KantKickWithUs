@@ -913,19 +913,40 @@ flags always beat it. See `config.example.json` for the shape.
 
 ## Environment
 
+Four prefixes, and what distinguishes them:
+
+| prefix | |
+|---|---|
+| `ZC_` | where Steam, SteamCMD and DepotDownloader live |
+| `ZY_` | the download path's own knobs |
+| `ZAKU_` | the two third-party engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`) |
+| `ZAKURO_FAKE_` | test scaffolding only; never set them by hand |
+
+Every variable the code reads is listed here, and `zaku_check.py` fails if one is
+missing from this table — the table used to name `ZC_CONNECTIONS` and
+`ZC_TOTAL_CONNECTIONS`, which **nothing reads**, while the variable
+`--connections` actually consults was undocumented.
+
 | variable | default | |
 |---|---|---|
 | `ZC_STEAM_USER` / `ZC_STEAM_PASS` | | credentials |
 | `ZC_STEAMCMD` | | path to steamcmd |
+| `ZC_STEAM_GUARD_CODE` | | a Steam Guard code for a non-interactive login; blank means the downloader prompts |
+| `ZC_STEAM_CONFIG_VDF` | | the `config.vdf` to read keys from, instead of searching |
 | `ZC_DEPOTDOWNLOADER` | | path to DepotDownloader |
+| `ZC_DDM_TOOLS` | `~/.local/share/zakuro-cli/tools` | where DepotDownloaderMod is looked for |
 | `ZC_HOME` | `~/.local/share/zakuro-cli` | where `tools install` puts things |
-| `ZC_CONNECTIONS` | unset | concurrent downloads one download asks for. **Unset means "not asked"**, so DepotDownloaderMod's own default stands; it is not read as 4 |
-| `ZC_TOTAL_CONNECTIONS` | 4 | connections the process may hold at once |
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
+| `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key` |
+| `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
+| `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
+| `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
+| `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into |
+| `ZY_CONNECTIONS` | unset | concurrent downloads one download asks for |
 
-`ZC_CONNECTIONS` is the per-download wish and `ZC_TOTAL_CONNECTIONS` is the
-process-wide allowance shared out between whatever is running. Run one thing and
-they are the same.
+`ZY_CONNECTIONS` unset means **"not asked"**, so DepotDownloaderMod's own default
+stands; it is not read as 4. "Not asked" has to be distinguishable from "asked for
+4", which is why the default is unset rather than a number.
 
 **`--connections` and `--max-threads` are the same knob.** Both reach
 DepotDownloaderMod's `-max-downloads` (or `-maxthreads` on upstream, chosen by
@@ -933,6 +954,11 @@ DepotDownloaderMod's `-max-downloads` (or `-maxthreads` on upstream, chosen by
 `--max-threads` wins if both are given. Neither is a silent default: a run that
 resolved one says so, on the plan, so `--dry-run` shows it too. `--connections` used
 to be parsed and then never forwarded to anything at all.
+
+This is not the process-wide allowance, and there isn't one from the environment.
+`parallel.set_budget` holds a whole-process budget, but it is only ever set
+programmatically — so on the download path `ZY_CONNECTIONS` and
+`--max-threads` are the only concurrency controls there are.
 
 ## Batch
 
@@ -1174,7 +1200,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       461 checks over the modules above. Separate from aes_check
+zaku_check.py       464 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1208,7 +1234,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 461 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 464 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs
