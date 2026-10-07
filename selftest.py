@@ -2587,8 +2587,18 @@ def _luatools_keys(checks: Checks, tmp: Path) -> None:
 
     # Steam's shape: binary KeyValues, a raw 4-byte int beside the key, and one
     # object that has a DecryptionKey under a key that is not a depot id.
+    #
+    # The node is spelled lowercase `depots`, which is what the Steam client
+    # writes. It used to be spelled `Depots` here, matching the capitalised name
+    # `depotkeys.from_config_vdf` compared against -- so this fixture was built to
+    # agree with the parser and every check below passed for the wrong reason. On
+    # a machine with Steam installed, `zaku luatools` found nothing and reported
+    # "held no depot keys", which reads as a statement about the account rather
+    # than as a failed match. A fixture written to match the code under test is
+    # how that stayed invisible; see CHANGELOG.md for the same lesson learned the
+    # other way round on `keys.py`.
     binary = obj("InstallConfigStore", obj("Software", obj("Valve", obj("Steam",
-                obj("Depots",
+                obj("depots",
                     obj("658621", b"\x02" + s("LastUpdated")
                         + struct.pack("<i", 1700000000),
                         kv("DecryptionKey", "a" * 64)),
@@ -2607,13 +2617,47 @@ def _luatools_keys(checks: Checks, tmp: Path) -> None:
     checks.check("keys: a value that is not 64 hex is not a key",
                  700 not in found, str(sorted(found)))
 
+    # The other spelling still resolves. Without this, the fix above would also
+    # pass if it had simply swapped one hard-coded name for another.
+    upper_path = tmp / "config_upper.vdf"
+    upper_path.write_bytes(binary.replace(b"depots\x00", b"Depots\x00"))
+    upper_found, upper_note = depotkeys.from_config_vdf(upper_path)
+    checks.check("keys: the capitalised spelling resolves too -- case is not "
+                 "load-bearing",
+                 set(upper_found) == {658621, 658622},
+                 f"{sorted(upper_found)} {upper_note}")
+
     text_path = tmp / "config_text.vdf"
     text_path.write_text('"InstallConfigStore" { "Software" { "Valve" { "Steam" '
-                         '{ "Depots" { "658621" { "DecryptionKey" "' + "c" * 64 +
+                         '{ "depots" { "658621" { "DecryptionKey" "' + "c" * 64 +
                          '" } } } } } }', encoding="utf-8")
     text_found, _ = depotkeys.from_config_vdf(text_path)
     checks.check("keys: a text config.vdf is read too",
                  text_found.get(658621) == "c" * 64, str(text_found))
+
+    # A depot table that yields nothing usable is a different answer from no
+    # depot table at all. Collapsing the two is what let the casing bug present
+    # as "this account holds no keys", so the distinction is pinned from both
+    # sides.
+    empty_table_path = tmp / "config_empty_table.vdf"
+    empty_table_path.write_text('"InstallConfigStore" { "Software" { "Valve" '
+                                '{ "Steam" { "depots" { "658621" '
+                                '{ "DecryptionKey" "not-hex" } } } } } }',
+                                encoding="utf-8")
+    empty_table, empty_note = depotkeys.from_config_vdf(empty_table_path)
+    checks.check("keys: a depot table with nothing usable in it says so, "
+                 "rather than claiming the account holds no keys",
+                 empty_table == {} and "no usable" in empty_note, empty_note)
+
+    no_table_path = tmp / "config_no_table.vdf"
+    no_table_path.write_text('"InstallConfigStore" { "Software" { "Valve" '
+                             '{ "Steam" { "BaseInstallFolder_1" "C:\\\\Steam" '
+                             '} } } }', encoding="utf-8")
+    no_table, no_table_note = depotkeys.from_config_vdf(no_table_path)
+    checks.check("keys: a config.vdf with no depot table at all says that "
+                 "instead",
+                 no_table == {} and "held no depot keys" in no_table_note,
+                 no_table_note)
 
     missing, reason = depotkeys.from_config_vdf(tmp / "absent.vdf")
     checks.check("keys: a config.vdf that is not there is a reason, not a crash",

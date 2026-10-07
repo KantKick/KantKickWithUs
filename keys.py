@@ -77,14 +77,14 @@ KEYDB_TIMEOUT = 180
 _KEY_LINE = re.compile(r"^\s*(\d{1,10})\s*;\s*([0-9a-fA-F]{64})\s*$")
 
 # The node name Steam uses for the depot table in `config.vdf`, matched
-# case-insensitively. `depotkeys.from_config_vdf` compares it to the capitalised
-# `"Depots"` and so finds nothing in a file Steam actually wrote -- the client
-# spells it lowercase. Its own docstring claims "matched by that shape rather than
-# by a path from the root, so a Steam install with a different nesting still
-# works", which is true, but the name it matches on is not the name in the file.
-# Reusing it therefore returns an empty result with the note "held no depot keys",
-# which reads as "this account owns nothing" rather than as a spelling mismatch --
-# so the walk is done here rather than delegated.
+# case-insensitively. `depotkeys.from_config_vdf` used to compare against the
+# capitalised `"Depots"` and so matched every fixture written to agree with that
+# comparison and no file the client has ever produced -- on a machine with Steam
+# installed, `zaku luatools` reported "held no depot keys", which reads as a
+# statement about the account rather than as a spelling mismatch. Fixed there
+# (see `depotkeys._DEPOTS_NODE`); the walk below is still done here rather than
+# delegated, because that module returns `{}` with a note rather than raising,
+# and this one logs and returns `{}` -- a difference a caller can trip over.
 _DEPOTS_NODE = "depots"
 _INSTALL_STORE = "installconfigstore"
 

@@ -51,6 +51,16 @@ _KEY = re.compile(r"^[0-9a-fA-F]{64}$")
 # other part of config.vdf that happened to have a `DecryptionKey` in it.
 _DEPOT = re.compile(r"^\d{1,10}$")
 
+# The name of the depot table, matched case-insensitively because Steam spells it
+# lowercase and comparing against a capitalised `"Depots"` matches every fixture
+# written to agree with that comparison and no file the client has ever produced.
+# It cost this module a real bug: on a machine with Steam installed, `zaku luatools`
+# found no keys at all and said "held no depot keys", which reads as a statement
+# about the account rather than as a spelling mismatch. `keys.py` carries the same
+# constant and got it right, which is why that module walks the tree itself
+# instead of delegating here.
+_DEPOTS_NODE = "depots"
+
 # Where Steam puts config.vdf, most likely first. The flatpak and snap paths are
 # included because those are how Steam is installed on a current Linux desktop
 # and a path that misses both leaves the tool reporting no keys on a machine
@@ -146,11 +156,12 @@ def from_config_vdf(path: Path | str) -> tuple[dict[int, str], str]:
     depot the lua *did* supply is not a failure at all, which is why this is
     additive rather than authoritative.
 
-    The rule is Steam's shape: a `Depots` object whose child keys are depot ids
+    The rule is Steam's shape: a `depots` object whose child keys are depot ids
     and whose value is a `DecryptionKey`. Matched by that shape rather than by
     a path from the root, so a Steam install with a different nesting still
     works, and so an unrelated object elsewhere in the file that happens to
-    hold a `DecryptionKey` is not mistaken for one.
+    hold a `DecryptionKey` is not mistaken for one. The node name is compared
+    case-insensitively -- see `_DEPOTS_NODE`, and the bug it was added for.
     """
     p = Path(path).expanduser()
     try:
@@ -173,9 +184,11 @@ def from_config_vdf(path: Path | str) -> tuple[dict[int, str], str]:
         return {}, f"{p} is not readable KeyValues: {exc}"
 
     keys: dict[int, str] = {}
+    tables = 0
     for name, value in _walk(tree):
-        if name != "Depots" or not isinstance(value, dict):
+        if str(name).strip().lower() != _DEPOTS_NODE or not isinstance(value, dict):
             continue
+        tables += 1
         for depot_id, entry in value.items():
             if not _DEPOT.match(depot_id) or not isinstance(entry, dict):
                 continue
@@ -185,6 +198,15 @@ def from_config_vdf(path: Path | str) -> tuple[dict[int, str], str]:
             keys.setdefault(int(depot_id), key)
 
     if not keys:
+        # A depot table that yielded nothing usable is a different answer from no
+        # depot table at all, and the reader has to be able to tell them apart:
+        # the first means this file is not shaped the way the code expects, the
+        # second means the account genuinely holds no keys here. Reporting both
+        # as "held no depot keys" is how the casing bug above stayed invisible --
+        # it looked like an empty account rather than a failed match.
+        if tables:
+            return {}, (f"{p} ({encoding}) has a depot table but no usable "
+                        f"DecryptionKey in it")
         return {}, f"{p} ({encoding}) held no depot keys"
     return keys, f"{p} ({encoding})"
 
