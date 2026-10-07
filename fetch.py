@@ -126,6 +126,11 @@ class Outcome:
     error: str = ""
     run_log: str = ""
     downloader_state_removed: bool = False
+    # Set when the run was stopped rather than finishing or failing. This is its
+    # own field because `note` is prose -- "; stopped" appended to it is how the
+    # stop used to be recorded, and a summariser reading strings cannot tell a
+    # stop from a failure that happens to have said so.
+    cancelled: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {"appid": self.appid, "name": self.name, "ok": self.ok,
@@ -139,6 +144,7 @@ class Outcome:
                 "depots_suspect": list(self.depots_suspect),
                 "run_log": self.run_log,
                 "downloader_state_removed": self.downloader_state_removed,
+                "cancelled": self.cancelled,
                 "note": self.note, "error": self.error}
 
 
@@ -357,6 +363,7 @@ def run_one(appid: int, options: Options, *, emit=None,
                                 "depot": row.depot_id, "why": row.skipped_reason})
             continue
         if _stopped(cancel):
+            outcome.cancelled = True
             outcome.note = (outcome.note + "; stopped").strip("; ")
             log_event(journal, {"at": time.time(), "event": "stopped"})
             break
@@ -408,15 +415,29 @@ def run_one(appid: int, options: Options, *, emit=None,
             continue
 
         why = result["why"]
-        outcome.depots_failed.append({"depot": row.depot_id, "why": why})
+        # A depot the operator stopped is not a depot that failed, and the two have
+        # to stay apart: `depotdownloader` reports a cancelled child as `ok: False`,
+        # so without this a Ctrl-C during a multi-gigabyte download reads exactly
+        # like a corrupt depot -- which is the difference between "press Ctrl-C
+        # again" and "re-verify 3 GB you already have". Marked on the entry, and
+        # excluded from `outcome.error` below.
+        stopped_here = bool(result.get("cancelled"))
+        entry: dict[str, Any] = {"depot": row.depot_id, "why": why}
+        if stopped_here:
+            entry["cancelled"] = True
+            outcome.cancelled = True
+        outcome.depots_failed.append(entry)
         log.warn(f"depot {row.depot_id}: {why}")
         if not options.keep_going:
-            outcome.error = why
+            if not stopped_here:
+                outcome.error = why
             break
 
     outcome.ok = (not outcome.depots_failed and not outcome.depots_blocked
                   and bool(outcome.depots_ok))
-    if not outcome.error and outcome.depots_failed:
+    # Counted over the failures that were not cancellations, for the reason above.
+    if not outcome.error and any(not d.get("cancelled")
+                                 for d in outcome.depots_failed):
         outcome.error = f"{len(outcome.depots_failed)} depot(s) failed"
 
     # DepotDownloaderMod's scratch directory goes once the run has actually
@@ -497,15 +518,43 @@ def summarise(outcomes: list[Outcome]) -> int:
     """One exit code for a whole batch, most specific thing that went wrong."""
     if any(o.ok for o in outcomes) and all(o.ok for o in outcomes):
         return OK
-    if any(o.depots_blocked for o in outcomes) and not any(o.depots_failed for o in outcomes):
-        return NO_KEY
+    # A stop is reported as `STOPPED` only when nothing actually went wrong, for
+    # the same reason `depotdownloader` treats `cancelled` as subordinate to `ok`:
+    # in a batch, "re-run these" and "these are done" have to be different answers,
+    # and a depot that failed is not "done" however the operator stopped. So a
+    # genuine failure still reports FAILED even alongside a stop.
+    #
+    # This branch is why `Outcome.cancelled` exists. A stop used to be recorded
+    # only as "; stopped" appended to `note`, which no summariser could read --
+    # so `STOPPED = 130` was documented in this module's docstring and in the
+    # README, and never returned by anything.
+    if any(o.cancelled for o in outcomes) and not _anything_failed(outcomes):
+        return STOPPED
     if any(o.depots_blocked for o in outcomes) and any(o.depots_failed for o in outcomes):
         return FAILED
     if any(o.depots_blocked for o in outcomes):
         return NO_KEY
-    if any(o.error for o in outcomes):
+    # Over `any(o.error)`, because `summarise` reads `Outcome`s rather than running
+    # them: a caller that builds one itself -- a UI, which is what this contract
+    # exists for -- can hold a failed depot without having set `error` for it.
+    # Answering 3 there would say "nothing was fetchable" about a run that fetched
+    # something and lost it.
+    if _anything_failed(outcomes):
         return FAILED
     return NOTHING_FETCHABLE
+
+
+def _anything_failed(outcomes: list[Outcome]) -> bool:
+    """Did anything go wrong, as opposed to merely being stopped?
+
+    Deliberately narrow. A depot blocked for want of a key is not a failure, it is
+    the documented `NO_KEY` case. A depot marked `cancelled` is not a failure
+    either -- the operator asked for that -- so a run stopped part-way through a
+    depot still reads as stopped rather than as broken.
+    """
+    return (any(o.error for o in outcomes)
+            or any(not d.get("cancelled")
+                   for o in outcomes for d in o.depots_failed))
 
 
 def human(count: int) -> str:

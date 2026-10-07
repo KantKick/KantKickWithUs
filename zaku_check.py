@@ -811,6 +811,46 @@ def run() -> list[tuple[str, bool]]:
             len({fetch_mod.OK, fetch_mod.FAILED, fetch_mod.NOTHING_FETCHABLE,
                  fetch_mod.NO_KEY, fetch_mod.STOPPED}) == 5)
 
+    # The distinctness above is a claim about five constants. It stayed green for
+    # as long as the suite existed while `STOPPED` was returned by nothing at all,
+    # so these check the behaviour instead: what the operator's Ctrl-C actually
+    # turns into.
+    #
+    # A stop has to be distinguishable from a failure. In a batch that is the
+    # difference between "re-run these" and "these are done", and a depot stopped
+    # mid-download is the difference between "press Ctrl-C again" and "re-verify
+    # 3 GB you already have".
+    _done = fetch_mod.Outcome(appid=1, ok=True, depots_ok=[1])
+    _record("get: a clean run is 0", fetch_mod.summarise([_done]) == fetch_mod.OK)
+
+    stopped = fetch_mod.Outcome(appid=1, cancelled=True, note="; stopped")
+    _record("get: a stopped run is 130, not 2",
+            fetch_mod.summarise([stopped]) == fetch_mod.STOPPED,
+            str(fetch_mod.summarise([stopped])))
+    _record("get: a stop among successes is still 130",
+            fetch_mod.summarise([_done, stopped]) == fetch_mod.STOPPED)
+
+    # ...but a failure outranks a stop, or a run that both failed and was
+    # interrupted would report as merely interrupted.
+    broke = fetch_mod.Outcome(appid=2, error="depot 2: exit 3")
+    _record("get: a failure alongside a stop is a failure",
+            fetch_mod.summarise([stopped, broke]) == fetch_mod.FAILED)
+    _record("get: a depot stopped mid-download is a stop, not a corrupt depot",
+            fetch_mod.summarise([fetch_mod.Outcome(
+                appid=3, cancelled=True,
+                depots_failed=[{"depot": 4, "why": "stopped",
+                                "cancelled": True}])]) == fetch_mod.STOPPED)
+    _record("get: a genuinely failed depot is not a stop",
+            fetch_mod.summarise([fetch_mod.Outcome(
+                appid=5, depots_failed=[{"depot": 6, "why": "exit 3"}])])
+            == fetch_mod.FAILED)
+    _record("get: a blocked depot is still 4, not 130",
+            fetch_mod.summarise([fetch_mod.Outcome(
+                appid=7, depots_blocked=[9])]) == fetch_mod.NO_KEY)
+    _record("get: and the stop flag reaches the json",
+            fetch_mod.Outcome(appid=8, cancelled=True).to_dict()["cancelled"]
+            is True)
+
     # `--username` has to reach the child. A flag that is accepted and then
     # ignored is worse than no flag: the operator believes they are fetching as
     # one account while the process uses whatever the environment happened to
