@@ -491,6 +491,53 @@ no app-specific content — and writes `configs.app.ini` itself. A wrong
 copying the template's would make the game report itself as app 1337 while every
 other sign said the crack was fine.
 
+### The engines prove themselves, and are told apart from a missing file
+
+Both binaries are vendored under `vendor/` (47.7 MiB) rather than downloaded at
+run time. A crack has to work when the network does not and when the upstream
+release moves; a tool that silently downloads a different binary on a different
+day is one whose behaviour nobody can reproduce. Override with `--gbe-dir` or
+`$ZAKU_GBE_DIR` (and `--engine-dir` / `$ZAKU_STEAMLESS_DIR` for Steamless). An
+override pointing nowhere is reported as missing rather than falling back to the
+vendored copy, because building the crack from a different engine than the one
+asked for should not happen quietly.
+
+**Presence is not readiness, so readiness is measured.** `Steamless.CLI.exe` is a
+.NET Framework 4.5.2 executable: on a host without the runtime it is a file that
+exists and cannot start. So `engines.steamless_ready` runs it with `--help` and
+looks for its banner — **the banner, not the exit code**, because `--help` exits
+1 on success and 1 on failure, which is exactly the exit code that cannot be read
+as an answer.
+
+`engines.gbe_ready` goes further and asks the DLLs to *prove* they export
+`SteamAPI_Init`, rather than merely to be there. A DLL of the right name and the
+wrong content is the failure a size or existence check cannot see, and it is the
+whole of what the applier depends on.
+
+That needed `prep.PeFile.exports()`, which answers a question that had been settled
+by hand — and got wrong. The export directory has ten fields before the name
+array; skipping eight parses without raising and returns nothing at all. It is now
+a method with the layout spelled out, and:
+
+- it reads the **export table**, not the bytes — a `SteamAPI_Init` string sitting
+  in a resource or a debug string is not an answer to "is this exported";
+- it returns `[]` for a malformed directory rather than raising, because the
+  caller reads that as "does not export `SteamAPI_Init`" and refuses the DLL — the
+  same conclusion as a traceback, delivered as a sentence;
+- it settles the compatibility question directly: **all 8 functions DRAMAtical
+  Murder's executable imports from `steam_api.dll` are exported by both vendored
+  gbe_fork builds**, 1,265 names each. (Two names gbe_fork lacks —
+  `ShowAnalogActionOrigins`, `ShowDigitalActionOrigins` — are never reached,
+  because the game resolves every interface through `SteamInternal_CreateInterface`
+  at runtime and never imports them.)
+
+### Requirements for the engines
+
+| engine | needs |
+|---|---|
+| gbe_fork | nothing; it is a DLL |
+| Steamless | **.NET Framework ≥ 4.5.2** (ships by default on Windows 10/11), and **Windows** — the CLI is a Windows PE, and on other hosts the tool says so rather than failing as an opaque exec error |
+
 ### Restore undoes what apply did, and nothing else
 
 `apply` writes `steam_settings/.zaku-journal.json` listing every file it created
@@ -1104,14 +1151,15 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       426 checks over the modules above (includes aes_check and
+zaku_check.py       437 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
 verify_depot.py     audit a downloaded directory against a package's manifests,
                     trusting nothing the downloader said about it
 prep.py             what a downloaded game folder needs before it will run:
-                    SteamStub detection and a Steamworks-API import check
+                    SteamStub detection, Steamworks-API and steamclient imports,
+                    and PE import/export parsing
 prep_check.py       49 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
@@ -1137,7 +1185,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 426 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 437 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs

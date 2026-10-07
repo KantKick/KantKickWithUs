@@ -145,6 +145,27 @@ def _record_corrupt_journal(game_dir: Path) -> dict:
     return fixjournal.read(game_dir)
 
 
+def _bad_export_pe(path: Path):
+    """A PE whose export directory entry points at nothing.
+
+    `prep_check.build_pe` does not emit an export table, so one is faked: the
+    data-directory slot is written with a plausible RVA that no section covers.
+    That is the "export directory present, unreadable" case -- distinct from a
+    PE with no export directory at all, which is the ordinary one.
+    """
+    import struct
+
+    raw = bytearray(prep_check.build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                        imports=["kernel32.dll"]))
+    pe_off = struct.unpack_from("<I", raw, 0x3C)[0]
+    opt = pe_off + 4 + 20
+    magic, = struct.unpack_from("<H", raw, opt)
+    dirs = opt + (96 if magic == 0x10B else 112)
+    struct.pack_into("<II", raw, dirs, 0x00F00000, 0x40)   # RVA nothing maps
+    path.write_bytes(bytes(raw))
+    return prep.PeFile.load(path)
+
+
 def _client_pe(path: Path, dll: str) -> None:
     """A PE importing `dll` and nothing else of interest.
 
@@ -1414,6 +1435,79 @@ def run() -> list[tuple[str, bool]]:
             (engines.steamless_dir() / "Steamless.CLI.exe").is_file())
     _record("steamless: restoring with no journal touches nothing",
             not steamless_unpack.restore(fix_root, emit=quiet).ok)
+
+    # --- engines prove themselves rather than merely existing -----------
+    #
+    # Presence is not readiness. Steamless.CLI.exe is a .NET Framework 4.5.2
+    # executable: on a host without the runtime it is a file that exists and
+    # cannot start. So the CLI is asked for --help and the banner is checked --
+    # and the banner rather than the exit code, because --help exits 1 on success
+    # and 1 on failure, which is exactly the exit code that cannot be read.
+    _record("engines: the vendored Steamless is runnable, not merely present",
+            engines.steamless_runnable(
+                engines.STEAMLESS_DIR / "Steamless.CLI.exe") is None)
+    _record("engines: gbe_fork is accepted once its DLLs are proved",
+            engines.gbe_ready() is None)
+
+    # A directory holding the right filenames and the wrong content is the
+    # failure an existence check cannot see, and it is the whole of what the
+    # applier depends on.
+    junk_dir = fix_root / "junkgbe"
+    junk_dir.mkdir()
+    (junk_dir / "steam_api.dll").write_bytes(b"not a PE at all")
+    (junk_dir / "steam_api64.dll").write_bytes(b"nor this")
+    (junk_dir / "steam_settings").mkdir()
+    junk = engines.gbe_ready(junk_dir)
+    _record("engines: right filenames with junk content are refused",
+            junk is not None)
+    _record("engines: and the refusal says the DLL is not a PE",
+            bool(junk) and "PE" in junk.explain(), junk.explain() if junk else "")
+    (junk_dir / "steam_api.dll").write_bytes((gbe / "steam_api.dll").read_bytes())
+    half = engines.gbe_ready(junk_dir)
+    _record("engines: a real DLL for one side is still not enough",
+            half is not None)
+    _record("engines: and the refusal names the side that is still wrong",
+            bool(half) and "steam_api64.dll" in half.explain(),
+            half.explain() if half else "")
+
+    # --- PeFile.exports(): the compatibility question, answerable ----------
+    #
+    # "Does the emulator export everything the game imports?" has been settled by
+    # hand -- and got the export-directory layout wrong, parsing without raising
+    # and returning nothing. It is now a method, and the layout is pinned.
+    gbe32 = prep.PeFile.load(gbe / "steam_api.dll")
+    gbe_names = gbe32.exports()
+    needed = ("SteamAPI_Init", "SteamAPI_RunCallbacks", "SteamAPI_GetHSteamPipe",
+              "SteamAPI_GetHSteamUser", "SteamAPI_RegisterCallback",
+              "SteamAPI_RestartAppIfNecessary", "SteamInternal_ContextInit",
+              "SteamInternal_CreateInterface")
+    _record("PeFile.exports: reads a real export table",
+            len(gbe_names) > 1000, str(len(gbe_names)))
+    _record("PeFile.exports: every function a game imports is exported by gbe_fork",
+            all(name in gbe_names for name in needed),
+            str([n for n in needed if n not in gbe_names]))
+    # build_pe with no `imports` and no export directory, so the call must return
+    # an empty list rather than inventing one from the absence of a table.
+    _noexport_exe = fix_root / "noexports.exe"
+    _noexport_exe.write_bytes(
+        prep_check.build_pe(sections=[(".text", b"\0" * 0x4000)],
+                            imports=["kernel32.dll"]))
+    # A real PE whose export directory points nowhere. Built by corrupting the
+    # directory entry rather than by not having one, because "no export table" and
+    # "an export table that cannot be read" are different inputs and the second
+    # is the one that used to take the whole suite down.
+    _bad_export_dir = _bad_export_pe(fix_root / "badexports.dll")
+    _record("PeFile.exports: an executable with no exports returns none",
+            prep.PeFile.load(_noexport_exe).exports() == [])
+    _record("PeFile.exports: and a file that is not a PE is refused loudly",
+            "no MZ signature" in _raises_text(
+                lambda: prep.PeFile.load(junk_dir / "steam_api64.dll")))
+    # A malformed export directory must degrade to "no exports", not crash. The
+    # caller reads that as "this DLL does not export SteamAPI_Init" and refuses
+    # the vendored copy -- the same conclusion as a traceback, delivered as a
+    # sentence.
+    _record("PeFile.exports: a malformed directory degrades to none",
+            _bad_export_dir.exports() == [])
 
     # --- fix.game(): the seam a UI will call -------------------------------
     #

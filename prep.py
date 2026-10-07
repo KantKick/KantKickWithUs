@@ -367,10 +367,14 @@ class PeFile:
             (self.entry_point,) = struct.unpack_from("<I", data, opt + 16)
 
         self.import_rva, self.import_size = 0, 0
+        self.export_rva, self.export_size = 0, 0
 
         if dirs + 8 * 2 <= len(data):
             self.import_rva, self.import_size = struct.unpack_from(
                 "<II", data, dirs + 8)  # DataDirectory[1] is the import table
+        if dirs + 8 * 1 <= len(data):
+            self.export_rva, self.export_size = struct.unpack_from(
+                "<II", data, dirs)       # DataDirectory[0] is the export table
 
         table = opt + self.opt_size
         self.sections: list[Section] = []
@@ -419,6 +423,63 @@ class PeFile:
         if end < 0:
             end = min(at + limit, len(self._data))
         return self._data[at:end].decode("latin-1", "replace")
+
+    def exports(self) -> list[str]:
+        """Named exports. `[]` when there is no export table.
+
+        Read from the directory rather than by scanning for strings, because
+        "does this DLL export `SteamAPI_Init`" is a question about the export
+        *table*, and a string that happens to be present in a resource or a
+        debug string is not an answer to it. `engines.gbe_ready` asks exactly
+        that, and the same call answers "does the emulator export everything the
+        game imports?" -- a compatibility question that otherwise has to be
+        settled by hand, or by guessing from a byte scan that gets it wrong.
+
+        The directory is nine DWORD-ish fields before the name array, and the
+        layout has been written wrong in both directions before: too few skipped
+        and every name read as something else, which parses without raising and
+        returns nothing. Hence the explicit unpack of all eleven fields.
+        """
+        if not self.export_rva:
+            return []
+        base = self._offset(self.export_rva)
+        if base is None:
+            return []
+        # Characteristics, TimeDateStamp, Major, Minor, Name, Base,
+        # NumberOfFunctions, NumberOfNames, AddressOfFunctions,
+        # AddressOfNames, AddressOfNameOrdinals.
+        try:
+            (_ch, _ts, _maj, _min, _name, _ordinal_base, _nfuncs, nnames,
+             _addr_funcs, names_rva, _ordinals) = struct.unpack_from(
+                "<IIIHHIIIIII", self._data, base)
+        except (struct.error, ValueError):
+            # A directory this malformed means there are no names to report, and
+            # `[]` is the safe answer rather than an exception: the caller is
+            # `engines.gbe_ready`, which reads an empty list as "this DLL does not
+            # export SteamAPI_Init" and refuses the vendored copy. A crash would
+            # be the same conclusion delivered as a traceback.
+            return []
+        if not nnames or nnames > 0x10000:      # 65536 names is a broken header
+            return []
+        table = self._offset(names_rva)
+        if table is None:
+            return []
+        out: list[str] = []
+        for i in range(nnames):
+            at = table + i * 4
+            if at + 4 > len(self._data):
+                break
+            (name_rva,) = struct.unpack_from("<I", self._data, at)
+            off = self._offset(name_rva)
+            if off is None:
+                continue
+            name = self._cstr(off)
+            # Names are NUL-terminated ASCII by definition. Anything else here
+            # means the RVA was not a name at all, and decoding it as one would
+            # put junk in a list somebody is about to assert against.
+            if name and all(32 <= ord(c) < 127 for c in name):
+                out.append(name)
+        return out
 
     def imports(self) -> list[str]:
         """Imported DLL names, lowercased. `[]` when there is no import table."""

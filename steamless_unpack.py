@@ -26,9 +26,13 @@ succeeds, the expected file is not there, and the caller concludes Steamless
 failed. The tool this was ported from makes exactly that mistake, which means
 its unpack step never succeeds for any title.
 
-Windows only. The upstream tool also runs under `dotnet` on Linux .NET 9 or
-`wine`, and those branches are not ported here rather than stubbed into
-something that has never been run.
+Windows only, and it says so rather than failing obscurely. The upstream tool
+also runs under `dotnet` on Linux .NET 9 or `wine`, and those branches are not
+ported here rather than stubbed into something that has never been run. The check
+is inherited from `engines.steamless_runnable`, which refuses a non-Windows host
+with a sentence naming the reason -- without it the exec fails from inside the
+subprocess module with "not a valid Win32 application", several frames away from
+anything the operator can act on.
 """
 
 from __future__ import annotations

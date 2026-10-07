@@ -87,11 +87,54 @@ def gbe_dir(flag: str = "") -> Path:
 
 
 def steamless_ready(directory: Path | str = "") -> Missing | None:
-    """`None` when Steamless can run, else what is absent."""
+    """`None` when Steamless can actually be run, else what is absent.
+
+    Presence is not readiness. Steamless.CLI.exe is a .NET Framework 4.5.2
+    executable, and on a machine without that runtime it is a file that exists
+    and cannot start -- so this asks it for `--help` and looks for its banner
+    rather than trusting `is_file()`. The banner, not the exit code: `--help`
+    exits 1 on success, the same code it would use for a real failure, which is
+    precisely the kind of exit code that cannot be read as an answer.
+
+    This is the same rule `tools.py` already applies to DepotDownloader -- "`locate()`
+    succeeding does not mean steamcmd is ready" -- for the same reason.
+    """
     path = Path(directory) if directory else steamless_dir()
-    wanted = ("Steamless.CLI.exe", "Plugins")
-    absent = tuple(w for w in wanted if not (path / w).exists())
-    return Missing("Steamless", str(path), absent) if absent else None
+    cli = path / "Steamless.CLI.exe"
+    if not cli.is_file():
+        return Missing("Steamless", str(path), ("Steamless.CLI.exe",))
+    if not (path / "Plugins").is_dir():
+        return Missing("Steamless", str(path), ("Plugins",))
+    return steamless_runnable(cli)
+
+
+def steamless_runnable(cli: Path | str) -> Missing | None:
+    """`None` when the CLI starts and prints its banner."""
+    import subprocess
+    import sys
+
+    exe = Path(cli)
+    if not hasattr(sys, "win32") and os.name != "nt":
+        # The vendored CLI is a Windows PE. Saying so is better than letting the
+        # exec fail with an opaque "not a valid Win32 application" from a depth
+        # of the subprocess module.
+        return Missing("Steamless", str(exe.parent),
+                       ("a Windows build -- Steamless.CLI.exe is a Windows "
+                        "executable and this host is not Windows",))
+
+    flag = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    try:
+        done = subprocess.run([str(exe), "--help"], capture_output=True,
+                              text=True, timeout=30, creationflags=flag)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return Missing("Steamless", str(exe.parent),
+                       (f"a CLI that starts ({type(exc).__name__}: {exc})",))
+    banner = f"{done.stdout or ''}{done.stderr or ''}"
+    if "Steamless" not in banner:
+        return Missing("Steamless", str(exe.parent),
+                       (f"a CLI that prints its banner (got {banner.strip()[:80]!r}, "
+                        f"exit {done.returncode})",))
+    return None
 
 
 def gbe_ready(directory: Path | str = "") -> Missing | None:
@@ -102,11 +145,31 @@ def gbe_ready(directory: Path | str = "") -> Missing | None:
     the 32-bit and 64-bit branches of the applier were each first exercised on
     the title most likely to be wrong about which it wants, and a broken
     vendored copy would look fine until the day a 64-bit title arrived.
+
+    The DLLs are also asked to *prove* they export `SteamAPI_Init`, rather than
+    merely to be there. A DLL of the right name and the wrong content is the
+    failure a size or existence check cannot see, and it is the whole of what the
+    applier depends on.
     """
     path = Path(directory) if directory else gbe_dir()
-    wanted = ("steam_api.dll", "steam_api64.dll", "steam_settings")
-    absent = tuple(w for w in wanted if not (path / w).exists())
-    return Missing("gbe_fork", str(path), absent) if absent else None
+    absent = tuple(w for w in ("steam_settings",) if not (path / w).exists())
+    if absent:
+        return Missing("gbe_fork", str(path), absent)
+
+    import prep
+
+    for name in ("steam_api.dll", "steam_api64.dll"):
+        dll = path / name
+        if not dll.is_file():
+            return Missing("gbe_fork", str(path), (name,))
+        try:
+            names = prep.PeFile.load(dll).exports()
+        except prep.PeError as exc:
+            return Missing("gbe_fork", str(path), (f"{name} readable as a PE ({exc})",))
+        if "SteamAPI_Init" not in names:
+            return Missing("gbe_fork", str(path),
+                           (f"{name} to export SteamAPI_Init",))
+    return None
 
 
 def describe() -> list[str]:
@@ -118,7 +181,10 @@ def describe() -> list[str]:
         problem = check(directory)
         mark = "ok" if problem is None else "INCOMPLETE"
         size = _tree_bytes(directory) if directory.is_dir() else 0
-        out.append(f"{name:<10} {mark:<11} {directory}  ({_human(size)})")
+        line = f"{name:<10} {mark:<11} {directory}  ({_human(size)})"
+        if problem is not None:
+            line += f"  -- {', '.join(problem.wanted)}"
+        out.append(line)
     return out
 
 
