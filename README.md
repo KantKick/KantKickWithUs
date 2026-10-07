@@ -406,6 +406,38 @@ compares what is on disk against the manifest it was just handed, so without
 over a half-written directory. It is on by default for that reason;
 `--no-validate` trades a real risk for a little speed and says so.
 
+## `zaku scan` — what does this game need?
+
+```
+zaku scan "<game dir>"            # human
+zaku scan "<game dir>" --json     # the same, machine-readable
+```
+
+Read-only, and the counterpart to `fix`. `prep.py` could always do this, but only
+as a script with its own argument parsing and its own exit codes; this puts it on
+the same footing as every other command and adds the one thing that is new — a
+command line that would do the work:
+
+```
+.. C:\Games\DRAMAtical Murder: 1 executable(s), 0 unreadable -- an api emulator
+..   DMMd_en_Steam.exe (x86); imports steam_api.dll
+..   would replace steam_api DLL(s) with gbe_fork from ...\vendor\gbe_fork
+..   would write steam_settings/ and steam_interfaces.txt
+..
+..   zaku fix "C:\Games\DRAMAtical Murder" --api-emulator
+```
+
+Exit codes match the rest of the CLI: `0` nothing needed, `1` something needed,
+`2` something could not be read.
+
+**A game needing something this tool cannot deploy gets no suggested command**,
+because printing a `zaku fix` invocation that would refuse is an instruction that
+cannot be followed. The `would_do` lines and the verdict are still reported, so
+the answer is complete even when the remedy is not available.
+
+`scan` and `fix` read the same `plan_for` / `suggested_command` helpers, so the
+command `scan` prints cannot describe a different job from the one `fix` runs.
+
 ## `zaku fix` — answering the Steamworks API
 
 ```
@@ -969,7 +1001,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       389 checks over the modules above (includes aes_check and
+zaku_check.py       397 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1000,7 +1032,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 389 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 397 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs

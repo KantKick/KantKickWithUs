@@ -1512,6 +1512,47 @@ def run() -> list[tuple[str, bool]]:
                              emit=quiet).ok
             and sorted(p.name for p in wants_dir.iterdir()) == untouched)
 
+    # --- plan_for / suggested_command --------------------------------------
+    #
+    # `zaku scan` prints the suggested command, which makes it a promise about
+    # what `zaku fix` would do. If the two describe a game differently the scan
+    # is worse than useless, so both read the same helpers.
+    api_report = prep.scan(seam_dir)
+    seam_now = sorted(p.name for p in seam_dir.iterdir())
+    plan = fix_mod.plan_for(api_report)
+    _record("fix: plan_for names what a run would do",
+            any("steam_api" in line for line in plan), str(plan))
+    _record("fix: plan_for touches nothing",
+            sorted(p.name for p in seam_dir.iterdir()) == seam_now)
+    _record("fix: the suggested command carries the flag that would be needed",
+            fix_mod.suggested_command(seam_dir, api_report)
+            == f"zaku fix \"{seam_dir}\" --api-emulator",
+            fix_mod.suggested_command(seam_dir, api_report))
+    _record("fix: a clean game is given no command to run",
+            fix_mod.suggested_command(clean_dir, prep.scan(clean_dir)) == "")
+    # A steamclient game has no followable instruction, so none is invented.
+    _record("fix: a steamclient game is given no command to run",
+            fix_mod.suggested_command(wants_dir, prep.scan(wants_dir)) == "")
+
+    # Packed, and packed *and* importing the API: the second is the only case
+    # that needs both flags, and a suggestion missing either would have the user
+    # run a command that does half the work.
+    packed_dir = fix_root / "packedgame"
+    packed_dir.mkdir()
+    (packed_dir / "game.exe").write_bytes(
+        prep_check.stub_pe(imports=["steam_api.dll"]))
+    packed_report = prep.scan(packed_dir)
+    _record("fix: a packed game is told to unpack",
+            "--steamless" in fix_mod.suggested_command(packed_dir, packed_report),
+            fix_mod.suggested_command(packed_dir, packed_report))
+    _record("fix: packed plus api asks for both flags",
+            fix_mod.suggested_command(packed_dir, packed_report).endswith(
+                "--steamless --api-emulator"),
+            fix_mod.suggested_command(packed_dir, packed_report))
+    _record("fix: and plan_for lists the unpack before the emulator",
+            [l.split()[0] for l in fix_mod.plan_for(packed_report)][:2]
+            == ["unpack", "replace"])
+
     # prep accepts a file as well as a directory. It used to return an empty
     # scan for anything that was not a directory, so `prep.py game.exe` printed
     # "0 executable(s), no executables" for a SteamStub-packed binary -- a

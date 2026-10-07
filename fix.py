@@ -299,6 +299,38 @@ def _plan(report: prep.Scan, opts: Options) -> list[str]:
     return lines
 
 
+def plan_for(report: prep.Scan, opts: Options | None = None) -> list[str]:
+    """What `fix.game` would do about this game, as lines. Nothing is touched.
+
+    Shared with `zaku scan` so the two cannot describe a game differently. A
+    scan that says "run `zaku fix --api-emulator`" and a `fix` that then does
+    something else is worse than either being silent, because the first one is
+    read as a promise.
+    """
+    return _plan(report, opts or Options())
+
+
+def suggested_command(directory: Path | str, report: prep.Scan) -> str:
+    """The `zaku fix` invocation that would actually do something here.
+
+    Only returned when there is one. A game needing nothing has no useful
+    command to print, and a game needing something this tool cannot deploy has
+    none either -- inventing one would be an instruction that cannot be followed.
+    """
+    if report.verdict in ("nothing", "no executables"):
+        return ""
+    if report.needs_client:
+        return ""
+    flags = []
+    if report.packed:
+        flags.append("--steamless")
+    if report.needs_api:
+        flags.append("--api-emulator")
+    if not flags:
+        return ""
+    return f"zaku fix \"{directory}\" " + " ".join(flags)
+
+
 def summarise(outcomes: list[Outcome]) -> int:
     """One exit code for a whole run: the most specific thing that went wrong."""
     if not outcomes:

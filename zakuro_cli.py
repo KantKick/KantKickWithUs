@@ -1405,6 +1405,67 @@ def cmd_luatools(ctx: Context) -> int:
             shutil.rmtree(staging, ignore_errors=True)
 
 
+def cmd_scan(ctx: Context) -> int:
+    """Report what a game needs, and nothing more.
+
+    The read-only counterpart to `fix`, and the one a UI's "scan" button wants.
+    `prep.py` has always been able to do this, but only as a script with its own
+    argument parsing and its own exit codes; this puts it on the same footing as
+    every other command, and adds the one thing that is actually new -- a command
+    line that would do the work, so the answer is actionable rather than advisory.
+
+    A game needing something this tool cannot deploy gets no suggestion, because
+    printing a `zaku fix` invocation that would refuse would be an instruction
+    that cannot be followed.
+    """
+    game_dir = Path(ctx.args.game)
+    if not game_dir.is_dir():
+        raise SystemExit(f"{game_dir} is not a directory")
+
+    step("scanning")
+    report = prep.scan(game_dir)
+
+    payload = {
+        "game": str(game_dir),
+        "verdict": report.verdict,
+        "unreadable": report.unreadable,
+        "exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
+                  "why": e.why, "error": e.error,
+                  "api_dlls": list(e.api_dlls),
+                  "client_dlls": list(e.client_dlls),
+                  "bind": e.bind, "bind_size": e.bind_size,
+                  "variant": e.variant, "variant_why": e.variant_why,
+                  "needs_steamless": e.needs_steamless,
+                  "needs_api_emulator": e.needs_api_emulator,
+                  "needs_client_emulator": e.needs_client_emulator,
+                  "note": e.note}
+                 for e in report.exes],
+        "would_do": fix_mod.plan_for(report),
+        "command": fix_mod.suggested_command(game_dir, report),
+    }
+
+    if ctx.args.json:
+        import json
+
+        print(json.dumps(payload, indent=1))
+    else:
+        log.say(report.describe())
+        for line in payload["would_do"]:
+            log.say("  would " + line)
+        if payload["command"]:
+            log.say("")
+            log.say("  " + payload["command"])
+        elif report.needs_client:
+            log.say("")
+            log.warn("this game needs an emulated steamclient, which this tool "
+                     "detects but does not deploy; there is no `zaku fix` that "
+                     "would fix it")
+
+    if report.unreadable:
+        return 2
+    return 0 if report.verdict == "nothing" else 1
+
+
 def cmd_fix(ctx: Context) -> int:
     """Act on what `zaku prep` detected, or undo it.
 
@@ -2311,6 +2372,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-steamcmd", action="store_true")
     p.add_argument("--no-depotdownloader", action="store_true")
     p.set_defaults(func=cmd_tools, auth=False)
+
+    p = sub.add_parser("scan", help="report what a game needs, and change nothing")
+    p.add_argument("game", help="the game directory")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable on stdout; everything else on stderr")
+    p.add_argument("--quiet", action="store_true", help="less output")
+    p.set_defaults(func=cmd_scan, auth=False)
 
     p = sub.add_parser("fix", help="act on what `zaku prep` detected, or undo it")
     p.add_argument("game", help="the game directory")
