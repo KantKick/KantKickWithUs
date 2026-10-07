@@ -264,7 +264,16 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
     if not options.fix:
         return download_line
     dest = job.payload.get("dest")
-    if not dest or job.state == jobs_mod.FAILED:
+    # `not dest` is the whole guard. This also read `job.state == jobs_mod.FAILED`,
+    # which can never be true here: `JobManager._run` sets RUNNING before it calls
+    # `work()`, and only assigns a terminal state after `work` returns -- so `_chain_fix`
+    # runs while the job is still RUNNING. It read like protection that was not there.
+    #
+    # `not dest` is sufficient, not merely the remainder. Both workers raise
+    # `JobCancelled` or `SystemExit` before returning on a failure, so a failed
+    # download never reaches this line at all; and `_work_app` sets `dest` before
+    # downloading, so `not dest` is not what catches that path either -- the raise is.
+    if not dest:
         return download_line
 
     job.set_phase("patching")

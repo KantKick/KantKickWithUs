@@ -62,6 +62,10 @@ NOTHING_FETCHABLE = 3
 NO_KEY = 4
 STOPPED = 130
 
+# DepotDownloaderMod's own default. Kept for reference only -- nothing substitutes
+# it for the operator's answer any more. `Options.connections` is 0 when nobody
+# asked, and 0 means the tool's default stands, so this number is never applied on
+# their behalf.
 DEFAULT_CONNECTIONS = 4
 
 
@@ -92,7 +96,7 @@ class Options:
     entitlement_mode: str = "auto"
     steam_root: str = ""
     library: str = ""
-    connections: int = DEFAULT_CONNECTIONS
+    connections: int = 0
     dry_run: bool = False
     keep_going: bool = False
     validate: bool = True
@@ -287,9 +291,23 @@ def run_one(appid: int, options: Options, *, emit=None,
     outcome.dest = str(_destination(Path(options.out), plan))
     outcome.package_source = package.source
 
+    # Said once, out loud, and on the plan rather than only in the child's argv.
+    # `--connections` and `--max-threads` are one knob under two names, and a
+    # silent choice between them is the thing to avoid: the operator set a number
+    # and needs to know which one the process is using.
+    limit = thread_limit(options)
+    if limit > 0:
+        named = "--max-threads" if options.max_threads > 0 else "--connections"
+        outcome.note = (f"{limit} concurrent download(s), from {named}")
+        log.note(f"concurrency: {limit} (-max-downloads, from {named})")
+
     if options.dry_run:
         outcome.ok = True
-        outcome.note = "dry run; nothing was downloaded"
+        # Appended, not assigned: a dry run is a rehearsal, so it reports what a
+        # real run would do -- including the concurrency the real run would use.
+        outcome.note = "; ".join(x for x in
+                                 (outcome.note, "dry run; nothing was downloaded")
+                                 if x)
         outcome.depots_blocked = [d.depot_id for d in plan.blocked]
         outcome.depots_suspect = [d.depot_id for d in plan.suspect]
         # `would_fetch` rather than `depots_ok`: on a dry run nothing was fetched,
@@ -582,8 +600,40 @@ def free_bytes(path: Path) -> int | None:
 
 
 def env_connections() -> int:
+    """`ZY_CONNECTIONS`, or 0 when it is not set.
+
+    0 rather than `DEFAULT_CONNECTIONS`, and that is the whole point of it: 0 is
+    the one value that means "the operator did not ask", so it can be told apart
+    from "asked for 4" and the downloader's own default left alone. Returning 4
+    here made the flag indistinguishable from its own default.
+    """
     raw = os.environ.get("ZY_CONNECTIONS", "").strip()
-    return int(raw) if raw.isdigit() and int(raw) > 0 else DEFAULT_CONNECTIONS
+    return int(raw) if raw.isdigit() and int(raw) > 0 else 0
+
+
+def thread_limit(options: Options) -> int:
+    """The concurrency one download asks for, or 0 to leave it alone.
+
+    `--connections` and `--max-threads` are the same knob under two names: both
+    reach DepotDownloaderMod's `-max-downloads` (or `-maxthreads` on upstream,
+    chosen by `Version.thread_flag`), so they are resolved here rather than each
+    trying to set it.
+
+    `--connections` used to be parsed, stored in `Options.connections` and then
+    never forwarded to anything at all. A flag that silently does nothing is
+    never the outcome this repo ships -- the operator sets a number, watches the
+    download run at the default speed, and has no way to tell that the number was
+    ignored.
+
+    `--max-threads` wins when both are given, and the caller is expected to say
+    which one it used rather than picking quietly.
+    """
+    if options.max_threads > 0:
+        return options.max_threads
+    try:
+        return max(0, int(options.connections or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 # ------------------------------------------------------------------ run log
@@ -829,7 +879,8 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
             creds=creds,
             app_token=plan.tokens.get(int(row.depot_id), ""),
             exe=Path(options.depotdownloader) if options.depotdownloader else None,
-            max_threads=options.max_threads,
+            # One knob, two flag names, resolved in `thread_limit`.
+            max_threads=thread_limit(options),
             # `-validate` on a resume is not an optimisation, it is the whole
             # mechanism: with `-manifestfile` the tool compares what is on disk
             # against the manifest it was just handed, and without the flag a

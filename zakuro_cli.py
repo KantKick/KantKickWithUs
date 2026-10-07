@@ -2420,8 +2420,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     getplan.add_argument("--library", default="",
                          help="a Steam library root for --emit library")
     getplan.add_argument("--connections", type=int, default=0,
-                         help="concurrent chunk downloads per depot "
-                              "(default: 4)")
+                         help="concurrent chunk downloads per depot. This and "
+                              "--max-threads are the same knob: both reach "
+                              "DepotDownloaderMod's -max-downloads, and "
+                              "--max-threads wins if both are given. Omit both "
+                              "to leave the tool's own default alone")
     getplan.add_argument("--depotdownloader", default="",
                          metavar="PATH",
                          help="a DepotDownloaderMod executable, for a second "

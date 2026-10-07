@@ -152,6 +152,14 @@ Steamless unprompted (`sff/linux/linux_download.py:279-281`); this does not.
 `4` is separate from `2` on purpose: one means "install the entitlement
 component and re-run", the other means "try again".
 
+`130` means the run was stopped and **nothing actually failed** — a failure outranks
+a stop, so a run that both failed and was interrupted reports `2`. In a batch that is
+the difference between "re-run these" and "these are done"; for a single run it is
+the difference between "press Ctrl-C again" and "re-verify 3 GB you already have". A
+depot stopped mid-download counts as stopped, not as a corrupt depot, because
+DepotDownloaderMod reports a cancelled child as `ok: False` and the two are otherwise
+identical.
+
 ## Requirements
 
 Python 3.10 or newer. Nothing else â€” no dependencies, no build step. The two
@@ -911,13 +919,20 @@ flags always beat it. See `config.example.json` for the shape.
 | `ZC_STEAMCMD` | | path to steamcmd |
 | `ZC_DEPOTDOWNLOADER` | | path to DepotDownloader |
 | `ZC_HOME` | `~/.local/share/zakuro-cli` | where `tools install` puts things |
-| `ZC_CONNECTIONS` | 4 | connections one download would like |
+| `ZC_CONNECTIONS` | unset | concurrent downloads one download asks for. **Unset means "not asked"**, so DepotDownloaderMod's own default stands; it is not read as 4 |
 | `ZC_TOTAL_CONNECTIONS` | 4 | connections the process may hold at once |
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
 
 `ZC_CONNECTIONS` is the per-download wish and `ZC_TOTAL_CONNECTIONS` is the
 process-wide allowance shared out between whatever is running. Run one thing and
 they are the same.
+
+**`--connections` and `--max-threads` are the same knob.** Both reach
+DepotDownloaderMod's `-max-downloads` (or `-maxthreads` on upstream, chosen by
+`Version.thread_flag` from what the binary's own string table admits it has), and
+`--max-threads` wins if both are given. Neither is a silent default: a run that
+resolved one says so, on the plan, so `--dry-run` shows it too. `--connections` used
+to be parsed and then never forwarded to anything at all.
 
 ## Batch
 
@@ -946,7 +961,7 @@ Exit codes are distinct, because a script needs to tell them apart: `0` all fine
 python selftest.py
 ```
 
-474 checks, no network, no Steam login.
+477 checks, no network, no Steam login.
 
 Everything that only calls a function is faked at the `urlopen` boundary. The
 **drivers** cannot be tested that way â€” they build an argv, start a child
@@ -1145,7 +1160,7 @@ parallel.py         resumable ranged HTTP fetch (ported; see its docstring)
 jobs.py             job model, thread-local log binding, the queue
 log.py              output, three levels, thread-local sink
 fakestack.py        stand-in steamcmd and DepotDownloader, for the tests
-selftest.py         474 offline checks
+selftest.py         477 offline checks
 testserver.py       a local HTTP host in both of its moods
 
 --- the appid path (zaku get) ---
@@ -1159,8 +1174,8 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       437 checks over the modules above (includes aes_check and
-                    prep_check)
+zaku_check.py       458 checks over the modules above. Separate from aes_check
+                    and prep_check, which it does not run.
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
 verify_depot.py     audit a downloaded directory against a package's manifests,
@@ -1192,8 +1207,8 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 ### Tests
 
 ```
-python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 437 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python selftest.py       # 477 checks, the original suite
+python zaku_check.py     # 458 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs

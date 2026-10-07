@@ -43,8 +43,13 @@ anything is spent, and `cdn.py` asks `keys.Resolution.usable()` at the moment it
 actually needs one.
 
 **A refused depot is a result.** Steam declining a manifest is an ordinary
-outcome, not an exception, and the plan records it in `refused` with Steam's own
-wording rather than a paraphrase.
+outcome, not an exception, and it is reported with Steam's own wording rather
+than a paraphrase -- by the driver that heard it, on the depot's own row. See
+`depotdownloader.Result.refused`, reached from here through
+`fetch.Outcome.depots_failed`. This module deliberately carries no `refused`
+field: a plan is built before anything is requested, so it cannot know what
+Steam will say, and an empty string under a key named `refused` reads as
+"nothing was refused" rather than as "nothing has been asked yet".
 """
 
 from __future__ import annotations
@@ -163,7 +168,6 @@ class Plan:
     branch: str = DEFAULT_BRANCH
     depots: list[DepotPlan] = field(default_factory=list)
     tokens: dict[int, str] = field(default_factory=dict)
-    refused: str = ""
     notes: list[str] = field(default_factory=list)
 
     def depot(self, depot_id: int) -> DepotPlan | None:
@@ -234,7 +238,6 @@ class Plan:
             "suspect": [d.depot_id for d in self.suspect],
             "total_size": self.total_size,
             "tokens": {str(a): t for a, t in sorted(self.tokens.items())},
-            "refused": self.refused,
             "notes": list(self.notes),
         }
 

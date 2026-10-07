@@ -37,6 +37,7 @@ anything the operator can act on.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -84,6 +85,23 @@ def output_path(exe: Path) -> Path:
     appends to the name rather than replacing the stem.
     """
     return exe.with_name(exe.name + OUTPUT_SUFFIX)
+
+
+def local_path(root: Path | str, entry: str) -> Path:
+    """A journal entry as a path on the running platform.
+
+    `fixjournal` writes entries with forward slashes on every platform, so they
+    have to be converted before they name a file. This hardcoded `"\\"` until
+    recently, which is right on Windows and wrong everywhere else: on a POSIX host
+    `steam_settings/configs.app.ini` became a filename containing a backslash, it
+    never existed, and `restore`'s `if not path.exists(): continue` swallowed it --
+    so the entry was silently not restored. `os.sep` is what `goldberg.restore`
+    already used, and the two have to agree.
+
+    Named rather than inlined because a conversion this easy gets inlined twice
+    and diverges, which is exactly how it went wrong here.
+    """
+    return Path(root) / entry.replace("/", os.sep)
 
 
 def _run(argv: list[str], cwd: Path) -> subprocess.CompletedProcess:
@@ -161,8 +179,21 @@ def unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result
                       f"SteamStub in it ({after.variant_why}); leaving "
                       f"{target.name} untouched")
 
-    emit(f"verified: prep now reports {produced.name} as "
-         f"{after.verdict if hasattr(after, 'verdict') else 'clean'}")
+    # What `prep` found, in words. This used to read
+    # `after.verdict if hasattr(after, 'verdict') else 'clean'` -- `ExeReport` has
+    # no `verdict` (only `Scan` does), so the guard always took the else branch and
+    # this line reported "clean" no matter what had been detected. A success
+    # message should not assert something nobody measured.
+    if after.needs_nothing:
+        state = "clean"
+    elif after.api_dlls:
+        state = "importing " + ", ".join(after.api_dlls)
+    elif after.client_dlls:
+        state = "importing " + ", ".join(after.client_dlls)
+    else:
+        state = after.error or (f"a {after.bind_size:,}-byte .bind section that is "
+                                f"not SteamStub")
+    emit(f"verified: prep now reports {produced.name} as {state}")
 
     backup = target.with_name(target.name + BACKUP_SUFFIX)
     if backup.exists():
@@ -245,7 +276,7 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
             problems.append(f"{name}: {exc}")
 
     for entry in created:
-        path = root / entry.replace("/", "\\")
+        path = local_path(root, entry)
         if not path.exists():
             continue
         try:

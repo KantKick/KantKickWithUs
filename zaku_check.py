@@ -851,6 +851,43 @@ def run() -> list[tuple[str, bool]]:
             fetch_mod.Outcome(appid=8, cancelled=True).to_dict()["cancelled"]
             is True)
 
+    # `--connections` was parsed, stored in `Options.connections` and never
+    # forwarded to anything. The operator set a number and watched the download
+    # run at the default speed with no way to tell the number was ignored -- which
+    # is what "a flag that silently does nothing is never the outcome" is about.
+    #
+    # It and `--max-threads` are the same knob: both reach DepotDownloaderMod's
+    # `-max-downloads` (`Version.thread_flag`). 0 has to mean "not asked", so the
+    # two are distinguishable from their own defaults -- which is why
+    # `env_connections()` returns 0 rather than `DEFAULT_CONNECTIONS`.
+    _record("get: --connections reaches the downloader's concurrency",
+            fetch_mod.thread_limit(fetch_mod.Options(connections=8)) == 8)
+    _record("get: --max-threads reaches it too",
+            fetch_mod.thread_limit(fetch_mod.Options(max_threads=6)) == 6)
+    _record("get: and one knob wins when both are given, rather than a coin flip",
+            fetch_mod.thread_limit(
+                fetch_mod.Options(connections=8, max_threads=6)) == 6)
+    _record("get: asking for nothing leaves the tool's default alone",
+            fetch_mod.thread_limit(fetch_mod.Options()) == 0
+            and fetch_mod.Options().connections == 0)
+    _saved_env = os.environ.pop("ZY_CONNECTIONS", None)
+    try:
+        _record("get: ZY_CONNECTIONS unset is 'not asked', not 'the default 4'",
+                fetch_mod.env_connections() == 0,
+                str(fetch_mod.env_connections()))
+        os.environ["ZY_CONNECTIONS"] = "9"
+        _record("get: and a set one is read",
+                fetch_mod.env_connections() == 9)
+        os.environ["ZY_CONNECTIONS"] = "nonsense"
+        _record("get: a junk value is 'not asked' rather than a crash",
+                fetch_mod.env_connections() == 0)
+    finally:
+        os.environ.pop("ZY_CONNECTIONS", None)
+        if _saved_env is not None:
+            os.environ["ZY_CONNECTIONS"] = _saved_env
+    _record("get: a plan no longer carries a permanently-empty 'refused'",
+            "refused" not in plan_mod.Plan().to_dict())
+
     # `--username` has to reach the child. A flag that is accepted and then
     # ignored is worse than no flag: the operator believes they are fetching as
     # one account while the process uses whatever the environment happened to
@@ -1531,6 +1568,34 @@ def run() -> list[tuple[str, bool]]:
             (engines.steamless_dir() / "Steamless.CLI.exe").is_file())
     _record("steamless: restoring with no journal touches nothing",
             not steamless_unpack.restore(fix_root, emit=quiet).ok)
+
+    # A journal entry is written with forward slashes by `fixjournal` on every
+    # platform, so restoring has to convert them with `os.sep`. `restore` used to
+    # hardcode "\\", which on a POSIX host made `steam_settings/configs.app.ini`
+    # into a filename containing a backslash: it never existed, `if not
+    # path.exists(): continue` swallowed it, and the entry was silently not
+    # restored. `goldberg.restore` already used `os.sep`, so it was a divergence
+    # from the sibling's convention as well as a bug.
+    #
+    # **This one cannot be shown red on Windows.** The bug is POSIX-only -- on
+    # Windows `os.sep` *is* "\\", so the old and new code are byte-identical in
+    # behaviour here. What the check below can assert on any host is the invariant
+    # that makes it true: both restores resolve a slash entry the same way. On a
+    # POSIX host it also pins the conversion itself, because there
+    # `os.sep != "\\"`. Stated plainly rather than dressed up as a demonstrated
+    # failure.
+    _record("steamless: a slash journal entry resolves the way goldberg's does",
+            steamless_unpack.local_path(Path("/g"), "steam_settings/x.ini")
+            == Path("/g") / ("steam_settings" + os.sep + "x.ini"),
+            str(steamless_unpack.local_path(Path("/g"), "steam_settings/x.ini")))
+    nested = _fixture({".keep": ""})
+    (nested / "steam_settings").mkdir()
+    (nested / "steam_settings" / "configs.app.ini").write_text("x", encoding="utf-8")
+    fixjournal.record(nested, created=["steam_settings/configs.app.ini"])
+    _record("steamless: a nested created entry is removed on restore",
+            steamless_unpack.restore(nested, emit=quiet).ok
+            and not (nested / "steam_settings" / "configs.app.ini").exists(),
+            str(sorted(p.name for p in nested.iterdir())))
 
     # --- engines prove themselves rather than merely existing -----------
     #
