@@ -151,13 +151,18 @@ def build_pe(*, arch: str = "x86", sections: list[tuple[str, bytes]] | None = No
 
 def stub_pe(*, magic: int = 0xC0DEC0DF, arch: str = "x86",
             signature: str = V3_SIGNATURE, header_size: int = 0xF0,
-            bind_offset: int = 0x310) -> bytes:
+            bind_offset: int = 0x310, imports: list[str] | None = None) -> bytes:
     """A PE carrying a SteamStub header, or looking exactly like one.
 
     The header goes where Steamless looks for it -- immediately before the entry
     point -- and the entry point is inside `.bind`, because that is what a wrapped
     binary looks like. `magic=0` corrupts only the magic, which is how the
     lookalike case is built: same prologue, same structure, no DRM.
+
+    `imports` is here because a real SteamStub binary has an import table too --
+    it resolves its API at runtime through `GetProcAddress`, but it still links
+    kernel32 -- and because "packed *and* imports steamclient" is a combination
+    that has to be expressible to test the verdict that names it.
     """
     entry_at = header_size + 0x400
     bind = bytearray(0x4000)
@@ -174,7 +179,7 @@ def stub_pe(*, magic: int = 0xC0DEC0DF, arch: str = "x86",
     encoded = encode_stub_header(bytes(plain))
     bind[entry_at - header_size:entry_at] = encoded
     return build_pe(arch=arch, sections=[(".bind", bytes(bind))],
-                    entry_rva=0x1000 + entry_at)
+                    entry_rva=0x1000 + entry_at, imports=imports)
 
 
 def _exe(tmp: Path, name: str, data: bytes) -> Path:
@@ -277,6 +282,57 @@ def run(tmp: Path | None = None) -> list[tuple[str, bool]]:
     clean = prep.scan_exe(_exe(root, "clean.exe", clean_pe))
     _record("detect: an ordinary binary needs nothing",
             clean.needs_nothing, clean.describe())
+
+    # --- the steamclient import path
+    #
+    # The regression this pins: `needs_nothing` ignored `steamclient` entirely,
+    # so a game that links it was reported as needing nothing -- a wrong answer,
+    # stated confidently, about a game that will not start.
+    client_pe = build_pe(sections=[(".text", b"\0" * 0x4000)],
+                         imports=["steamclient64.dll", "kernel32.dll"])
+    client = prep.scan_exe(_exe(root, "client.exe", client_pe))
+    _record("detect: importing steamclient64.dll needs an emulator",
+            client.needs_client_emulator
+            and client.client_dlls == ["steamclient64.dll"],
+            str(client.client_dlls))
+    _record("detect: and it is NOT reported as needing nothing",
+            not client.needs_nothing, client.describe())
+    _record("detect: and it does not imply the steam_api path",
+            not client.needs_api_emulator)
+    _record("detect: the report names the DLL it found",
+            "steamclient64.dll" in client.describe(), client.describe())
+
+    both_kinds = build_pe(sections=[(".text", b"\0" * 0x4000)],
+                          imports=["steam_api.dll", "steamclient.dll"])
+    mixed = prep.scan_exe(_exe(root, "mixed.exe", both_kinds))
+    _record("detect: a binary importing both families needs both",
+            mixed.needs_api_emulator and mixed.needs_client_emulator
+            and not mixed.needs_nothing, mixed.describe())
+
+    # The three verdicts have to be distinguishable, or "which fix does this
+    # game need" cannot be read off the output.
+    vf = root / "verdicts"
+    vf.mkdir(exist_ok=True)
+    (vf / "api.exe").write_bytes(api_pe)
+    (vf / "client.exe").write_bytes(client_pe)
+    (vf / "clean.exe").write_bytes(clean_pe)
+    _record("verdict: steam_api alone reads as an api emulator",
+            prep.scan(vf / "api.exe").verdict == "an api emulator")
+    _record("verdict: steamclient alone reads as a steamclient emulator",
+            prep.scan(vf / "client.exe").verdict == "a steamclient emulator",
+            prep.scan(vf / "client.exe").verdict)
+    _record("verdict: a clean binary still reads as nothing",
+            prep.scan(vf / "clean.exe").verdict == "nothing")
+    (vf / "packed.exe").write_bytes(stub_pe(imports=["steamclient64.dll"]))
+    _record("verdict: packed plus steamclient is reported as both",
+            prep.scan(vf / "packed.exe").verdict
+            == "steamless and a steamclient emulator",
+            prep.scan(vf / "packed.exe").verdict)
+    (vf / "packed_api.exe").write_bytes(stub_pe(imports=["steam_api.dll"]))
+    _record("verdict: packed plus steam_api keeps its existing wording",
+            prep.scan(vf / "packed_api.exe").verdict
+            == "steamless and an api emulator",
+            prep.scan(vf / "packed_api.exe").verdict)
 
     # --- rubbish in, answer out, never an exception
     junk = _exe(root, "notpe.exe", b"this is not a PE file at all, not even close")

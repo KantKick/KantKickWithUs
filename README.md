@@ -318,13 +318,17 @@ python prep.py "<out>/A Date with Death"
 Detection only. Nothing is written, renamed or launched, and the answer comes
 with the evidence so a wrong one can be argued with.
 
-Two separate questions, and neither implies the other:
+Three separate questions, and none of them implies another:
 
 1. **Is the executable SteamStub-packed?** Valve's DRM tool wraps the game binary:
    a `.bind` section holds a stub that runs before the entry point, checks
    ownership through the live client, and decrypts `.text`. Steamless removes it.
 2. **Does it import the Steamworks API?** Then something has to answer it, which is
    what gbe_fork (Goldberg) provides.
+3. **Does it import `steamclient.dll`?** Older titles link the emulated client
+   directly instead of going through the `steam_api` shim. They need something
+   answering just as much, but the fix is a different shape — the client DLL plus
+   a loader beside it — so they are reported separately.
 
 The gate for (1) is the **decoded header magic**, not the byte pattern. This is the
 whole design and it is worth stating why:
@@ -466,6 +470,34 @@ because that is a thing a crack writes — is wrong here immediately: **depot
 the game one file short of the state the manifest describes. Verified round-trip
 on a manifest-verified copy of DRAMAtical Murder: after `fix` then `--restore`,
 all 16 depot files SHA-1 match the manifest with nothing extra left behind.
+
+### Two import families, and one of them is detection-only
+
+`steam_api.dll` and `steamclient.dll` are both "something has to answer this", and
+they were previously one bucket. They are not the same problem:
+
+| imports | verdict | fix |
+|---|---|---|
+| `steam_api.dll` / `steam_api64.dll` | `an api emulator` | swap the DLL — `zaku fix --api-emulator` |
+| `steamclient.dll` / `steamclient64.dll` | `a steamclient emulator` | client DLL **plus** a loader |
+| both | `an api emulator and a steamclient emulator` | both |
+| neither | `nothing` | — |
+
+Merging them cost more than a tidier table. `needs_nothing` did not look at
+`steamclient` at all, so a game that links it was reported as **"nothing needed"**
+— a wrong answer, with an exit code, about a game that will not start. That is the
+one thing this module exists to avoid saying. `zaku fix` now blocks on it by name
+rather than doing the half it can and reporting success.
+
+**The coldclient path is not implemented.** `vendor/gbe_fork/` ships
+`steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x86.exe` and
+`steamclient_extra_*.dll`, and none of it is used. That is deliberate rather than
+an oversight: detection being wrong about such a game was the actual harm, and
+that is now fixed. The apply mode needs a game to test against, and this is a
+rare category — 0 of the 41 executables in a real game library import it.
+
+Nothing in your library is affected either way. This is insurance against a wrong
+answer, not a fix for a broken game.
 
 ### SteamStub unpacking
 
@@ -681,7 +713,7 @@ Exit codes are distinct, because a script needs to tell them apart: `0` all fine
 python selftest.py
 ```
 
-449 checks, no network, no Steam login, no external binaries.
+474 checks, no network, no Steam login.
 
 Everything that only calls a function is faked at the `urlopen` boundary. The
 **drivers** cannot be tested that way â€” they build an argv, start a child
@@ -894,7 +926,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       355 checks over the modules above (includes aes_check and
+zaku_check.py       369 checks over the modules above (includes aes_check and
                     prep_check)
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -902,7 +934,7 @@ verify_depot.py     audit a downloaded directory against a package's manifests,
                     trusting nothing the downloader said about it
 prep.py             what a downloaded game folder needs before it will run:
                     SteamStub detection and a Steamworks-API import check
-prep_check.py       39 checks over prep, mostly against synthetic PEs, because
+prep_check.py       49 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
 probe_flag0.py      the flag test: needs a provider key, no download
@@ -923,11 +955,16 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 474 checks, the original suite
-python zaku_check.py     # 355 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 369 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
-python prep_check.py     #  39 checks, mostly synthetic PEs
+python prep_check.py     #  49 checks, mostly synthetic PEs
 ```
+
+All three are offline: no network, no Steam login, no child process against a real
+download. `zaku_check.py` does read the vendored binaries under `vendor/` — it
+asserts the Steamless CLI and the gbe_fork DLLs are present and whole — so it
+wants a checkout rather than a bare source tree. Nothing is ever *run* from there.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
 something. Give it the package, and it checks **every depot in it**:
@@ -1003,6 +1040,49 @@ main path here â€” Steam's CDN is fetched by SteamCMD and DepotDownloader, 
 handle authentication and chunk reassembly properly â€” and it is kept because a
 resumable downloader that survives a bad host is worth having in the toolbox even
 when the main path does not need it.
+
+## Backlog
+
+Known gaps, with what has already been established about each — so the next
+person starts from the finding rather than re-deriving it.
+
+### Achievements
+
+Not started. What is known, from `1481080` / DRAMAtical Murder:
+
+| piece | source | needs a Steam Web API key? |
+|---|---|---|
+| achievement **API names** | ASCII string literals in the game exe — `ACH_1` … `ACH_18`, found next to `Steam::Achievement '%s' unlocked!` | **no** |
+| display names / descriptions | SteamDB, or the Web API | no (a scrape) |
+| **icons** | Steam CDN, keyed by the API's icon hashes | **yes** |
+
+So a name-only `steam_settings/achievements.json` is fully achievable offline, and
+the icons are the only genuinely gated piece — depot `1481081` does not contain
+them, so a reference patch that shipped real art had to fetch it from outside.
+
+Two things that make this the right shape to build later:
+
+- **No key is needed for the functional part.** How CODEX/PLAZA/RELOADED manage
+  without one is that the *game* already knows its own achievement names — it
+  calls `ISteamUserStats::SetAchievement("ACH_1")`, and the emulator just records
+  what it is handed. SteamDB is only consulted by whoever wants to read the
+  result, not by the crack.
+- **RUNE/Sovereign uses the same model**: its `[Achievements]` section in
+  `SOVEREIGN.ini` is a plain name list, and the overlay says *"This game has no
+  [Achievements] section in its SOVEREIGN.ini"* when it is absent. Goldberg's
+  `achievements.json` is the direct analogue.
+
+Caveat to carry forward: the name scan is a heuristic, and it has been validated
+against **exactly one real title**. `ACH_1`–`ACH_18` is unambiguous there; a game
+using arbitrary identifiers could over- or under-match. Whatever is built must
+report the count it found, and must never overwrite an existing
+`achievements.json`.
+
+### The ColdClient apply mode
+
+Detection only. See *Two import families* above for what is detected and why the
+deployment is a different shape. The binaries are vendored; only the driving code
+is missing.
 
 ## Not in this repository
 

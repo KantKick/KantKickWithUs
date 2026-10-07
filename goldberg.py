@@ -21,12 +21,10 @@ longer has a Steam API at all.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import engines
@@ -241,6 +239,29 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "",
 
     targets = api_dlls(root)
     if not targets:
+        # Say *why* there is nothing to do, because "nothing to do" and "the
+        # wrong tool for this game" look identical from outside and only one of
+        # them is true. A game that links `steamclient.dll` needs something
+        # answered just as much as one that links `steam_api.dll`, but the fix is
+        # a different shape -- the client DLL plus a loader beside it -- and this
+        # module only performs the DLL swap.
+        try:
+            # Imported here for the same reason `api_dlls` imports it lazily:
+            # detection must never be the thing that stops a patch.
+            import prep
+
+            clients = [d for entry in prep.scan(root).needs_client
+                       for d in entry.client_dlls]
+        except Exception as exc:  # noqa: BLE001 - never fail on a nicer message
+            clients = []
+            log.warn(f"could not check for a steamclient import: {exc}")
+        if clients:
+            return Result(False,
+                          f"{root} imports {', '.join(sorted(set(clients)))}, "
+                          f"which needs the emulated steamclient plus a loader. "
+                          f"That is a different deployment from the steam_api "
+                          f"DLL swap this module performs, and this tool does "
+                          f"not implement it.")
         return Result(False,
                       f"no steam_api.dll or steam_api64.dll in {root}, so there "
                       f"is no Steamworks API here to answer")

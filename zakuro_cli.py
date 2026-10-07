@@ -1444,10 +1444,18 @@ def cmd_fix(ctx: Context) -> int:
         blocked.append("a Steamworks API emulator (--api-emulator)")
     if report.packed and not wants_unpack:
         blocked.append("a SteamStub unpack (--steamless)")
+    # Reported rather than silently skipped. A game that needs the emulated
+    # steamclient needs *something* done to it, and quietly doing the half we
+    # can and returning a success code would be the most misleading result this
+    # command could produce.
+    if report.needs_client:
+        blocked.append("an emulated steamclient, which this tool detects but "
+                       "does not deploy")
     if blocked:
         log.say("")
-        log.say("This game needs " + " and ".join(blocked) +
-                ", which was not requested, so nothing was changed.")
+        log.say("This game needs " + _join_and(blocked) +
+                ", which was not requested or is not implemented, so nothing "
+                "was changed.")
         return 2
 
     if ctx.args.dry_run:
@@ -1492,10 +1500,18 @@ def cmd_fix(ctx: Context) -> int:
                     "stopping rather than patching around it.")
             return 2
 
+    # After an unpack the answer can be a different one than it was before, so
+    # both emulator families are re-checked here rather than only the API. A
+    # SteamStub hides its imports, which is the whole reason this branch exists.
+    still = []
     if report.needs_api and not wants_api:
+        still.append("a Steamworks API emulator")
+    if report.needs_client:
+        still.append("an emulated steamclient, which this tool does not deploy")
+    if still:
         log.say("")
-        log.say("The unpacked game imports the Steamworks API, so it also needs "
-                "gbe_fork. Nothing further was changed.")
+        log.say("The unpacked game needs " + _join_and(still) +
+                ". Nothing further was changed.")
         return 2
 
     if report.needs_api:
@@ -1511,6 +1527,13 @@ def cmd_fix(ctx: Context) -> int:
         log.say(f"appid {appid}")
     log.say("Launch it. `zaku fix <dir> --restore` undoes everything above.")
     return 0
+
+
+def _join_and(items: list[str]) -> str:
+    """`a`, `a and b`, `a, b and c` -- for a list of things a game needs."""
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _restore_one(game: Path, fn, *, emit) -> "object":

@@ -141,6 +141,18 @@ def _record_corrupt_journal(game_dir: Path) -> dict:
     return fixjournal.read(game_dir)
 
 
+def _client_pe(path: Path, dll: str) -> None:
+    """A PE importing `dll` and nothing else of interest.
+
+    Built with `prep_check.build_pe` rather than a second PE writer here: the
+    fixture already exists, it is exercised by the other suite, and two
+    hand-rolled PE builders in one repository is one more thing to keep agreeing
+    with the format.
+    """
+    path.write_bytes(prep_check.build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                         imports=[dll]))
+
+
 def _packed_ish_pe() -> bytes:
     """A PE with a `.bind` section, so `prep.scan_exe` reads it as a candidate.
 
@@ -1321,6 +1333,27 @@ def run() -> list[tuple[str, bool]]:
             not goldberg.apply(fix_root, gbe=str(gbe), emit=quiet).ok)
     _record("goldberg: an incomplete gbe_fork is refused rather than half-applied",
             not goldberg.apply(game_dir, gbe=str(fix_root), emit=quiet).ok)
+
+    # A game that links `steamclient.dll` needs something answering just as much
+    # as one that links `steam_api.dll`, but the deployment is a different shape
+    # and this module only performs the DLL swap. Before this, that game got the
+    # message "no steam_api DLLs found ... so there is no Steamworks API here to
+    # answer" -- true, and read as "nothing to do here".
+    client_dir = fix_root / "clientgame"
+    client_dir.mkdir()
+    _client_pe(client_dir / "game.exe", "steamclient64.dll")
+    before = sorted(p.name for p in client_dir.iterdir())
+    client_result = goldberg.apply(client_dir, gbe=str(gbe), emit=quiet)
+    _record("goldberg: a steamclient game is refused",
+            not client_result.ok)
+    _record("goldberg: and the refusal says why, naming the DLL",
+            "steamclient" in client_result.message.lower(),
+            client_result.message)
+    _record("goldberg: and it says the coldclient path is not implemented",
+            "does not implement" in client_result.message,
+            client_result.message)
+    _record("goldberg: and a refusal leaves the directory untouched",
+            sorted(p.name for p in client_dir.iterdir()) == before)
 
     # --- zaku fix: the journal, and Steamless ---
     #

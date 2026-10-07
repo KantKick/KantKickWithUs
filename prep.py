@@ -14,7 +14,7 @@ exit code and nearly from the console text. Deciding *before* invoking it is the
 only way to tell those apart -- and it means we never pay for eight failed
 plugin loads on a game that never needed them.
 
-The two things that get detected:
+The three things that get detected:
 
 1. **A SteamStub-packed executable.** Valve's Steamworks DRM tool wraps the
    game binary itself: a `.bind` section holds a stub that runs before the entry
@@ -28,10 +28,17 @@ The two things that get detected:
    from the first and neither implies the other: a packed game may not need an
    emulator, and an unpacked one may.
 
-Both are read out of the file rather than guessed at. The API check reads the
-import directory. The SteamStub check reads the `.bind` section *only* -- never
-the whole file, because a 200 MB binary would otherwise be scanned end to end to
-find a pattern that lives in a section of a few kilobytes.
+3. **An import of `steamclient.dll`.** Older titles link the emulated client
+   directly rather than going through the `steam_api` shim. They need something
+   answering just as much, but there is no shipped DLL to replace -- the fix is
+   the client DLL plus a loader beside it. Detected and reported separately,
+   because folding it into (2) would hide the difference between a swap this tool
+   can do and one it cannot. See `CLIENT_DLLS`.
+
+All three are read out of the file rather than guessed at. The import checks read
+the import directory. The SteamStub check reads the `.bind` section *only* --
+never the whole file, because a 200 MB binary would otherwise be scanned end to
+end to find a pattern that lives in a section of a few kilobytes.
 
     python prep.py "<out>/A Date with Death"
 
@@ -54,6 +61,19 @@ BIND_SECTION = ".bind"
 
 # The DLLs whose absence stops a game starting.
 API_DLLS = ("steam_api64.dll", "steam_api.dll")
+
+# ...and the other family. A game that links `steamclient.dll` directly, rather
+# than going through the `steam_api` shim, needs an emulator just as much --
+# there is simply no shipped DLL for it to replace. Titles from the pre-Steamworks
+# era did this, and plenty of catalogue-era releases still do.
+#
+# Kept separate from `API_DLLS` rather than merged, because the two need
+# different fixes: the `steam_api` path is a DLL swap, while `steamclient` wants
+# the emulated client DLL *plus* a loader beside it. Reporting them as one thing
+# would hide that -- and, before this set existed, a `steamclient` game was
+# reported as needing nothing at all, which is the wrong answer stated
+# confidently and is worse than no answer.
+CLIENT_DLLS = ("steamclient64.dll", "steamclient.dll")
 
 
 class PeError(Exception):
@@ -436,6 +456,7 @@ class ExeReport:
     why: str = ""
     error: str = ""
     api_dlls: list[str] = field(default_factory=list)
+    client_dlls: list[str] = field(default_factory=list)
     bind: bool = False
     bind_size: int = 0
     variant: str = ""
@@ -453,9 +474,19 @@ class ExeReport:
         return bool(self.api_dlls)
 
     @property
+    def needs_client_emulator(self) -> bool:
+        """Needs the emulated *client* -- a different fix from an API DLL swap.
+
+        Named apart from `needs_api_emulator` because conflating them produces
+        the worst kind of wrong answer: a game that needs something, reported as
+        needing nothing.
+        """
+        return bool(self.client_dlls)
+
+    @property
     def needs_nothing(self) -> bool:
         return (not self.variant and not self.api_dlls
-                and not self.error)
+                and not self.client_dlls and not self.error)
 
     def describe(self) -> str:
         if not self.readable:
@@ -467,6 +498,9 @@ class ExeReport:
             bits.append(f"SteamStub {self.variant} -- {self.variant_why}")
         if self.api_dlls:
             bits.append(f"imports {', '.join(self.api_dlls)}")
+        if self.client_dlls:
+            bits.append(f"imports {', '.join(self.client_dlls)}, which needs the "
+                        f"emulated client rather than an API DLL swap")
         if self.note:
             bits.append(self.note)
         if self.needs_nothing and not self.note:
@@ -504,6 +538,7 @@ def scan_exe(path: Path) -> ExeReport:
         report.arch = pe.arch
         report.timestamp = pe.timestamp
         report.api_dlls = [d for d in pe.imports() if d in API_DLLS]
+        report.client_dlls = [d for d in pe.imports() if d in CLIENT_DLLS]
 
         bind = pe.section_bytes(BIND_SECTION)
         if bind is None:
@@ -582,6 +617,11 @@ class Scan:
         return [e for e in self.exes if e.needs_api_emulator]
 
     @property
+    def needs_client(self) -> list[ExeReport]:
+        """Executables that need the emulated steamclient, not an API swap."""
+        return [e for e in self.exes if e.needs_client_emulator]
+
+    @property
     def bind_only(self) -> list[ExeReport]:
         """Executables with a `.bind` section and no SteamStub signature.
 
@@ -594,12 +634,20 @@ class Scan:
     def verdict(self) -> str:
         if not self.exes:
             return "no executables"
+        if self.packed and self.needs_api and self.needs_client:
+            return "steamless and both emulators"
         if self.packed and self.needs_api:
             return "steamless and an api emulator"
+        if self.packed and self.needs_client:
+            return "steamless and a steamclient emulator"
         if self.packed:
             return "steamless"
+        if self.needs_api and self.needs_client:
+            return "an api emulator and a steamclient emulator"
         if self.needs_api:
             return "an api emulator"
+        if self.needs_client:
+            return "a steamclient emulator"
         return "nothing"
 
     def describe(self) -> str:
@@ -666,11 +714,13 @@ def main(argv: list[str] | None = None) -> int:
             "folder": str(result.folder),
             "verdict": result.verdict,
             "unreadable": result.unreadable,
-            "exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
-                      "why": e.why, "api_dlls": e.api_dlls, "bind": e.bind,
-                      "variant": e.variant, "variant_why": e.variant_why,
-                      "needs_steamless": e.needs_steamless,
-                      "needs_api_emulator": e.needs_api_emulator}
+"exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
+                       "why": e.why, "api_dlls": e.api_dlls,
+                       "client_dlls": e.client_dlls, "bind": e.bind,
+                       "variant": e.variant, "variant_why": e.variant_why,
+                       "needs_steamless": e.needs_steamless,
+                       "needs_api_emulator": e.needs_api_emulator,
+                       "needs_client_emulator": e.needs_client_emulator}
                      for e in result.exes],
         }, indent=1))
     else:
