@@ -658,6 +658,14 @@ the guards below, which is why they exist rather than being left to chance.
 claimed — so a game shipping another inside its own folder is one game, not two,
 and a library costs one directory read per game rather than a tree scan each.
 
+That test finds every directory holding an executable, which is **not the same as
+finding every game**: over a real library of 41 executables it reports 12
+directories, 11 of them vcredist and redistributable folders. They all come back
+`nothing needed` and `fix` is a no-op on them, so this is harmless — but it is
+worth knowing that the count is "directories with a binary in them", not "games",
+and no attempt is made to guess which of those is a real install. A wrong guess
+that skips a genuine game would be worse than one extra folder in the list.
+
 Case folding and `normpath` are what make `GameA`, `gamea` and `GameA\.` one
 directory. The containment test was written backwards once — asking whether the
 *parent* started with the child — and matched nothing at all, silently, which is
