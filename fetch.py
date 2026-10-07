@@ -177,7 +177,26 @@ def fetch_package(appid: int, options: Options) -> provider_mod.Package:
     """The lua and its sidecars. A local path is tried before any network."""
     spec = options.provider
     if spec.startswith((".", "/", "C:", "~")) or spec.endswith((".zip", ".lua", ".manifest")):
-        return provider_mod.Local(spec).fetch(appid)  # type: ignore[return-value]
+        local = provider_mod.Local(spec)
+        package = local.fetch(appid)
+        # The same refusal as the network path, and for the same reason: a package
+        # that does not carry this appid is an ordinary answer, not a crash.
+        #
+        # `Local.fetch` returns None from five branches and logs why in each, so
+        # the operator already has the reason on screen -- what was missing was
+        # anything acting on it. Returning the None straight through produced
+        # `AttributeError: 'NoneType' object has no attribute 'parsed'` at
+        # `build_plan`, several frames from the sentence written for exactly this
+        # case, one line below. A `.manifest` whose name does not parse as
+        # `<depot>_<manifest>.manifest` lands here too, which is the easiest way to
+        # reach it by accident.
+        if package is None:
+            raise SystemExit(
+                f"{spec} holds nothing usable for app {appid}. It needs a "
+                f"<appid>.lua, or a <depot>_<manifest>.manifest named for a build "
+                f"of this app. `zaku describe <path>` reads either one without "
+                f"downloading anything, and says which app it thinks it is.")
+        return package
 
     chosen = provider_mod.get(spec)
     package = chosen.fetch(appid, branch=options.branch)

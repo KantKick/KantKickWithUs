@@ -1174,7 +1174,7 @@ acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       458 checks over the modules above. Separate from aes_check
+zaku_check.py       461 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
 real_658621.manifest  the fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1208,7 +1208,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 458 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 461 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  37 checks against real_658621.manifest
 python prep_check.py     #  49 checks, mostly synthetic PEs

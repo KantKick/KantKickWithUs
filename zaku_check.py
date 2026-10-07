@@ -78,10 +78,17 @@ def _raises_text(call) -> str:
     For checking that an error is *named*: `assertRaisesRegex` matches the class
     name or the message with a template, and a message about a wrong file type
     needs to be read, not pattern-matched.
+
+    `BaseException`, not `Exception`, because this codebase uses `SystemExit` as the
+    channel for anything the operator should read -- deliberately, so that `main`
+    prints a sentence instead of a traceback (see the note in `fetch` and
+    `jobs`). Catching only `Exception` here made the helper useless for exactly the
+    refusals it exists to check: a `SystemExit` sailed past it and the check saw an
+    empty string, which reads as "nothing was raised".
     """
     try:
         call()
-    except Exception as exc:  # noqa: BLE001 - the point is that it raises
+    except BaseException as exc:  # noqa: BLE001 - the point is that it raises
         return str(exc)
     return ""
 
@@ -914,6 +921,42 @@ def run() -> list[tuple[str, bool]]:
         provider="", out="", use_config_vdf=False, use_keydb=False)).depots[0]
     _record("get: a plan depot row knows its manifest",
             row.manifest_id == REAL_MANIFEST_ID)
+
+    # A local `--provider` that yields no package must refuse in a sentence, not
+    # hand `None` on to be dereferenced. It used to: `fetch_package` returned
+    # `Local(...).fetch(appid)` unguarded while the network path two lines below
+    # checked, so `zaku plan 658621 --provider .\real_658621.manifest` died with
+    # `AttributeError: 'NoneType' object has no attribute 'parsed'` — a traceback,
+    # from a function whose whole job is to say which file it wanted and the three
+    # places it looked. `Local.fetch` already logs the specific reason; this checks
+    # that something acts on it.
+    #
+    # The bare `.manifest` is the easiest way to reach this by accident: its name
+    # does not parse as `<depot>_<manifest>.manifest`, so `Local.fetch` returns
+    # None with "is not a lua, a manifest or a zip" on screen and nothing else.
+    #
+    # Pointed at the *file*, not the directory holding it. A directory always
+    # yields a package -- an empty one -- so `Local.fetch` never returns None for
+    # one, and the guard would pass without the fix while testing nothing. None
+    # comes back only from the branches that reject a specific file.
+    _bad = _fixture({"not_a_manifest.manifest": ""}) / "not_a_manifest.manifest"
+    _record("get: a local provider with no usable package refuses, not crashes",
+            "holds nothing usable" in _raises_text(
+                lambda: fetch_mod.fetch_package(
+                    658620, fetch_mod.Options(provider=str(_bad)))),
+            _raises_text(lambda: fetch_mod.fetch_package(
+                658620, fetch_mod.Options(provider=str(_bad)))))
+    _named = _fixture({"nope.manifest": ""}) / "nope.manifest"
+    _record("get: and the refusal names the path and the app",
+            all(w in _raises_text(
+                lambda: fetch_mod.fetch_package(
+                    658621, fetch_mod.Options(provider=str(_named))))
+                for w in ("658621", "nope.manifest")))
+    _record("get: a local provider that does have a package still returns it",
+            fetch_mod.fetch_package(
+                658620, fetch_mod.Options(
+                    provider=str(_fixture({"658620.lua": REAL_LUA})))
+            ) is not None)
 
     with_manifest = fetch_mod.Options(
         provider=str(_fixture({"658620.lua": REAL_LUA,
