@@ -1738,6 +1738,72 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: and a game's own file still wins in the outcome",
             o2.ok and o2.appid == 1481080, str(o2.appid))
 
+    # --- finding the DLL without asking the detector ---
+    #
+    # The search used to descend only into the directories of executables `prep`
+    # flagged as importing the API, which made detection load-bearing for
+    # *discovery*. A Unity title using Steamworks.NET P/Invokes
+    # `steam_api64.dll` from `Game_Data/Plugins/x86_64/`, so the DLL is there,
+    # the exe's import table is clean, `prep` says "nothing needed", the
+    # recursive search never runs, and `api_dlls` returns nothing. Measured on
+    # Dressmaker before the change.
+    #
+    # The layout is Dressmaker's, because a synthetic fixture that puts the DLL at
+    # the root would agree with the code under test and prove nothing.
+    plug_dir = fix_root / "pluggame"
+    plugins = plug_dir / "game_data" / "plugins" / "x86_64"
+    plugins.mkdir(parents=True)
+    _client_pe(plug_dir / "pluggame.exe", "kernel32.dll")   # imports no Steam API
+    (plugins / "steam_api64.dll").write_bytes(original_api)
+    _record("goldberg: the detector sees no Steam API in this game",
+            not prep.scan(plug_dir).needs_api)
+    _record("goldberg: and the DLL is still found, in a subdirectory",
+            [p.relative_to(plug_dir).as_posix() for p in goldberg.api_dlls(plug_dir)]
+            == ["game_data/plugins/x86_64/steam_api64.dll"],
+            str(goldberg.api_dlls(plug_dir)))
+    plug = goldberg.apply(plug_dir, gbe=str(gbe), appid=4019220, emit=quiet)
+    _record("goldberg: and it is actually replaced there",
+            plug.ok
+            and (plugins / "steam_api64.dll").read_bytes() != original_api,
+            plug.message)
+
+    # Containment, which is the reason the search was ever gated. Three shapes:
+    # a library, a game with a nested game, and the named directory itself.
+    library = fix_root / "library"
+    (library / "one").mkdir(parents=True)
+    (library / "one" / "one.exe").write_bytes(b"MZ")
+    (library / "one" / "steam_api.dll").write_bytes(original_api)
+    (library / "two").mkdir()
+    (library / "two" / "two.exe").write_bytes(b"MZ")
+    (library / "two" / "steam_api.dll").write_bytes(original_api)
+    _record("goldberg: a library is never descended into",
+            goldberg.api_dlls(library) == [], str(goldberg.api_dlls(library)))
+    _record("goldberg: and a library is refused rather than half-patched",
+            not goldberg.apply(library, gbe=str(gbe), emit=quiet).ok)
+    _record("goldberg: and refusing a library leaves it byte-identical",
+            all((library / d / "steam_api.dll").read_bytes() == original_api
+                for d in ("one", "two")))
+
+    nested = fix_root / "outer"
+    (nested / "inner").mkdir(parents=True)
+    _client_pe(nested / "outer.exe", "steam_api.dll")
+    (nested / "steam_api.dll").write_bytes(original_api)
+    (nested / "inner" / "inner.exe").write_bytes(b"MZ")
+    (nested / "inner" / "steam_api.dll").write_bytes(original_api)
+    _record("goldberg: a nested game is pruned, and only the outer one is found",
+            [p.relative_to(nested).as_posix() for p in goldberg.api_dlls(nested)]
+            == ["steam_api.dll"], str(goldberg.api_dlls(nested)))
+
+    # Depth is bounded by pruning, not by a number, so there is no limit to be
+    # wrong about -- but a path that is deep still has to work.
+    deep = fix_root / "deepgame"
+    deep_leaf = deep / "a" / "b" / "c" / "d" / "e"
+    deep_leaf.mkdir(parents=True)
+    _client_pe(deep / "deep.exe", "kernel32.dll")
+    (deep_leaf / "steam_api64.dll").write_bytes(original_api)
+    _record("goldberg: a DLL six levels down is found",
+            len(goldberg.api_dlls(deep)) == 1, str(goldberg.api_dlls(deep)))
+
     # --- zaku fix: the journal, and Steamless ---
     #
     # The journal has to live outside `steam_settings/`, because unpacking a

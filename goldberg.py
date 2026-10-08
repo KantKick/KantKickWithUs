@@ -138,41 +138,78 @@ def scan_interfaces(dll: Path | str) -> list[str]:
 def api_dlls(game_dir: Path | str) -> list[Path]:
     """Every `steam_api*.dll` belonging to this game, in a stable order.
 
-    The search is bounded to the directory named and to the directory each
-    detected executable sits in, and never escapes both. A bare `rglob` over
-    whatever it was handed would mean `zaku fix C:\\Games` patches every game in
-    the library, and a title whose Steam API lives in a `bin/` subdirectory
-    beside its exe -- which is common -- would be missed by a root-only search.
-    So the directories come from `prep`, which already knows which executable
-    imports the API, rather than from a guess in either direction.
+    **Containment is structural, not detector-derived.** Two rules, and the first
+    one is the one that matters:
+
+    - If the directory named **holds an executable directly**, it is one game, and
+      the search descends into it while pruning any subdirectory that also holds
+      an executable -- the shape a nested game has. `gamedirs.under` already
+      claims directories exactly that way, for the same reason, so the two cannot
+      disagree about what counts as a separate game.
+    - If it **holds no executable directly**, it is a library, and nothing below
+      it is searched at all.
+
+    The second rule is what stops ``zaku fix C:\\Games`` writing into every game in
+    the library, and it is unchanged from before. Dropping it is what the
+    regression guards caught when this was first written: a temp directory holding
+    several games, one of which had no executable in it, was descended into and
+    patched.
+
+    It used to descend only into the directories of executables `prep` had
+    flagged as importing the API. That reads as safer and is not: it makes
+    detection load-bearing for *discovery*, so a detection blind spot becomes an
+    unpatchable game rather than a loud failure. A Unity title using Steamworks.NET
+    P/Invokes `steam_api64.dll` from `Game_Data/Plugins/x86_64/`, so the DLL is
+    there and the import table of the exe is clean -- `prep` says "nothing
+    needed", the recursive search never runs, and `api_dlls` returns nothing.
+
+    Depth is bounded by pruning rather than by a number, so there is no arbitrary
+    limit to be wrong about.
 
     `rglob` returns directory-traversal order, which is not stable across
     platforms; sorting means a run's log reads the same way twice, and means the
     journal's order is reproducible.
     """
     root = Path(game_dir)
-    try:
-        import prep
-    except Exception as exc:                       # detection must not block a patch
-        log.warn(f"could not import the detector ({exc}); searching {root} only")
-        return _steam_api_in([root], recursive=False)
+    return sorted(_pruned_steam_api(root), key=lambda p: str(p).lower())
 
-    # The named directory is searched but *not* descended into: that is what
-    # stops `zaku fix <library>` from reaching every game in it. Subdirectories
-    # are searched only where a detected executable lives, and the detector
-    # only ever reports executables under `root`, so the two rules together
-    # cannot leave the directory that was named.
-    roots = _steam_api_in([root], recursive=False)
-    exe_dirs: list[Path] = []
-    for exe in prep.scan(root).needs_api:
-        parent = exe.path.parent
-        if parent != root and parent not in exe_dirs and _within(parent, root):
-            exe_dirs.append(parent)
-    found = {str(p).lower(): p for p in roots}
-    for parent in exe_dirs:
-        for path in _steam_api_in([parent], recursive=True):
+
+def _holds_exe(directory: Path) -> bool:
+    """Does this directory hold an executable **directly**?
+
+    "Directly" is the whole test, and it is `gamedirs.under`'s: "somewhere below"
+    would make every ancestor of every game a candidate, and the library root
+    itself one.
+    """
+    try:
+        return any(name.lower().endswith(".exe")
+                   for name in os.listdir(directory))
+    except OSError:
+        return False
+
+
+def _pruned_steam_api(root: Path) -> list[Path]:
+    """`steam_api*.dll` belonging to `root`, never descending into a nested game."""
+    found: dict[str, Path] = {}
+
+    def take(directory: Path) -> None:
+        for path in _steam_api_in([directory], recursive=False):
             found.setdefault(str(path).lower(), path)
-    return sorted(found.values(), key=lambda p: str(p).lower())
+
+    take(root)
+    if not _holds_exe(root):
+        # A library. Nothing below it is ours, so nothing below it is searched.
+        return list(found.values())
+
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True):
+        here = Path(dirpath)
+        if here != root:
+            if any(name.lower().endswith(".exe") for name in filenames):
+                dirnames[:] = []          # a nested game: out, and do not descend
+                continue
+            dirnames.sort(key=lambda n: n.lower())
+        take(here)
+    return list(found.values())
 
 
 def _steam_api_in(bases: list[Path], *, recursive: bool) -> list[Path]:
@@ -186,22 +223,14 @@ def _steam_api_in(bases: list[Path], *, recursive: bool) -> list[Path]:
     return out
 
 
-def _within(path: Path, root: Path) -> bool:
-    """Is `path` inside `root`, or `root` itself?"""
-    try:
-        path.resolve().relative_to(root.resolve())
-        return True
-    except ValueError:
-        return False
-
-
 def appid_of(game_dir: Path | str) -> int:
     """The app id the game itself declares, or 0.
 
-    Read from the game's own `steam_appid.txt` rather than passed in, because
-    the file is what the emulator will read, and a caller-supplied id that
-    disagrees with it is a bug that shows up as the wrong game reporting the
-    wrong achievements.
+    Read from the game's own `steam_appid.txt` rather than only passed in,
+    because the file is what the emulator will read and a caller-supplied id that
+    disagrees with it is a bug that shows up as the wrong game reporting the wrong
+    achievements. `apply` reconciles the two and refuses the disagreement rather
+    than writing over the game's.
     """
     try:
         raw = (Path(game_dir) / "steam_appid.txt").read_text(
