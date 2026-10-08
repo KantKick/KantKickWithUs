@@ -29,6 +29,7 @@ import gamedirs
 import goldberg
 import jobs as jobs_mod
 import keys as keys_mod
+import log as log_mod
 import prep
 import steamless_unpack
 import luatools
@@ -985,6 +986,62 @@ def run() -> list[tuple[str, bool]]:
                 658620, fetch_mod.Options(
                     provider=str(_fixture({"658620.lua": REAL_LUA})))
             ) is not None)
+
+    # A `--provider` naming one lua in a folder holding several must use the named
+    # one. It used to use whichever sorted first, which on this machine was not the
+    # one asked for: `zaku get 4019220 --provider ...\4019220.lua` in
+    # `C:\Users\Mfree\Downloads` downloaded app 1481080, because `1481080.lua`
+    # sorts ahead of `4019220.lua`. The run succeeded, verified, and fetched a
+    # different game, so the guards below check the parsed appid rather than the
+    # path: the path could agree by accident, the appid cannot.
+    _other_lua = 'addappid(700200)\naddappid(700201,1,"' + "cd" * 32 + '")\n'
+    _two = _fixture({"1481080.lua": 'addappid(1481080)\n',
+                     "4019220.lua": 'addappid(4019220)\n'})
+    _named_lua = _two / "4019220.lua"
+    _picked = provider_mod.Local(str(_named_lua)).fetch(4019220)
+    _record("get: a named lua wins over the first one in its folder",
+            bool(_picked and _picked.lua == _named_lua),
+            str(_picked.lua if _picked else None))
+    _record("get: and the appid parsed is the one that was named",
+            bool(_picked and _picked.parsed().appid == 4019220),
+            str(_picked.parsed().appid if _picked else None))
+    # "used <name>", not just the name. Under the bug the warning said
+    # "(4019220.lua); used 1481080.lua", so a check for "1481080.lua" anywhere in
+    # it passes on the wrong answer -- the name appears, as the loser.
+    _record("get: and the lua that was passed over is named out loud",
+            bool(_picked and any("used 4019220.lua" in w for w in _picked.warnings)),
+            str(_picked.warnings if _picked else None))
+    _record("get: a warning survives into the serialised package",
+            bool(_picked and any("used 4019220.lua" in w
+                                 for w in _picked.to_dict()["warnings"])))
+
+    # One lua and no competition is not a warning. Making it one would be the same
+    # mistake in the other direction: a warning that always fires is not read.
+    _one = _fixture({"4019220.lua": 'addappid(4019220)\n'})
+    _solo = provider_mod.Local(str(_one / "4019220.lua")).fetch(4019220)
+    _record("get: one lua in the folder raises no warning",
+            bool(_solo and not _solo.warnings),
+            str(_solo.warnings if _solo else None))
+
+    # The directory form has no named file, so it must still pick one and still say
+    # which. That path is unchanged by the fix and is checked so it stays that way.
+    _as_dir = provider_mod.Local(str(_two)).fetch(4019220)
+    _record("get: a folder given as a directory still picks a lua",
+            bool(_as_dir and _as_dir.lua is not None))
+    _record("get: and warns which one it chose",
+            bool(_as_dir and any("used 1481080.lua" in w
+                                  for w in _as_dir.warnings)),
+            str(_as_dir.warnings if _as_dir else None))
+
+    # The reason was recorded and read by nobody, which is half the original bug.
+    # Captured through the log sink rather than by inspecting the package, because
+    # the package is where the reason already was.
+    _said: list[str] = []
+    with log_mod.using_sink(_said.append):
+        fetch_mod.fetch_package(
+            4019220, fetch_mod.Options(provider=str(_named_lua)))
+    _record("get: the passed-over lua is said out loud, not just recorded",
+            any("used 4019220.lua" in line for line in _said), str(_said))
 
     with_manifest = fetch_mod.Options(
         provider=str(_fixture({"658620.lua": REAL_LUA,

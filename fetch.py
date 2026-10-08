@@ -176,6 +176,21 @@ def resolve_appid(text: str) -> int:
 def fetch_package(appid: int, options: Options) -> provider_mod.Package:
     """The lua and its sidecars. A local path is tried before any network."""
     spec = options.provider
+    package = _fetch_package(appid, options)
+    # Said out loud, now, before any bytes move. `Package.notes` reaches the
+    # operator through the plan and `--json`, but nothing on the plain-text path
+    # read it: a run that downloaded the wrong game because a folder held two luas
+    # recorded the reason in the one place nobody was looking, and reported
+    # success. `log` rather than a print, because `log` is the sink both the
+    # terminal and a bound job's log read, so a UI sees it without a second path.
+    for warning in package.warnings:
+        log.warn(f"{spec or package.source}: {warning}")
+    return package
+
+
+def _fetch_package(appid: int, options: Options) -> provider_mod.Package:
+    """Resolve a package, refusing by name. See `fetch_package` for the warnings."""
+    spec = options.provider
     if spec.startswith((".", "/", "C:", "~")) or spec.endswith((".zip", ".lua", ".manifest")):
         local = provider_mod.Local(spec)
         package = local.fetch(appid)

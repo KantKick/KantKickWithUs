@@ -91,6 +91,16 @@ class Package:
     source: str = ""
     keys_file: Path | None = None
     notes: list[str] = field(default_factory=list)
+    # Separate from `notes` because the two answer different questions and one
+    # list cannot hold both honestly. `notes` is the inventory -- which sidecars
+    # were found, what each claims -- and it reaches the operator through the plan
+    # and `--json`. `warnings` is the small set of things that went sideways, and
+    # it is what gets said out loud.
+    #
+    # They were one list, and that is how "more than one lua in
+    # C:\Users\Mfree\Downloads; used 1481080.lua" came to be written down at the
+    # exact moment it was the only thing that mattered, and then read by nobody.
+    warnings: list[str] = field(default_factory=list)
     workdir: Path | None = None
 
     def lua_text(self) -> str:
@@ -147,6 +157,7 @@ class Package:
             "depot_manifests": {str(d): m for d, m in sorted(self.depot_manifests().items())},
             "keys_file": str(self.keys_file or ""),
             "notes": list(self.notes),
+            "warnings": list(self.warnings),
         }
 
 
@@ -218,21 +229,30 @@ def _read_key_lines(body: bytes) -> list[str]:
     return out
 
 
-def _collect(root: Path) -> Package:
+def _collect(root: Path, prefer: Path | None = None) -> Package:
     """Build a Package from a directory holding whatever a provider returned.
 
     Shared by every HTTP provider and by the local one, so what counts as a lua,
     a manifest or a keys file is defined once. `root` is not cleaned up here --
     the caller owns its lifetime, because `local` points at a directory the
     operator made and must survive.
+
+    `prefer` is a lua the operator named explicitly, and it wins over whatever
+    else the directory holds. It used to go the other way: naming
+    `4019220.lua` in a folder that also held `1481080.lua` downloaded app
+    1481080, wrote "more than one lua ... used 1481080.lua" into `notes`, and
+    finished successfully. A guess dressed as a choice, on the one input the
+    operator did not leave open.
     """
     package = Package(workdir=root, source=str(root))
 
-    for path in sorted(root.glob("*.lua")):
-        if package.lua is None:
-            package.lua = path
-        else:
-            package.notes.append(f"more than one lua in {root}; used {package.lua.name}")
+    found = sorted(root.glob("*.lua"))
+    package.lua = prefer if prefer is not None else (found[0] if found else None)
+    others = [p for p in found if p != package.lua]
+    if others:
+        package.warnings.append(
+            f"{len(others)} more lua in {root} "
+            f"({', '.join(p.name for p in others)}); used {package.lua.name}")
 
     for path in sorted(root.glob("*.manifest")):
         try:
@@ -513,10 +533,10 @@ class Local:
         elif source.is_dir():
             package = _collect(source)
         elif source.suffix.lower() == ".lua":
-            root = source.parent
-            package = _collect(root)
-            if package.lua is None:
-                package.lua = source
+            # The named file, not the first one the folder happens to contain.
+            # `_collect` still runs, because a package directory holds sidecars
+            # and keys files that belong with this lua.
+            package = _collect(source.parent, prefer=source)
         elif manifest_mod.name_matches(source):
             root = source.parent
             package = _collect(root)
