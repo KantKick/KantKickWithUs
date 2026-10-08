@@ -1531,6 +1531,10 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
         dry_run=ctx.args.dry_run,
         gbe_dir=ctx.args.gbe_dir,
         engine_dir=ctx.args.engine_dir,
+        # Read with a default because `batch` builds the same object and its
+        # parser has no such flag: there the appid comes from the lua package
+        # per job, carried across by `_chain_fix`.
+        appid=int(getattr(ctx.args, "appid", 0) or 0),
     )
 
 
@@ -2535,6 +2539,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--engine-dir", default="", metavar="PATH",
                    help="where Steamless lives (default: vendor/steamless, or "
                         "$ZAKU_STEAMLESS_DIR)")
+    p.add_argument("--appid", type=int, default=0, metavar="N",
+                   help="the Steam app id, for a game whose install ships no "
+                        "steam_appid.txt. Without it the emulator runs as appid "
+                        "0, so achievements, cloud and DLC do not work. Ignored "
+                        "when the game declares one, which always wins")
     p.add_argument("--quiet", action="store_true",
                    help="print the outcome only, not the per-stage narration")
     p.add_argument("--json", action="store_true",

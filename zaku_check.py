@@ -1641,6 +1641,103 @@ def run() -> list[tuple[str, bool]]:
     _record("goldberg: and a refusal leaves the directory untouched",
             sorted(p.name for p in client_dir.iterdir()) == before)
 
+    # --- the appid the game does not declare ---
+    #
+    # A depot does not always ship `steam_appid.txt`. DRAMAtical's does and
+    # 1481081 is SHA-1-verified against it; Dressmaker's does not, so until this
+    # a game with none ran the emulator as appid 0 with nothing said, and
+    # achievements, cloud and DLC silently did nothing. The number is usually
+    # known anyway -- it is in the lua that downloaded the game -- so `apply`
+    # takes it and writes it where the emulator will read it.
+    #
+    # The DLL sits at the game root here and the executable is a real synthetic
+    # PE importing it, so `prep` finds this the way it finds every other game.
+    # Finding a DLL in a *subdirectory* is a different question and is checked
+    # where it is answered, under the containment rule.
+    said: list[str] = []
+    supplied_dir = fix_root / "supplied"
+    supplied_dir.mkdir()
+    _client_pe(supplied_dir / "game.exe", "steam_api64.dll")
+    (supplied_dir / "steam_api64.dll").write_bytes(original_api)
+
+    _record("goldberg: a game with no appid file is found without one",
+            goldberg.appid_of(supplied_dir) == 0)
+    r1 = goldberg.apply(supplied_dir, gbe=str(gbe), appid=4019220,
+                        emit=said.append)
+    written = supplied_dir / "steam_settings" / "steam_appid.txt"
+    _record("goldberg: apply succeeds on a game that declares no appid", r1.ok,
+            r1.message)
+    _record("goldberg: a supplied appid is written where the emulator reads it",
+            written.is_file() and written.read_text().strip() == "4019220",
+            written.read_text() if written.is_file() else "absent")
+    _record("goldberg: and the game's root file is still not written",
+            not (supplied_dir / "steam_appid.txt").exists())
+    _record("goldberg: and it says it wrote it rather than shipping a 1337",
+            any("steam_appid.txt" in line for line in said), str(said))
+    _record("goldberg: the written appid is in the journal, so restore removes it",
+            "steam_settings/steam_appid.txt"
+            in (goldberg.read_journal(supplied_dir).get("created") or []))
+
+    r2 = goldberg.restore(supplied_dir, emit=lambda _m: None)
+    _record("goldberg: restore takes the written appid back out",
+            r2.ok and not written.exists())
+    _record("goldberg: and the game's own files are all that is left",
+            (supplied_dir / "steam_api64.dll").read_bytes() == original_api
+            and not (supplied_dir / "steam_settings").exists())
+
+    # No appid anywhere: the swap is still worth doing, so it happens, and the
+    # gap is named. Refusing here would be over-cautious; saying nothing is the
+    # bug this replaced.
+    blind_dir = fix_root / "blind"
+    blind_dir.mkdir()
+    _client_pe(blind_dir / "game.exe", "steam_api64.dll")
+    (blind_dir / "steam_api64.dll").write_bytes(original_api)
+    blind_said: list[str] = []
+    r3 = goldberg.apply(blind_dir, gbe=str(gbe), emit=blind_said.append)
+    _record("goldberg: with no appid available the DLL is still replaced", r3.ok,
+            r3.message)
+    _record("goldberg: and the missing appid is named, with what it costs",
+            any("appid 0" in line and "achievements" in line
+                for line in blind_said), str(blind_said))
+    _record("goldberg: and nothing was guessed into steam_appid.txt",
+            not (blind_dir / "steam_settings" / "steam_appid.txt").exists())
+
+    # A disagreement is the caller's mistake, and the game's own file is the one
+    # the emulator reads. 1481081 is verified against it, so it wins.
+    clash_dir = fix_root / "clash"
+    clash_dir.mkdir()
+    _client_pe(clash_dir / "game.exe", "steam_api.dll")
+    (clash_dir / "steam_appid.txt").write_bytes(b"1481080")
+    (clash_dir / "steam_api.dll").write_bytes(original_api)
+    clash_said: list[str] = []
+    r4 = goldberg.apply(clash_dir, gbe=str(gbe), appid=4019220,
+                        emit=clash_said.append)
+    _record("goldberg: a supplied appid does not overwrite the game's own",
+            r4.ok and (clash_dir / "steam_appid.txt").read_bytes() == b"1481080"
+            and not (clash_dir / "steam_settings" / "steam_appid.txt").exists())
+    _record("goldberg: and the disagreement is said out loud",
+            any("wins" in line for line in clash_said), str(clash_said))
+
+    # The outcome must report the appid that is in effect, not the one that was
+    # on disk, or a UI shows appid 0 for a game that is not running as 0.
+    # Asserted alongside the swap, so it cannot pass on a game that was never
+    # patched: `finish()` runs on every path, so an appid check alone would be
+    # true of a no-op.
+    o1 = fix_mod.game(supplied_dir,
+                      fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
+                                      appid=4019220, check_engines=False),
+                      emit=lambda _m: None)
+    _record("fix: the game is actually patched, not just reported",
+            o1.ok and "steam_api64.dll" in o1.emulated, o1.state)
+    _record("fix: and its Outcome.appid is the one now in effect",
+            o1.appid == 4019220, str(o1.appid))
+    o2 = fix_mod.game(clash_dir,
+                      fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
+                                      appid=4019220, check_engines=False),
+                      emit=lambda _m: None)
+    _record("fix: and a game's own file still wins in the outcome",
+            o2.ok and o2.appid == 1481080, str(o2.appid))
+
     # --- zaku fix: the journal, and Steamless ---
     #
     # The journal has to live outside `steam_settings/`, because unpacking a

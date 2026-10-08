@@ -278,7 +278,18 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
 
     job.set_phase("patching")
     try:
-        outcome = options.apply_fix(Path(dest), options.fix_options)
+        # The appid from the lua that just downloaded this game, carried across
+        # rather than re-derived. A depot does not always ship `steam_appid.txt`
+        # (DRAMAtical's does, Dressmaker's does not), and here the number is
+        # already known because the job that fetched the game was told it. The
+        # copy is because `fix_options` is shared by every job in the queue: two
+        # games in one batch must not inherit each other's appid.
+        import dataclasses
+
+        fix_options = options.fix_options
+        if fix_options is not None and job.appid:
+            fix_options = dataclasses.replace(fix_options, appid=job.appid)
+        outcome = options.apply_fix(Path(dest), fix_options)
     except Exception as exc:  # noqa: BLE001 - a patch problem is not a download one
         job.payload["fix_state"] = "failed"
         job.payload["fix_reason"] = f"{type(exc).__name__}: {exc}"

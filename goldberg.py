@@ -220,9 +220,13 @@ def read_journal(game_dir: Path | str) -> dict:
     return fixjournal.read(game_dir)
 
 
-def apply(game_dir: Path | str, *, gbe: Path | str = "",
+def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
           emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
+
+    `appid` is what the caller already knows about the title -- from the lua
+    package that downloaded it, or `--appid`. It is only used when the game
+    declares none itself; see the write below.
 
     `emit` takes a message because the caller may want them in the run log as
     well as on the terminal, and a crack that prints to stdout is a crack whose
@@ -325,9 +329,35 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "",
         if "steam_settings/configs.app.ini" not in created:
             created.append("steam_settings/configs.app.ini")
 
-    appid = appid_of(root)
-    if appid:
-        emit(f"game declares appid {appid} in steam_appid.txt")
+    # The app id, in the three states it can be in. Only the middle one is new,
+    # and it is new because the first is a property of the *depot*, not of the
+    # format: DRAMAtical ships a 7-byte `steam_appid.txt` and 1481081 is
+    # SHA-1-verified against it, Dressmaker ships none, and until this a game
+    # with none ran the emulator as appid 0 with nothing said. Achievements,
+    # cloud and DLC all need it; most other calls do not, so the DLL swap is
+    # still worth doing and the answer is to say so rather than to refuse.
+    declared = appid_of(root)
+    supplied = int(appid or 0)
+    if declared and supplied and declared != supplied:
+        # A disagreement is the caller's mistake and the game's file is right:
+        # it is what the emulator reads, and 1481081 is verified against it.
+        emit(f"  ! asked for appid {supplied} but the game declares {declared}; "
+             f"the game's own file wins and nothing was written")
+        declared = declared
+    elif declared:
+        emit(f"game declares appid {declared} in steam_appid.txt")
+    elif supplied:
+        target = settings / "steam_appid.txt"
+        target.write_text(f"{supplied}\n", encoding="utf-8")
+        if "steam_settings/steam_appid.txt" not in created:
+            created.append("steam_settings/steam_appid.txt")
+        emit(f"wrote steam_settings/steam_appid.txt = {supplied} "
+             f"(the game shipped none of its own)")
+    else:
+        emit("  ! no steam_appid.txt in the game and none was supplied, so the "
+             "emulator runs as appid 0: achievements, cloud saves and DLC will "
+             "not work. Pass --appid, or use download-and-patch in one step so "
+             "the package's appid carries across.")
 
     # The interfaces file is regenerated from the game's own DLL every run, and
     # before the DLL is replaced -- scanning the copy we are about to overwrite

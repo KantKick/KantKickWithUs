@@ -83,6 +83,11 @@ class Options:
     dry_run: bool = False
     gbe_dir: str = ""
     engine_dir: str = ""
+    # The app id, for a game whose install does not declare one. Read from the
+    # lua package when the download and the patch happen together, or given as
+    # `--appid`. Only used when the game ships no `steam_appid.txt` of its own,
+    # because that file is what the emulator reads and it outranks this.
+    appid: int = 0
     # Skipping the engine check keeps the output short for a queue. A missing
     # engine is still reported, just once, by the stage that needed it.
     check_engines: bool = True
@@ -154,7 +159,10 @@ def game(directory: Path | str, options: Options | None = None,
         out.seconds = time.time() - started
         if out.journal or fixjournal.read(root):
             out.journal = str(fixjournal.path_for(root))
-        out.appid = goldberg.appid_of(root)
+        # What is in effect, not just what was on disk: a game that shipped no
+        # `steam_appid.txt` and was given one reports that number here, so an
+        # outcome never says appid 0 for a game that is not running as 0.
+        out.appid = goldberg.appid_of(root) or int(opts.appid or 0)
         return out
 
     if not root.is_dir():
@@ -247,7 +255,8 @@ def game(directory: Path | str, options: Options | None = None,
 
     if report.needs_api:
         say("applying gbe_fork")
-        result = goldberg.apply(root, gbe=opts.gbe_dir, emit=emit)
+        result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
+                                emit=emit)
         say(result.message)
         if not result:
             return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
