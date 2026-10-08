@@ -153,8 +153,35 @@ zaku get 658620            # reports the missing key and stops
 zaku get 658620            # now resolves
 ```
 
-`--entitlement off` never touches the Steam install. `auto` (the default) tries
-only if the component is already installed.
+`--entitlement` defaults to **`off`**, and this is the one part of the tool that
+acts on a Steam install rather than on a game directory. `install` **writes a lua
+into your Steam directory**, so it is off until you ask for it and it needs a
+named install:
+
+```
+zaku entitlement install --steam-root "C:\Steam"
+zaku entitlement status   --steam-root "C:\Steam"
+zaku get 658620           # reports the missing key and stops
+# start Steam once, let it load, stop it
+zaku get 658620           # now resolves
+```
+
+`off` is the default because of two facts, both of which used to be argued the
+other way in this file:
+
+- **Depot keys belong to an account.** Reading them makes the tool's answer depend
+  on who is logged in on the machine it happens to be running on, which is what
+  makes a result impossible to reproduce later.
+- **`install` writes into your Steam.** So this is not "read a file if it is
+  there", it is "modify a directory you care about", and the two deserve different
+  defaults.
+
+**Nothing here goes looking for Steam.** `depotkeys` and `entitlement` used to
+carry nine candidate paths between them, and the machine this was built on has
+Steam at `C:\Steam`, which was in none of them — so a tool with Steam on disk had
+been reporting no Steam for the whole life of the project. The lists are gone.
+`--config-vdf PATH` and `ZY_STEAM_ROOT` name a file or an install; there is no
+search, and a guard keeps one from coming back.
 
 No ticket forging, no ownership spoofing of our own, and **no emulator layer** â€”
 no Goldberg, CreamAPI, ColdLoader, Steamless or gbe_fork. SteaMidra applies
@@ -226,9 +253,9 @@ first:
 
 - `addappid(<depot>, 1, "<64 hex>")` in the lua, and
 - Steam's own `config/config.vdf`, which has a key for every depot of every
-  owned title. `--no-config-vdf` ignores it; `--config-vdf PATH` points
-  elsewhere. Found automatically in `~/.steam/steam`, `~/.local/share/Steam`,
-  the flatpak and snap paths, and on Windows and macOS.
+  owned title. **Only if you name it**: `--config-vdf PATH` points at one, and
+  there is no search. `--no-config-vdf` is therefore the default now rather than
+  a flag anybody needs.
 
 `--login` switches to the logged-in account for depots that need an entitlement
 rather than only a key.
@@ -1026,7 +1053,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZC_STEAM_USER` / `ZC_STEAM_PASS` | | credentials |
 | `ZC_STEAMCMD` | | path to steamcmd |
 | `ZC_STEAM_GUARD_CODE` | | a Steam Guard code for a non-interactive login; blank means the downloader prompts |
-| `ZC_STEAM_CONFIG_VDF` | | the `config.vdf` to read keys from, instead of searching |
+| `ZC_STEAM_CONFIG_VDF` | | the `config.vdf` to read keys from. There is no search; this is the only way one is found |
 | `ZC_DEPOTDOWNLOADER` | | path to DepotDownloader |
 | `ZC_DDM_TOOLS` | `~/.local/share/zakuro-cli/tools` | where DepotDownloaderMod is looked for |
 | `ZC_HOME` | `~/.local/share/zakuro-cli` | where `tools install` puts things |
@@ -1035,7 +1062,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
 | `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
-| `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into |
+| `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |
 | `ZY_CONNECTIONS` | unset | concurrent downloads one download asks for |
 
 `ZY_CONNECTIONS` unset means **"not asked"**, so DepotDownloaderMod's own default
@@ -1270,7 +1297,7 @@ appinfo.py          depots, branches, manifests; appmanifest_*.acf
 vdf.py              Valve's KeyValues, text and binary
 luatools.py         a stplug-in lua -> depot keys, manifests, names
 manifest.py         a .manifest sidecar's header, checked against its name
-depotkeys.py        depot keys, from the lua and from config/config.vdf
+depotkeys.py        depot keys, from the lua, and from a config.vdf you name
 steamapi.py         app id <-> name, from the public store
 probe.py            which app is this folder
 steamcmd.py         the SteamCMD driver
@@ -1289,13 +1316,13 @@ provider.py         where a lua + .manifest package comes from
 plan.py             depots, manifests, keys, all decided before anything moves
 keys.py             which key to use, and whether to trust it
 cdn.py              manifest fetch, parse and cache; AES-256; the on-disk census
-entitlement.py      the component that gets one key off a live Steam
+entitlement.py      one key off a live Steam install you name (off by default)
 acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       533 checks over the modules above. Separate from aes_check
+zaku_check.py       560 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1317,6 +1344,8 @@ probe_flag0.py      the flag test: needs a provider key, no download
 
 --- the crack (zaku fix) ---
 
+safepath.py         where a write is allowed: containment by resolved path,
+                    and every write in the patch half goes through it
 fix.py              the patch half as a function: Options/Outcome/game/many,
                     the contract a UI drives (mirrors fetch.py)
 gamedirs.py         which directories to act on: a list, a library root, and the
@@ -1335,7 +1364,7 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 533 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 560 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python prep_check.py     #  61 checks, mostly synthetic PEs
