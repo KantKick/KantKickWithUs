@@ -111,8 +111,29 @@ Two things came out of it that were not the flag:
   deleted before anything could read it. The absence of the flag was then
   interpreted as "no flag means hash". `_is_number` now decides on the argument.
 - **The community pool's provenance is genuinely weaker**, because it records no
-  flag. That is what `suspect` means here â€” unverifiable, not suspect-as-in-wrong.
+  flag. That is what `suspect` means here — unverifiable, not suspect-as-in-wrong.
   Pass `--allow-suspect-key` to use one.
+
+### One lua per package directory, and the one you name is the one you get
+
+`--provider` accepts a directory, a `.zip`, a `.lua`, or a `.manifest`. When you
+name a **file**, that file is the lua, and the directory around it is still read
+for the sidecars and the keys file that belong with it.
+
+When you name a **directory** holding several luas, the alphabetically first one
+is used and the tool says which, in as many words.
+
+This used to go the other way and quietly: naming `4019220.lua` in a folder that
+also held `1481080.lua` downloaded app **1481080**. The run succeeded, validated,
+and put a different game on disk, and the folder it created was named for the app
+that was *asked for*. The reason was recorded in `Package.notes`, which reaches
+`--json` and which nothing on the plain-text path read, so it was never said.
+Now it is a `Package.warning` and `fetch.fetch_package` prints it before any
+bytes move. See `CHANGELOG.md` `46e3dd5`.
+
+The practical advice is unchanged and still worth giving: **keep one package per
+directory.**
+
 
 ### `zaku entitlement` â€” when no key is published anywhere
 
@@ -311,10 +332,33 @@ What survives in `cdn.py` is the half that is genuinely useful and testable:
 
 | | |
 |---|---|
-| `cdn.fetch_manifest` | `GET https://manifest.luastools.xyz/m/{depot}/{manifest}` â€” a plain HTTPS GET, no session, no key. Verified byte-identical (140,655 bytes, sha256 `8b506229â€¦`) to a provider's own sidecar. |
-| `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch â€” a poisoned or truncated entry is refetched, never trusted. |
-| `cdn.parse_manifest` | The payload is plain protobuf. Field numbers come from SteamKit's generated schema, not from a guess. |
+| `cdn.fetch_manifest` | `GET https://manifest.luastools.xyz/m/{depot}/{manifest}` — a plain HTTPS GET, no session, no key. Verified byte-identical (140,655 bytes, sha256 `8b506229…`) to a provider's own sidecar. |
+| `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch — a poisoned or truncated entry is refetched, never trusted. |
+| `cdn.parse_manifest` | The payload is plain protobuf. Field numbers come from SteamKit's generated schema, not from a guess. **Whether the filenames are encrypted is read from the manifest's own metadata, not guessed** — see below. |
 | `cdn.tally` | What is on disk against what the manifest says: `files`, `verified`, `missing`, `wrong`. This is what answers "did that download work". One entry's worth of it is `cdn.census_entry`, which both `tally` and `verify_depot.py` go through. |
+
+### Filenames are sometimes ciphertext, and it is stated in the file
+
+Roughly 1.5% of depots encrypt their filenames. When they do, each path in the
+payload is `base64(AES-256-ECB(key, iv_ciphertext) ‖ AES-256-CBC(key, iv, body))`,
+so the depot key is needed twice and a wrong one fails the PKCS#7 padding rather
+than producing an obvious error. The depot key is the **only** place it appears in
+a manifest; the payload itself is plaintext.
+
+Whether a given manifest does this is one field in its metadata section, which
+`manifest.read_from_bytes` decodes. `cdn.parse_manifest` reads it. It used to
+guess instead, by trying the plaintext branch first and taking whatever came
+back, on the reasoning that the encrypted case is rare. **That reasoning has a
+hole: the plaintext branch does not fail on an encrypted manifest**, because a
+base64 blob decodes as valid UTF-8. So it returned a full listing of 288
+ciphertext paths, and a complete, byte-exact download was reported as *287 files
+absent*. The two branches share no filename at all, so nothing downstream could
+have told the answers apart by counting. See `CHANGELOG.md` `b278ba2`, and
+`real_4019221.manifest` for the fixture that pins it.
+
+A wrong key on such a depot is now refused by name rather than answered with
+ciphertext.
+
 
 
 ## `zaku prep` detection - does this game need Steamless?
@@ -1199,11 +1243,18 @@ entitlement.py      the component that gets one key off a live Steam
 acf.py              opt-in library registration
 fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
-manifest_check.py   37 checks against a real 140 KB depot manifest
-zaku_check.py       464 checks over the modules above. Separate from aes_check
+manifest_check.py   48 checks against two real depot manifests, one with
+                    plaintext filenames and one with encrypted
+zaku_check.py       472 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
-real_658621.manifest  the fixture: a real manifest, so the parser is checked
+real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
+real_4019221.manifest  the second fixture, and the reason there is one:
+                    every manifest measured before it had *plaintext* filenames,
+                    so nothing could tell that `parse_manifest` guessed whether to
+                    decrypt instead of reading the flag. It did, and the guess
+                    handed back 288 ciphertext paths on a complete download
+                    (CHANGELOG `b278ba2`).
 verify_depot.py     audit a downloaded directory against a package's manifests,
                     trusting nothing the downloader said about it
 prep.py             what a downloaded game folder needs before it will run:
@@ -1234,9 +1285,9 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 464 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 472 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
-python manifest_check.py #  37 checks against real_658621.manifest
+python manifest_check.py #  48 checks against two real manifests
 python prep_check.py     #  49 checks, mostly synthetic PEs
 ```
 
