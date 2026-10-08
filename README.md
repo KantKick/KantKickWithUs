@@ -609,16 +609,66 @@ they were previously one bucket. They are not the same problem:
 
 | imports | verdict | fix |
 |---|---|---|
-| `steam_api.dll` / `steam_api64.dll` | `an api emulator` | swap the DLL — `zaku fix --api-emulator` |
+| `steam_api.dll` / `steam_api64.dll` | `an api emulator` | swap the DLL - `zaku fix --api-emulator` |
 | `steamclient.dll` / `steamclient64.dll` | `a steamclient emulator` | client DLL **plus** a loader |
 | both | `an api emulator and a steamclient emulator` | both |
-| neither | `nothing` | — |
+| neither | `nothing` | - |
 
 Merging them cost more than a tidier table. `needs_nothing` did not look at
 `steamclient` at all, so a game that links it was reported as **"nothing needed"**
-— a wrong answer, with an exit code, about a game that will not start. That is the
+- a wrong answer, with an exit code, about a game that will not start. That is the
 one thing this module exists to avoid saying. `zaku fix` now blocks on it by name
 rather than doing the half it can and reporting success.
+
+#### An import is one of four ways in, and it was the only one checked
+
+The table above reads **PE import tables**. A game reaches Steamworks four ways,
+and only the first is an import table entry:
+
+| | how | seen on |
+|---|---|---|
+| 1 | an import in the exe | DRAMAtical (`1481080`) |
+| 2 | an import in a native plugin DLL | - |
+| 3 | a **managed P/Invoke** - the target is in the assembly's P/Invoke table, which is not a PE import table | Dressmaker (`4019220`), Steamworks.NET |
+| 4 | `LoadLibrary` + `GetProcAddress` by name | - |
+
+App 4019220 is case 3, and it was reported **"nothing needed"** with exit code 0.
+`Dressmaker.exe` imports `GetProcAddress` and `LoadLibraryExW` and nothing
+Steam-related, while the install ships Valve's own `steam_api64.dll` at
+`Dressmaker_Data\Plugins\x86_64\` - 317,080 bytes, exactly the size its own
+`Steamworks.NET.txt` records.
+
+So `Scan` carries a second channel beside the imports:
+
+| | `needs_api` | `api_by_name` |
+|---|---|---|
+| what it is | an executable that **imports** the DLL | a Steamworks DLL **in the tree** with no import behind it |
+| strength | proof | evidence, and named as such |
+| verdict | `an api emulator` | `an api emulator, loaded by name` |
+
+The wording is the point. A report that cannot tell proof from evidence is a
+report that cannot be argued with, and the per-executable line now says **"imports
+no Steam API"** instead of "nothing needed" - because "nothing needed" is a claim
+about the *game*, and it is false.
+
+**Why presence is read at all**, given it can be wrong: the false positive is an
+inert emulator that never loads and that `--restore` removes. The false negative
+was a game reported as clean that cannot start. That asymmetry is the whole
+argument.
+
+Two consequences worth knowing:
+
+- **The structural walk lives in `prep.steam_dlls` now**, and `goldberg.api_dlls`
+  calls it. They were separate copies, which is the arrangement where each grows
+  a case the other does not - and the copy that stops finding things is the one
+  the operator believes.
+- **Our own `steam_settings/` is not evidence.** Without that, a patched game
+  re-scans as still needing patching. Only the two exact names
+  (`steam_api.dll`, `steam_api64.dll`) are collected, never a `steam_api*.dll`
+  glob: a swap is a write into a game directory.
+
+Finding this needed a real title. Nothing about it is visible from a fixture
+written to agree with the reader.
 
 **The coldclient path is not implemented.** `vendor/gbe_fork/` ships
 `steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x86.exe` and
@@ -1245,7 +1295,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       472 checks over the modules above. Separate from aes_check
+zaku_check.py       533 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1260,7 +1310,7 @@ verify_depot.py     audit a downloaded directory against a package's manifests,
 prep.py             what a downloaded game folder needs before it will run:
                     SteamStub detection, Steamworks-API and steamclient imports,
                     and PE import/export parsing
-prep_check.py       49 checks over prep, mostly against synthetic PEs, because
+prep_check.py       61 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
 probe_flag0.py      the flag test: needs a provider key, no download
@@ -1285,10 +1335,10 @@ vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 472 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 533 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python prep_check.py     #  49 checks, mostly synthetic PEs
+python prep_check.py     #  61 checks, mostly synthetic PEs
 ```
 
 All three are offline: no network, no Steam login, no child process against a real
@@ -1378,22 +1428,26 @@ person starts from the finding rather than re-deriving it.
 
 ### Achievements
 
-Not started. What is known, from `1481080` / DRAMAtical Murder:
+**Not started, and the design that was here is wrong.** Kept, because the
+reasoning about what is *not* blocked is sound and a wrong plan deleted is a
+wrong plan re-derived.
+
+What is known, from `1481080` / DRAMAtical Murder:
 
 | piece | source | needs a Steam Web API key? |
 |---|---|---|
-| achievement **API names** | ASCII string literals in the game exe — `ACH_1` … `ACH_18`, found next to `Steam::Achievement '%s' unlocked!` | **no** |
+| achievement **API names** | ASCII string literals in the game exe - `ACH_1` . `ACH_18`, found next to `Steam::Achievement '%s' unlocked!` | **no** |
 | display names / descriptions | SteamDB, or the Web API | no (a scrape) |
 | **icons** | Steam CDN, keyed by the API's icon hashes | **yes** |
 
 So a name-only `steam_settings/achievements.json` is fully achievable offline, and
-the icons are the only genuinely gated piece — depot `1481081` does not contain
+the icons are the only genuinely gated piece - depot `1481081` does not contain
 them, so a reference patch that shipped real art had to fetch it from outside.
 
 Two things that make this the right shape to build later:
 
 - **No key is needed for the functional part.** How CODEX/PLAZA/RELOADED manage
-  without one is that the *game* already knows its own achievement names — it
+  without one is that the *game* already knows its own achievement names - it
   calls `ISteamUserStats::SetAchievement("ACH_1")`, and the emulator just records
   what it is handed. SteamDB is only consulted by whoever wants to read the
   result, not by the crack.
@@ -1402,11 +1456,41 @@ Two things that make this the right shape to build later:
   [Achievements] section in its SOVEREIGN.ini"* when it is absent. Goldberg's
   `achievements.json` is the direct analogue.
 
-Caveat to carry forward: the name scan is a heuristic, and it has been validated
-against **exactly one real title**. `ACH_1`–`ACH_18` is unambiguous there; a game
-using arbitrary identifiers could over- or under-match. Whatever is built must
-report the count it found, and must never overwrite an existing
-`achievements.json`.
+**What app 4019220 does to this, 2026-08.** Both halves of the name scan fail on
+the second title, and it is a Unity/Mono game using Steamworks.NET:
+
+- **Not one of its 32 names matches `ACH_\d+`.** `SOVEREIGN.ini` carries
+  `VIVIAN_CAMPAIGN`, `MAX_QUALITY`, `PIGEON_QUESTS`, `TRIM`, `COST` and 27 more.
+  The caveat above predicted exactly this.
+- **Not one of them is in the game executable.** They are in
+  `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets`. Scanning
+  the exe finds nothing, and scanning the assembly finds the strings without
+  knowing which are achievements.
+
+So "ASCII literals in the game exe" is aimed at the wrong *file* for the whole
+Unity catalogue, before the name pattern is even considered. What replaces it is
+a decision, not an implementation: parse managed IL call sites
+(`MemberRef` named `SetAchievement`, take the `ldstr` operands of its callers),
+or ask SteamDB by appid, or both with a loud refusal when neither yields
+anything. The first is exact but needs a .NET metadata and IL reader; the second
+is a small scrape.
+
+**The free route is closed.** "Patch with no `achievements.json`, run the game
+once, record what it asked for" was the cheapest design and it does not exist:
+this build of gbe_fork does not log at all - no `steam_log.txt`, no environment
+variable in either DLL, nothing in `configs.main.ini`, and no dump knob. There
+is nothing to read. Checked before designing around it.
+
+**Constraints for whatever replaces this.** Never overwrite an existing
+`achievements.json`. **Never report success on an empty list** - zero names is a
+refusal with its reason, not a pass. Report the count and print the names.
+
+Ground truth is on disk and free:
+`C:\Users\Mfree\Downloads\Dressmaker\Dressmaker\SOVEREIGN.ini` - 32 names, each
+with a display name, a real description, a `hidden` flag and a global percentage,
+plus 32 icon `.jpg`s beside it. `displayName` and `description` are therefore
+**not** unobtainable; the earlier note that they should be left empty rather
+than invented was right only because one title was known.
 
 ### The ColdClient apply mode
 
