@@ -40,6 +40,7 @@ VENDOR = Path(__file__).resolve().parent / "vendor"
 
 STEAMLESS_DIR = VENDOR / "steamless"
 GBE_DIR = VENDOR / "gbe_fork"
+PROXY_DIR = VENDOR / "coldloader_proxy"
 
 
 @dataclass
@@ -84,6 +85,12 @@ def gbe_dir(flag: str = "") -> Path:
     """The gbe_fork directory, from flag, environment, then `vendor/`."""
     given = _explicit(flag, log.env_path("ZAKU_GBE_DIR", ""))
     return given if given is not None else GBE_DIR
+
+
+def proxy_dir(flag: str = "") -> Path:
+    """The coldloader-proxy directory, from flag, environment, then `vendor/`."""
+    given = _explicit(flag, log.env_path("ZAKU_PROXY_DIR", ""))
+    return given if given is not None else PROXY_DIR
 
 
 def steamless_ready(directory: Path | str = "") -> Missing | None:
@@ -172,12 +179,145 @@ def gbe_ready(directory: Path | str = "") -> Missing | None:
     return None
 
 
+def proxy_ready(directory: Path | str = "") -> Missing | None:
+    """`None` when the proxy pair is present and loadable, else what is absent.
+
+    Presence is not readiness, and for this engine the gap is bigger than it
+    looks. The vendored `coldloader-proxy` is a **single combined binary** that
+    exports the whole of both `winmm` and `version` -- 198 names, being 180 winmm
+    exports, 17 version exports and its own `DllMain`. It is deployed under
+    whichever name the target actually imports, which is why one file serves both
+    roles and why nothing here may check for a file called `winmm.dll`.
+
+    **The 32-bit build is not complete, and that is checked rather than assumed.**
+    `SysWOW64/winmm.dll` exports 192 names; the proxy exports 180. The twelve it
+    lacks are all WOW32 32-to-64 thunk entry points -- `mci32Message`,
+    `wod32Message`, `NotifyCallbackData`, `WOW32DriverCallback` and friends --
+    which the 64-bit layer calls and applications never do. A game importing
+    `mciSendString` is covered; a game importing `mci32Message` would fail to
+    load with a `GetProcAddress` error that names nothing useful. So coverage is
+    measured against the *local* System32 copy rather than assumed from the
+    upstream build, because the local copy is what the loader will resolve
+    against.
+
+    This checks the binaries exist and are readable PEs of the right
+    architecture. It cannot check what a *given game* imports -- that depends on
+    the game, and `fix` measures it per-title with
+    `prep.PeFile.import_functions`.
+    """
+    path = Path(directory) if directory else proxy_dir()
+    absent: list[str] = []
+    for arch in ("x86", "x64"):
+        dll = path / arch / "coldloader-proxy.dll"
+        if not dll.is_file():
+            absent.append(f"{arch}/coldloader-proxy.dll")
+    if absent:
+        return Missing("coldloader-proxy", str(path), tuple(absent))
+
+    import prep
+
+    for arch in ("x86", "x64"):
+        dll = path / arch / "coldloader-proxy.dll"
+        try:
+            pe = prep.PeFile.load(dll)
+        except prep.PeError as exc:
+            return Missing("coldloader-proxy", str(path),
+                           (f"{arch}/coldloader-proxy.dll readable as a PE "
+                            f"({exc})",))
+        want_64 = arch == "x64"
+        if pe.is_64 != want_64:
+            return Missing("coldloader-proxy", str(path),
+                           (f"{arch}/coldloader-proxy.dll to be "
+                            f"{'64' if want_64 else '32'}-bit, but it is "
+                            f"{'64' if pe.is_64 else '32'}-bit",))
+        # A proxy with no exports forwards nothing, and would load happily while
+        # breaking every call. The loader resolves imports by name against the
+        # real DLL, so an empty or shrunken export table is the failure that
+        # existence cannot see.
+        names = set(pe.exports())
+        if "DllMain" not in names:
+            return Missing("coldloader-proxy", str(path),
+                           (f"{arch}/coldloader-proxy.dll to export DllMain",))
+        for real in ("winmm.dll", "version.dll"):
+            if not any(n in names for n in _exports_of(real, want_64)):
+                return Missing("coldloader-proxy", str(path),
+                               (f"{arch}/coldloader-proxy.dll to export the "
+                                f"functions of {real}",))
+    return None
+
+
+def proxy_gaps(directory: Path | str = "", arch: str = "x86",
+               *, system: Path | str | None = None) -> list[str]:
+    """Functions a local System32 DLL exports that the proxy does not.
+
+    The answer is expected to be non-empty for 32-bit `winmm` -- see
+    `proxy_ready`. Exposing it rather than only asserting on it is the point:
+    the set is WOW32 thunk entry points today, and a future proxy build that also
+    lost a real one would be visible as a *different* name rather than hidden
+    inside an unchanged count.
+    """
+    import prep
+
+    root = Path(directory) if directory else proxy_dir()
+    if system is None:
+        system = _system_dir(arch)
+    gaps: list[str] = []
+    for real in ("winmm.dll", "version.dll"):
+        local = Path(system) / real
+        if not local.is_file():
+            gaps.append(f"# {real} is not present at {local}")
+            continue
+        try:
+            have = set(prep.PeFile.load(root / arch / "coldloader-proxy.dll")
+                       .exports())
+            gaps.extend(sorted(set(prep.PeFile.load(local).exports()) - have))
+        except prep.PeError as exc:
+            gaps.append(f"# {real} unreadable ({exc})")
+    return gaps
+
+
+def _system_dir(arch: str) -> Path:
+    """Where the real System32 / SysWOW64 DLLs are on this Windows host.
+
+    From `%SystemRoot%`, not from the interpreter: `sys._base_executable` is the
+    *Python* install, and `sys.prefix` its site-packages. Both were wrong answers
+    here and both pointed at a directory with no `winmm.dll` in it, which turned
+    "12 exports are missing" into "winmm.dll is not present at all" -- a much
+    worse answer, because it reports the wrong problem.
+    """
+    root = Path(os.environ.get("SystemRoot") or r"C:\Windows")
+    return root / "System32" if arch == "x64" else root / "SysWOW64"
+
+
+def _exports_of(dll: str, want_64: bool) -> list[str]:
+    """A couple of names known to be in `dll`, used only to spot an empty table."""
+    return _PROXY_MARKERS.get((dll, want_64), [])
+
+
+# The markers are the least exotic exports of each real DLL: if the proxy has
+# these it almost certainly has the rest, and if it has none of them the export
+# table is empty or the binary is not a proxy at all. Checking the *local* copy's
+# full set is `proxy_gaps`' job, not a readiness check's -- doing it on every
+# `zaku fix` would mean reading two System32 PEs per title per run.
+_PROXY_MARKERS = {
+    ("winmm.dll", True): ("timeGetTime", "mciSendStringA"),
+    ("winmm.dll", False): ("timeGetTime", "mciSendStringA"),
+    ("version.dll", True): ("GetFileVersionInfoA", "VerQueryValueA"),
+    ("version.dll", False): ("GetFileVersionInfoA", "VerQueryValueA"),
+}
+
+
 def describe() -> list[str]:
     """One line per engine, for `zaku fix --engines` and for error messages."""
     out = []
     for name, directory, check in (
             ("steamless", steamless_dir(), steamless_ready),
-            ("gbe_fork", gbe_dir(), gbe_ready)):
+            ("gbe_fork", gbe_dir(), gbe_ready),
+            # Listed because it is vendored and loadable now, not because
+            # anything deploys it yet. A line saying `ok` for a component the
+            # patcher cannot use is worse than no line, so it goes in with the
+            # others and the deployment decision stays in `fix`.
+            ("proxy", proxy_dir(), proxy_ready)):
         problem = check(directory)
         mark = "ok" if problem is None else "INCOMPLETE"
         size = _tree_bytes(directory) if directory.is_dir() else 0

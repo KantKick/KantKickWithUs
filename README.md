@@ -610,11 +610,46 @@ a method with the layout spelled out, and:
   because the game resolves every interface through `SteamInternal_CreateInterface`
   at runtime and never imports them.)
 
+### The coldloader proxy is one binary with two names
+
+`vendor/coldloader_proxy/{x86,x64}/coldloader-proxy.dll` is the third vendored
+engine, and its shape is the first thing worth knowing about it. **It is not one
+DLL per proxied name.** It is a single combined binary exporting the whole of
+both `winmm` and `version` — 198 names, being 180 winmm exports, 17 version
+exports, and its own `DllMain` — and it is deployed under whichever of those two
+names the target actually imports. It is stored as `coldloader-proxy.dll` rather
+than as `winmm.dll` precisely so that a readiness check cannot mistake a name it
+happens to be deployed under for the engine itself.
+
+It answers for a game that ships **no `steam_api` DLL at all**, which is the case
+`gbe_fork` cannot: gbe_fork works by *replacing* an existing Steamworks DLL, so
+with no such DLL in the tree it has nothing to swap and `zaku fix` now says so
+and writes nothing. The proxy is loaded through an ordinary system DLL the game
+already imports, so it does not need one.
+
+**The 32-bit build is genuinely incomplete, and this is measured rather than
+assumed.** `engines.proxy_gaps(arch="x86")` returns the functions
+`SysWOW64/winmm.dll` exports that the proxy does not, and the answer is twelve:
+`NotifyCallbackData`, `WOW32DriverCallback`, `WOW32ResolveMultiMediaHandle`, and
+the nine `*32Message` thunks (`aux32`, `joy32`, `mci32`, `mid32`, `mod32`,
+`mxd32`, `tid32`, `wid32`, `wod32`). These are the WOW32 32-to-64 entry points —
+called by the 64-bit layer, never by an application. `x64` has no gaps at all.
+Coverage for any *given* game is per-title and is measured with
+`prep.PeFile.import_functions()`, because a name the proxy does not export is a
+load-time `GetProcAddress` failure rather than a warning.
+
+`engines.proxy_ready()` reports whether the pair is present, readable, the right
+architecture, and exporting something from each of the two DLLs it answers for.
+Override the location with `$ZAKU_PROXY_DIR`. There is deliberately no
+`--proxy-dir` flag yet: a flag that relocates an engine nothing deploys is an
+option with nothing to select.
+
 ### Requirements for the engines
 
 | engine | needs |
 |---|---|
 | gbe_fork | nothing; it is a DLL |
+| coldloader-proxy | nothing; it is a DLL. Needs a Windows loader path for the name it is deployed as, and its own `coldloader.dll` loader beside it — **not yet deployed** |
 | Steamless | **.NET Framework ≥ 4.5.2** (ships by default on Windows 10/11), and **Windows** — the CLI is a Windows PE, and on other hosts the tool says so rather than failing as an opaque exec error |
 
 ### Restore undoes what apply did, and nothing else
@@ -1040,7 +1075,7 @@ Four prefixes, and what distinguishes them:
 |---|---|
 | `ZC_` | where Steam, SteamCMD and DepotDownloader live |
 | `ZY_` | the download path's own knobs |
-| `ZAKU_` | the two third-party engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`) |
+| `ZAKU_` | the third-party engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`, `ZAKU_PROXY_DIR`) |
 | `ZAKURO_FAKE_` | test scaffolding only; never set them by hand |
 
 Every variable the code reads is listed here, and `zaku_check.py` fails if one is

@@ -597,6 +597,76 @@ class PeFile:
             out.append(self._cstr(off).lower())
         return out
 
+    def import_functions(self, dll: str = "") -> list[str]:
+        """Names of the functions imported from `dll`, or from every DLL.
+
+        **`imports()` is not enough for the proxy decision, and the difference is
+        the whole decision.** `imports()` answers "does this binary pull in
+        `winmm.dll`", which is what detection has always needed. The proxy has to
+        answer a sharper question: *which* functions. A name we forward is
+        resolved against the real System32 DLL at load time, and a name we do not
+        forward is a `GetProcAddress` failure at load time -- the process does not
+        start, with an error that names nothing useful. So the coverage check is
+        `set(import_functions("winmm.dll")) <= set(proxy.exports())`, and it
+        cannot be written without the names.
+
+        Ordinals are reported as `"#<n>"`. A game may import by ordinal, in which
+        case there is no name to match, and pretending otherwise would let an
+        uncovered ordinal through as if it were covered. The proxy guard treats
+        those as uncovered rather than guessing which name the ordinal means --
+        and winmm has no ordinal-only exports today, so an ordinal here means the
+        table is being read wrong, not that a real case exists.
+        """
+        if not self.import_rva:
+            return []
+        base = self._offset(self.import_rva)
+        if base is None:
+            return []
+        wanted = dll.lower()
+        out: list[str] = []
+        for i in range(512):  # a binary with 512 DLLs is a broken binary
+            at = base + i * 20
+            if at + 20 > len(self._data):
+                break
+            oft, _ts, _fwd, name_rva, first_thunk = struct.unpack_from(
+                "<IIIII", self._data, at)
+            if not any((oft, name_rva, first_thunk)):
+                break  # the null terminator
+            off = self._offset(name_rva)
+            if off is None:
+                continue
+            name = self._cstr(off).lower()
+            if wanted and name != wanted:
+                continue
+            # The lookup table is OriginalFirstThunk when present, and
+            # FirstThunk when it is not -- the bound case, where the loader has
+            # already overwritten the addresses. OriginalFirstThunk first, and
+            # only fall back, so a bound binary is read the same way as an
+            # unbound one.
+            thunk = self._offset(oft) or self._offset(first_thunk)
+            if thunk is None:
+                continue
+            for j in range(4096):
+                slot = thunk + j * 8 if self.is_64 else thunk + j * 4
+                if slot + (8 if self.is_64 else 4) > len(self._data):
+                    break
+                fmt = "<Q" if self.is_64 else "<I"
+                (value,) = struct.unpack_from(fmt, self._data, slot)
+                if value == 0:
+                    break
+                ordinal_flag = 1 << (63 if self.is_64 else 31)
+                if value & ordinal_flag:
+                    out.append(f"#{value & 0xffff}")
+                    continue
+                hint_off = self._offset(value)
+                if hint_off is None:
+                    continue
+                # +2 skips the IMAGE_IMPORT_BY_NAME ordinal hint.
+                fn = self._cstr(hint_off + 2)
+                if fn and all(32 <= ord(c) < 127 for c in fn):
+                    out.append(fn)
+        return out
+
     def load(path: Path) -> "PeFile":
         return PeFile(Path(path).read_bytes())
 

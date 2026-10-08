@@ -3205,6 +3205,94 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: and refused means untouched",
             lib_after == lib_before, str(sorted(set(lib_after) - set(lib_before))))
 
+    # --- the coldloader proxy: what it is, and what it is missing ----------------
+    #
+    # **The shape of this engine is the first surprise and it has to be pinned.**
+    # `coldloader-proxy` is not one DLL per name. It is a single combined binary
+    # exporting the whole of winmm *and* version -- 198 names, which is 180 winmm
+    # + 17 version + its own DllMain -- deployed under whichever name the target
+    # imports. So a readiness check that looks for a file called `winmm.dll` would
+    # report this engine permanently missing while it sits complete in `vendor/`.
+    proxy = engines.proxy_dir()
+    _record("proxy: the vendored pair is present and readable",
+            engines.proxy_ready() is None,
+            str(getattr(engines.proxy_ready(), "wanted", ())))
+    _record("proxy: and it is NOT stored under either name it can be deployed as",
+            not (proxy / "winmm.dll").exists()
+            and not (proxy / "version.dll").exists()
+            and (proxy / "x86" / "coldloader-proxy.dll").is_file())
+    for arch, bitness in (("x86", False), ("x64", True)):
+        pe = prep.PeFile.load(proxy / arch / "coldloader-proxy.dll")
+        _record(f"proxy: {arch} is {64 if bitness else 32}-bit and exports a "
+                f"combined winmm+version table",
+                pe.is_64 is bitness
+                and {"DllMain", "timeGetTime", "VerQueryValueA"} <= set(pe.exports()),
+                f"is_64={pe.is_64} exports={len(pe.exports())}")
+
+    # **The 32-bit proxy is genuinely incomplete, and pretending otherwise is the
+    # bug this guard exists to prevent.** SysWOW64/winmm.dll exports 192 names;
+    # the proxy exports 180. The twelve are WOW32 32-to-64 thunk entry points
+    # that the 64-bit layer calls and applications do not -- so a game importing
+    # `mciSendString` is fine and one importing `mci32Message` would fail to load
+    # with a GetProcAddress error naming nothing. Asserted as a *named set*, not
+    # a count: a future build that lost a real export would otherwise keep the
+    # count at 12 and pass.
+    gaps = set(engines.proxy_gaps(arch="x86"))
+    wow32 = {"NotifyCallbackData", "WOW32DriverCallback",
+             "WOW32ResolveMultiMediaHandle", "aux32Message", "joy32Message",
+             "mci32Message", "mid32Message", "mod32Message", "mxd32Message",
+             "tid32Message", "wid32Message", "wod32Message"}
+    _record("proxy: the 32-bit gaps are exactly the WOW32 thunks, by name",
+            gaps == wow32, str(sorted(gaps ^ wow32)))
+    _record("proxy: no real application export is missing from the 32-bit proxy",
+            not any(g for g in gaps if not g.endswith(("32Message", "Callback"))
+                    and g not in ("NotifyCallbackData",
+                                  "WOW32ResolveMultiMediaHandle")),
+            str(sorted(gaps)))
+    _record("proxy: the 64-bit proxy has no gaps at all",
+            engines.proxy_gaps(arch="x64") == [],
+            str(engines.proxy_gaps(arch="x64")))
+
+    # **Coverage is per-title, so it has to be measurable per-title.** This is
+    # what `fix` will use before deploying: the target's own import list against
+    # the proxy's exports. BGI is the acceptance fixture -- a 32-bit Unity game
+    # importing winmm and no Steam DLL, i.e. the proxy case exactly.
+    bgi = Path(r"C:\Games\Wonderful Everyday Down the Rabbit-Hole\BGI.exe")
+    if bgi.is_file():
+        pe = prep.PeFile.load(bgi)
+        have = set(prep.PeFile.load(proxy / "x86" / "coldloader-proxy.dll").exports())
+        want = set(pe.import_functions("winmm.dll"))
+        _record("proxy: BGI's winmm imports are all covered by the 32-bit proxy",
+                want and not (want - have), str(sorted(want - have)))
+        _record("proxy: and BGI is the case the proxy exists for -- winmm, no Steam",
+                "winmm.dll" in pe.imports()
+                and not any(d.startswith("steam_api") for d in pe.imports()),
+                str(pe.imports()))
+
+    # `import_functions` is new and load-bearing, so it is checked against a PE that
+    # has real import names -- **not** `_client_pe`, whose builder writes an import
+    # table containing only DLL names, with OriginalFirstThunk *and* FirstThunk
+    # both zero. There are no function names in that fixture to find, so
+    # `import_functions` correctly returns `[]` there, and a check written against
+    # it would be asserting that the reader fails on a real table. The vendored
+    # gbe_fork DLLs are used instead: real binaries, always present (gbe_ready
+    # requires them), and they import kernel32 by name.
+    real_pe = prep.PeFile.load(engines.gbe_dir() / "steam_api64.dll")
+    _record("prep: import_functions reports names, not just DLLs",
+            # `CreateFileA` was the first guess and is **absent** from this
+            # binary -- the ANSI variants it does use are `CopyFile2`,
+            # `AreFileApisANSI`. Two names it genuinely imports are used instead,
+            # so the check fails if the reader breaks rather than if a linker
+            # changed which Win32 entry points a DLL happens to need.
+            {"CloseHandle", "CreateEventA"}
+            <= set(real_pe.import_functions("kernel32.dll")),
+            str(sorted(real_pe.import_functions("kernel32.dll")))[:160])
+    _record("prep: and an unrelated DLL name returns nothing, not everything",
+            real_pe.import_functions("no_such_dll.dll") == [])
+    _record("prep: and omitting the name returns every DLL's functions",
+            len(real_pe.import_functions()) > len(real_pe.import_functions("kernel32.dll")),
+            f"{len(real_pe.import_functions())} total")
+
     return list(CHECKS)
 
 
