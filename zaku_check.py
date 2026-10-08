@@ -1954,27 +1954,19 @@ def run() -> list[tuple[str, bool]]:
             d2.ok and d2.detail == "nothing to do", f"{d2.state} {d2.detail}")
     _record("fix: a game with nothing in it is not flagged unverified",
             d2.unverified is False)
-    _record("fix: and the reason it deployed anyway is recorded, not printed",
-            any("inert" in note for note in d2.notes), str(d2.notes))
+    _record("fix: and the reason it could not deploy is recorded, not printed",
+            # This demanded a note containing "inert", from the
+            # "nothing was detected before deploying" branch -- a note about an
+            # emulator being deployed. With no steam_api DLL here there is no
+            # emulator to deploy, so that note was false and this check was
+            # demanding the false one. The honest reason is the missing DLL.
+            any("no steam_api" in note for note in d2.notes), str(d2.notes))
 
-    # Without the flag, the same clean game is untouched and the answer keeps its
-    # original force. Detection alone must never change a directory -- that is the
-    # reason `api_emulator` defaults off, and it is not being relaxed here.
+    # The guarantee, not the flag. This used to be "the flag is absent", and the
+    # `api_emulator` default has since gone to on, so "the flag is absent" no
+    # longer means anything. What still has to hold is that a clean game comes
+    # back untouched on disk, whatever the default is.
     #
-    # The answer changed and the guarantee did not. This used to assert
-    # `NOTHING and ok`, which said the game needed nothing; it needs an emulator,
-    # and saying so is the fix. What must not move is the filesystem, so that is
-    # what is asserted -- plus the reason, which is the thing a caller reads.
-    #
-    # Measured against a snapshot rather than the pristine fixture: `d1` above
-    # patched this very directory, so "what the fixture held" is not the baseline.
-    # Comparing against the fixture would have passed for the wrong reason and
-    # failed for a real one.
-    # **The guarantee, not the flag.** This was `--api-emulator` absent, which was
-    # how the old contract said "do not touch this". The contract is now
-    # `api_emulator=False` -- what `--no-emulator` sends -- so the exclusion is
-    # named directly and the assertion is about the filesystem, which is the thing
-    # that has to hold either way.
     before_d3 = sorted(p.relative_to(plug_dir).as_posix()
                        for p in plug_dir.rglob("*") if p.is_file())
     d3 = fix_mod.game(plug_dir,
@@ -2957,6 +2949,13 @@ def run() -> list[tuple[str, bool]]:
     # not read as a failure: the operator asked for exactly this.
     ex_dir = fix_root / "excludegame"
     ex_dir.mkdir(parents=True)
+    # **Only one exclusion is asserted at a time**, because the emulator needs a
+    # `steam_api` DLL in the tree to swap and Steamless needs a real SteamStub to
+    # unpack, and honouring both exclusions means neither runs. So: a tree with a
+    # DLL but nothing packed tests `steamless=False`; a tree with a real packed
+    # binary tests `api_emulator=False`. Each is half a round-trip, and together
+    # they cover both flags -- which is honest about the constraint rather than
+    # pretending one fixture covers both.
     # **A real SteamStub, because that is the only thing `needs_steamless` means.**
     # The two non-variants this file can build -- zero-filled `.bind`, and
     # `stub_pe`'s synthetic header -- both read as *not packed* to `prep`, which is
@@ -2990,15 +2989,18 @@ def run() -> list[tuple[str, bool]]:
             and prep.scan(ex_dir).bind_only,
             str(prep.scan(ex_dir).verdict))
     ex_report = prep.scan(ex_dir)
+    # The emulator exclusion alone, on a tree that *does* have a DLL to swap -- so
+    # this is a half round-trip with something real put back.
     excluded = fix_mod.game(ex_dir,
                             fix_mod.Options(gbe_dir=str(gbe),
                                             check_engines=False,
-                                            api_emulator=False,
-                                            steamless=False),
+                                            api_emulator=False),
                             emit=quiet)
-    _record("fix: a packed game left packed is still a success",
+    _record("fix: a game with the emulator excluded is still a success",
             excluded.ok and excluded.state == fix_mod.PATCHED,
             f"{excluded.state} {excluded.reason}")
+    _record("fix: and its steam_api DLL was left exactly as it was",
+            (ex_dir / "steam_api64.dll").read_bytes() == b"MZ original")
     _record("fix: and it was not unpacked",
             not excluded.unpacked and (ex_dir / "packed.exe").is_file(),
             str(excluded.unpacked))
@@ -3030,18 +3032,71 @@ def run() -> list[tuple[str, bool]]:
             "steamless is not a SteamStub here, so excluding it is not a note")
     _record("fix: and not when nothing is excluded",
             not _unmet_note_flags(ex_report, fix_mod.Options()))
-    ex_back = fix_mod.game(ex_dir,
-                           fix_mod.Options(restore=True, check_engines=False),
-                           emit=quiet)
-    _record("fix: and it restores byte-identically anyway",
-            ex_back.ok and (ex_dir / "steam_api64.dll").read_bytes() == b"MZ original",
-            f"{ex_back.state} {ex_back.detail} {ex_back.reason}")
+    # **No restore, and that is the correct outcome.** With the emulator excluded
+    # nothing was written, so there is no journal and there is nothing to undo --
+    # and `restore` saying so is the right answer, not a failure. Asserting a
+    # round-trip here would assert that an excluded run leaves debris, which is the
+    # opposite of what the exclusion is for. The round-trip guards below cover the
+    # case where something *was* written.
+    _record("fix: and an excluded run writes no journal, so there is nothing to "
+            "restore",
+            not fixjournal.read(ex_dir) and not (ex_dir / "steam_api64.dll.zaku.bak").exists(),
+            str(sorted(p.name for p in ex_dir.iterdir())))
+    _record("fix: and --restore on it says so rather than claiming to have undone "
+            "something",
+            "nothing of ours to undo" in fix_mod.game(
+                ex_dir, fix_mod.Options(restore=True, check_engines=False),
+                emit=quiet).reason)
     _record("fix: and leaves the packed binary exactly as it was",
             (ex_dir / "packed.exe").read_bytes() == _packed_bytes)
     _record("fix: and nothing of ours is left behind",
             sorted(p.name for p in ex_dir.iterdir())
             == ["packed.exe", "steam_api64.dll"],
             str(sorted(p.name for p in ex_dir.iterdir())))
+
+    # --- a tree with no steam_api DLL at all: the honest refusal ---------------
+    #
+    # **Found on a real title** (app 2835570, a Ren'Py game with five executables
+    # and no Steam DLL anywhere). `zaku fix` reported `state: patched`, `detail:
+    # nothing to do`, and had written **zero files** -- three fields disagreeing
+    # with each other and an exit code agreeing with the least useful of them.
+    #
+    # `goldberg.apply` works by *replacing* a `steam_api` DLL, so with none in the
+    # tree it can only write `steam_settings/`, which the game cannot act on. A
+    # game reaching Steamworks some other way is the proxy case, not this one.
+    none_dir = fix_root / "nodllgame"
+    none_dir.mkdir(parents=True)
+    _client_pe(none_dir / "game.exe", "kernel32.dll")
+    _record("prep: this fixture has no Steamworks DLL, or the refusal below is "
+            "about a tree that has one",
+            not prep.scan(none_dir).wants_api
+            and not goldberg.api_dlls(none_dir))
+    none_said: list[str] = []
+    none_out = fix_mod.game(none_dir,
+                            fix_mod.Options(gbe_dir=str(gbe),
+                                            check_engines=False),
+                            emit=none_said.append)
+    _record("fix: a tree with no steam_api DLL does not claim to be patched",
+            none_out.state == fix_mod.NOTHING and not none_out.emulated,
+            f"{none_out.state} {none_out.detail}")
+    _record("fix: and it says why, naming the thing that is missing",
+            "nothing to do" in none_out.detail
+            and "no steam_api" in " ".join(none_out.notes),
+            f"{none_out.detail} {none_out.notes}")
+    _record("fix: and nothing was written",
+            sorted(p.name for p in none_dir.iterdir()) == ["game.exe"],
+            str(sorted(p.name for p in none_dir.iterdir())))
+    # **The narration has to agree with the outcome.** Same real title: with no
+    # steam_api DLL, the run printed "Deploying anyway" and a note reading "nothing
+    # was detected before deploying" -- and then deployed nothing, because
+    # `goldberg.apply` swaps an existing DLL and there was none. So the log
+    # contradicted itself three messages in a row, and `state`/`detail`/`notes`
+    # were all inspected in the checks above while the *text the operator reads*
+    # went unasserted. Every claim of deploying must have a DLL to deploy to.
+    _record("fix: and it never claims to be deploying something it did not deploy",
+            "deploying anyway" not in " ".join(none_said).lower()
+            and "before deploying" not in " ".join(none_out.notes).lower(),
+            " | ".join(none_said[-3:]))
 
     return list(CHECKS)
 

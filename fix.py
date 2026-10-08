@@ -230,11 +230,19 @@ def game(directory: Path | str, options: Options | None = None,
     if opts.api_emulator:
         api_targets = goldberg.api_dlls(root)
 
-    if report.verdict == "nothing":
+    if report.verdict == "nothing" and api_targets:
         # `zaku fix` on a game that appears to need nothing still does the work.
         # The emulated DLL shadows Valve's and does nothing until something loads
         # it, so deploying to a game that never calls Steamworks costs a few inert
         # files; Steamless declines before it launches anything.
+        #
+        # **Guarded on `api_targets`, because the sentence has to be true.** Found
+        # on the same real title as the `NOTHING` branch below (app 2835570): this
+        # said "Deploying anyway", the note said "before deploying", and the run
+        # then deployed nothing -- three messages in a row about an action no
+        # message ever claimed had been skipped. `api_targets` is computed above
+        # precisely because this needs to know whether there is a DLL to swap.
+        # When it is empty the branch below owns the whole explanation.
         #
         # **What stopped this was a false negative, not a cost.** A Mono title
         # using Steamworks.NET imports no Steam API -- the import is in the
@@ -338,12 +346,24 @@ def game(directory: Path | str, options: Options | None = None,
             say("The unpacked game needs " + join_and(missing) +
                 ". The SteamStub is removed and nothing else was changed.")
 
-    if report.wants_api or api_targets:
+    if not opts.api_emulator:
+        if report.wants_api:
+            out.notes.append("a Steamworks API is present and was left alone, "
+                             "because --no-emulator was passed")
+    elif api_targets:
+        # Unconditional. The emulator deploys whether or not anything was detected,
+        # and `api_targets` is the structural search for a DLL there is something to
+        # swap -- *not* a verdict about whether the game wants Steamworks.
+        #
+        # `unverified` now means something narrower than it did: not "deployed
+        # against detection's advice", which is the normal case and no longer worth
+        # a flag, but "**there is no `steam_api` DLL in this tree to swap**", so the
+        # only thing written is `steam_settings/`. See the branch below.
         if not report.wants_api:
-            # Deployed without detection behind it. The swap itself is sound --
-            # the emulated DLL shadows Valve's and is inert until loaded -- but
-            # nothing here established that this game wants Steamworks, so the
-            # outcome says so rather than claiming a patch it cannot justify.
+            # No import and nothing loaded by name, but a DLL is there. Deployed
+            # without detection behind it: sound, because the emulated DLL shadows
+            # Valve's and is inert until loaded, and named because nothing
+            # established that this game wants Steamworks.
             say("")
             say("Deploying gbe_fork anyway: detection found no Steam API import, "
                 "but the Steamworks API is in the install and something may be "
@@ -367,6 +387,26 @@ def game(directory: Path | str, options: Options | None = None,
             return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
                           reason=result.message)
         out.emulated = list(result.changed)
+    else:
+        # **There is nothing here to deploy to, and saying so is the honest
+        # answer.** `goldberg.apply` works by swapping an existing `steam_api` DLL,
+        # so with no such DLL anywhere in the tree it can only write
+        # `steam_settings/` -- and doing that on its own would be a patch that
+        # changes nothing the game can act on, reported as `patched`.
+        #
+        # Found on a real title (app 2835570, a Ren'Py game): `zaku fix` reported
+        # `state: patched`, `detail: nothing to do`, and had written **zero files**.
+        # Three fields disagreeing with each other, and the exit code agreeing with
+        # the least useful of them. A game that reaches Steamworks some other way is
+        # the proxy case, not this one -- see `goldberg.apply_proxy`.
+        say("")
+        say(f"No steam_api DLL is present in {root}, so there is nothing for gbe_fork "
+            f"to replace -- and the emulator is reached by loading that DLL, so "
+            f"there is nothing this can do for this game. Nothing was written.")
+        out.notes.append("no steam_api DLL in the game to replace; a game that "
+                         "loads the API some other way needs a different "
+                         "deployment, which this does not do yet")
+        return finish(NOTHING, True, detail="nothing to do")
 
     return finish(PATCHED, True,
                   detail=join_and(_done(out)) or "nothing to do",
