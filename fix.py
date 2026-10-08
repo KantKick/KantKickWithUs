@@ -115,6 +115,13 @@ class Outcome:
     detail: str = ""
     reason: str = ""
     log: list[str] = field(default_factory=list)
+    # Set when the emulator was deployed to a game that detection said nothing
+    # about. The swap is sound and `ok` is true, but nothing established that
+    # this game wants Steamworks, and a caller -- a queue, a UI -- has to be able
+    # to tell that from a patch detection backed. Its own field, because folding
+    # it into `detail` as prose leaves a summariser unable to see it, which is
+    # the mistake `cd1800ef` fixed for a stopped run.
+    unverified: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {"game": self.game, "state": self.state, "ok": self.ok,
@@ -123,6 +130,7 @@ class Outcome:
                 "emulated": list(self.emulated),
                 "journal": self.journal, "appid": self.appid,
                 "seconds": round(self.seconds, 1),
+                "unverified": self.unverified,
                 "detail": self.detail, "reason": self.reason,
                 "log": list(self.log)}
 
@@ -184,10 +192,34 @@ def game(directory: Path | str, options: Options | None = None,
                       detail=result.message,
                       reason="" if result else result.message)
 
+    # What there is to swap, found directly rather than inferred from a verdict.
+    # Only walked when the emulator was asked for, and after `--restore`, which
+    # returns above and has no use for it.
+    api_targets: list[Path] = []
+    if opts.api_emulator:
+        api_targets = goldberg.api_dlls(root)
+
     if report.verdict == "nothing":
-        say("Nothing to do. If this game still will not start, the problem is "
-            "not a Steamworks API or SteamStub.")
-        return finish(NOTHING, True, detail="nothing needed")
+        # `--api-emulator` asked for on a game detection has no opinion about.
+        # The DLL swap does not need detection: the emulated DLL shadows Valve's
+        # and does nothing until something loads it, so deploying to a game that
+        # never calls Steamworks costs a few inert files and costs nothing else.
+        # What detection *does* decide is whether there is anything to swap, and
+        # the honest answer to that is to look for it rather than to trust a
+        # verdict about an import table.
+        #
+        # This is what a Unity title using Steamworks.NET needs: it P/Invokes
+        # `steam_api64.dll` from `Game_Data/Plugins/`, the exe imports no Steam
+        # API, and before this it was told the problem was not a Steamworks API.
+        if opts.api_emulator and api_targets:
+            say("")
+            say("Detection says this game imports no Steam API and is not "
+                "SteamStub-packed. There is still a Steamworks API in the "
+                "install, so --api-emulator is deploying to it.")
+        else:
+            say("Nothing to do. If this game still will not start, the problem "
+                "is not a Steamworks API or SteamStub.")
+            return finish(NOTHING, True, detail="nothing needed")
 
     # No readable executable is not "nothing needed" and emphatically not "patched".
     # It means the directory given is not a game directory, and in a queue that is
@@ -253,7 +285,17 @@ def game(directory: Path | str, options: Options | None = None,
                           detail=join_and(out.unpacked),
                           reason="unpacked game needs " + join_and(missing))
 
-    if report.needs_api:
+    if report.needs_api or api_targets:
+        if not report.needs_api:
+            # Deployed without detection behind it. The swap itself is sound --
+            # the emulated DLL shadows Valve's and is inert until loaded -- but
+            # nothing here established that this game wants Steamworks, so the
+            # outcome says so rather than claiming a patch it cannot justify.
+            say("")
+            say("Deploying gbe_fork anyway: detection found no Steam API import, "
+                "but the Steamworks API is in the install and something may be "
+                "loading it at runtime.")
+            out.unverified = True
         say("applying gbe_fork")
         result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
                                 emit=emit)

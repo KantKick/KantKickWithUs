@@ -1804,6 +1804,63 @@ def run() -> list[tuple[str, bool]]:
     _record("goldberg: a DLL six levels down is found",
             len(goldberg.api_dlls(deep)) == 1, str(goldberg.api_dlls(deep)))
 
+    # --- --api-emulator on a game detection says nothing about ---
+    #
+    # The swap does not need detection. The emulated DLL shadows Valve's and does
+    # nothing until something loads it, so deploying to a game that never calls
+    # Steamworks costs a few inert files. What detection used to decide was
+    # whether there was anything to swap at all, and it answered that from an
+    # import table -- which a managed `DllImport` never appears in. So the gate
+    # was removed from the apply and kept on the claim: `unverified` says the
+    # emulator went in with nothing behind it.
+    _deploy = fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
+                              appid=4019220, check_engines=False)
+    d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)
+    _record("fix: --api-emulator patches a game detection reported as clean",
+            d1.ok and "steam_api64.dll" in d1.emulated, f"{d1.state} {d1.detail}")
+    _record("fix: and says so rather than claiming a patch it cannot justify",
+            d1.unverified is True, str(d1.unverified))
+    _record("fix: and the detection verdict is still reported, unaltered",
+            d1.detected == "nothing", d1.detected)
+    _record("fix: the distinction survives to_dict, for a UI to render",
+            d1.to_dict()["unverified"] is True)
+
+    # The other half: a game with genuinely nothing to swap must still come back
+    # as "nothing needed", not as a patch. Removing the gate must not turn every
+    # clean game into a modified one.
+    plain_dir = fix_root / "plaingame"
+    plain_dir.mkdir()
+    _client_pe(plain_dir / "plain.exe", "kernel32.dll")
+    (plain_dir / "readme.txt").write_text("no Steam here", encoding="utf-8")
+    d2 = fix_mod.game(plain_dir, _deploy, emit=lambda _m: None)
+    _record("fix: a clean game is still reported as needing nothing",
+            d2.state == fix_mod.NOTHING and d2.ok, f"{d2.state} {d2.detail}")
+    _record("fix: and nothing was written into it",
+            sorted(p.name for p in plain_dir.iterdir()) == ["plain.exe", "readme.txt"])
+    _record("fix: and it is not flagged unverified, because nothing was deployed",
+            d2.unverified is False)
+
+    # Without the flag, the same clean game is untouched and the answer keeps its
+    # original force. Detection alone must never change a directory -- that is the
+    # reason `api_emulator` defaults off, and it is not being relaxed here.
+    d3 = fix_mod.game(plug_dir,
+                      fix_mod.Options(gbe_dir=str(gbe), appid=4019220,
+                                      check_engines=False),
+                      emit=lambda _m: None)
+    _record("fix: without --api-emulator a detected-clean game is left alone",
+            d3.state == fix_mod.NOTHING and d3.ok, f"{d3.state} {d3.detail}")
+
+    # A detected game is patched the ordinary way and is *not* flagged unverified.
+    # The flag means "no detection behind this", not "this run was unusual".
+    v_dir = fix_root / "verified"
+    v_dir.mkdir()
+    _client_pe(v_dir / "v.exe", "steam_api.dll")
+    (v_dir / "steam_api.dll").write_bytes(original_api)
+    d4 = fix_mod.game(v_dir, _deploy, emit=lambda _m: None)
+    _record("fix: a detected game is patched and not flagged unverified",
+            d4.ok and "steam_api.dll" in d4.emulated and d4.unverified is False,
+            f"{d4.detected} {d4.unverified}")
+
     # --- zaku fix: the journal, and Steamless ---
     #
     # The journal has to live outside `steam_settings/`, because unpacking a
@@ -1973,6 +2030,7 @@ def run() -> list[tuple[str, bool]]:
             == {"game": "x", "state": "patched", "ok": True,
                 "detected": "an api emulator", "unpacked": ["a.exe"],
                 "emulated": [], "journal": "", "appid": 0, "seconds": 0.0,
+                "unverified": False,
                 "detail": "", "reason": "", "log": []})
     _record("fix: the default Options change nothing",
             not any((fix_mod.Options().api_emulator, fix_mod.Options().steamless,
