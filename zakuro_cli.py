@@ -1476,6 +1476,8 @@ def _scan_one(directory: Path) -> dict:
         "patched": patched,
         "journal": str(fixjournal.path_for(directory)) if patched else "",
         "unreadable": report.unreadable,
+        "api_by_name": [str(p) for p in report.api_by_name],
+        "client_by_name": [str(p) for p in report.client_by_name],
         "exes": [{"path": str(e.path), "arch": e.arch, "readable": e.readable,
                   "why": e.why, "error": e.error,
                   "api_dlls": list(e.api_dlls),
@@ -1500,6 +1502,7 @@ def _scan_text(payload: dict) -> str:
         lines.append("  already patched by this tool "
                      f"(journal: {payload['journal']}); `zaku fix --restore` "
                      f"undoes it")
+    by_name = payload.get("api_by_name") or []
     for exe in payload["exes"]:
         bits = [f"  {Path(exe['path']).name} ({exe['arch']})"]
         if exe["variant"]:
@@ -1512,15 +1515,47 @@ def _scan_text(payload: dict) -> str:
         if not exe["readable"]:
             bits.append(f"not a readable PE -- {exe['why']}")
         elif not (exe["variant"] or exe["api_dlls"] or exe["client_dlls"]):
-            bits.append("nothing needed")
+            # Not "nothing needed". That phrase is a claim about the *game*, and
+            # when a Steamworks API is sitting in the tree with no import behind it
+            # the game demonstrably needs something -- so a per-file line saying it
+            # needs nothing is how this read "nothing needed" at folder level in the
+            # first place. Says what was checked instead.
+            bits.append("imports no Steam API"
+                        if by_name else "nothing needed")
         lines.append("; ".join(bits))
+    if by_name:
+        lines.append("  a Steamworks API is present and no executable imports it, "
+                     "so something loads it by name:")
+        for item in by_name:
+            lines.append("    " + _under(payload["game"], item))
+        lines.append("  that is what a Mono game using Steamworks.NET does -- it "
+                     "P/Invokes the DLL out of Game_Data/Plugins/, which is not a "
+                     "PE import. Evidence, not proof; it is treated as needing the "
+                     "emulator.")
+    for item in payload.get("client_by_name") or []:
+        lines.append("  an emulated steamclient is present and nothing imports it: "
+                     + _under(payload["game"], item))
     lines += ["  would " + line for line in payload["would_do"]]
     if payload["command"]:
         lines.append("  " + payload["command"])
-    elif any(e["needs_client_emulator"] for e in payload["exes"]):
+    elif any(e["needs_client_emulator"] for e in payload["exes"]) or \
+            payload.get("client_by_name"):
         lines.append("  ! needs an emulated steamclient, which this tool detects "
                      "but does not deploy; no `zaku fix` would fix it")
     return "\n".join(lines)
+
+
+def _under(root: str, item: str) -> str:
+    """`item` relative to `root` where it is, and unchanged where it is not.
+
+    Windows paths compared as strings, so `relative_to` is the wrong tool for the
+    general case; the fallback keeps the sentence readable rather than raising
+    inside a rendering function.
+    """
+    try:
+        return str(Path(item).relative_to(Path(root)))
+    except ValueError:
+        return item
 
 
 def _fix_options(ctx: Context) -> "fix_mod.Options":

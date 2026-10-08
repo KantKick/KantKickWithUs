@@ -285,8 +285,8 @@ def game(directory: Path | str, options: Options | None = None,
                           detail=join_and(out.unpacked),
                           reason="unpacked game needs " + join_and(missing))
 
-    if report.needs_api or api_targets:
-        if not report.needs_api:
+    if report.wants_api or api_targets:
+        if not report.wants_api:
             # Deployed without detection behind it. The swap itself is sound --
             # the emulated DLL shadows Valve's and is inert until loaded -- but
             # nothing here established that this game wants Steamworks, so the
@@ -296,6 +296,16 @@ def game(directory: Path | str, options: Options | None = None,
                 "but the Steamworks API is in the install and something may be "
                 "loading it at runtime.")
             out.unverified = True
+        elif report.loaded_by_name:
+            # Evidence, and weaker than an import. Said rather than assumed,
+            # because the operator is about to have this game behave differently
+            # and will want to know which sentence justified it.
+            say("")
+            say(f"Found a Steamworks API that no executable imports: "
+                f"{', '.join(str(p.relative_to(root)) for p in report.api_by_name)}. "
+                f"A Mono game using Steamworks.NET loads it by name out of "
+                f"Game_Data/Plugins/, which is not a PE import, so the executable "
+                f"looks clean. Deploying to it.")
         say("applying gbe_fork")
         result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
                                 emit=emit)
@@ -332,14 +342,14 @@ def _unmet(report: prep.Scan, opts: Options) -> list[str]:
     the packing is what hid them.
     """
     missing = []
-    if report.needs_api and not opts.api_emulator:
+    if report.wants_api and not opts.api_emulator:
         missing.append("a Steamworks API emulator (--api-emulator)")
     if report.packed and not opts.steamless:
         missing.append("a SteamStub unpack (--steamless)")
-    # Named rather than skipped. A game needing the emulated steamclient needs
-    # *something* done, and quietly doing the half we can and returning success
-    # is the most misleading result this could produce.
-    if report.needs_client:
+    # Named rather than skipped, and by either kind of evidence. A game needing the
+    # emulated steamclient needs *something* done, and quietly doing the half we
+    # can and returning success is the most misleading result this could produce.
+    if report.wants_client:
         missing.append("an emulated steamclient, which this tool detects but "
                        "does not deploy")
     return missing
@@ -351,7 +361,7 @@ def _plan(report: prep.Scan, opts: Options) -> list[str]:
     for entry in report.packed:
         lines.append(f"unpack {entry.path.name} (SteamStub {entry.variant}) via "
                      f"{engines.steamless_dir(opts.engine_dir)}")
-    if report.needs_api:
+    if report.wants_api:
         lines.append(f"replace steam_api DLL(s) with gbe_fork from "
                      f"{engines.gbe_dir(opts.gbe_dir)}")
         lines.append("write steam_settings/ and steam_interfaces.txt")
@@ -378,12 +388,12 @@ def suggested_command(directory: Path | str, report: prep.Scan) -> str:
     """
     if report.verdict in ("nothing", "no executables"):
         return ""
-    if report.needs_client:
+    if report.wants_client:
         return ""
     flags = []
     if report.packed:
         flags.append("--steamless")
-    if report.needs_api:
+    if report.wants_api:
         flags.append("--api-emulator")
     if not flags:
         return ""

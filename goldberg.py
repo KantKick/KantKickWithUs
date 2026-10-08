@@ -30,6 +30,7 @@ from pathlib import Path
 import engines
 import fixjournal
 import log
+import prep
 
 BACKUP_SUFFIX = ".zaku.bak"
 
@@ -155,72 +156,19 @@ def api_dlls(game_dir: Path | str) -> list[Path]:
     several games, one of which had no executable in it, was descended into and
     patched.
 
-    It used to descend only into the directories of executables `prep` had
-    flagged as importing the API. That reads as safer and is not: it makes
-    detection load-bearing for *discovery*, so a detection blind spot becomes an
-    unpatchable game rather than a loud failure. A Unity title using Steamworks.NET
-    P/Invokes `steam_api64.dll` from `Game_Data/Plugins/x86_64/`, so the DLL is
-    there and the import table of the exe is clean -- `prep` says "nothing
-    needed", the recursive search never runs, and `api_dlls` returns nothing.
-
     Depth is bounded by pruning rather than by a number, so there is no arbitrary
     limit to be wrong about.
 
     `rglob` returns directory-traversal order, which is not stable across
     platforms; sorting means a run's log reads the same way twice, and means the
     journal's order is reproducible.
+
+    Delegates to `prep.steam_dlls`. The walk used to live here alone, which meant
+    detection and deployment each had a copy: `prep` could conclude a Unity title
+    had no Steamworks API in it while this found the DLL, and the one that says
+    "nothing needed" is the one the operator believes.
     """
-    root = Path(game_dir)
-    return sorted(_pruned_steam_api(root), key=lambda p: str(p).lower())
-
-
-def _holds_exe(directory: Path) -> bool:
-    """Does this directory hold an executable **directly**?
-
-    "Directly" is the whole test, and it is `gamedirs.under`'s: "somewhere below"
-    would make every ancestor of every game a candidate, and the library root
-    itself one.
-    """
-    try:
-        return any(name.lower().endswith(".exe")
-                   for name in os.listdir(directory))
-    except OSError:
-        return False
-
-
-def _pruned_steam_api(root: Path) -> list[Path]:
-    """`steam_api*.dll` belonging to `root`, never descending into a nested game."""
-    found: dict[str, Path] = {}
-
-    def take(directory: Path) -> None:
-        for path in _steam_api_in([directory], recursive=False):
-            found.setdefault(str(path).lower(), path)
-
-    take(root)
-    if not _holds_exe(root):
-        # A library. Nothing below it is ours, so nothing below it is searched.
-        return list(found.values())
-
-    for dirpath, dirnames, filenames in os.walk(root, topdown=True):
-        here = Path(dirpath)
-        if here != root:
-            if any(name.lower().endswith(".exe") for name in filenames):
-                dirnames[:] = []          # a nested game: out, and do not descend
-                continue
-            dirnames.sort(key=lambda n: n.lower())
-        take(here)
-    return list(found.values())
-
-
-def _steam_api_in(bases: list[Path], *, recursive: bool) -> list[Path]:
-    out: list[Path] = []
-    for base in bases:
-        candidates = base.rglob("steam_api*.dll") if recursive else base.glob("steam_api*.dll")
-        for path in candidates:
-            if path.is_file() and path.name.lower() in (
-                    "steam_api.dll", "steam_api64.dll"):
-                out.append(path)
-    return out
+    return prep.steam_dlls(game_dir, prep.API_DLLS)
 
 
 def appid_of(game_dir: Path | str) -> int:
@@ -279,10 +227,9 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         # a different shape -- the client DLL plus a loader beside it -- and this
         # module only performs the DLL swap.
         try:
-            # Imported here for the same reason `api_dlls` imports it lazily:
-            # detection must never be the thing that stops a patch.
-            import prep
-
+            # `prep` is imported at module level now. This block only reads it, and
+            # detection must never be the thing that stops a patch -- so it stays a
+            # refusal in the exception's own terms rather than a crash.
             clients = [d for entry in prep.scan(root).needs_client
                        for d in entry.client_dlls]
         except Exception as exc:  # noqa: BLE001 - never fail on a nicer message

@@ -364,6 +364,119 @@ def run(tmp: Path | None = None) -> list[tuple[str, bool]]:
     _record("folder: and each exe is still itemised",
             len(both.packed) == 1 and len(both.needs_api) == 1)
 
+    # --- a Steamworks API that nothing imports
+    #
+    # The Unity/Mono case, and it is a class rather than an edge. A title using
+    # Steamworks.NET P/Invokes `steam_api64.dll` *by name* out of
+    # `Game_Data/Plugins/x86_64/`; the game's own executable imports
+    # `GetProcAddress` and `LoadLibraryExW` and nothing Steam-related, because the
+    # import is recorded in the managed assembly's P/Invoke table, which is not a
+    # PE import table. Reading imports alone answers "nothing", with an exit code,
+    # about a game that will not start.
+    #
+    # Found on app 4019220, where `zaku scan` reported `nothing needed` for a title
+    # that demonstrably needed the emulator.
+    #
+    # The DLL here is a stub on purpose: nothing here reads it, so a synthetic one
+    # cannot agree with the code under test about anything but its name, and the
+    # name is the whole subject. Real bytes would add 317 KB to say less.
+    mono = root / "mono"
+    (mono / "Game_Data" / "Plugins" / "x86_64").mkdir(parents=True)
+    _exe(mono, "Game.exe", build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                    imports=["kernel32.dll"]))
+    (mono / "Game_Data" / "Plugins" / "x86_64" / "steam_api64.dll").write_bytes(
+        b"MZ not really")
+    found = prep.scan(mono)
+    _record("by-name: an API nothing imports is not 'nothing'",
+            found.verdict == "an api emulator, loaded by name", found.verdict)
+    _record("by-name: and the import channel stays empty, which is the point",
+            not found.needs_api and found.wants_api,
+            f"{len(found.needs_api)} {found.wants_api}")
+    _record("by-name: the file that proves it is named",
+            [p.name for p in found.api_by_name] == ["steam_api64.dll"],
+            str(found.api_by_name))
+    _record("by-name: describe() says why rather than only what",
+            "no executable imports it" in found.describe()
+            and "Game_Data" in found.describe(), found.describe())
+    _record("by-name: the exe itself still reports its own imports, unaltered",
+            len(found.exes) == 1 and not found.exes[0].api_dlls)
+
+    # A game with nothing Steam-shaped anywhere is still "nothing". The false
+    # positive this buys is an inert emulator that never loads; the false negative
+    # it costs is a game that does not start. That asymmetry is the whole argument
+    # for reading presence at all, so it is pinned here rather than argued in a
+    # comment alone.
+    clean = root / "cleanfolder"
+    clean.mkdir()
+    _exe(clean, "plain.exe", build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                      imports=["kernel32.dll"]))
+    nothing = prep.scan(clean)
+    _record("by-name: a game with no Steam DLL anywhere is still nothing",
+            nothing.verdict == "nothing" and not nothing.api_by_name,
+            nothing.verdict)
+
+    # Our own output is not evidence that the game wants Steamworks. A patched
+    # game must not be able to convince the detector it still needs doing, and the
+    # backup of a replaced DLL must not be read as a second API needing a swap.
+    # Both would make `scan` non-idempotent: patch, re-scan, and it would still
+    # claim work is outstanding.
+    ours = root / "ours"
+    (ours / "steam_settings").mkdir(parents=True)
+    _exe(ours, "game.exe", build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                    imports=["kernel32.dll"]))
+    (ours / "steam_settings" / "steam_api64.dll").write_bytes(b"ours")
+    (ours / "steam_api64.dll.zaku.bak").write_bytes(b"backup")
+    ours_scan = prep.scan(ours)
+    _record("by-name: our own steam_settings/ is not evidence",
+            not ours_scan.api_by_name and ours_scan.verdict == "nothing",
+            ours_scan.verdict)
+    # The name test is exact, and that is load-bearing: the old code globbed
+    # `steam_api*.dll` and then filtered, so a lookalike was one edit away from
+    # being swapped, and a swap is a write into a game directory. A guard that
+    # cannot fail is worse than no guard, so this one is pinned against the exact
+    # names rather than against the backups it was first written for -- backups end
+    # in `.bak` and never matched the allowlist in the first place, which made that
+    # version of the check unfailable and it was removed.
+    (ours / "steam_api96.dll").write_bytes(b"lookalike")
+    ours_scan = prep.scan(ours)
+    _record("by-name: only the two exact names are collected, not a glob",
+            prep.steam_dlls(ours, prep.API_DLLS) == [],
+            str(prep.steam_dlls(ours, prep.API_DLLS)))
+
+    # Containment is `gamedirs.under`'s rule and is unchanged, but it is now the
+    # rule that decides what detection reports, so it is pinned on this side too.
+    nested = root / "nested"
+    (nested / "inner").mkdir(parents=True)
+    _exe(nested, "outer.exe", build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                       imports=["kernel32.dll"]))
+    (nested / "inner" / "game.exe").write_bytes(b"MZ inner")
+    (nested / "inner" / "steam_api64.dll").write_bytes(b"MZ dll")
+    _record("by-name: a nested game's API is not this game's",
+            prep.steam_dlls(nested, prep.API_DLLS) == [],
+            str(prep.steam_dlls(nested, prep.API_DLLS)))
+    library = root / "library"
+    (library / "somegame").mkdir(parents=True)
+    (library / "somegame" / "game.exe").write_bytes(b"MZ")
+    (library / "somegame" / "steam_api64.dll").write_bytes(b"MZ dll")
+    _record("by-name: a library root is not descended into",
+            prep.steam_dlls(library, prep.API_DLLS) == [],
+            str(prep.steam_dlls(library, prep.API_DLLS)))
+    _record("by-name: the game's own root still is found",
+            len(prep.steam_dlls(nested / "inner", prep.API_DLLS)) == 1)
+
+    # The other family, found the same way, because a `steamclient` title that is
+    # loaded by name needs the same deployment we do not have.
+    client = root / "clientbyname"
+    client.mkdir()
+    _exe(client, "game.exe", build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                      imports=["kernel32.dll"]))
+    (client / "steamclient64.dll").write_bytes(b"MZ dll")
+    client_scan = prep.scan(client)
+    _record("by-name: an emulated steamclient nobody imports is still found",
+            client_scan.wants_client and not client_scan.needs_client
+            and client_scan.verdict == "a steamclient emulator",
+            client_scan.verdict)
+
     # --- the real binaries, when they are there
     real_packed = Path(r"C:\Games\Wonderful Everyday Down the Rabbit-Hole\BGI.exe")
     if real_packed.is_file():

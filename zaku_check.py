@@ -1854,12 +1854,17 @@ def run() -> list[tuple[str, bool]]:
     d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)
     _record("fix: --api-emulator patches a game detection reported as clean",
             d1.ok and "steam_api64.dll" in d1.emulated, f"{d1.state} {d1.detail}")
-    _record("fix: and says so rather than claiming a patch it cannot justify",
-            d1.unverified is True, str(d1.unverified))
-    _record("fix: and the detection verdict is still reported, unaltered",
-            d1.detected == "nothing", d1.detected)
-    _record("fix: the distinction survives to_dict, for a UI to render",
-            d1.to_dict()["unverified"] is True)
+    # These three used to assert `unverified is True` and `detected == "nothing"`.
+    # That was the bug, written down as an expectation: a `Game_data/Plugins/`
+    # Steamworks API was reported as *nothing needed* because no exe imported it,
+    # and `unverified` existed to mark the patch as unjustified. Detection sees that
+    # DLL now, so the patch is justified and the verdict names the kind of evidence.
+    _record("fix: and it is no longer unverified, because detection now backs it",
+            d1.unverified is False, str(d1.unverified))
+    _record("fix: and the verdict names how it was found",
+            d1.detected == "an api emulator, loaded by name", d1.detected)
+    _record("fix: the absence of the unverified flag survives to_dict, too",
+            d1.to_dict()["unverified"] is False)
 
     # The other half: a game with genuinely nothing to swap must still come back
     # as "nothing needed", not as a patch. Removing the gate must not turn every
@@ -1879,12 +1884,31 @@ def run() -> list[tuple[str, bool]]:
     # Without the flag, the same clean game is untouched and the answer keeps its
     # original force. Detection alone must never change a directory -- that is the
     # reason `api_emulator` defaults off, and it is not being relaxed here.
+    #
+    # The answer changed and the guarantee did not. This used to assert
+    # `NOTHING and ok`, which said the game needed nothing; it needs an emulator,
+    # and saying so is the fix. What must not move is the filesystem, so that is
+    # what is asserted -- plus the reason, which is the thing a caller reads.
+    #
+    # Measured against a snapshot rather than the pristine fixture: `d1` above
+    # patched this very directory, so "what the fixture held" is not the baseline.
+    # Comparing against the fixture would have passed for the wrong reason and
+    # failed for a real one.
+    before_d3 = sorted(p.relative_to(plug_dir).as_posix()
+                       for p in plug_dir.rglob("*") if p.is_file())
     d3 = fix_mod.game(plug_dir,
                       fix_mod.Options(gbe_dir=str(gbe), appid=4019220,
                                       check_engines=False),
                       emit=lambda _m: None)
-    _record("fix: without --api-emulator a detected-clean game is left alone",
-            d3.state == fix_mod.NOTHING and d3.ok, f"{d3.state} {d3.detail}")
+    after_d3 = sorted(p.relative_to(plug_dir).as_posix()
+                      for p in plug_dir.rglob("*") if p.is_file())
+    _record("fix: without --api-emulator nothing is written, still",
+            after_d3 == before_d3,
+            str(sorted(set(after_d3) - set(before_d3))))
+    _record("fix: and it says the emulator is what is missing, not that the game "
+            "needs nothing",
+            d3.state == fix_mod.FAILED_STATE and not d3.ok
+            and "--api-emulator" in d3.reason, f"{d3.state} {d3.reason}")
 
     # A detected game is patched the ordinary way and is *not* flagged unverified.
     # The flag means "no detection behind this", not "this run was unusual".
@@ -2378,6 +2402,29 @@ def run() -> list[tuple[str, bool]]:
             len(prep.scan(lone).exes) == 1)
     _record("prep: and the empty-scan verdict is reserved for a real directory",
             prep.scan(fix_root / "nothing-here").verdict == "no executables")
+
+    # --- `zaku scan` has to *say* the by-name evidence, not merely hold it.
+    #
+    # The verdict was already right before this guard existed; what was wrong was a
+    # per-executable line reading "nothing needed" printed directly underneath it.
+    # A correct answer in a structure and the wrong sentence in the rendering is
+    # still the wrong sentence to the operator, and this whole finding was that
+    # `zaku scan` said "nothing needed" about a game that would not start. So the
+    # rendering is pinned, not just the report.
+    import zakuro_cli
+
+    rendered = zakuro_cli._scan_text(zakuro_cli._scan_one(plug_dir))
+    _record("scan: a by-name API is named in the output, by its path in the game",
+            "steam_api64.dll" in rendered and "plugins" in rendered.lower(),
+            rendered)
+    _record("scan: and the executable is not described as needing nothing",
+            "nothing needed" not in rendered, rendered)
+    _record("scan: the suggestion names the flag that would do it",
+            "--api-emulator" in rendered, rendered)
+    _record("scan: a genuinely clean game still says nothing needed",
+            "nothing needed" in zakuro_cli._scan_text(
+                zakuro_cli._scan_one(plain_dir)),
+            zakuro_cli._scan_text(zakuro_cli._scan_one(plain_dir)))
 
     # --- the Environment table matches what the code reads.
     #

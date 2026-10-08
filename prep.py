@@ -61,6 +61,7 @@ acts explicitly.
 
 from __future__ import annotations
 
+import os
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,6 +87,87 @@ API_DLLS = ("steam_api64.dll", "steam_api.dll")
 # reported as needing nothing at all, which is the wrong answer stated
 # confidently and is worse than no answer.
 CLIENT_DLLS = ("steamclient64.dll", "steamclient.dll")
+
+
+# ------------------------------------------------- where a Steam DLL would be
+
+def _holds_exe(directory: Path) -> bool:
+    """Does this directory hold an executable **directly**?
+
+    "Directly" is the whole test, and it is `gamedirs.under`'s: "somewhere below"
+    would make every ancestor of every game a candidate, and the library root
+    itself one.
+    """
+    try:
+        return any(name.lower().endswith(".exe")
+                   for name in os.listdir(directory))
+    except OSError:
+        return False
+
+
+def steam_dlls(game_dir: Path | str, names: tuple[str, ...]) -> list[Path]:
+    """Every file named in `names` that belongs to this game, in a stable order.
+
+    **Containment is structural, not detector-derived.** Two rules, and the first
+    one is the one that matters:
+
+    - If the directory named **holds an executable directly**, it is one game, and
+      the search descends into it while pruning any subdirectory that also holds
+      an executable -- the shape a nested game has. `gamedirs.under` already
+      claims directories exactly that way, for the same reason, so the two cannot
+      disagree about what counts as a separate game.
+    - If it **holds no executable directly**, it is a library, and nothing below
+      it is searched at all.
+
+    The second rule is what stops `zaku fix C:\\Games` writing into every game in
+    the library. It is unchanged from before. Depth is bounded by pruning rather
+    than by a number, so there is no arbitrary limit to be wrong about.
+
+    `rglob` returns directory-traversal order, which is not stable across
+    platforms; sorting means a run's log reads the same way twice.
+
+    Lives here rather than in `goldberg` because it is a *detection* question --
+    "is there a Steamworks API in this tree" -- and `goldberg` calls it. It used to
+    be duplicated, which is the arrangement where one side grows a case the other
+    does not, and the half that stops finding things is the half that is believed.
+    """
+    root = Path(game_dir)
+    found: dict[str, Path] = {}
+    wanted = {name.lower() for name in names}
+
+    def take(directory: Path) -> None:
+        try:
+            entries = sorted(directory.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            return
+        for path in entries:
+            if not path.is_file() or path.name.lower() not in wanted:
+                continue
+            # An exact name, not a `steam_api*.dll` glob. The glob is broader than
+            # the two names that matter -- `steam_api96.dll`, `steam_api_old.dll`
+            # and every backup this tool writes end in `.zaku.bak` rather than
+            # `.dll` -- and a swap keyed on a glob would put the emulator somewhere
+            # the game never loads from. `steam_settings/` is pruned above, for the
+            # same reason it is not evidence: a patch must not be able to convince
+            # the detector that the game it patched still needs doing.
+            if "steam_settings" in {p.lower() for p in path.parts[-2:]}:
+                continue
+            found.setdefault(str(path).lower(), path)
+
+    take(root)
+    if not _holds_exe(root):
+        return sorted(found.values(), key=lambda p: str(p).lower())
+
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True):
+        here = Path(dirpath)
+        if here != root:
+            if any(name.lower().endswith(".exe") for name in filenames):
+                dirnames[:] = []          # a nested game: out, and do not descend
+                continue
+            dirnames.sort(key=lambda n: n.lower())
+            dirnames[:] = [d for d in dirnames if d.lower() != "steam_settings"]
+        take(here)
+    return sorted(found.values(), key=lambda p: str(p).lower())
 
 
 class PeError(Exception):
@@ -680,6 +762,8 @@ class Scan:
     folder: Path
     exes: list[ExeReport] = field(default_factory=list)
     unreadable: int = 0
+    api_files: list[Path] = field(default_factory=list)
+    client_files: list[Path] = field(default_factory=list)
 
     @property
     def packed(self) -> list[ExeReport]:
@@ -687,12 +771,52 @@ class Scan:
 
     @property
     def needs_api(self) -> list[ExeReport]:
+        """Executables that **import** the API. Positive evidence, per file."""
         return [e for e in self.exes if e.needs_api_emulator]
 
     @property
     def needs_client(self) -> list[ExeReport]:
         """Executables that need the emulated steamclient, not an API swap."""
         return [e for e in self.exes if e.needs_client_emulator]
+
+    @property
+    def api_by_name(self) -> list[Path]:
+        """A Steamworks API is in the tree and **nothing imports it**.
+
+        This is the Unity case, and it is a whole class rather than an edge. A
+        Mono title using Steamworks.NET P/Invokes `steam_api64.dll` *by name* out
+        of `Game_Data/Plugins/x86_64/`; the game's own executable imports
+        `GetProcAddress` and `LoadLibraryExW` and nothing Steam-related, because
+        the import is recorded in the managed assembly's P/Invoke table, which is
+        not a PE import table. Read the imports alone and the answer is "nothing",
+        with an exit code, about a game that will not start.
+        """
+        return self.api_files
+
+    @property
+    def client_by_name(self) -> list[Path]:
+        return self.client_files
+
+    @property
+    def wants_api(self) -> bool:
+        """Does this game need an API emulator, by either kind of evidence?"""
+        return bool(self.needs_api or self.api_by_name)
+
+    @property
+    def wants_client(self) -> bool:
+        return bool(self.needs_client or self.client_by_name)
+
+    @property
+    def loaded_by_name(self) -> bool:
+        """Is the API here with no import behind it?
+
+        The wording exists because the two kinds of evidence deserve different
+        sentences. An import is proof. A DLL sitting in the install that nothing
+        imports is strong evidence -- Steamworks.NET ships Valve's own copy
+        precisely so the resolver finds it -- but it is not proof, so it is
+        reported as what it is and the reason travels with it.
+        """
+        return bool(self.api_by_name) and not self.needs_api
 
     @property
     def bind_only(self) -> list[ExeReport]:
@@ -705,21 +829,22 @@ class Scan:
 
     @property
     def verdict(self) -> str:
-        if not self.exes:
+        if not self.exes and not (self.api_by_name or self.client_by_name):
             return "no executables"
-        if self.packed and self.needs_api and self.needs_client:
-            return "steamless and both emulators"
-        if self.packed and self.needs_api:
-            return "steamless and an api emulator"
-        if self.packed and self.needs_client:
+        loaded = ", loaded by name" if self.loaded_by_name else ""
+        if self.packed and self.wants_api and self.wants_client:
+            return f"steamless and both emulators{loaded}"
+        if self.packed and self.wants_api:
+            return f"steamless and an api emulator{loaded}"
+        if self.packed and self.wants_client:
             return "steamless and a steamclient emulator"
         if self.packed:
             return "steamless"
-        if self.needs_api and self.needs_client:
-            return "an api emulator and a steamclient emulator"
-        if self.needs_api:
-            return "an api emulator"
-        if self.needs_client:
+        if self.wants_api and self.wants_client:
+            return f"an api emulator and a steamclient emulator{loaded}"
+        if self.wants_api:
+            return f"an api emulator{loaded}"
+        if self.wants_client:
             return "a steamclient emulator"
         return "nothing"
 
@@ -728,6 +853,20 @@ class Scan:
                  f"{self.unreadable} unreadable -- {self.verdict}"]
         for exe in self.exes:
             lines.append("  " + exe.describe())
+        if self.loaded_by_name:
+            lines.append("  a Steamworks API is present and no executable imports "
+                         "it, so something loads it by name:")
+            for path in self.api_by_name:
+                lines.append(f"    {path.relative_to(self.folder)}")
+            lines.append("  that is what a Mono game using Steamworks.NET does -- "
+                         "it P/Invokes the DLL out of Game_Data/Plugins/, which is "
+                         "not a PE import. Treat this as needing the emulator, and "
+                         "as evidence rather than proof.")
+        if self.client_by_name and not self.needs_client:
+            lines.append("  an emulated steamclient is present and nothing imports "
+                         "it:")
+            for path in self.client_by_name:
+                lines.append(f"    {path.relative_to(self.folder)}")
         if self.unreadable:
             lines.append(f"  {self.unreadable} file(s) could not be read as PE; "
                          f"a packed binary that will not parse is still a packed "
@@ -767,6 +906,13 @@ def scan(folder: Path | str, *, recursive: bool = True) -> Scan:
         if not report.readable:
             out.unreadable += 1
         out.exes.append(report)
+    if recursive:
+        # Structural, and deliberately not derived from the loop above. A game
+        # can reach Steamworks without any executable importing it, and the search
+        # that finds it must not depend on the imports having been found first --
+        # that arrangement makes a detection blind spot into an answer.
+        out.api_files = steam_dlls(root, API_DLLS)
+        out.client_files = steam_dlls(root, CLIENT_DLLS)
     return out
 
 
