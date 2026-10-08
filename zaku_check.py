@@ -1921,6 +1921,22 @@ def run() -> list[tuple[str, bool]]:
             d4.ok and "steam_api.dll" in d4.emulated and d4.unverified is False,
             f"{d4.detected} {d4.unverified}")
 
+    # A successful *restore* also reports `patched`, so `state` alone could not
+    # tell a patch from an undo -- and the CLI used exactly that test to decide
+    # whether to say "Launch it. `--restore` undoes everything above". After an
+    # undo that is advice about an event that has already happened. The condition
+    # now also asks whether anything was changed, which is what these two pin.
+    r5 = fix_mod.game(v_dir, fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
+                                            restore=True, check_engines=False),
+                      emit=lambda _m: None)
+    _record("fix: a successful restore still reports patched",
+            r5.ok and r5.state == fix_mod.PATCHED, f"{r5.state} {r5.detail}")
+    _record("fix: and a restore changed nothing, which is how it is told from a patch",
+            not r5.emulated and not r5.unpacked,
+            f"emulated={r5.emulated} unpacked={r5.unpacked}")
+    _record("fix: while a patch does report what it changed",
+            bool(d4.emulated or d4.unpacked), f"{d4.emulated} {d4.unpacked}")
+
     # --- zaku fix: the journal, and Steamless ---
     #
     # The journal has to live outside `steam_settings/`, because unpacking a

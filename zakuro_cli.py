@@ -1652,10 +1652,13 @@ def cmd_fix(ctx: Context) -> int:
                 log.say(f"{label + '  ' if label else ''}appid {one.appid}")
             if not one.ok and one.reason:
                 log.warn(one.reason)
-        # Only for a real patch. A dry run changed nothing, and telling someone
+# Only for a real patch. A dry run changed nothing, and telling someone
         # to launch a game and then offering to undo it would be advice about an
-        # event that did not happen.
-        if outcome.state == fix_mod.PATCHED:
+        # event that did not happen. A successful **restore** also reports
+        # `patched`, so the state alone was not enough of a test -- after an undo
+        # this offered to undo the undo.
+        if (outcome.state == fix_mod.PATCHED
+                and (outcome.emulated or outcome.unpacked)):
             log.say("Launch it. `zaku fix <dir> --restore` undoes everything "
                     "above.")
     return fix_mod.summarise(outcomes)
