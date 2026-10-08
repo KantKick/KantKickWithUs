@@ -31,6 +31,7 @@ import jobs as jobs_mod
 import keys as keys_mod
 import log as log_mod
 import prep
+import safepath
 import steamless_unpack
 import luatools
 import manifest as manifest_mod
@@ -72,6 +73,20 @@ def _cache_has_anything(out: Path) -> bool:
     """Is any manifest sitting in the cache for `out`? Nonexistent counts as empty."""
     cache = Path(cdn.cache_dir(out))
     return cache.is_dir() and any(cache.iterdir())
+
+
+def _raises_is(kind, call) -> bool:
+    """Whether `call` raises exactly `kind`.
+
+    Separate from `_raises_text` because "it said the right words" and "it raised
+    the class a caller catches" are different claims, and a check that only makes
+    the first one will pass against an exception type nobody handles.
+    """
+    try:
+        call()
+    except BaseException as exc:  # noqa: BLE001 - the point is what it raised
+        return isinstance(exc, kind)
+    return False
 
 
 def _raises_text(call) -> str:
@@ -2478,6 +2493,109 @@ def run() -> list[tuple[str, bool]]:
             not _dead, str(_dead))
     _record("docs: and the test scaffolding is kept out of it",
             not [n for n in read_vars if n.startswith(_ENV_TEST_PREFIX)])
+
+    # --- safepath: where a write is allowed, and how that is decided ----------
+    #
+    # Every other write in this tool goes through this check, and the check exists
+    # because the operator has a Steam install a few hundred megabytes from the
+    # game folder and "edits one directory" and "edits one directory and sometimes
+    # somewhere else" look identical until something is overwritten.
+    #
+    # The sibling-prefix case is here because that is how a containment check gets
+    # written by accident: `C:\Games\Evil2`.startswith(`C:\Games\Evil`) is true,
+    # and a boundary written that way would let a write into one game's folder
+    # land in another. It is the one guard in this file that a plausible-looking
+    # implementation fails.
+    safe_root = fix_root / "safeproblem"
+    (safe_root / "nested").mkdir(parents=True)
+    (safe_root / "nested" / "file.txt").write_text("inside", encoding="utf-8")
+    sibling = fix_root / "safeproblem2"
+    sibling.mkdir(parents=True)
+    (sibling / "Evil.txt").write_text("a sibling game", encoding="utf-8")
+    outside = fix_root / "safeproblem" / ".." / "safeproblem2" / "Evil.txt"
+
+    _record("safepath: the root itself is inside",
+            safepath.inside(safe_root, safe_root))
+    _record("safepath: a file inside it is inside",
+            safepath.inside(safe_root, safe_root / "nested" / "file.txt"))
+    _record("safepath: a relative journal entry means root-relative",
+            safepath.inside(safe_root, "nested/file.txt"),
+            str(safepath.why_outside(safe_root, "nested/file.txt")))
+    _record("safepath: a sibling whose name only starts the same way is NOT inside",
+            not safepath.inside(safe_root, sibling / "Evil.txt"),
+            str(safepath.why_outside(safe_root, sibling / "Evil.txt")))
+    _record("safepath: and '..' out of the root is not inside either",
+            not safepath.inside(safe_root, outside))
+    _record("safepath: the refusal names the file, the root and where it pointed",
+            all(part in safepath.why_outside(safe_root, sibling / "Evil.txt")
+                for part in ("Evil.txt", str(safe_root), "safeproblem2")))
+    _record("safepath: require raises rather than returning a bad path",
+            "not inside" in _raises_text(
+                lambda: safepath.require(safe_root, sibling / "Evil.txt")),
+            _raises_text(lambda: safepath.require(safe_root,
+                                                  sibling / "Evil.txt")))
+    _record("safepath: and the exception is Outside, so a caller can catch it",
+            _raises_is(safepath.Outside,
+                       lambda: safepath.require(safe_root, sibling / "Evil.txt")))
+    _record("safepath: and returns the joined path for an allowed one",
+            str(safepath.require(safe_root, "nested/file.txt")).endswith(
+                "nested\\file.txt") or str(
+                    safepath.require(safe_root, "nested/file.txt")).endswith(
+                "nested/file.txt"),
+            str(safepath.require(safe_root, "nested/file.txt")))
+
+    # `relative` used to fall back to `path.name` when it could not place a path.
+    # That fallback is the dangerous kind: the journal decides what an undo
+    # deletes, so an entry that quietly loses its directory becomes an
+    # instruction to delete a file at the game root that was never in question.
+    _record("safepath: relative refuses where it used to shorten the name",
+            "not inside" in _raises_text(
+                lambda: safepath.relative(safe_root, sibling / "Evil.txt")))
+    _record("safepath: and still gives a posix relative path for a real one",
+            safepath.relative(safe_root, safe_root / "nested" / "file.txt")
+            == "nested/file.txt",
+            safepath.relative(safe_root, safe_root / "nested" / "file.txt"))
+
+    # The primitives, not the call sites. A check every caller has to remember is
+    # a check that is forgotten exactly once, so the refusal has to come out of
+    # the write itself.
+    _record("safepath: copy refuses a destination outside",
+            "not inside" in _raises_text(lambda: safepath.copy(
+                safe_root / "nested" / "file.txt", safe_root,
+                sibling / "stolen.txt")))
+    _record("safepath: and wrote nothing",
+            not (sibling / "stolen.txt").exists())
+    _record("safepath: copy writes one that is inside",
+            safepath.copy(safe_root / "nested" / "file.txt", safe_root,
+                          safe_root / "copied.txt").is_file())
+    _record("safepath: remove refuses a path outside",
+            "not inside" in _raises_text(
+                lambda: safepath.remove(safe_root, sibling / "Evil.txt")))
+    _record("safepath: and that sibling is still there",
+            (sibling / "Evil.txt").is_file())
+    _record("safepath: makedirs refuses a path outside",
+            "not inside" in _raises_text(
+                lambda: safepath.makedirs(safe_root, sibling / "made")))
+
+    # --- a journal is data, not an instruction ---
+    #
+    # A restore reads paths out of a file on disk. If a hand-edited or corrupt
+    # journal names something outside the game, obeying it is how a restore
+    # becomes the thing it exists to prevent.
+    journal_dir = fix_root / "outsidejournal"
+    journal_dir.mkdir(parents=True)
+    (journal_dir / "game.exe").write_bytes(b"MZ")
+    fixjournal.record(journal_dir, created=["../../../safeproblem2/Evil.txt"],
+                      replaced=["../../safeproblem2/Evil.txt"])
+    said: list[str] = []
+    escape = goldberg.restore(journal_dir, emit=said.append)
+    _record("goldberg: a journal naming a file outside is refused, not obeyed",
+            not escape and any("not inside" in line for line in said),
+            escape.message + " | " + "; ".join(said))
+    _record("goldberg: and it says so rather than reporting a clean restore",
+            not escape.ok, escape.message)
+    _record("goldberg: and that file is still there",
+            (sibling / "Evil.txt").is_file())
 
     return list(CHECKS)
 

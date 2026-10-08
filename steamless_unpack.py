@@ -48,6 +48,7 @@ import engines
 import fixjournal
 import log
 import prep
+import safepath
 
 BACKUP_SUFFIX = ".steamstub.bak"
 
@@ -121,7 +122,18 @@ def unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result
     Returns a failure without touching anything unless the unpacked binary is
     independently confirmed clean, so a Steamless run that produces garbage
     leaves the game exactly as it was.
+
+    A write that lands outside the executable's own directory comes back as a
+    refusal, for the same reason `goldberg` refuses one: the boundary is in
+    `safepath` and raising is how it stays in one place.
     """
+    try:
+        return _unpack(exe, engine=engine, emit=emit)
+    except safepath.Outside as exc:
+        return Result(False, str(exc))
+
+
+def _unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result:
     target = Path(exe)
     if not target.is_file():
         return Result(False, f"{target} is not a file")
@@ -152,7 +164,7 @@ def unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result
         # output. Removing it first is what makes "did Steamless write a file"
         # mean something.
         emit(f"removing stale {produced.name} from an earlier run")
-        produced.unlink()
+        safepath.remove(target.parent, produced)
 
     argv = [str(cli), *FLAGS, str(target)]
     emit("running " + " ".join(argv))
@@ -199,10 +211,14 @@ def unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Result
     if backup.exists():
         emit(f"backup already present for {target.name}, keeping it")
     else:
-        shutil.copy2(target, backup)
+        safepath.copy(target, target.parent, backup)
         emit(f"backed up {target.name} -> {backup.name}")
 
     try:
+        # The destination checked before the move. `produced` is Steamless's own
+        # output and lands beside the executable it replaces, so this is the only
+        # thing that overwrites the binary the game will execute.
+        safepath.require(target.parent, target, what="the executable being replaced")
         shutil.move(str(produced), str(target))
     except OSError as exc:
         if exc.errno in (13, 32):        # EACCES / sharing violation
@@ -263,28 +279,30 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
     undone: list[str] = []
     problems: list[str] = []
     for name, backup_name in pairs:
-        target = root / name
-        backup_name = backup_name or (name + BACKUP_SUFFIX)
-        backup = root / backup_name
+        guess = backup_name or (name + BACKUP_SUFFIX)
+        try:
+            target = safepath.require(root, name, what=f"the restored {name}")
+            backup = safepath.require(root, guess,
+                                      what=f"the backup for {name}")
+        except safepath.Outside as exc:
+            problems.append(str(exc))
+            continue
         if not backup.is_file():
-            problems.append(f"{name}: backup {backup_name} is missing")
+            problems.append(f"{name}: backup {guess} is missing")
             continue
         try:
-            shutil.copy2(backup, target)
+            safepath.copy(backup, root, target)
             undone.append(name)
         except OSError as exc:
             problems.append(f"{name}: {exc}")
 
     for entry in created:
         path = local_path(root, entry)
-        if not path.exists():
-            continue
         try:
-            if path.is_dir():
-                shutil.rmtree(path)
-            else:
-                path.unlink()
-            undone.append(entry)
+            if safepath.remove(root, path):
+                undone.append(entry)
+        except safepath.Outside as exc:
+            problems.append(str(exc))
         except OSError as exc:
             problems.append(f"{entry}: {exc}")
 

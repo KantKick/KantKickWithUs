@@ -29,6 +29,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import safepath
+
 JOURNAL_NAME = ".zaku-fix.json"
 
 # Where the journal used to live. Read as a fallback so a game directory fixed
@@ -64,11 +66,16 @@ def read(game_dir: Path | str) -> dict:
 
 
 def write(game_dir: Path | str, data: dict) -> Path:
-    """Write the journal, merged over whatever is already there."""
+    """Write the journal, merged over whatever is already there.
+
+    Checked against `game_dir` like every other write, which is cheap here and
+    load-bearing in principle: the journal is the file that decides what an undo
+    deletes, so a journal written outside the game directory would be a set of
+    instructions about somewhere else.
+    """
     out = path_for(game_dir)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n",
-                   encoding="utf-8")
+    safepath.write_text(game_dir, out,
+                        json.dumps(data, indent=2, sort_keys=True) + "\n")
     return out
 
 
@@ -148,8 +155,12 @@ def forget(game_dir: Path | str) -> bool:
     removed = False
     for candidate in (path_for(game_dir), Path(game_dir) / _LEGACY):
         try:
-            candidate.unlink()
-            removed = True
-        except OSError:
-            pass
+            if safepath.remove(game_dir, candidate):
+                removed = True
+        except safepath.Outside:
+            # The legacy path is built from `game_dir`, so this cannot fire. If it
+            # ever does, the journal stays rather than being removed somewhere
+            # unexpected -- and a stale journal is recoverable, a wrong deletion
+            # is not.
+            continue
     return removed

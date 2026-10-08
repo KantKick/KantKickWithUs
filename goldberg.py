@@ -31,6 +31,7 @@ import engines
 import fixjournal
 import log
 import prep
+import safepath
 
 BACKUP_SUFFIX = ".zaku.bak"
 
@@ -99,14 +100,20 @@ class Result:
 
 
 def _retry_copy(src: Path | str, target: Path | str, description: str = "file",
-                attempts: int = 4) -> None:
+                attempts: int = 4, root: Path | str = "") -> None:
     """`shutil.copy2`, retried through the file lock a running game holds.
 
     Windows refuses to write over a mapped image with `[WinError 32]`, and the
     overwhelmingly common reason is that the operator has the game open. Four
     tries over ~1.8s covers a game that is still closing; past that the failure
     is real and the message names the file rather than raising a bare errno.
+
+    `root` is the game directory, and when given the destination is checked
+    against it before the first attempt rather than after the last failure --
+    there is no point retrying a write that was never allowed.
     """
+    if root:
+        safepath.require(root, target, what=description)
     delays = (0.1, 0.2, 0.5, 1.0)
     for attempt in range(attempts):
         try:
@@ -201,6 +208,21 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
           emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
 
+    A write outside the game directory comes back as a refusal carrying the
+    sentence `safepath` wrote, not a traceback. The check raises from a few frames
+    down so no call site can forget it; this is where that becomes something a
+    caller can read and act on.
+    """
+    try:
+        return _apply(game_dir, gbe=gbe, appid=appid, emit=emit)
+    except safepath.Outside as exc:
+        return Result(False, str(exc))
+
+
+def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
+           emit=log.note) -> Result:
+    """Put gbe_fork in `game_dir`. Idempotent.
+
     `appid` is what the caller already knows about the title -- from the lua
     package that downloaded it, or `--appid`. It is only used when the game
     declares none itself; see the write below.
@@ -208,6 +230,10 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     `emit` takes a message because the caller may want them in the run log as
     well as on the terminal, and a crack that prints to stdout is a crack whose
     history nobody can read afterwards.
+
+    Every write below goes through `safepath`, which raises `safepath.Outside`
+    rather than writing somewhere else. `apply` catches it; this does not, so a
+    refusal raised here cannot be mistaken for a partial success.
     """
     root = Path(game_dir)
     if not root.is_dir():
@@ -251,7 +277,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
 
     settings = root / "steam_settings"
     if not settings.is_dir():
-        settings.mkdir(parents=True, exist_ok=True)
+        safepath.makedirs(root, settings)
         created.append("steam_settings")
 
     # Seed from the vendored template -- but only the parts that are genuinely
@@ -284,13 +310,13 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         destination = settings / name
         if not item.is_file() or destination.exists():
             continue
-        shutil.copy2(item, destination)
+        safepath.copy(item, root, destination)
         seeded += 1
     for name in GENERIC_ASSET_DIRS:
         item = template / name
         if not item.is_dir() or (settings / name).is_dir():
             continue
-        shutil.copytree(item, settings / name)
+        safepath.tree(item, root, settings / name)
         seeded += 1
     if seeded:
         emit(f"seeded {seeded} generic file(s)/dir(s) from the vendored template")
@@ -301,7 +327,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     # steam_settings/steam_appid.txt is absent.
     app_config = settings / "configs.app.ini"
     if not app_config.exists():
-        app_config.write_text(APP_CONFIG, encoding="utf-8")
+        safepath.write_text(root, app_config, APP_CONFIG)
         if "steam_settings/configs.app.ini" not in created:
             created.append("steam_settings/configs.app.ini")
 
@@ -324,7 +350,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         emit(f"game declares appid {declared} in steam_appid.txt")
     elif supplied:
         target = settings / "steam_appid.txt"
-        target.write_text(f"{supplied}\n", encoding="utf-8")
+        safepath.write_text(root, target, f"{supplied}\n")
         if "steam_settings/steam_appid.txt" not in created:
             created.append("steam_settings/steam_appid.txt")
         emit(f"wrote steam_settings/steam_appid.txt = {supplied} "
@@ -342,8 +368,8 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     for target in targets:
         interfaces = scan_interfaces(target)
         if interfaces:
-            (settings / "steam_interfaces.txt").write_text(
-                "\n".join(interfaces) + "\n", encoding="utf-8")
+            safepath.write_text(root, settings / "steam_interfaces.txt",
+                                "\n".join(interfaces) + "\n")
             if "steam_settings/steam_interfaces.txt" not in created:
                 created.append("steam_settings/steam_interfaces.txt")
             emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
@@ -363,14 +389,14 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         if backup.exists():
             emit(f"backup already present for {target.name}, keeping it")
         else:
-            _retry_copy(target, backup, f"backup of {target.name}")
+            _retry_copy(target, backup, f"backup of {target.name}", root=root)
             # The *backup* is what we created. Recording the target instead is
             # what made a restore delete the file it had just put back, which is
             # the sort of thing a round-trip finds in one second and a reading
             # misses for ever.
             created.append(_relative(backup, root))
             emit(f"backed up {target.name} -> {backup.name}")
-        _retry_copy(donor, target, f"replacement of {target.name}")
+        _retry_copy(donor, target, f"replacement of {target.name}", root=root)
         done.append(target.name)
         swapped.append(target)
 
@@ -402,11 +428,13 @@ def _relative(path: Path, root: Path) -> str:
     Forward slashes because the journal is read on whatever platform is
     restoring it, and `os.sep` on the machine that wrote it would be a
     backslash in a filename on the other.
+
+    **Refuses a path it cannot place**, where it used to return the bare name.
+    That fallback was the dangerous kind: the journal decides what an undo
+    deletes, so an entry that quietly lost its directory becomes an instruction
+    to delete or overwrite a file at the game root that was never in question.
     """
-    try:
-        return path.relative_to(root).as_posix()
-    except ValueError:
-        return path.name
+    return safepath.relative(root, path)
 
 
 def restore(game_dir: Path | str, *, emit=log.note) -> Result:
@@ -432,28 +460,42 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
     for name, backup_name in pairs:
         # The journal may hold a path in a subdirectory, and it is written with
         # forward slashes so a journal written on one platform reads on another.
-        target = root / name.replace("/", os.sep)
-        backup_name = backup_name or (name + BACKUP_SUFFIX)
-        backup = root / backup_name.replace("/", os.sep)
+        # A journal naming something outside this directory is refused rather than
+        # obeyed: the journal is a file on disk, and a file on disk is data, not
+        # an instruction.
+        try:
+            # `replacements` leaves the backup name `None` when it found no known
+            # suffix on disk. Guessing one only affects the sentence below, and
+            # guessing it here rather than in the message would be the kind of
+            # quiet default this module keeps being bitten by.
+            guess = backup_name or (name + BACKUP_SUFFIX)
+            target = safepath.require(root, name.replace("/", os.sep),
+                                      what=f"the restored {name}")
+            backup_path = safepath.require(root, guess.replace("/", os.sep),
+                                           what=f"the backup for {name}")
+        except safepath.Outside as exc:
+            problems.append(str(exc))
+            continue
+        backup = backup_path
         if not backup.is_file():
-            problems.append(f"{name}: backup {backup_name} is missing")
+            problems.append(f"{name}: backup {guess} is missing")
             continue
         try:
-            _retry_copy(backup, target, f"restore of {name}")
+            _retry_copy(backup, target, f"restore of {name}", root=root)
             undone.append(name)
         except OSError as exc:
             problems.append(f"{name}: {exc}")
 
     for entry in created:
-        path = root / entry.replace("/", os.sep)
-        if not path.exists():
+        try:
+            path = safepath.require(root, entry.replace("/", os.sep),
+                                    what=f"the removal of {entry}")
+        except safepath.Outside as exc:
+            problems.append(str(exc))
             continue
         try:
-            if path.is_dir():
-                shutil.rmtree(path)
-            else:
-                path.unlink()
-            undone.append(entry)
+            if safepath.remove(root, path):
+                undone.append(entry)
         except OSError as exc:
             problems.append(f"{entry}: {exc}")
 
