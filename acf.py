@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Any
 
 import log
+import safepath
 import vdf
 
 # `StateFullyInstalled`. Steam shows Play rather than Update.
@@ -78,12 +79,22 @@ def library_roots(explicit: str = "") -> list[Path]:
 
 
 def _library_hints(explicit: str) -> list[str]:
+    """The library the operator named, and nothing else.
+
+    Was three guesses -- the default install, the Linux per-user path, and the
+    flatpak one -- behind an opt-in command. They are gone for the reason
+    `depotkeys` and `entitlement` lost theirs: a guess list that is wrong in a
+    way nobody notices is indistinguishable from no list, and this one writes an
+    `appmanifest_*.acf` into whichever directory it guesses. Guessing where to
+    *write a library registration* is a decision about somebody's Steam made on
+    their behalf.
+
+    `--library`, or `ZY_LIBRARY`, and the argument is the whole contract.
+    """
     if explicit.strip():
         return [explicit.strip()]
     env = os.environ.get("ZY_LIBRARY", "").strip()
-    if env:
-        return [env]
-    return [DEFAULT_STEAM, "~/.local/share/Steam", "~/.steam/root"]
+    return [env] if env else []
 
 
 def libraryfolders_path(steam_root: Path) -> Path:
@@ -204,7 +215,10 @@ def write_acf(appid: int, name: str, installdir: str, buildid: str,
 
     target = acf_path(library, appid)
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
+        safepath.makedirs(library, target.parent)
+    except safepath.Outside as exc:
+        log.warn(str(exc))
+        return None
     except OSError as exc:
         log.warn(f"could not create {target.parent}: {exc}")
         return None
@@ -212,7 +226,10 @@ def write_acf(appid: int, name: str, installdir: str, buildid: str,
     body = build_acf(appid, name, installdir, buildid, depots, size_on_disk,
                      last_owner)
     try:
-        target.write_text(dumps(body), encoding="utf-8")
+        safepath.write_text(library, target, dumps(body))
+    except safepath.Outside as exc:
+        log.warn(str(exc))
+        return None
     except (OSError, ValueError) as exc:
         log.warn(f"could not write {target}: {exc}")
         return None
@@ -273,8 +290,11 @@ def ensure_library_has_app(library: Path, appid: int) -> bool:
 
     apps[str(int(appid))] = "1"
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(dumps(data), encoding="utf-8")
+        safepath.makedirs(library, path.parent)
+        safepath.write_text(library, path, dumps(data))
+    except safepath.Outside as exc:
+        log.warn(str(exc))
+        return False
     except (OSError, ValueError) as exc:
         log.warn(f"could not update {path}: {exc} -- Steam will not show the game "
                  "until that file names this library")

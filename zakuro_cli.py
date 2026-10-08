@@ -2447,11 +2447,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                          help="do not read depot keys from Steam's config.vdf")
     getplan.add_argument("--no-keydb", action="store_true",
                          help="do not read the community key database")
-    getplan.add_argument("--entitlement", default="auto",
+    getplan.add_argument("--entitlement", default="off",
                          choices=["auto", "on", "off"],
-                         help="auto: try to key blocked depots if the component "
-                              "is already installed. on: install it first. "
-                              "off: never touch the Steam install")
+                         help="consult the Steam install for a depot key this "
+                              "package does not carry. off (the default): never. "
+                              "auto: use the component if it is already installed. "
+                              "on: install it first, which writes a lua into the "
+                              "Steam install")
     getplan.add_argument("--app-info", action="store_true",
                          help="ask Steam for the app's depot metadata. Buys "
                               "depot names and oslist, which platform filtering "

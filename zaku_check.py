@@ -19,9 +19,11 @@ import re
 import tempfile
 from pathlib import Path
 
+import acf as acf_mod
 import aes_check
 import batch as batch_mod
 import cdn
+import depotkeys as depotkeys_mod
 import engines
 import fix as fix_mod
 import fixjournal
@@ -73,6 +75,42 @@ def _cache_has_anything(out: Path) -> bool:
     """Is any manifest sitting in the cache for `out`? Nonexistent counts as empty."""
     cache = Path(cdn.cache_dir(out))
     return cache.is_dir() and any(cache.iterdir())
+
+
+# Places a Steam *install* is known to live. Not a search list -- a list of strings
+# that must not appear in the code of a module which consults one. See
+# `_steam_places_in` for why comments are excluded and string literals are not.
+_STREAM_PLACES = ("Program Files (x86)/Steam", "Program Files/Steam",
+                  "C:/Steam", "com.valvesoftware.Steam",
+                  "Library/Application Support/Steam",
+                  "snap/steam", ".local/share/Steam", "/opt/steam",
+                  "/usr/local/share/Steam")
+
+
+def _steam_places_in(module: Path) -> list[str]:
+    """Which Steam paths appear in `module`'s **code**, comments left out.
+
+    A guard that flags a path quoted in a comment is a guard that gets argued with
+    instead of obeyed, and the first version of this flagged this file's own
+    docstring explaining what the guard is for. `tokenize` skips comments and keeps
+    string literals, which is the right split: a comment saying "we no longer
+    guess at `~/.local/share/Steam`" is documentation, while `_HINTS = (
+    "~/.local/share/Steam")` is the bug.
+
+    A docstring that names a path the code no longer uses is still flagged. That
+    is intended, and it is a reword rather than an exception.
+    """
+    import io
+    import tokenize
+    places: list[str] = []
+    try:
+        source = module.read_text(encoding="utf-8", errors="replace")
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type != tokenize.COMMENT:
+                places = [p for p in _STREAM_PLACES if p in token.string] + places
+    except (OSError, tokenize.TokenError, SyntaxError) as exc:
+        return [f"unreadable: {exc}"]
+    return sorted(set(places))
 
 
 def _raises_is(kind, call) -> bool:
@@ -2596,6 +2634,72 @@ def run() -> list[tuple[str, bool]]:
             not escape.ok, escape.message)
     _record("goldberg: and that file is still there",
             (sibling / "Evil.txt").is_file())
+
+    # --- no module guesses where Steam lives ----------------------------------
+    #
+    # This is the guard that keeps C2 from being quietly undone, and it is
+    # deliberately a text check rather than a behavioural one.
+    #
+    # The list it replaced was nine paths. On the machine this was built on, Steam
+    # is at `C:\Steam` -- which is in **none** of the nine -- so "we look in the
+    # usual places" had never once found the install anyone was working with.
+    # That is the argument: a guess list that is wrong in a way nobody notices is
+    # indistinguishable from no list, except that it also gets things wrong on the
+    # machines where it does fire. And `entitlement` is not a read -- `on` writes
+    # a lua into the Steam directory -- so a guess list is a list of places this
+    # tool may act on somebody's Steam, chosen by guessing.
+    #
+    # Text, because the failure is *textual*: someone adding one more candidate to
+    # a convenience list is not going to write a new behavioural test, but they
+    # are going to type a path.
+    # **Scoped, and the scope is the point.** These are the modules that consult a
+    # Steam *install*: a directory that holds an account's depot keys, a library
+    # registration, and a running client. Deliberately *not* listed are the modules
+    # that locate the **steamcmd tool** -- `steamcmd.py`, `engines.py`,
+    # `depotdownloader.py` -- which search a handful of well-known paths for a
+    # standalone executable and write nothing. First version of this guard flagged
+    # `steamcmd.py` for `/opt/steamcmd`, which is correct behaviour and a wrong
+    # guard: conflating "where the client is" with "where the tool is" would have
+    # pushed a fix in the wrong direction and deleted a legitimate search.
+    _STEAM_INSTALL_MODULES = ("depotkeys.py", "entitlement.py", "acf.py",
+                              "probe.py", "keys.py", "plan.py", "fetch.py",
+                              "goldberg.py", "steamless_unpack.py")
+    _offenders: list[str] = []
+    for _name in _STEAM_INSTALL_MODULES:
+        _module = Path(__file__).parent / _name
+        if not _module.is_file():
+            _offenders.append(f"{_name}: missing")
+            continue
+        _offenders += [f"{_name}: {p}" for p in
+                       _steam_places_in(Path(__file__).parent / _name)]
+    _record("steam: no module that consults a Steam install guesses where it is",
+            not _offenders, "; ".join(_offenders))
+    _record("steam: and depotkeys searches no places at all",
+            depotkeys_mod._CONFIG_VDF_PLACES == (),
+            str(depotkeys_mod._CONFIG_VDF_PLACES[:3]))
+    _record("steam: entitlement finds an install only when one is named",
+            entitlement.steam_roots() == []
+            or entitlement.steam_roots() == [Path(entitlement.steam_roots()[0])],
+            str(entitlement.steam_roots()[:2]))
+    _record("steam: acf guesses no library either",
+            acf_mod._library_hints("") == [], str(acf_mod._library_hints("")))
+    _record("steam: and it still uses what it is given",
+            acf_mod._library_hints("C:/somewhere") == ["C:/somewhere"],
+            str(acf_mod._library_hints("C:/somewhere")))
+
+    # The default has to be `off`. `auto` reached out to a Steam install on every
+    # download, and `on` wrote into it -- so a default of `auto` was a default of
+    # "consults the operator's Steam unless they opt out". Read off the real
+    # parser rather than a constant, so changing the flag without changing this
+    # turns the check red instead of quietly contradicting it.
+    import zakuro_cli as _cli_mod
+    _subs = _cli_mod.build_parser()._subparsers._group_actions[0].choices
+    _found = [(a.dest, a.default, list(a.choices or ()))
+              for a in _subs["get"]._actions if a.dest == "entitlement"]
+    _record("steam: --entitlement defaults to off, so nothing is opt-out",
+            bool(_found) and _found[0][1] == "off", str(_found))
+    _record("steam: and 'on' still exists, for an operator who asks for it",
+            bool(_found) and _found[0][2] == ["auto", "on", "off"], str(_found))
 
     return list(CHECKS)
 

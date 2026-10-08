@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Any
 
 import log
+import safepath
 import vdf
 
 WINDOWS = "windows"
@@ -102,32 +103,31 @@ def platform_kind() -> str:
 # ------------------------------------------------------------- steam roots
 
 def steam_roots() -> list[Path]:
-    """Every Steam install we can find, best guess first.
+    """Steam installs, and **there is exactly one**: the one that was named.
 
-    The same list `depotkeys._CONFIG_VDF_PLACES` searches, which is deliberate:
-    if `keys.py` can find a `config.vdf` there, this must be able to find the
-    directory above it. A machine where the key is readable and the install is not
-    would be a genuinely confusing failure.
+    This used to return nine candidates -- five Linux layouts, two `Program Files`
+    paths and the macOS one -- and shared the list with `depotkeys` on the grounds
+    that a tool which can find a `config.vdf` must be able to find the directory
+    above it. That reasoning was sound and the conclusion was wrong, for two
+    reasons the guessing never got round to:
+
+    - **The list was never right.** The machine this was built on has Steam at
+      `C:\\Steam`, which appears in none of the nine. So "we look in the usual
+      places" had, on the one machine anyone checked, never once found anything.
+    - **Nothing here is read-only.** `entitlement` can run a component out of the
+      Steam install, and `--entitlement on` *writes a lua into it*. A search list
+      is therefore a list of places this tool may act on somebody's Steam, chosen
+      by guessing.
+
+    So the search is gone. `ZY_STEAM_ROOT`, or `--steam-root`, and nothing else:
+    an operator who wants their Steam consulted says which one, and an operator
+    who does not is never guessed at. The capability is unchanged; the guessing
+    is not.
     """
     explicit = env_steam_root()
-    out: list[Path] = []
-    if explicit:
-        out.append(Path(explicit).expanduser())
-    home = Path.home()
-    for candidate in (
-        home / ".steam" / "steam",
-        home / ".steam" / "root",
-        home / ".local" / "share" / "Steam",
-        home / ".var" / "app" / "com.valvesoftware.Steam",
-        home / "snap" / "steam" / "common" / ".local" / "share" / "Steam",
-        Path("/usr/local/share/Steam"),
-        Path("/opt/steam"),
-        Path("C:/Program Files (x86)/Steam"),
-        Path("C:/Program Files/Steam"),
-    ):
-        if candidate not in out:
-            out.append(candidate)
-    return out
+    if not explicit:
+        return []
+    return [Path(explicit).expanduser()]
 
 
 def find_steam_root() -> Path | None:
@@ -164,7 +164,9 @@ def write_stplug_in(package, steam_root: Path) -> Path:
         raise FileNotFoundError("the package holds no lua")
     target_dir = stplug_in(steam_root)
     try:
-        target_dir.mkdir(parents=True, exist_ok=True)
+        safepath.makedirs(steam_root, target_dir)
+    except safepath.Outside as exc:
+        raise RuntimeError(str(exc)) from exc
     except OSError as exc:
         raise RuntimeError(f"could not create {target_dir}: {exc}") from exc
 
@@ -183,13 +185,15 @@ def write_stplug_in(package, steam_root: Path) -> Path:
             pass
         backup = target.with_suffix(".lua.bak")
         try:
-            shutil.copy2(target, backup)
+            safepath.copy(target, steam_root, backup)
             log.note(f"kept the existing {target.name} as {backup.name}")
-        except OSError:
+        except (OSError, safepath.Outside):
             pass
 
     try:
-        target.write_bytes(wanted)
+        safepath.write_bytes(steam_root, target, wanted)
+    except safepath.Outside as exc:
+        raise RuntimeError(str(exc)) from exc
     except OSError as exc:
         raise RuntimeError(f"could not write {target}: {exc}") from exc
     log.note(f"wrote {target}")

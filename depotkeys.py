@@ -61,20 +61,31 @@ _DEPOT = re.compile(r"^\d{1,10}$")
 # instead of delegating here.
 _DEPOTS_NODE = "depots"
 
-# Where Steam puts config.vdf, most likely first. The flatpak and snap paths are
-# included because those are how Steam is installed on a current Linux desktop
-# and a path that misses both leaves the tool reporting no keys on a machine
-# that plainly has them.
-_CONFIG_VDF_PLACES = (
-    "~/.steam/steam/config/config.vdf",
-    "~/.steam/root/config/config.vdf",
-    "~/.local/share/Steam/config/config.vdf",
-    "~/.var/app/com.valvesoftware.Steam/config/config.vdf",
-    "~/snap/steam/common/.local/share/Steam/config/config.vdf",
-    "~/Library/Application Support/Steam/config/config.vdf",
-    "C:/Program Files (x86)/Steam/config/config.vdf",
-    "C:/Program Files/Steam/config/config.vdf",
-)
+# **There is no list of places this tool looks.** That is the decision, not an
+# omission, and it is a reversal of the eight paths this used to carry.
+#
+# The argument for the list was that a machine with Steam installed plainly has
+# keys, and a search that misses them reports "held no depot keys", which reads
+# as a statement about the account rather than about the search. True, and it is
+# the wrong trade:
+#
+# - **Keys are per account.** Two PCs, same game, different accounts, different
+#   answers. A search that finds a `config.vdf` makes the tool's behaviour depend
+#   on who is logged in on the machine it happens to be on, which is exactly what
+#   makes a result impossible to reproduce or explain later.
+# - **The search cannot be right.** The list was `Program Files (x86)`, `Program
+#   Files`, five Linux layouts and the macOS one. The machine this was built on
+#   has Steam at `C:\Steam`, which is in none of them, so the search had never
+#   once found a real install here -- the safety was accidental, and the bug was
+#   real. A list that is wrong in a way nobody notices is worse than no list.
+# - **The lua package carries the keys it needs**, and the community keydb covers
+#   most of the rest. App 4019220 resolved from the lua, offline, on a machine
+#   whose Steam this tool had never opened.
+#
+# So: `--config-vdf <path>`, or `ZC_STEAM_CONFIG_VDF`, and nothing else. Naming a
+# file is a decision by the operator about their own machine. Guessing is a
+# decision made on their behalf.
+_CONFIG_VDF_PLACES: tuple[str, ...] = ()
 
 
 @dataclass
@@ -232,11 +243,16 @@ def resolve(*, lua_keys: dict[int, str] | None = None,
             out.config_vdf_error = (
                 f"no config.vdf at {config_vdf}; pass a path Steam actually has")
         elif found_path is None:
+            # Names no places, because there are none to name. An earlier version
+            # listed eight paths here; every one of them was a guess about
+            # somebody else's machine, and the message read as though failing to
+            # find a `config.vdf` were a problem to be solved by installing Steam
+            # somewhere else.
             out.config_vdf_error = (
-                "no config.vdf found; looked in "
-                + ", ".join(_CONFIG_VDF_PLACES[:5])
-                + " and the rest -- pass --config-vdf or set "
-                "ZC_STEAM_CONFIG_VDF")
+                "no config.vdf was consulted, because this tool does not go "
+                "looking for one. Keys come from the lua package, or from the "
+                "key database. If you want your own Steam's keys, pass "
+                "--config-vdf <path> or set ZC_STEAM_CONFIG_VDF.")
         else:
             out.config_vdf = str(found_path)
             found, note = from_config_vdf(found_path)

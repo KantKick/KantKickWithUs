@@ -160,6 +160,20 @@ def write_text(root: Path | str, path: Path | str, text: str,
     return written
 
 
+def write_bytes(root: Path | str, path: Path | str, data: bytes) -> Path:
+    """Write `data` to `path`, with `path` checked against `root`.
+
+    Exists because the one caller is the component installer, which writes a lua
+    into a Steam install the operator named -- and a write into somebody's Steam
+    directory is precisely the thing this module exists to make a decision about
+    rather than a decision made by a hardcoded path.
+    """
+    written = require(root, path, what="a written file")
+    written.parent.mkdir(parents=True, exist_ok=True)
+    written.write_bytes(data)
+    return written
+
+
 def remove(root: Path | str, path: Path | str) -> bool:
     """Delete `path` -- file or tree -- with `path` checked against `root`.
 
