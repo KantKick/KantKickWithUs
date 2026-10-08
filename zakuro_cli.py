@@ -382,8 +382,9 @@ def _int_list(raw: str) -> list[int]:
     return out
 
 
-def guard_destination(dest: Path, allow: bool = False) -> Path:
-    """Refuse to download into a Steam library, unless explicitly told to.
+def guard_destination(dest: Path, allow: bool = False,
+                      *, what: str = "download") -> Path:
+    """Refuse to write into a Steam library, unless explicitly told to.
 
     Not because this tool could corrupt an install -- it cannot: every path it
     writes is under `--out`, and a download lands in `<out>/<installdir>`, never
@@ -410,6 +411,26 @@ def guard_destination(dest: Path, allow: bool = False) -> Path:
         return dest
     for candidate in [dest, *dest.parents]:
         if (candidate / "steamapps").is_dir():
+            # **Two callers, two different mistakes.** This was written for
+            # `getplan --out`, where the folder is a download destination, so the
+            # advice is "point --out somewhere else". `zaku fix` writes into a game
+            # directory instead: there the folder is a live install, and the advice
+            # is to copy it out first. Reusing the download wording would tell
+            # someone to redirect `--out` when they never passed one, and would
+            # leave the actual mistake -- patching a Steam-managed copy -- unnamed.
+            if what == "fix":
+                raise SystemExit(
+                    f"{dest} is inside the Steam library at {candidate}, so that is "
+                    f"an install Steam manages rather than a folder this tool "
+                    f"put there. `zaku fix` edits the game it is pointed at, and "
+                    f"that is not a copy: Steam can reinstall over it, verify "
+                    f"reports it as modified, and nothing here will undo what "
+                    f"Steam does next. Copy the game folder somewhere outside the "
+                    f"library and patch the copy -- a download is the usual way. "
+                    f"If you know this library is not managed by Steam and you "
+                    f"want the game patched in place anyway, pass "
+                    f"--allow-in-steam-library."
+                )
             raise SystemExit(
                 f"{dest} is inside the Steam library at {candidate}. This tool "
                 f"writes downloads, not installs, and putting one there makes "
@@ -1661,6 +1682,19 @@ def cmd_fix(ctx: Context) -> int:
     directories = _game_dirs(ctx, "game")
     options = _fix_options(ctx)
 
+    # **Every game directory is checked, not just the first, and before anything
+    # is opened for writing.** `safepath` bounds a run to the root it was handed;
+    # it cannot tell that the root is a Steam install, because "inside a library"
+    # is a property of the tree above the root, not of the root. So a caller that
+    # pointed `fix` at its own Steam library -- or at a batch list that had picked
+    # one up -- would patch it perfectly legally, which is the one thing the
+    # boundary is supposed to make impossible. Refused here, where the message can
+    # name the library, and before `step("fixing")` so a refusal reads as a refusal
+    # rather than as a run that found nothing.
+    allow_in_library = bool(getattr(ctx.args, "allow_in_steam_library", False))
+    for one_dir in directories:
+        guard_destination(one_dir, allow_in_library, what="fix")
+
     step("fixing")
     if len(directories) == 1:
         outcome = fix_mod.game(directories[0], options,
@@ -2626,6 +2660,16 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="undo a previous fix, using its journal")
     p.add_argument("--dry-run", action="store_true",
                    help="say what would be done and stop")
+    # **Present on `fix` because `fix` is the command that writes into a game.**
+    # `--allow-in-steam-library` existed only on `getplan`, where the folder being
+    # refused is a download destination -- which is the safer half of the problem,
+    # because a download into a library is merely wrong while a *patch* into one
+    # rewrites an install Steam believes it owns. Same check, same wording about
+    # opting in, and here it is the difference between a refusal and quietly
+    # editing `steamapps/common/<game>`.
+    p.add_argument("--allow-in-steam-library", action="store_true",
+                   help="patch a game even though it sits inside a Steam "
+                        "library, instead of copying it out first")
     p.add_argument("--gbe-dir", default="", metavar="PATH",
                    help="where gbe_fork lives (default: vendor/gbe_fork, or "
                         "$ZAKU_GBE_DIR)")

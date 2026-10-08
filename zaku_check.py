@@ -271,6 +271,46 @@ def _bad_export_pe(path: Path):
     return prep.PeFile.load(path)
 
 
+class _Completed:
+    """What `zakuro_cli.main` returned, plus what it printed.
+
+    Named so the assertions below can read `returncode`/`stdout`/`stderr`
+    without pretending this is `subprocess.Completed`, which it is not: the CLI
+    is called in-process because the checks are about *our* wiring, and a
+    subprocess would only add a second parser to keep in agreement with the
+    first.
+    """
+
+    def __init__(self, code: int, out: str, err: str) -> None:
+        self.returncode = code
+        self.stdout = out
+        self.stderr = err
+
+
+def _cli(*argv: str) -> _Completed:
+    """Run the CLI in-process and capture both streams.
+
+    `SystemExit` is caught rather than allowed to escape, because a refusal is
+    how the CLI reports several of the conditions asserted below and it is a
+    refusal *by design*, not a crash worth failing the suite over. The message is
+    kept: if the guard ever stops refusing, what matters is that it stops saying
+    why.
+    """
+    import contextlib
+    import io
+    import zakuro_cli
+
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = zakuro_cli.main(list(argv))
+        except SystemExit as e:
+            code = e.code if isinstance(e.code, int) else 1
+            (err if str(e) else out).write(str(e) + "\n")
+    return _Completed(code, out.getvalue(), err.getvalue())
+
+
 def _client_pe(path: Path, dll: str) -> None:
     """A PE importing `dll` and nothing else of interest.
 
@@ -3097,6 +3137,73 @@ def run() -> list[tuple[str, bool]]:
             "deploying anyway" not in " ".join(none_said).lower()
             and "before deploying" not in " ".join(none_out.notes).lower(),
             " | ".join(none_said[-3:]))
+
+    # --- `fix` must refuse a Steam install, not just a Steam-shaped download dir
+    #
+    # `guard_destination` predates this and was correct for what it guarded: the
+    # `--out` of `getplan`. Nothing in the write path noticed a *game* directory
+    # inside a library, because `safepath` can only prove a write stayed under the
+    # root it was given -- and "this root is an install Steam owns" is a fact
+    # about the directories above it. So `zaku fix "C:\Steam\steamapps\common\X"`
+    # patched a live install, completely legally, and the boundary was not a
+    # boundary at all. The check below is structural: a `steamapps` in the
+    # destination or any parent. That catches a library anywhere, which matters
+    # because library folders move, and it has nothing to false-positive on,
+    # since an ordinary game folder has no `steamapps` above it.
+    lib2 = fix_root / "lib2"
+    game_in_lib = lib2 / "steamapps" / "common" / "Some Game"
+    game_in_lib.mkdir(parents=True)
+    _client_pe(game_in_lib / "game.exe", "kernel32.dll")
+
+    def _refuses(target: Path, **kw) -> str:
+        try:
+            zakuro_cli.guard_destination(target, **kw)
+        except SystemExit as e:
+            return str(e)
+        return ""
+
+    refused = _refuses(game_in_lib, what="fix")
+    _record("fix: a game inside a Steam library is refused",
+            "Steam library" in refused, refused[:120])
+    _record("fix: and the refusal says to copy it out, not to move --out",
+            "copy the game" in refused.lower() and "--out" not in refused,
+            refused[:160])
+    _record("fix: and it names how to override it",
+            "--allow-in-steam-library" in refused, refused[:200])
+    # The download guard still has to work, and still has to give its own advice:
+    # pointing somebody at `--out` when they never passed one is a wrong answer
+    # for a different mistake.
+    dl_refused = _refuses(lib2)
+    _record("the download guard still refuses a library destination",
+            "--out" in dl_refused and "steamapps/" in dl_refused,
+            dl_refused[:160])
+    # **The override has to actually override, or it is a trap.** A flag that
+    # prints "pass --allow-in-steam-library" and is then ignored leaves the
+    # operator with no legal way to do the thing, and the only thing left to try
+    # is `--gbe-dir` pointed somewhere odd.
+    _record("fix: --allow-in-steam-library lets a deliberate in-place patch through",
+            zakuro_cli.guard_destination(game_in_lib, True, what="fix")
+            == game_in_lib)
+    # A plain game directory with no library above it must be unaffected --
+    # otherwise this is a guard that stops the ordinary case too.
+    _record("fix: and a game outside any library is untouched by the guard",
+            zakuro_cli.guard_destination(_scan_dir, what="fix") == _scan_dir)
+
+    # **`fix` is the command that has to enforce it, not just the helper.** The
+    # helper being correct proves nothing about the entry point: `fix` could stop
+    # calling it, or call it after opening the first directory for writing. This
+    # runs the real command with a real directory and checks nothing was written,
+    # so the guarantee is pinned at the place an operator actually reaches.
+    lib_before = sorted(p.relative_to(lib2).as_posix()
+                        for p in lib2.rglob("*") if p.is_file())
+    _fixed = _cli("fix", str(game_in_lib), "--appid", "1234", "--json")
+    _record("fix: the CLI itself refuses a Steam install",
+            _fixed.returncode != 0 and "Steam library" in (_fixed.stderr + _fixed.stdout),
+            (_fixed.stderr + _fixed.stdout)[-200:])
+    lib_after = sorted(p.relative_to(lib2).as_posix()
+                       for p in lib2.rglob("*") if p.is_file())
+    _record("fix: and refused means untouched",
+            lib_after == lib_before, str(sorted(set(lib_after) - set(lib_before))))
 
     return list(CHECKS)
 
