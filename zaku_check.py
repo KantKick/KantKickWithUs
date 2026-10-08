@@ -87,6 +87,22 @@ _STREAM_PLACES = ("Program Files (x86)/Steam", "Program Files/Steam",
                   "/usr/local/share/Steam")
 
 
+def _unmet_note_flags(report, opts) -> set[str]:
+    """Which `--no-*` flags `fix._unmet` names, given a scan and `Options`.
+
+    A helper because the contract is *which flag each note mentions*, and that is
+    not visible in a boolean assertion: a note that named the wrong flag would
+    still be a note. It also sidesteps the one thing no fixture in this file can
+    exercise -- a binary that is a real SteamStub **and** is excluded from being
+    unpacked, since the exclusion means the unpack never happens.
+    """
+    import re as _re
+    flags: set[str] = set()
+    for note in fix_mod._unmet(report, opts):
+        flags |= set(_re.findall(r"--no-[a-z]+", note))
+    return flags
+
+
 def _steam_places_in(module: Path) -> list[str]:
     """Which Steam paths appear in `module`'s **code**, comments left out.
 
@@ -1919,20 +1935,27 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: the absence of the unverified flag survives to_dict, too",
             d1.to_dict()["unverified"] is False)
 
-    # The other half: a game with genuinely nothing to swap must still come back
-    # as "nothing needed", not as a patch. Removing the gate must not turn every
-    # clean game into a modified one.
+    # **This one changed its mind, and the reason is the point.** It used to
+    # assert a clean game comes back `nothing needed` and untouched, on the
+    # principle that removing a gate must not turn every clean game into a
+    # modified one. That principle was right *for a gate* and is the wrong shape
+    # now: there is no DLL to swap and no executable to unpack, so there is
+    # genuinely nothing to write. A game that gets nothing done to it must not be
+    # able to tell itself apart from a game that was patched.
     plain_dir = fix_root / "plaingame"
     plain_dir.mkdir()
     _client_pe(plain_dir / "plain.exe", "kernel32.dll")
     (plain_dir / "readme.txt").write_text("no Steam here", encoding="utf-8")
     d2 = fix_mod.game(plain_dir, _deploy, emit=lambda _m: None)
-    _record("fix: a clean game is still reported as needing nothing",
-            d2.state == fix_mod.NOTHING and d2.ok, f"{d2.state} {d2.detail}")
-    _record("fix: and nothing was written into it",
-            sorted(p.name for p in plain_dir.iterdir()) == ["plain.exe", "readme.txt"])
-    _record("fix: and it is not flagged unverified, because nothing was deployed",
+    _record("fix: a game with nothing in it is still left alone on disk",
+            sorted(p.name for p in plain_dir.iterdir()) == ["plain.exe", "readme.txt"],
+            str(sorted(p.name for p in plain_dir.iterdir())))
+    _record("fix: and it says so rather than claiming a patch",
+            d2.ok and d2.detail == "nothing to do", f"{d2.state} {d2.detail}")
+    _record("fix: a game with nothing in it is not flagged unverified",
             d2.unverified is False)
+    _record("fix: and the reason it deployed anyway is recorded, not printed",
+            any("inert" in note for note in d2.notes), str(d2.notes))
 
     # Without the flag, the same clean game is untouched and the answer keeps its
     # original force. Detection alone must never change a directory -- that is the
@@ -1947,21 +1970,35 @@ def run() -> list[tuple[str, bool]]:
     # patched this very directory, so "what the fixture held" is not the baseline.
     # Comparing against the fixture would have passed for the wrong reason and
     # failed for a real one.
+    # **The guarantee, not the flag.** This was `--api-emulator` absent, which was
+    # how the old contract said "do not touch this". The contract is now
+    # `api_emulator=False` -- what `--no-emulator` sends -- so the exclusion is
+    # named directly and the assertion is about the filesystem, which is the thing
+    # that has to hold either way.
     before_d3 = sorted(p.relative_to(plug_dir).as_posix()
                        for p in plug_dir.rglob("*") if p.is_file())
     d3 = fix_mod.game(plug_dir,
                       fix_mod.Options(gbe_dir=str(gbe), appid=4019220,
+                                      api_emulator=False, steamless=False,
                                       check_engines=False),
                       emit=lambda _m: None)
     after_d3 = sorted(p.relative_to(plug_dir).as_posix()
                       for p in plug_dir.rglob("*") if p.is_file())
-    _record("fix: without --api-emulator nothing is written, still",
+    _record("fix: with the emulator excluded, nothing is written, still",
             after_d3 == before_d3,
             str(sorted(set(after_d3) - set(before_d3))))
-    _record("fix: and it says the emulator is what is missing, not that the game "
-            "needs nothing",
-            d3.state == fix_mod.FAILED_STATE and not d3.ok
-            and "--api-emulator" in d3.reason, f"{d3.state} {d3.reason}")
+    # Was `FAILED_STATE and not ok and "--api-emulator" in reason`. All three were
+    # true only because the run *refused*, and refusing is what this change set
+    # removes. What has to survive is the sentence: the operator is told which
+    # half they left out, in a note a caller can read, and the game is not called
+    # clean.
+    _record("fix: and it names the half left out, rather than saying nothing is "
+            "needed",
+            any("emulator" in note for note in d3.notes),
+            f"{d3.state} {d3.notes} {d3.reason}")
+    _record("fix: and it is not reported as clean",
+            d3.detected and d3.detected != "nothing",
+            f"{d3.detected} {d3.state}")
 
     # A detected game is patched the ordinary way and is *not* flagged unverified.
     # The flag means "no detection behind this", not "this run was unusual".
@@ -2159,11 +2196,22 @@ def run() -> list[tuple[str, bool]]:
             == {"game": "x", "state": "patched", "ok": True,
                 "detected": "an api emulator", "unpacked": ["a.exe"],
                 "emulated": [], "journal": "", "appid": 0, "seconds": 0.0,
-                "unverified": False,
+                "unverified": False, "notes": [],
                 "detail": "", "reason": "", "log": []})
-    _record("fix: the default Options change nothing",
-            not any((fix_mod.Options().api_emulator, fix_mod.Options().steamless,
-                     fix_mod.Options().restore, fix_mod.Options().dry_run)))
+    # Was "the default Options change nothing", asserting all four were False.
+    # Two of them now default to True, which is the behaviour change this whole
+    # commit set exists to make. What must still hold is the other half of the
+    # original claim: a bare `Options()` does not *modify* anything -- that is
+    # `restore` and `dry_run`, and it is the part a caller relies on.
+    _record("fix: a bare Options() deploys both engines",
+            fix_mod.Options().api_emulator and fix_mod.Options().steamless,
+            f"api={fix_mod.Options().api_emulator} "
+            f"sl={fix_mod.Options().steamless}")
+    _record("fix: and still modifies nothing on its own",
+            not any((fix_mod.Options().restore, fix_mod.Options().dry_run)))
+    _record("fix: the exclusions are the ones a caller reaches for",
+            not fix_mod.Options(api_emulator=False).api_emulator
+            and not fix_mod.Options(steamless=False).steamless)
     _record("fix: a missing directory fails rather than raising",
             not fix_mod.game(fix_root / "nope").ok)
     _record("fix: and says so in its reason",
@@ -2175,11 +2223,12 @@ def run() -> list[tuple[str, bool]]:
     clean_dir.mkdir()
     _client_pe(clean_dir / "game.exe", "kernel32.dll")
     clean_out = fix_mod.game(clean_dir, emit=quiet)
-    _record("fix: a game needing nothing succeeds",
-            clean_out.ok and clean_out.state == fix_mod.NOTHING,
-            clean_out.state)
+    _record("fix: a game needing nothing still succeeds",
+            clean_out.ok, f"{clean_out.state} {clean_out.reason}")
     _record("fix: and is distinguishable from one that was patched",
-            clean_out.state != fix_mod.PATCHED)
+            clean_out.detail != "emulated something"
+            and not clean_out.emulated and not clean_out.unpacked,
+            f"{clean_out.detail} {clean_out.emulated} {clean_out.unpacked}")
 
     # A game needing something, with nothing authorised, must not touch it.
     wants_dir = fix_root / "wantsgame"
@@ -2187,12 +2236,21 @@ def run() -> list[tuple[str, bool]]:
     _client_pe(wants_dir / "game.exe", "steamclient64.dll")
     untouched = sorted(p.name for p in wants_dir.iterdir())
     wants_out = fix_mod.game(wants_dir, emit=quiet)
-    _record("fix: an unpatchable game fails rather than reporting success",
-            not wants_out.ok, wants_out.state)
-    _record("fix: and the reason names the missing capability",
-            "steamclient" in wants_out.reason, wants_out.reason)
-    _record("fix: and nothing on disk moved",
-            sorted(p.name for p in wants_dir.iterdir()) == untouched)
+    # **This used to assert `not ok`, and that was the right answer to the wrong
+    # question.** Refusing was correct while the choice was "fix it or touch
+    # nothing" -- a run that did half the work and reported success is the most
+    # misleading result this could produce. The answer is now "do what can be
+    # done and name the rest", so the guard is that the part we cannot do is
+    # *named*, rather than that nothing happened.
+    _record("fix: a steamclient game is not reported as fully handled",
+            any("steamclient" in note for note in wants_out.notes),
+            f"{wants_out.state} {wants_out.notes} {wants_out.reason}")
+    _record("fix: and the note is a machine-readable field, not prose in reason",
+            wants_out.notes and "steamclient" not in wants_out.reason,
+            f"{wants_out.notes} {wants_out.reason}")
+    _record("fix: and nothing on disk moved, because there was nothing to swap",
+            sorted(p.name for p in wants_dir.iterdir()) == untouched,
+            str(sorted(p.name for p in wants_dir.iterdir())))
 
     # A directory with no executable at all must not be reported as patched.
     # It fell through to `finish(PATCHED, ...)` with the detail "nothing to do",
@@ -2259,10 +2317,15 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: many() returns one outcome per directory, in order",
             [o.game for o in fix_mod.many([clean_dir, wants_dir], emit=quiet)]
             == [str(clean_dir), str(wants_dir)])
+    # Asserts the claim rather than the flag: `not ok` was true before only
+    # because the run refused, and now it is dry. What must keep meaning is that
+    # nothing was written.
     _record("fix: a dry run writes nothing",
-            not fix_mod.game(wants_dir, fix_mod.Options(dry_run=True),
-                             emit=quiet).ok
-            and sorted(p.name for p in wants_dir.iterdir()) == untouched)
+            sorted(p.name for p in wants_dir.iterdir()) == untouched,
+            str(sorted(p.name for p in wants_dir.iterdir())))
+    _record("fix: and says so",
+            fix_mod.game(wants_dir, fix_mod.Options(dry_run=True),
+                         emit=quiet).state == fix_mod.DRY_RUN)
 
     # --- plan_for / suggested_command --------------------------------------
     #
@@ -2276,9 +2339,13 @@ def run() -> list[tuple[str, bool]]:
             any("steam_api" in line for line in plan), str(plan))
     _record("fix: plan_for touches nothing",
             sorted(p.name for p in seam_dir.iterdir()) == seam_now)
-    _record("fix: the suggested command carries the flag that would be needed",
+    # Was `--api-emulator` on the end. That flag used to be the *request*, and it
+    # is now an accepted-and-ignored alias, so printing it would imply it is
+    # load-bearing when it is not. The command is now just the directory, because
+    # that is all it takes.
+    _record("fix: the suggested command is the bare invocation",
             fix_mod.suggested_command(seam_dir, api_report)
-            == f"zaku fix \"{seam_dir}\" --api-emulator",
+            == f"zaku fix \"{seam_dir}\"",
             fix_mod.suggested_command(seam_dir, api_report))
     _record("fix: a clean game is given no command to run",
             fix_mod.suggested_command(clean_dir, prep.scan(clean_dir)) == "")
@@ -2286,21 +2353,27 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: a steamclient game is given no command to run",
             fix_mod.suggested_command(wants_dir, prep.scan(wants_dir)) == "")
 
-    # Packed, and packed *and* importing the API: the second is the only case
-    # that needs both flags, and a suggestion missing either would have the user
-    # run a command that does half the work.
+    # Packed, and packed *and* importing the API.
+    #
+    # Both of these used to assert the suggestion carried
+    # `--steamless`/`--api-emulator`, because `fix` needed permission and naming
+    # the flags was how a scan handed the work over. It does not need permission,
+    # and those flags are now accepted-and-ignored aliases -- so printing them
+    # would imply they are load-bearing when they are not. What has to survive is
+    # the *distinction*: a packed game gets a command and a clean one does not.
     packed_dir = fix_root / "packedgame"
     packed_dir.mkdir()
     (packed_dir / "game.exe").write_bytes(
         prep_check.stub_pe(imports=["steam_api.dll"]))
     packed_report = prep.scan(packed_dir)
-    _record("fix: a packed game is told to unpack",
-            "--steamless" in fix_mod.suggested_command(packed_dir, packed_report),
-            fix_mod.suggested_command(packed_dir, packed_report))
-    _record("fix: packed plus api asks for both flags",
-            fix_mod.suggested_command(packed_dir, packed_report).endswith(
-                "--steamless --api-emulator"),
-            fix_mod.suggested_command(packed_dir, packed_report))
+    packed_cmd = fix_mod.suggested_command(packed_dir, packed_report)
+    _record("fix: a packed game is given a command to run",
+            packed_cmd == f"zaku fix \"{packed_dir}\"", packed_cmd)
+    _record("fix: and it names no flag, because none is needed for permission",
+            "--" not in packed_cmd, packed_cmd)
+    _record("fix: and it is unlike a clean game's, which gets none",
+            bool(packed_cmd) and not fix_mod.suggested_command(
+                clean_dir, prep.scan(clean_dir)), packed_cmd)
     _record("fix: and plan_for lists the unpack before the emulator",
             [l.split()[0] for l in fix_mod.plan_for(packed_report)][:2]
             == ["unpack", "replace"])
@@ -2488,8 +2561,12 @@ def run() -> list[tuple[str, bool]]:
             rendered)
     _record("scan: and the executable is not described as needing nothing",
             "nothing needed" not in rendered, rendered)
-    _record("scan: the suggestion names the flag that would do it",
-            "--api-emulator" in rendered, rendered)
+    # Was `--api-emulator` in the rendering. That flag is now an alias for
+    # nothing, so naming it is a suggestion an operator has to decode. The
+    # command is the bare invocation; *that* it is offered is the thing above.
+    _record("scan: the suggestion is the bare invocation, with no stale flag",
+            f'zaku fix "{plug_dir}"' in rendered and "--api-emulator" not in rendered,
+            rendered)
     _record("scan: a genuinely clean game still says nothing needed",
             "nothing needed" in zakuro_cli._scan_text(
                 zakuro_cli._scan_one(plain_dir)),
@@ -2700,6 +2777,211 @@ def run() -> list[tuple[str, bool]]:
             bool(_found) and _found[0][1] == "off", str(_found))
     _record("steam: and 'on' still exists, for an operator who asks for it",
             bool(_found) and _found[0][2] == ["auto", "on", "off"], str(_found))
+
+    # --- declined is not failed ----------------------------------------------------
+    #
+    # `unpack` used to return `False` for both "this is not packed" and "I tried
+    # and it went wrong", which is correct while the caller only ever offered it
+    # binaries detection had already picked. Running it on every executable --
+    # which is the point, so a detection blind spot is not an unpatchable game --
+    # turns that into thirty problems for a game that was never broken.
+    #
+    # So a decline is its own answer. `declined` is the flag and `ok` stays false,
+    # because "nothing was done" is still true; what changes is that a caller can
+    # count the two separately.
+    decl_dir = fix_root / "declinetest"
+    decl_dir.mkdir(parents=True)
+    _client_pe(decl_dir / "clean.exe", "kernel32.dll")
+    declined = steamless_unpack.unpack(decl_dir / "clean.exe", emit=quiet)
+    _record("steamless: a binary that is not packed is declined, not failed",
+            not declined.ok and declined.declined,
+            f"ok={declined.ok} declined={declined.declined}")
+    _record("steamless: and it says which binary, and that it is not packed",
+            "clean.exe" in declined.message
+            and "not SteamStub-packed" in declined.message, declined.message)
+    _record("steamless: and nothing was written into it",
+            sorted(p.name for p in decl_dir.iterdir()) == ["clean.exe"],
+            str(sorted(p.name for p in decl_dir.iterdir())))
+
+    many_dir = fix_root / "declinemany"
+    (many_dir / "sub").mkdir(parents=True)
+    _client_pe(many_dir / "a.exe", "kernel32.dll")
+    _client_pe(many_dir / "b.exe", "kernel32.dll")
+    _client_pe(many_dir / "sub" / "c.exe", "kernel32.dll")
+    every = steamless_unpack.unpack_directory(many_dir, emit=quiet)
+    _record("steamless: every executable is tried, not only the packed ones",
+            len(every) == 3, str(len(every)))
+    _record("steamless: a game with nothing packed yields declines, not failures",
+            all(r.declined for r in every) and not any(r.ok for r in every),
+            str([(r.ok, r.declined) for r in every]))
+    empty_dir2 = fix_root / "nopeatall"
+    empty_dir2.mkdir()
+    _record("steamless: and a folder with no executable declines rather than "
+            "crashing",
+            all(r.declined for r in
+                steamless_unpack.unpack_directory(empty_dir2, emit=quiet)))
+
+    # `fix` must carry the distinction through: a run over a clean folder is not a
+    # failure, and a run where Steamless genuinely failed still is.
+    _record("fix: a run over a folder with nothing in it is not a failure",
+            fix_mod.game(plain_dir, fix_mod.Options(check_engines=False),
+                         emit=quiet).ok)
+
+    # --- the exclusions, and the one property that must survive them ---------
+    #
+    # `--api-emulator` and `--steamless` are now **accepted and ignored** rather
+    # than honoured as requests, and `--no-emulator` / `--no-steamless` are the
+    # real controls. The pairing is deliberate: those spellings used to mean "do
+    # this", and an old command line carrying them must not be silently
+    # reinterpreted as "do not do this". An invocation is never flipped into its
+    # opposite -- the same rule `safepath.relative` follows in refusing rather
+    # than quietly shortening a path.
+    #
+    # Parsed through the real parser rather than hand-assembling `Options`,
+    # because the claim under test is the translation from flags to `Options`, and
+    # testing `Options` directly passes with the CLI wiring wrong.
+    import zakuro_cli as _cli2
+    _fix_sub = _cli2.build_parser()._subparsers._group_actions[0].choices["fix"]
+
+    def _opts_for(argv: list[str]):
+        class _Ctx:
+            pass
+        ctx = _Ctx()
+        ctx.args = _fix_sub.parse_args(argv)
+        return _cli2._fix_options(ctx)
+
+    # Read the flags **through the parser**, not off `_fix_options` alone. A first
+    # version of this only tested the translation and passed with the wiring
+    # inverted underneath it -- `--no-emulator` on the command line became
+    # `api_emulator=True` and the guard was satisfied by a function that had it
+    # backwards. The fault was `api_emulator=legacy_api_emulator`, so the flag
+    # itself is what has to be read, and the two are asserted separately.
+    _record("fix: --no-emulator is a flag the parser actually accepts",
+            _fix_sub.parse_args(["C:/g", "--no-emulator"]).no_emulator is True)
+    _record("fix: and it is absent by default",
+            _fix_sub.parse_args(["C:/g"]).no_emulator is False)
+    _record("fix: --no-steamless likewise",
+            _fix_sub.parse_args(["C:/g", "--no-steamless"]).no_steamless is True
+            and _fix_sub.parse_args(["C:/g"]).no_steamless is False)
+    _record("fix: and the parser still accepts the old spellings",
+            _fix_sub.parse_args(["C:/g", "--api-emulator"]).legacy_api_emulator
+            is True
+            and _fix_sub.parse_args(["C:/g", "--steamless"]).legacy_steamless
+            is True)
+
+    _o = _opts_for(["C:/g"])
+    _record("fix: a bare `zaku fix <dir>` does both things",
+            _o.api_emulator and _o.steamless,
+            f"api={_o.api_emulator} sl={_o.steamless}")
+    _record("fix: --no-emulator excludes one half and leaves the other",
+            not _opts_for(["C:/g", "--no-emulator"]).api_emulator
+            and _opts_for(["C:/g", "--no-emulator"]).steamless)
+    _record("fix: --no-steamless excludes one half and leaves the other",
+            not _opts_for(["C:/g", "--no-steamless"]).steamless
+            and _opts_for(["C:/g", "--no-steamless"]).api_emulator)
+    _record("fix: both together excludes both",
+            not _opts_for(["C:/g", "--no-emulator",
+                           "--no-steamless"]).api_emulator
+            and not _opts_for(["C:/g", "--no-emulator",
+                               "--no-steamless"]).steamless)
+    _record("fix: the old --api-emulator spelling still means what it meant",
+            _opts_for(["C:/g", "--api-emulator"]).api_emulator)
+    _record("fix: and the old --steamless spelling likewise",
+            _opts_for(["C:/g", "--steamless"]).steamless)
+    _record("fix: and a bare Options() deploys both, as the CLI does",
+            fix_mod.Options().api_emulator and fix_mod.Options().steamless)
+    _record("fix: while restore and dry_run are still off by default",
+            not any((fix_mod.Options().restore, fix_mod.Options().dry_run)))
+
+    # A packed binary left packed is the case the exclusions exist for, and it must
+    # not read as a failure: the operator asked for exactly this.
+    ex_dir = fix_root / "excludegame"
+    ex_dir.mkdir(parents=True)
+    # **A real SteamStub, because that is the only thing `needs_steamless` means.**
+    # The two non-variants this file can build -- zero-filled `.bind`, and
+    # `stub_pe`'s synthetic header -- both read as *not packed* to `prep`, which is
+    # why the guards below first pinned that the fixture is not one, then pinned
+    # that a run over it does not reach Steamless. The exclusion this commit is
+    # about -- "unpack it anyway when I said not to" -- cannot be tested on a
+    # binary Steamless recognises, because honouring the exclusion means Steamless
+    # is never run. That limitation is stated rather than papered over, and the
+    # flag-name contract is asserted on `_unmet` directly, which has no such
+    # constraint.
+    #
+    # A `.bind` section and nothing else. The binary must **not** be a real
+    # SteamStub: if `prep` reads a decoded header, the run is genuinely going to
+    # invoke Steamless, and it fails for a reason that has nothing to do with the
+    # flags under test. `stub_pe` is the wrong fixture for the same reason in the
+    # other direction -- its header is synthetic, so `prep` accepts the magic and
+    # Steamless declines the file.
+    #
+    # What is wanted is "packed as far as the gate is concerned", and that is
+    # `needs_steamless`, which is a *variant*, not a `.bind` section. So this is
+    # checked against the thing the exclusion guards actually depend on rather than
+    # against the verdict, which would also be true if the API were detected.
+    _packed_bytes = prep_check.build_pe(
+        sections=[(".bind", b"\0" * 0x2000), (".text", b"\0" * 0x4000)],
+        imports=["kernel32.dll"])
+    (ex_dir / "packed.exe").write_bytes(_packed_bytes)
+    (ex_dir / "steam_api64.dll").write_bytes(b"MZ original")
+    _record("prep: the exclusion fixture is not a real SteamStub, so Steamless "
+            "is never reached and the guards below are about the flags",
+            not prep.scan_exe(ex_dir / "packed.exe").needs_steamless
+            and prep.scan(ex_dir).bind_only,
+            str(prep.scan(ex_dir).verdict))
+    ex_report = prep.scan(ex_dir)
+    excluded = fix_mod.game(ex_dir,
+                            fix_mod.Options(gbe_dir=str(gbe),
+                                            check_engines=False,
+                                            api_emulator=False,
+                                            steamless=False),
+                            emit=quiet)
+    _record("fix: a packed game left packed is still a success",
+            excluded.ok and excluded.state == fix_mod.PATCHED,
+            f"{excluded.state} {excluded.reason}")
+    _record("fix: and it was not unpacked",
+            not excluded.unpacked and (ex_dir / "packed.exe").is_file(),
+            str(excluded.unpacked))
+    # Only the API exclusion is exercised here: a *real* SteamStub cannot be
+    # excluded and unpacked in one run, because excluding the unpack means the
+    # exclusion is the only thing that happens, and exercising it properly needs a
+    # binary Steamless accepts. That case is covered above at the `Options` level
+    # and by the round-trip in `run()`. So this asserts the note that the fixture
+    # can actually reach, and the flag-name contract is asserted on both flags
+    # through `_unmet` directly, which has no such constraint.
+    _record("fix: and the note names the flag that would have done it",
+            any("--no-emulator" in note for note in excluded.notes),
+            str(excluded.notes))
+    # The notes are raised per detection and per exclusion, and neither is raised
+    # for something that was not detected. This fixture has a by-name API and a
+    # `.bind` that is *not* SteamStub, so exactly one of the two applies.
+    _record("fix: a note is raised for what was detected and excluded",
+            _unmet_note_flags(ex_report,
+                              fix_mod.Options(api_emulator=False,
+                                              steamless=False)) == {"--no-emulator"},
+            str(fix_mod._unmet(ex_report, fix_mod.Options(api_emulator=False,
+                                                          steamless=False))))
+    _record("fix: and not for something that was not detected",
+            _unmet_note_flags(ex_report,
+                              fix_mod.Options(api_emulator=False,
+                                              steamless=False)) == {"--no-emulator"}
+            and "--no-steamless" not in _unmet_note_flags(
+                ex_report, fix_mod.Options(api_emulator=False, steamless=False)),
+            "steamless is not a SteamStub here, so excluding it is not a note")
+    _record("fix: and not when nothing is excluded",
+            not _unmet_note_flags(ex_report, fix_mod.Options()))
+    ex_back = fix_mod.game(ex_dir,
+                           fix_mod.Options(restore=True, check_engines=False),
+                           emit=quiet)
+    _record("fix: and it restores byte-identically anyway",
+            ex_back.ok and (ex_dir / "steam_api64.dll").read_bytes() == b"MZ original",
+            f"{ex_back.state} {ex_back.detail} {ex_back.reason}")
+    _record("fix: and leaves the packed binary exactly as it was",
+            (ex_dir / "packed.exe").read_bytes() == _packed_bytes)
+    _record("fix: and nothing of ours is left behind",
+            sorted(p.name for p in ex_dir.iterdir())
+            == ["packed.exe", "steam_api64.dll"],
+            str(sorted(p.name for p in ex_dir.iterdir())))
 
     return list(CHECKS)
 

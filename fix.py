@@ -77,8 +77,27 @@ class Options:
     presents these as the checkboxes they are.
     """
 
-    api_emulator: bool = False
-    steamless: bool = False
+    # **`api_emulator` and `steamless` now default to True**, which is the whole
+    # point of the change and the reason the CLI has to invert them.
+    #
+    # What stopped this being the default earlier was a false *negative*, not a
+    # cost. The emulated DLL shadows Valve's and does nothing until something
+    # loads it, so deploying to a game that never calls Steamworks costs a few
+    # inert files. Meanwhile a Mono game using Steamworks.NET imports no Steam API
+    # at all -- the import lives in the assembly's P/Invoke table -- and was told
+    # *"If this game still will not start, the problem is not a Steamworks API or
+    # SteamStub."* That sentence was false, the game was on this machine, and it
+    # was printed with a straight face.
+    #
+    # There is no way to detect every way a game reaches Steamworks, so there is no
+    # point asking. `False` is available and the CLI exposes it as
+    # `--no-emulator` / `--no-steamless`, which is the shape an operator thinks in:
+    # "make this game run offline", with the ability to take a half back.
+    #
+    # They stay fields rather than disappearing, because `batch` builds this same
+    # object per job and a UI needs to be able to say which half it wants.
+    api_emulator: bool = True
+    steamless: bool = True
     restore: bool = False
     dry_run: bool = False
     gbe_dir: str = ""
@@ -122,6 +141,17 @@ class Outcome:
     # it into `detail` as prose leaves a summariser unable to see it, which is
     # the mistake `cd1800ef` fixed for a stopped run.
     unverified: bool = False
+    # Things this game needs that were neither done nor can be, now that a run
+    # does what it can instead of refusing. `unverified` says "we deployed and
+    # nothing established this game wanted it"; this says the opposite and more
+    # specific -- "we did what we could and here is the part we cannot do".
+    #
+    # It replaced a refusal, and the difference is the whole point of the change:
+    # a `steamclient` game used to come back **failed** with nothing changed,
+    # because doing half of what was needed and reporting success is the most
+    # misleading result this could produce. It now comes back **patched** with the
+    # missing half named, which a caller can show and an operator can act on.
+    notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"game": self.game, "state": self.state, "ok": self.ok,
@@ -131,6 +161,7 @@ class Outcome:
                 "journal": self.journal, "appid": self.appid,
                 "seconds": round(self.seconds, 1),
                 "unverified": self.unverified,
+                "notes": list(self.notes),
                 "detail": self.detail, "reason": self.reason,
                 "log": list(self.log)}
 
@@ -200,26 +231,24 @@ def game(directory: Path | str, options: Options | None = None,
         api_targets = goldberg.api_dlls(root)
 
     if report.verdict == "nothing":
-        # `--api-emulator` asked for on a game detection has no opinion about.
-        # The DLL swap does not need detection: the emulated DLL shadows Valve's
-        # and does nothing until something loads it, so deploying to a game that
-        # never calls Steamworks costs a few inert files and costs nothing else.
-        # What detection *does* decide is whether there is anything to swap, and
-        # the honest answer to that is to look for it rather than to trust a
-        # verdict about an import table.
+        # `zaku fix` on a game that appears to need nothing still does the work.
+        # The emulated DLL shadows Valve's and does nothing until something loads
+        # it, so deploying to a game that never calls Steamworks costs a few inert
+        # files; Steamless declines before it launches anything.
         #
-        # This is what a Unity title using Steamworks.NET needs: it P/Invokes
-        # `steam_api64.dll` from `Game_Data/Plugins/`, the exe imports no Steam
-        # API, and before this it was told the problem was not a Steamworks API.
-        if opts.api_emulator and api_targets:
-            say("")
-            say("Detection says this game imports no Steam API and is not "
-                "SteamStub-packed. There is still a Steamworks API in the "
-                "install, so --api-emulator is deploying to it.")
-        else:
-            say("Nothing to do. If this game still will not start, the problem "
-                "is not a Steamworks API or SteamStub.")
-            return finish(NOTHING, True, detail="nothing needed")
+        # **What stopped this was a false negative, not a cost.** A Mono title
+        # using Steamworks.NET imports no Steam API -- the import is in the
+        # assembly's P/Invoke table, which is not a PE import table -- and was told
+        # *"If this game still will not start, the problem is not a Steamworks API
+        # or SteamStub."* It is false, the game is on this machine, and it was
+        # printed with a straight face. Detection's job here is to *report*, and
+        # the report is `detected`; it is no longer a gate.
+        say("")
+        say("Nothing was detected in this folder, which is not the same as "
+            "nothing being wrong with it: a game can reach Steamworks without "
+            "importing it. Deploying anyway.")
+        out.notes.append("nothing was detected before deploying; the emulator is "
+                         "inert unless the game loads it")
 
     # No readable executable is not "nothing needed" and emphatically not "patched".
     # It means the directory given is not a game directory, and in a queue that is
@@ -234,13 +263,15 @@ def game(directory: Path | str, options: Options | None = None,
         return finish(FAILED_STATE, False,
                       reason=f"no readable executable in {root}")
 
-    missing = _unmet(report, opts)
-    if missing:
+    # `_unmet` no longer stops the run. It used to, and that was correct while the
+    # answer was "do this or nothing", because a run that did half the work and
+    # reported success was the worst thing this could return. The answer is now
+    # "do what can be done, and name the rest", so these are notes.
+    for phrase in _unmet(report, opts):
+        out.notes.append(phrase)
+    if out.notes:
         say("")
-        say("This game needs " + join_and(missing) + ", which was not requested "
-            "or is not implemented, so nothing was changed.")
-        return finish(FAILED_STATE, False,
-                      reason="needs " + join_and(missing))
+        say("Noted: " + join_and(out.notes) + ".")
 
     if opts.dry_run:
         for line in _plan(report, opts):
@@ -252,18 +283,41 @@ def game(directory: Path | str, options: Options | None = None,
         for line in engines.describe():
             say("  " + line)
 
-    if report.packed:
-        say("unpacking SteamStub")
-        for entry in report.packed:
-            result = steamless_unpack.unpack(entry.path,
-                                            engine=opts.engine_dir, emit=emit)
-            say(result.message)
-            if not result:
-                return finish(FAILED_STATE, False,
-                              detail=join_and(out.unpacked) or "unpack failed",
-                              reason=result.message)
-            out.unpacked.append(entry.path.name)
+    # **Every executable, not only the ones detection flagged.** The emulated
+    # behaviour is already unconditional -- see below, where the API emulator is
+    # deployed whether or not anything was detected -- and leaving Steamless
+    # gated would make the two halves of the same operation disagree about what
+    # "this game needs" means.
+    #
+    # It costs one `prep.scan_exe` per executable and no subprocess for the ones
+    # that decline, because `unpack` refuses before it launches anything. A
+    # *failure* still stops the run; a *decline* does not, because "this
+    # executable is not packed" is not something wrong with the game.
+    said_unpack = False
+    declines = 0
+    for entry in report.exes:
+        if not entry.readable:
+            continue
+        result = steamless_unpack.unpack(entry.path,
+                                        engine=opts.engine_dir, emit=emit)
+        if result.declined:
+            declines += 1
+            continue
+        if not said_unpack:
+            say("unpacking SteamStub")
+            said_unpack = True
+        say(result.message)
+        if not result:
+            return finish(FAILED_STATE, False,
+                          detail=join_and(out.unpacked) or "unpack failed",
+                          reason=result.message)
+        out.unpacked.append(entry.path.name)
+    if declines:
+        # Said once rather than once per executable, because thirty identical
+        # sentences is thirty lines of noise in a queue's log.
+        say(f"{declines} executable(s) are not SteamStub-packed; left alone.")
 
+    if out.unpacked:
         # Re-detect: the answer can only change now, because a SteamStub hid the
         # imports this question is about.
         say("re-detecting")
@@ -278,12 +332,11 @@ def game(directory: Path | str, options: Options | None = None,
                           reason="still SteamStub-packed after unpacking")
         missing = _unmet(report, opts)
         if missing:
+            for phrase in missing:
+                out.notes.append(phrase)
             say("")
             say("The unpacked game needs " + join_and(missing) +
-                ". Nothing further was changed.")
-            return finish(FAILED_STATE, False,
-                          detail=join_and(out.unpacked),
-                          reason="unpacked game needs " + join_and(missing))
+                ". The SteamStub is removed and nothing else was changed.")
 
     if report.wants_api or api_targets:
         if not report.wants_api:
@@ -335,17 +388,29 @@ def _verbs(report: prep.Scan, opts: Options) -> list[str]:
 
 
 def _unmet(report: prep.Scan, opts: Options) -> list[str]:
-    """What this game needs that was neither requested nor is implemented.
+    """What this game needs that the operator excluded, or that is not implemented.
 
-    Returned as phrases rather than applied, so the caller decides what to do
-    with them. Both families are checked after an unpack as well as before, since
-    the packing is what hid them.
+    **These are notes, not refusals.** They used to stop the run outright, and the
+    reason is worth keeping: doing half of what was asked and reporting success is
+    the most misleading result this could produce. That was the right call when the
+    choice was "do this or touch nothing".
+
+    It is the wrong shape now, because there is no longer a half to do on the
+    common path. The emulator deploys by default, so `api_emulator=False` is the
+    operator saying *no* rather than failing to say yes -- and being told your
+    explicit exclusion stopped the tool doing its job is more alarming than being
+    told what it did and what it skipped.
+
+    The phrase names the flag that would change it, so a note is an instruction
+    rather than a complaint.
     """
     missing = []
     if report.wants_api and not opts.api_emulator:
-        missing.append("a Steamworks API emulator (--api-emulator)")
+        missing.append("a Steamworks API emulator was detected here and left "
+                       "alone, because --no-emulator was passed")
     if report.packed and not opts.steamless:
-        missing.append("a SteamStub unpack (--steamless)")
+        missing.append("a SteamStub-packed executable was detected here and left "
+                       "packed, because --no-steamless was passed")
     # Named rather than skipped, and by either kind of evidence. A game needing the
     # emulated steamclient needs *something* done, and quietly doing the half we
     # can and returning success is the most misleading result this could produce.
@@ -358,12 +423,22 @@ def _unmet(report: prep.Scan, opts: Options) -> list[str]:
 def _plan(report: prep.Scan, opts: Options) -> list[str]:
     """What a run would do, line by line, for a dry run."""
     lines = []
-    for entry in report.packed:
+    for entry in report.packed if opts.steamless else ():
         lines.append(f"unpack {entry.path.name} (SteamStub {entry.variant}) via "
                      f"{engines.steamless_dir(opts.engine_dir)}")
-    if report.wants_api:
-        lines.append(f"replace steam_api DLL(s) with gbe_fork from "
-                     f"{engines.gbe_dir(opts.gbe_dir)}")
+    if report.packed and not opts.steamless:
+        lines.append("(a SteamStub here, left packed: --no-steamless)")
+    if not opts.api_emulator:
+        if report.wants_api:
+            lines.append("(a Steamworks API here, left as it is: --no-emulator)")
+    else:
+        if report.wants_api:
+            lines.append(f"replace steam_api DLL(s) with gbe_fork from "
+                         f"{engines.gbe_dir(opts.gbe_dir)}")
+        else:
+            lines.append(f"deploy gbe_fork from {engines.gbe_dir(opts.gbe_dir)}; "
+                         f"no Steamworks API was detected here, and deploying "
+                         f"anyway costs inert files unless the game loads one")
         lines.append("write steam_settings/ and steam_interfaces.txt")
     return lines
 
@@ -372,9 +447,12 @@ def plan_for(report: prep.Scan, opts: Options | None = None) -> list[str]:
     """What `fix.game` would do about this game, as lines. Nothing is touched.
 
     Shared with `zaku scan` so the two cannot describe a game differently. A
-    scan that says "run `zaku fix --api-emulator`" and a `fix` that then does
-    something else is worse than either being silent, because the first one is
-    read as a promise.
+    scan that says one thing and a `fix` that does another is worse than either
+    being silent, because the first one is read as a promise.
+
+    **This lists what a run would do, not what it needs permission for.** It
+    always has: `--api-emulator` and `--steamless` are exclusions now, so the
+    lines below are a description of the work rather than a request.
     """
     return _plan(report, opts or Options())
 
@@ -385,19 +463,20 @@ def suggested_command(directory: Path | str, report: prep.Scan) -> str:
     Only returned when there is one. A game needing nothing has no useful
     command to print, and a game needing something this tool cannot deploy has
     none either -- inventing one would be an instruction that cannot be followed.
+
+    **Now almost always empty, deliberately.** This exists because `fix` used to
+    need permission, so naming the flags was how a scan handed the work over. It
+    does not any more: `zaku fix <dir>` does both things, and the flags are
+    exclusions. A suggestion that reads `zaku fix <dir> --api-emulator` now says
+    something an operator has to decode -- that flag used to be the *request* and
+    is now a no-op alias, so printing it implies it is load-bearing when it is
+    not.
     """
     if report.verdict in ("nothing", "no executables"):
         return ""
     if report.wants_client:
         return ""
-    flags = []
-    if report.packed:
-        flags.append("--steamless")
-    if report.wants_api:
-        flags.append("--api-emulator")
-    if not flags:
-        return ""
-    return f"zaku fix \"{directory}\" " + " ".join(flags)
+    return f"zaku fix \"{directory}\""
 
 
 def summarise(outcomes: list[Outcome]) -> int:

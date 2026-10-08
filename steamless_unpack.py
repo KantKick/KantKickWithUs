@@ -67,16 +67,49 @@ _CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
 class Result:
-    def __init__(self, ok: bool, message: str, *, changed: list[str] | None = None):
+    def __init__(self, ok: bool, message: str, *, changed: list[str] | None = None,
+                 declined: bool = False):
         self.ok = ok
         self.message = message
         self.changed = changed or []
+        # **`ok` is false and this is still not a failure.**
+        #
+        # "This binary is not SteamStub-packed" and "I tried to unpack it and it
+        # went wrong" are different answers, and returning `False` for both is what
+        # stops `zaku fix` running Steamless on an arbitrary set of executables: a
+        # game with thirty of them would come back with thirty problems, which is
+        # a failure of the tool rather than of the game, and a queue over a whole
+        # library would report every title as broken.
+        #
+        # So the gate inside `unpack` is its own answer, and a caller iterating over
+        # executables counts declines separately from failures. RUNEAutoCracker
+        # arrives at the same shape by a different route: it moves the executable
+        # back and `continue`s when Steamless writes no file, with no distinction
+        # drawn at all.
+        self.declined = declined
 
     def __bool__(self) -> bool:
         return self.ok
 
     def __str__(self) -> str:
         return self.message
+
+
+def not_packed(target: Path, report: prep.ExeReport) -> Result:
+    """`Result` for an executable that is not SteamStub-packed.
+
+    One place, so the wording and the `declined` flag cannot drift apart -- and
+    they did drift once already, which is why this is not a literal at the call
+    site. The `.bind` clause is kept because a binary carrying one that is *not*
+    SteamStub is the one case where "not packed" is a surprising thing to be told,
+    and a surprising answer is worth its evidence.
+    """
+    detail = (f" ({report.bind_size:,}-byte .bind section, but "
+              f"{report.variant_why})") if report.bind else ""
+    return Result(False,
+                  f"{target.name} is not SteamStub-packed as far as prep can "
+                  f"tell{detail}",
+                  declined=True)
 
 
 def output_path(exe: Path) -> Path:
@@ -151,12 +184,7 @@ def _unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Resul
     # apart from "tried all eight plugins and every one failed".
     before = prep.scan_exe(target)
     if not before.needs_steamless:
-        return Result(False,
-                      f"{target.name} is not SteamStub-packed as far as prep can "
-                      f"tell"
-                      + (f" (a {before.bind_size:,}-byte .bind section, but "
-                         f"{before.variant_why})" if before.bind else ""),
-                      )
+        return not_packed(target, before)
 
     produced = output_path(target)
     if produced.exists():
@@ -246,15 +274,30 @@ def _unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Resul
 
 def unpack_directory(game_dir: Path | str, *, engine: Path | str = "",
                      emit=log.note) -> list[Result]:
-    """Unpack every SteamStub executable under a game directory."""
+    """Try every executable under a game directory. Not only the packed ones.
+
+    **This used to iterate `report.packed`**, which made detection load-bearing for
+    *discovery* -- so a detection blind spot became an unpacked-nothing game rather
+    than a loud failure. The same shape as the one `ee87555` fixed for the API
+    DLL, arriving in the other half of the module.
+
+    Walking everything is affordable because `unpack` declines cheaply: it reads
+    the PE header and returns before spawning anything, so an executable that is
+    not packed costs one `prep.scan_exe` and no subprocess. What is *not*
+    affordable is a Steamless run per executable per game in a library sweep,
+    which is the real reason to keep the gate inside `unpack` rather than remove
+    it.
+
+    A game with no packed executable at all yields one decline rather than an
+    error, which is the answer it is.
+    """
     root = Path(game_dir)
     report = prep.scan(root)
-    results: list[Result] = []
-    for entry in report.packed:
-        results.append(unpack(entry.path, engine=engine, emit=emit))
-    if not report.packed:
-        results.append(Result(False, f"nothing under {root} is SteamStub-packed"))
-    return results
+    if not report.exes:
+        return [Result(False,
+                       f"no readable executable under {root}, so there is "
+                       f"nothing to try", declined=True)]
+    return [unpack(entry.path, engine=engine, emit=emit) for entry in report.exes]
 
 
 def restore(game_dir: Path | str, *, emit=log.note) -> Result:

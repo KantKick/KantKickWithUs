@@ -1559,17 +1559,34 @@ def _under(root: str, item: str) -> str:
 
 
 def _fix_options(ctx: Context) -> "fix_mod.Options":
+    """The `fix` flags, translated from opt-out back into what `fix` asks for.
+
+    `fix.Options` still says "do this" -- `api_emulator`, `steamless` -- because
+    that is what the library contract means and `batch` builds the same object.
+    The CLI inverts it, so the flags read the way an operator thinks about them:
+    `zaku fix <dir>` does both things, and `--no-emulator` / `--no-steamless` take
+    one of them back.
+
+    The legacy `--api-emulator` / `--steamless` spellings are **accepted and
+    ignored**, not turned into exclusions. They used to mean "do this", so an
+    old command line carrying them should keep doing what it always did. An
+    invocation is never silently reinterpreted into its opposite, whatever the
+    reason.
+    """
+    args = ctx.args
+    no_emulator = bool(getattr(args, "no_emulator", False))
+    no_steamless = bool(getattr(args, "no_steamless", False))
     return fix_mod.Options(
-        api_emulator=ctx.args.api_emulator,
-        steamless=ctx.args.steamless,
-        restore=ctx.args.restore,
-        dry_run=ctx.args.dry_run,
-        gbe_dir=ctx.args.gbe_dir,
-        engine_dir=ctx.args.engine_dir,
+        api_emulator=not no_emulator,
+        steamless=not no_steamless,
+        restore=args.restore,
+        dry_run=args.dry_run,
+        gbe_dir=args.gbe_dir,
+        engine_dir=args.engine_dir,
         # Read with a default because `batch` builds the same object and its
         # parser has no such flag: there the appid comes from the lua package
         # per job, carried across by `_chain_fix`.
-        appid=int(getattr(ctx.args, "appid", 0) or 0),
+        appid=int(getattr(args, "appid", 0) or 0),
     )
 
 
@@ -2562,13 +2579,30 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--max-running", type=int, default=0,
                    help=f"games to work on at once (default: "
                         f"{fix_mod.DEFAULT_PARALLEL})")
-    p.add_argument("--api-emulator", action="store_true",
-                   help="answer the Steamworks API with gbe_fork. Off by "
-                        "default so that detection alone cannot change a game "
-                        "directory")
-    p.add_argument("--steamless", action="store_true",
-                   help="unpack Valve's SteamStub DRM with Steamless. Off by "
-                        "default for the same reason")
+    # **These two used to be opt-*in* and are now opt-*out*, which is the whole
+    # behavioural change.** `--api-emulator` off by default was defensible while
+    # deployment was gated on detection, and `8f485fa` had already taken the gate
+    # off the apply -- so the flag was on its way to being decoration. What ended
+    # it: a false *negative*, not a cost. A Mono game using Steamworks.NET imports
+    # no Steam API, was told *"the problem is not a Steamworks API or SteamStub"*
+    # with a straight face, and was never patched. There is no way to detect
+    # every way a game reaches Steamworks, and no reason to keep asking.
+    #
+    # The names survive as *exclusions* so an existing command line keeps working
+    # and keeps meaning what the operator meant: `--api-emulator` used to say "do
+    # this", and an invocation carrying it should not silently become "do not do
+    # this".
+    p.add_argument("--no-emulator", "--no-api-emulator", dest="no_emulator",
+                   action="store_true",
+                   help="do NOT deploy gbe_fork, even if there is a Steamworks "
+                        "API here to answer. Everything else still happens")
+    p.add_argument("--no-steamless", dest="no_steamless", action="store_true",
+                   help="do NOT run Steamless, even if an executable is "
+                        "SteamStub-packed. Everything else still happens")
+    p.add_argument("--api-emulator", dest="legacy_api_emulator",
+                   action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--steamless", dest="legacy_steamless",
+                   action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--restore", action="store_true",
                    help="undo a previous fix, using its journal")
     p.add_argument("--dry-run", action="store_true",
