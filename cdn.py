@@ -1084,6 +1084,36 @@ def parse_manifest(raw: bytes, key_hex: str = "") -> tuple[dict[str, FileEntry],
     if not payload:
         return {}, "the manifest holds no file listing"
 
+    # The flag says whether the filenames are ciphertext. Reading it beats guessing
+    # it, and this used to guess: plaintext was tried first on the reasoning that
+    # only ~1.5% of depots encrypt filenames, which is true and irrelevant, because
+    # the plaintext attempt does not *fail* on an encrypted manifest. A base64 blob
+    # decodes as a perfectly valid UTF-8 string, so the trial returned a full
+    # listing of 288 ciphertext paths and the encrypted trial was never reached.
+    # On depot 4019221 that made a complete, byte-exact 1.19 GiB download report as
+    # "287 file(s) absent", so the tool failed a download that had succeeded, and
+    # pointed at the operator's disk rather than at this line.
+    #
+    # `manifest.py` is the header reader and this is the payload reader, and neither
+    # re-implements the other's half -- so the flag is asked for across that
+    # boundary rather than parsed a second time here.
+    info = manifest_mod.read_from_bytes(raw)
+    if info is not None:
+        entries = _read_payload(payload, key,
+                                filenames_encrypted=info.filenames_encrypted)
+        if entries:
+            return entries, "manifest"
+        if info.filenames_encrypted:
+            # Named rather than retried. The other branch would "succeed" here and
+            # hand back exactly the ciphertext listing this whole branch exists to
+            # avoid, which is how a wrong key becomes a plausible wrong answer.
+            return {}, ("the manifest says filenames are encrypted and none of them "
+                       "decoded; the depot key may be wrong")
+        return {}, "no files listed; the manifest may be malformed"
+
+    # No readable metadata section, so nothing says which branch is right. Guess,
+    # because refusing would change the answer for every caller holding a manifest
+    # this old reader could not header -- but this is a fallback, not the design.
     for encrypted in (False, True):
         entries = _read_payload(payload, key, filenames_encrypted=encrypted)
         if entries:
