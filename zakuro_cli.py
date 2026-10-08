@@ -1418,17 +1418,23 @@ def cmd_luatools(ctx: Context) -> int:
 
 
 def cmd_scan(ctx: Context) -> int:
-    """Report what a game needs, and nothing more.
+    """Say what is in a game folder. Write nothing, and ask for nothing.
 
-    The read-only counterpart to `fix`, and the one a UI's "scan" button wants.
+    The read-only counterpart to `fix`, and the one a UI's "inspect" button wants.
     `prep.py` has always been able to do this, but only as a script with its own
     argument parsing and its own exit codes; this puts it on the same footing as
-    every other command, and adds the one thing that is actually new -- a command
-    line that would do the work, so the answer is actionable rather than advisory.
+    every other command.
 
-    A game needing something this tool cannot deploy gets no suggestion, because
-    printing a `zaku fix` invocation that would refuse would be an instruction
-    that cannot be followed.
+    **It used to also print the command that would do the work.** That was the
+    point of the command when `fix` needed permission: the scan's job was to find
+    out what was needed and hand back the invocation. It does not any more, and
+    keeping the two together made a read-only inspection read like a menu — so
+    the evidence is here and the decision is the operator's.
+
+    The exit code is unchanged and still means "something was found", because that
+    is a fact about the folder rather than a recommendation. `0` for a folder with
+    nothing Steam-shaped in it, `1` for one with something, `2` if a file could not
+    be read at all.
     """
     step("scanning")
     directories = _game_dirs(ctx, "game")
@@ -1495,7 +1501,20 @@ def _scan_one(directory: Path) -> dict:
 
 
 def _scan_text(payload: dict) -> str:
-    """The human rendering of one scan document."""
+    """The human rendering of one scan document.
+
+    **This describes what is in a folder. It no longer tells the operator what to
+    do about it.** It used to, and that was the whole reason the command existed:
+    `prep` could name a verdict, `fix` needed permission, and the scan's job was to
+    print the command that supplied it. `fix` no longer needs permission, so the
+    two halves of that sentence -- "here is what I found" and "run this" -- have
+    different owners, and keeping them in one place made a read-only inspection
+    read like a menu.
+
+    What survives deliberately: the evidence, in full, including *how* each verdict
+    was reached. A report that cannot distinguish proof from evidence cannot be
+    argued with, and this is the command an operator uses to look before deciding.
+    """
     lines = [f"{payload['game']}: {len(payload['exes'])} executable(s), "
              f"{payload['unreadable']} unreadable -- {payload['verdict']}"]
     if payload.get("patched"):
@@ -1535,13 +1554,13 @@ def _scan_text(payload: dict) -> str:
     for item in payload.get("client_by_name") or []:
         lines.append("  an emulated steamclient is present and nothing imports it: "
                      + _under(payload["game"], item))
-    lines += ["  would " + line for line in payload["would_do"]]
-    if payload["command"]:
-        lines.append("  " + payload["command"])
-    elif any(e["needs_client_emulator"] for e in payload["exes"]) or \
+    if payload["would_do"]:
+        lines.append("  a fix would do:")
+        lines += ["    " + line for line in payload["would_do"]]
+    if any(e["needs_client_emulator"] for e in payload["exes"]) or \
             payload.get("client_by_name"):
-        lines.append("  ! needs an emulated steamclient, which this tool detects "
-                     "but does not deploy; no `zaku fix` would fix it")
+        lines.append("  ! this game also links steamclient, which needs a "
+                     "different deployment this tool does not implement")
     return "\n".join(lines)
 
 

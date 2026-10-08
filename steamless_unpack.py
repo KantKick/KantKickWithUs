@@ -263,12 +263,20 @@ def _unpack(exe: Path | str, *, engine: Path | str = "", emit=log.note) -> Resul
     fixjournal.note_replacement(target.parent, target.name,
                                 f"{target.name}{BACKUP_SUFFIX}")
 
-    extra = ""
-    if not after.api_dlls:
-        extra = ("  The unpacked binary imports no steam_api DLL, so no API "
-                 "emulator is needed -- the unpack is the whole fix.")
+    # **This used to append** "The unpacked binary imports no steam_api DLL, so no
+    # API emulator is needed -- the unpack is the whole fix." It was false by
+    # construction the moment `fix` stopped needing permission: the emulator is
+    # deployed whether or not anything imports it, so a run that unpacks and then
+    # emulates is the *normal* outcome and the sentence contradicted it. And it
+    # was wrong before that too, for the reason `03ea88f` exists -- a Mono game
+    # using Steamworks.NET imports no `steam_api` DLL and still needs one, because
+    # the import is in a P/Invoke table rather than a PE import table.
+    #
+    # So it is gone rather than reworded. There is no version of "nothing else is
+    # needed" that `fix` can assert from inside an unpack, because whether anything
+    # else is needed is not a question this function has an answer to.
     return Result(True, f"unpacked {target.name} (was SteamStub "
-                        f"{before.variant}, now clean).{extra}",
+                        f"{before.variant}, now clean)",
                   changed=[target.name])
 
 

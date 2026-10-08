@@ -2555,18 +2555,34 @@ def run() -> list[tuple[str, bool]]:
     # rendering is pinned, not just the report.
     import zakuro_cli
 
-    rendered = zakuro_cli._scan_text(zakuro_cli._scan_one(plug_dir))
+    # A *fresh* directory, not `plug_dir`. That one has been patched twice above, so
+    # it carries a journal, and the two scan guards below are about the un-patched
+    # case -- reusing it made them fail for a reason that had nothing to do with what
+    # they assert.
+    _scan_dir = fix_root / "scangame"
+    _scan_dir.mkdir(parents=True)
+    _client_pe(_scan_dir / "game.exe", "kernel32.dll")
+    (_scan_dir / "plugins").mkdir()
+    (_scan_dir / "plugins" / "steam_api64.dll").write_bytes(b"MZ shipped")
+    rendered = zakuro_cli._scan_text(zakuro_cli._scan_one(_scan_dir))
     _record("scan: a by-name API is named in the output, by its path in the game",
             "steam_api64.dll" in rendered and "plugins" in rendered.lower(),
             rendered)
     _record("scan: and the executable is not described as needing nothing",
             "nothing needed" not in rendered, rendered)
-    # Was `--api-emulator` in the rendering. That flag is now an alias for
-    # nothing, so naming it is a suggestion an operator has to decode. The
-    # command is the bare invocation; *that* it is offered is the thing above.
-    _record("scan: the suggestion is the bare invocation, with no stale flag",
-            f'zaku fix "{plug_dir}"' in rendered and "--api-emulator" not in rendered,
-            rendered)
+    # `scan` describes; it does not hand back a command. It printed
+    # `zaku fix <dir> --api-emulator` for as long as `fix` needed permission, and
+    # that flag is now an alias for nothing — so a suggestion naming it is one an
+    # operator has to decode. `fix` needs no permission, so there is nothing to
+    # suggest; the evidence above is the whole output.
+    _record("scan: it describes rather than issuing a command to run",
+            "zaku fix" not in rendered, rendered)
+    _record("scan: and the work a fix would do is still described",
+            "a fix would do:" in rendered and "steam_api" in rendered, rendered)
+    _record("scan: --restore appears only as the way to undo a journal, and this "
+            "folder has none",
+            "--restore" not in rendered
+            and not zakuro_cli._scan_one(_scan_dir).get("patched"), rendered)
     _record("scan: a genuinely clean game still says nothing needed",
             "nothing needed" in zakuro_cli._scan_text(
                 zakuro_cli._scan_one(plain_dir)),
@@ -2811,6 +2827,50 @@ def run() -> list[tuple[str, bool]]:
     every = steamless_unpack.unpack_directory(many_dir, emit=quiet)
     _record("steamless: every executable is tried, not only the packed ones",
             len(every) == 3, str(len(every)))
+
+    # A success message must not claim anything this function cannot know. It used
+    # to append "no API emulator is needed -- the unpack is the whole fix" whenever
+    # the unpacked binary imported no `steam_api` DLL, which was false twice over:
+    # `fix` now deploys the emulator regardless, so a run that unpacks *and*
+    # emulates is the normal case and the sentence contradicted it; and before
+    # that, a Mono game importing by P/Invoke needs an emulator while importing
+    # nothing at all. Asserted on the absence, because a guard that greps for a
+    # removed sentence cannot fail on a reworded one.
+    _real_dir = fix_root / "unpackreal"
+    _real_dir.mkdir(parents=True)
+    _real_packed = prep_check.stub_pe(imports=["kernel32.dll"])
+    (_real_dir / "packed.exe").write_bytes(_real_packed)
+    _real_out = steamless_unpack.unpack(_real_dir / "packed.exe", emit=quiet)
+    # `stub_pe` is a *synthetic* header: `prep` accepts the magic and Steamless
+    # declines the file, because it recognises only stubs it produced. So no check
+    # can run a real unpack here, and the message guards below are pinned against
+    # a real SteamStub **when this machine has one** -- which is why they are
+    # written to skip rather than fail. The alternative, a fake success message, is
+    # what the file is trying to stop.
+    _record("steamless: a synthetic stub is refused by Steamless, which is why the "
+            "message guards below need a real binary",
+            not _real_out.ok and "unpackers failed" in _real_out.message,
+            f"ok={_real_out.ok} {_real_out.message}")
+    _real_stub = Path(r"C:\Games\Wonderful Everyday Down the Rabbit-Hole\BGI.exe")
+    if _real_stub.is_file():
+        # A **copy**, in a temp directory. The file in the real install is the only
+        # copy of a game whose unpack replaces it, and `unpack` moves the unpacked
+        # binary over its input. A test must not point a destructive function at
+        # somebody's install, and it does not need to: Steamless reads the input and
+        # writes `<name>.unpacked.exe` beside it, so a copy in a temp directory is
+        # the same input.
+        _real_copy = _real_dir / "BGI.exe"
+        _real_copy.write_bytes(_real_stub.read_bytes())
+        _record("steamless: the real fixture is a SteamStub, or the message "
+                "guards below are about a decline",
+                prep.scan_exe(_real_copy).needs_steamless,
+                prep.scan_exe(_real_copy).variant_why)
+        _real_msg = steamless_unpack.unpack(_real_copy, emit=quiet).message
+        _record("steamless: a real unpack says only that it unpacked",
+                "no API emulator" not in _real_msg
+                and "the unpack is the whole fix" not in _real_msg, _real_msg)
+        _record("steamless: and it still says what it did",
+                "unpacked BGI.exe" in _real_msg, _real_msg)
     _record("steamless: a game with nothing packed yields declines, not failures",
             all(r.declined for r in every) and not any(r.ok for r in every),
             str([(r.ok, r.declined) for r in every]))
