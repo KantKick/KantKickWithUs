@@ -404,6 +404,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
             break
 
     done: list[str] = []
+    swapped: list[Path] = []
     for target in targets:
         bitness = "64" if target.name.lower() == "steam_api64.dll" else "32"
         donor = source / target.name
@@ -416,20 +417,49 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
             emit(f"backup already present for {target.name}, keeping it")
         else:
             _retry_copy(target, backup, f"backup of {target.name}")
-            created.append(f"{target.name}{BACKUP_SUFFIX}")
+            # The *backup* is what we created. Recording the target instead is
+            # what made a restore delete the file it had just put back, which is
+            # the sort of thing a round-trip finds in one second and a reading
+            # misses for ever.
+            created.append(_relative(backup, root))
             emit(f"backed up {target.name} -> {backup.name}")
         _retry_copy(donor, target, f"replacement of {target.name}")
         done.append(target.name)
+        swapped.append(target)
 
     if not done:
         return Result(False, "nothing was replaced")
 
     fixjournal.record(root, created=created, gbe_dir=str(source))
-    for name in done:
-        fixjournal.note_replacement(root, name, f"{name}{BACKUP_SUFFIX}")
+    # **The path relative to the game, not the bare name.** A DLL in a
+    # subdirectory -- a Unity plugin, which is the common case now that the
+    # search descends -- has its backup beside it *in that subdirectory*, and a
+    # journal holding the basename sends a restore to the game root for a file
+    # that was never there. That is not theoretical: it is what `--restore` did
+    # to Dressmaker, and the round-trip caught it, not a check.
+    #
+    # `done` stays basenames on purpose, because that is what `Result.changed`
+    # and `fix.Outcome.emulated` have always carried and what a report names
+    # recognisably. The journal is where correctness needs the path.
+    for target in swapped:
+        rel = _relative(target, root)
+        fixjournal.note_replacement(root, rel, f"{rel}{BACKUP_SUFFIX}")
     return Result(True,
                   f"applied gbe_fork to {len(done)} DLL(s): {', '.join(done)}",
                   changed=done)
+
+
+def _relative(path: Path, root: Path) -> str:
+    """`path` under `root`, with forward slashes, for the journal.
+
+    Forward slashes because the journal is read on whatever platform is
+    restoring it, and `os.sep` on the machine that wrote it would be a
+    backslash in a filename on the other.
+    """
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.name
 
 
 def restore(game_dir: Path | str, *, emit=log.note) -> Result:
@@ -453,9 +483,11 @@ def restore(game_dir: Path | str, *, emit=log.note) -> Result:
 
     # Put the originals back before deleting the backups.
     for name, backup_name in pairs:
-        target = root / name
+        # The journal may hold a path in a subdirectory, and it is written with
+        # forward slashes so a journal written on one platform reads on another.
+        target = root / name.replace("/", os.sep)
         backup_name = backup_name or (name + BACKUP_SUFFIX)
-        backup = root / backup_name
+        backup = root / backup_name.replace("/", os.sep)
         if not backup.is_file():
             problems.append(f"{name}: backup {backup_name} is missing")
             continue

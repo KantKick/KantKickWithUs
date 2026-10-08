@@ -1813,6 +1813,42 @@ def run() -> list[tuple[str, bool]]:
     # import table -- which a managed `DllImport` never appears in. So the gate
     # was removed from the apply and kept on the claim: `unverified` says the
     # emulator went in with nothing behind it.
+    # --- the journal has to hold a path, not a bare name ---
+    #
+    # Found by the Dressmaker round-trip, not by a check: `--restore` looked for
+    # the backup in the game root, because the journal held `steam_api64.dll`
+    # and the backup is beside the DLL in `Game_Data/Plugins/x86_64/`. It
+    # reported "1 problem(s)" and left the emulator in place. Both existing
+    # round-trips had their DLL at the root, where a basename and a path are the
+    # same string.
+    for label, leaf in (("at the root", None),
+                        ("in a subdirectory", "game_data/plugins/x86_64")):
+        jg = fix_root / f"journal{label.replace(' ', '')}"
+        target_dir = jg / leaf if leaf else jg
+        target_dir.mkdir(parents=True)
+        _client_pe(jg / "game.exe", "kernel32.dll")
+        (target_dir / "steam_api64.dll").write_bytes(original_api)
+        ja = goldberg.apply(jg, gbe=str(gbe), appid=4019220, emit=quiet)
+        rel = (target_dir / "steam_api64.dll").relative_to(jg).as_posix()
+        _record(f"goldberg: the journal holds the path of a DLL {label}",
+                rel in (goldberg.read_journal(jg).get("replaced") or []),
+                str(goldberg.read_journal(jg).get("replaced")))
+        _record(f"goldberg: and the backup beside it, not at the root {label}",
+                f"{rel}{goldberg.BACKUP_SUFFIX}"
+                in (goldberg.read_journal(jg).get("created") or []),
+                str(goldberg.read_journal(jg).get("created")))
+        jr = goldberg.restore(jg, emit=quiet)
+        _record(f"goldberg: a DLL {label} round-trips byte-identically",
+                ja.ok and jr.ok
+                and (target_dir / "steam_api64.dll").read_bytes() == original_api,
+                jr.message)
+        _record(f"goldberg: and nothing of ours is left behind {label}",
+                sorted(p.relative_to(jg).as_posix() for p in jg.rglob("*")
+                       if p.is_file() and ".zaku-fix" not in p.name)
+                == sorted(["game.exe"] + ([rel] if leaf else ["steam_api64.dll"])),
+                str(sorted(p.relative_to(jg).as_posix() for p in jg.rglob("*")
+                           if p.is_file())))
+
     _deploy = fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
                               appid=4019220, check_engines=False)
     d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)
