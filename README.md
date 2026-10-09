@@ -725,12 +725,73 @@ knowing:
   size because Windows replaces those DLLs in place, which is the only case where
   a stale cache matters — and it is the case the rule exists to catch.
 
+### Our coldloader is the one engine whose source is here
+
+`vendor/loader/{x86,x64}/coldloader.dll` is built from `loader/coldloader.c` by
+`loader/build.py`. Every other binary under `vendor/` is somebody else's code;
+this one can be read, changed and rebuilt here:
+
+```bash
+python loader/build.py            # both architectures
+python loader/build.py --arch x64
+python loader/build.py --check    # build nothing; report what is vendored
+```
+
+The build is deterministic (`/Brepro`), so rebuilding twice gives identical bytes
+and a difference from the vendored copy means the source or the toolchain
+changed — which is the only reason anybody would run it. Without that flag the PE
+header carries the link time and two builds of one source differ byte-for-byte,
+which makes "rebuild it and compare" a comparison of behaviour only.
+
+**Its file name is not ours to choose.** The proxy's source hardcodes
+`const DLLS: [&str; 1] = ["coldloader.dll"]` and joins it against its own
+directory. A loader called anything else is never loaded, and the failure is
+silent — the proxy logs "Failed to load library" nowhere, carries on forwarding
+winmm, and the game starts behaving as unpatched. `loader_ready` refuses a
+directory holding anything but that name.
+
+**The contract is `DllMain`, and nothing else.** The proxy `LoadLibrary`s it and
+calls no export — it imports `GetProcAddress`, but no string in either binary
+names an entry point. So the entire interface is what the DLL does on attach:
+set `SteamAppId` from the `steam_appid.txt` beside it, then load the
+architecture-correct `steamclient[64].dll`, and write what happened to
+`steam_settings/zaku-loader.log`. That log is what the acceptance test reads,
+since gbe_fork here logs nothing of its own.
+
+**It imports `kernel32` and nothing else.** It is loaded into somebody's game on
+a machine we do not control, where a missing `vcruntime140.dll` is a game that
+will not start for a reason that has nothing to do with the crack. `build.py`
+links the CRT statically (`/MT`) and `zaku_check` reads the built DLL's import
+table, so the promise is measured rather than intended. It is 85 KB and 103 KB,
+nearly all of that the static CRT.
+
+Three things it deliberately does **not** do:
+
+- **No registry writes.** Upstream sets two HKCU values under
+  `Software\Valve\Steam\ActiveProcess\<pid>`. Whether those are load-bearing is a
+  measurement this repository has not taken, and zaku's journal restores registry
+  state without a watchdog. (This machine's Windows SDK has no `advapi32.h` at
+  all, which is what made the choice concrete rather than theoretical: keeping
+  them would have meant hand-declaring Win32 prototypes in a DLL injected into
+  somebody's game, which is not a trade worth making for an unmeasured feature.)
+- **No watchdog process.** Upstream spawns a hidden `rundll32` to undo its
+  registry writes when the game exits, because `DLL_PROCESS_DETACH` never fires
+  on a hard kill. A process whose only job is undoing writes that are not being
+  made is a process doing nothing.
+- **No `TerminateProcess` on failure.** If the client will not load, the game is
+  unpatched rather than broken, and the log says which.
+
+`DllMain` starts one thread and returns immediately: `LoadLibrary` from inside
+`DllMain` runs under the loader lock and is the documented way to deadlock a
+process.
+
 ### Requirements for the engines
 
 | engine | needs |
 |---|---|
 | gbe_fork | nothing; it is a DLL |
-| coldloader-proxy | nothing; it is a DLL — but **Windows**, because readiness measures its forward coverage against the local `System32`/`SysWOW64` and refuses on a host that has neither. Needs a Windows loader path for the name it is deployed as, and its own `coldloader.dll` loader beside it — **not yet deployed** |
+| coldloader-proxy | nothing; it is a DLL — but **Windows**, because readiness measures its forward coverage against the local `System32`/`SysWOW64` and refuses on a host that has neither. Needs a Windows loader path for the name it is deployed as, and our `coldloader.dll` beside it — **not yet deployed** |
+| coldloader (ours) | nothing at run time; it is a DLL built from source in this repository. Rebuilding it needs **MSVC** — the Visual Studio Build Tools with the C++ workload — and nothing else; `python loader/build.py` refuses with that message rather than falling back to a prebuilt binary |
 | Steamless | **.NET Framework ≥ 4.5.2** (ships by default on Windows 10/11), and **Windows** — the CLI is a Windows PE, and on other hosts the tool says so rather than failing as an opaque exec error |
 
 ### Restore undoes what apply did, and nothing else
@@ -1156,7 +1217,7 @@ Four prefixes, and what distinguishes them:
 |---|---|
 | `ZC_` | where Steam, SteamCMD and DepotDownloader live |
 | `ZY_` | the download path's own knobs |
-| `ZAKU_` | the third-party engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`, `ZAKU_PROXY_DIR`) |
+| `ZAKU_` | the engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`, `ZAKU_PROXY_DIR`, `ZAKU_LOADER_DIR`) — three vendored third-party binaries and one we build |
 | `ZAKURO_FAKE_` | test scaffolding only; never set them by hand |
 
 Every variable the code reads is listed here, and `zaku_check.py` fails if one is
@@ -1180,6 +1241,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
 | `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |
 | `ZY_CONNECTIONS` | unset | concurrent downloads one download asks for |
+| `ZAKU_LOADER_DIR` | `vendor/loader` | where our own `coldloader` pair is looked for; the only engine in this table whose source is in this repository |
 
 `ZY_CONNECTIONS` unset means **"not asked"**, so DepotDownloaderMod's own default
 stands; it is not read as 4. "Not asked" has to be distinguishable from "asked for

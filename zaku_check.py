@@ -3514,6 +3514,72 @@ def run() -> list[tuple[str, bool]]:
                 f"{packed_target}, variant "
                 f"{prep.scan_exe(bgi).variant}")
 
+    # --- our own coldloader: the engine whose source is in this repository ----
+    #
+    # Everything else under `vendor/` is somebody else's binary. This one is built
+    # from `loader/coldloader.c` by `loader/build.py`, so three things can be
+    # checked here that never could be for the others -- and one of them is the
+    # whole reason it is source rather than a download.
+    loader_root = engines.loader_dir()
+    _record("loader: the vendored pair is present and fit",
+            engines.loader_ready() is None,
+            str(getattr(engines.loader_ready(), "wanted", ()))[:200])
+    _record("loader: and the name is the one the proxy hardcodes, because a "
+            "loader called anything else is never loaded, and fails silently",
+            engines.LOADER_NAME == "coldloader.dll"
+            and (loader_root / "x86" / engines.LOADER_NAME).is_file()
+            and (loader_root / "x64" / engines.LOADER_NAME).is_file(),
+            engines.LOADER_NAME)
+    for arch, bitness in (("x86", False), ("x64", True)):
+        loader_pe = prep.PeFile.load(loader_root / arch / engines.LOADER_NAME)
+        _record(f"loader: {arch} is {64 if bitness else 32}-bit",
+                loader_pe.is_64 is bitness, f"is_64={loader_pe.is_64}")
+        # **The claim the /MT in build.py exists to support.** This gets loaded
+        # into somebody's game on a machine we do not control, and a missing
+        # vcruntime140.dll is a game that will not start for a reason that has
+        # nothing to do with the crack. An import table is the only place that
+        # promise can be checked.
+        _record(f"loader: {arch} imports kernel32 and nothing else, so no VC "
+                f"runtime is needed on the machine the game runs on",
+                loader_pe.imports() == ["kernel32.dll"],
+                str(loader_pe.imports()))
+        _record(f"loader: {arch} exports nothing Steam-shaped -- one emulator "
+                f"per process, and answering the API is gbe_fork's job",
+                not [n for n in loader_pe.exports()
+                     if n.lower().lstrip("i").startswith("steam")],
+                str(loader_pe.exports())[:120])
+
+    _record("loader: the source and the build script are both in the repository",
+            (Path(__file__).resolve().parent / "loader" / "build.py").is_file()
+            and (Path(__file__).resolve().parent / "loader"
+                 / "coldloader.c").is_file(),
+            "loader/coldloader.c, loader/build.py")
+    # Not checked here: that rebuilding reproduces the vendored bytes. That needs
+    # MSVC, and a check that needs a toolchain is a check that silently stops
+    # running on somebody else's machine -- `python loader/build.py` is the
+    # command, and it reports what it built.
+
+    # The wrong name beside the right one is the silent failure, so it is made: a
+    # fixture copy of the pair, one file renamed, and readiness has to notice.
+    renamed = fix_root / "renamed-loader"
+    (renamed / "x86").mkdir(parents=True)
+    (renamed / "x64").mkdir(parents=True)
+    for arch in ("x86", "x64"):
+        shutil.copyfile(loader_root / arch / engines.LOADER_NAME,
+                        renamed / arch / engines.LOADER_NAME)
+    _record("loader: the same pair under the right name is accepted",
+            engines.loader_ready(renamed) is None,
+            str(getattr(engines.loader_ready(renamed), "wanted", ()))[:200])
+    shutil.copyfile(renamed / "x86" / engines.LOADER_NAME,
+                    renamed / "x86" / "zaku_loader.dll")
+    stray = engines.loader_ready(renamed)
+    _record("loader: and a copy under any other name is reported, because that "
+            "is the failure with no error message anywhere",
+            stray is not None
+            and "zaku_loader.dll" in " ".join(getattr(stray, "wanted", ())),
+            str(getattr(stray, "wanted", ()))[:200])
+
+    # `import_functions` is new and load-bearing, so it is checked against a PE that
     # has real import names -- **not** `_client_pe`, whose builder writes an import
     # table containing only DLL names, with OriginalFirstThunk *and* FirstThunk
     # both zero. There are no function names in that fixture to find, so

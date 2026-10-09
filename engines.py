@@ -1,21 +1,30 @@
-"""Where the two third-party engines live, and whether they are actually there.
+"""Where the engines live, and whether they are actually there.
 
-`zaku fix` drives two binaries it does not build and this module is the only
-place that knows how to find them:
+`zaku fix` drives binaries it does not build, and this module is the only place
+that knows how to find them:
 
 | engine | what it does | what must be present |
 |---|---|---|
 | **gbe_fork** | answers the Steamworks API in place of `steam_api.dll` | `steam_api.dll`, `steam_api64.dll`, `steam_settings/` |
 | **Steamless** | removes Valve's SteamStub packing from an executable | `Steamless.CLI.exe`, `Plugins/` |
+| **coldloader-proxy** | loads our loader through a system DLL the game already imports | `x86/`, `x64/`, and full forward coverage of the local `System32` |
+| **coldloader** | loads the emulated *client* into the process once the proxy is there | `x86/coldloader.dll`, `x64/coldloader.dll` |
 
-Both are vendored under `vendor/` beside this source rather than downloaded at
-run time, and the reason is worth stating because it is not obvious. The obvious
-alternative is to fetch them on demand the way `tools.py` fetches SteamCMD, and
-for gbe_fork that is the design SteaMidra uses. Vendoring wins here for two
-reasons: a crack has to work when the network does not and when the upstream
-release moves, and the vendored copy is the one whose unpack correctness we have
-actually read. A tool that silently downloads a different binary on a different
-day is a tool whose behaviour nobody can reproduce.
+The first three are vendored under `vendor/` beside this source rather than
+downloaded at run time, and the reason is worth stating because it is not
+obvious. The obvious alternative is to fetch them on demand the way `tools.py`
+fetches SteamCMD, and for gbe_fork that is the design SteaMidra uses. Vendoring
+wins here for two reasons: a crack has to work when the network does not and when
+the upstream release moves, and the vendored copy is the one whose unpack
+correctness we have actually read. A tool that silently downloads a different
+binary on a different day is a tool whose behaviour nobody can reproduce.
+
+**The fourth is ours, and that is a different kind of promise.** `coldloader` is
+built from `loader/coldloader.c` in this repository by `loader/build.py`, and the
+vendored binaries are the output of that source. Everything else in `vendor/` is
+somebody else's code; this is the one engine whose source can be read, changed
+and rebuilt here, and `loader/build.py --check` re-asserts the property that
+matters about it -- that it imports `kernel32` and nothing else.
 
 **Resolution order, most explicit first:** the CLI flag, then the environment
 variable, then `vendor/`. The environment variable is the escape hatch for a
@@ -41,6 +50,11 @@ VENDOR = Path(__file__).resolve().parent / "vendor"
 STEAMLESS_DIR = VENDOR / "steamless"
 GBE_DIR = VENDOR / "gbe_fork"
 PROXY_DIR = VENDOR / "coldloader_proxy"
+LOADER_DIR = VENDOR / "loader"
+
+# Not ours to choose: the proxy hardcodes this name and joins it against its own
+# directory. See `loader_ready`.
+LOADER_NAME = "coldloader.dll"
 
 
 @dataclass
@@ -91,6 +105,12 @@ def proxy_dir(flag: str = "") -> Path:
     """The coldloader-proxy directory, from flag, environment, then `vendor/`."""
     given = _explicit(flag, log.env_path("ZAKU_PROXY_DIR", ""))
     return given if given is not None else PROXY_DIR
+
+
+def loader_dir(flag: str = "") -> Path:
+    """The coldloader directory, from flag, environment, then `vendor/`."""
+    given = _explicit(flag, log.env_path("ZAKU_LOADER_DIR", ""))
+    return given if given is not None else LOADER_DIR
 
 
 def steamless_ready(directory: Path | str = "") -> Missing | None:
@@ -285,6 +305,86 @@ def proxy_ready(directory: Path | str = "", *,
     return None
 
 
+def loader_ready(directory: Path | str = "") -> Missing | None:
+    """`None` when our coldloader pair is present and fit, else what is wrong.
+
+    Three properties, and the second and third are the ones that would not be
+    obvious from the file being present:
+
+    **It must be named `coldloader.dll`.** The proxy hardcodes
+    `const DLLS: [&str; 1] = ["coldloader.dll"]` and joins it against its own
+    directory. A loader called anything else is never loaded, and the failure is
+    silent: the proxy logs "Failed to load library" nowhere and carries on
+    forwarding winmm, so the game starts and behaves as unpatched. The name is
+    part of the interface, so it is checked like one.
+
+    **It must import `kernel32` and nothing else.** It gets loaded into somebody's
+    game on a machine we do not control, and a missing `vcruntime140.dll` is a
+    game that will not start for a reason that has nothing to do with the crack.
+    `loader/build.py` links the CRT statically for exactly this, and this check is
+    what makes that a property rather than an intention.
+
+    **It must not export anything Steam-shaped.** The loader's whole job is to
+    load the emulated *client*; the API is answered by gbe_fork, in one process
+    only. An export named `Steam*` or `ISteam*` here would mean two emulators
+    answering the same calls, which is the conflict C15 exists to avoid -- so it
+    is refused at the door rather than discovered in a game.
+
+    No export table at all is expected and fine: the proxy `LoadLibrary`s this and
+    calls nothing, so `DllMain` side effects are the entire contract.
+    """
+    path = Path(directory) if directory else loader_dir()
+
+    absent: list[str] = []
+    for arch in ("x86", "x64"):
+        dll = path / arch / LOADER_NAME
+        if not dll.is_file():
+            absent.append(f"{arch}/{LOADER_NAME}")
+    if absent:
+        return Missing("coldloader", str(path), tuple(absent))
+
+    # A file of the right build under the wrong name is the silent case above, so
+    # it is worth reporting even when the right name is also present.
+    strays = [str(p.relative_to(path)) for p in sorted(path.glob("*/*.dll"))
+              if p.name != LOADER_NAME]
+    if strays:
+        return Missing("coldloader", str(path),
+                       (f"only {LOADER_NAME} may be in {path} -- the proxy "
+                        f"loads that name and nothing else; also present: "
+                        + ", ".join(strays),))
+
+    import prep
+
+    for arch in ("x86", "x64"):
+        dll = path / arch / LOADER_NAME
+        try:
+            pe = prep.PeFile.load(dll)
+        except prep.PeError as exc:
+            return Missing("coldloader", str(path),
+                           (f"{arch}/{LOADER_NAME} readable as a PE ({exc})",))
+        want_64 = arch == "x64"
+        if pe.is_64 != want_64:
+            return Missing("coldloader", str(path),
+                           (f"{arch}/{LOADER_NAME} to be "
+                            f"{'64' if want_64 else '32'}-bit, but it is "
+                            f"{'64' if pe.is_64 else '32'}-bit",))
+        external = [d for d in pe.imports() if d != "kernel32.dll"]
+        if external:
+            return Missing("coldloader", str(path),
+                           (f"{arch}/{LOADER_NAME} to import kernel32 and "
+                            f"nothing else, but it imports "
+                            f"{', '.join(external)}",))
+        steamish = [n for n in pe.exports()
+                    if n.lower().lstrip("i").startswith("steam")]
+        if steamish:
+            return Missing("coldloader", str(path),
+                           (f"{arch}/{LOADER_NAME} to export nothing "
+                            f"Steam-shaped -- the API is answered by gbe_fork, "
+                            f"in one process only; found "
+                            f"{', '.join(steamish)}",))
+    return None
+
+
 _EXPORT_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
 
 
@@ -467,7 +567,12 @@ def describe() -> list[str]:
             # anything deploys it yet. A line saying `ok` for a component the
             # patcher cannot use is worse than no line, so it goes in with the
             # others and the deployment decision stays in `fix`.
-            ("proxy", proxy_dir(), proxy_ready)):
+            ("proxy", proxy_dir(), proxy_ready),
+            # Ours, built from `loader/coldloader.c`. Listed because it is
+            # vendored and checked now, and for the same reason as the proxy
+            # above: it is not deployed by anything yet, and a line saying `ok`
+            # for a component the patcher cannot use is worse than no line.
+            ("loader", loader_dir(), loader_ready)):
         problem = check(directory)
         mark = "ok" if problem is None else "INCOMPLETE"
         size = _tree_bytes(directory) if directory.is_dir() else 0
