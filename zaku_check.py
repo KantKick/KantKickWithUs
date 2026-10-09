@@ -31,6 +31,7 @@ import depotkeys as depotkeys_mod
 import engines
 import fix as fix_mod
 import fixjournal
+import fixes_check
 import gamedirs
 import goldberg
 import jobs as jobs_mod
@@ -4504,6 +4505,12 @@ def run() -> list[tuple[str, bool]]:
     _record("prep: and omitting the name returns every DLL's functions",
             len(real_pe.import_functions()) > len(real_pe.import_functions("kernel32.dll")),
             f"{len(real_pe.import_functions())} total")
+
+    # The per-game fixes half: the catalogue, the record and the apply. Its own
+    # file, because `zaku_check.py` is already 4,500 lines of one long `run()` and
+    # three hundred more of a different subject would make it worse to read than
+    # the two files it came from. The count lands in this total either way.
+    fixes_check._checks(_record)
 
     return list(CHECKS)
 

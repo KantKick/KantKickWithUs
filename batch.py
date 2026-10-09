@@ -145,6 +145,30 @@ class Options:
     # rather than imported so this module does not depend on the patch half, and so
     # the chain can be driven in a test without either engine present.
     apply_fix: Callable[[Path, Any], Any] | None = None
+    # The per-game fixes half, same reasoning and same shape.
+    #
+    # `fix_lookup` is called as `(appid) -> list`, **before** the depots: the
+    # operator asked for the fixes to be looked up first and applied after the
+    # patch, and doing the lookup early is what makes the order observable --
+    # a multi-gigabyte download that starts without the operator being able to
+    # ask what fix exists for it is the arrangement the plan rules out.
+    #
+    # `apply_fixes` is called as `(game_dir, fix.Options, fixes) -> (str, list)`
+    # and returns the phrase for the job's line **and the ids it actually wrote**.
+    # Both, rather than the phrase alone, because the ids cannot be derived here
+    # and guessing them was wrong: a fix carrying no `fix` slot is skipped, and a
+    # list taken from the catalogue names it as applied anyway. The phrase was
+    # honest and the `--json` field beside it was not, which is the arrangement
+    # this repo treats as the serious kind of wrong. It runs **after** `apply_fix`,
+    # because where the two overlap the fix wins: a voices38-class fix replaces
+    # `steam_api64.dll` outright, and that is what it is for.
+    fix_lookup: Callable[[int], list] | None = None
+    apply_fixes: Callable[[Path, Any, list], tuple[str, list[str]]] | None = None
+    # True when the operator wants the fixes applied as part of the same queue.
+    # Separate from `fix` because the two are independent: patching a game is
+    # always safe and needs nothing from the network, while a fix overwrite is
+    # one-way and needs a token to fetch, so the default is off for both.
+    apply_game_fixes: bool = False
 
     def __post_init__(self) -> None:
         self.root = Path(self.root).expanduser()
@@ -186,6 +210,14 @@ class Outcome:
     detected: str = ""
     unpacked: list[str] = field(default_factory=list)
     emulated: list[str] = field(default_factory=list)
+    # The per-game fixes half, in its own fields for the same reason
+    # `fix_state` is: a download, a patch and a fix can each succeed or fail
+    # independently, and one column cannot hold three answers honestly. What a fix
+    # did is not part of what a patch did, and folding it in would make a game
+    # patched-then-fixed indistinguishable from one patched alone.
+    fixes_found: int = 0
+    fixes_applied: list[str] = field(default_factory=list)
+    fixes_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -205,6 +237,9 @@ class Outcome:
             "detected": self.detected,
             "unpacked": list(self.unpacked),
             "emulated": list(self.emulated),
+            "fixes_found": self.fixes_found,
+            "fixes_applied": list(self.fixes_applied),
+            "fixes_reason": self.fixes_reason,
             "log": list(self.log),
         }
 
@@ -236,6 +271,24 @@ def make_worker(options: Options, creds: steamcmd.Credentials,
         job.payload["name"] = name
         jobs_mod.checkpoint("app info")
 
+        # **The fix lookup, before a single byte moves.** 404 -- "this title has
+        # no published fix" -- is the answer for most of Steam and is recorded as
+        # zero rather than as a failure. A service that cannot be reached is
+        # recorded as a reason and also as zero, because a catalogue outage must
+        # not stop fifty downloads that have nothing to do with it.
+        if options.fix_lookup is not None:
+            try:
+                found = options.fix_lookup(appid)
+            except Exception as exc:  # noqa: BLE001 - a catalogue is not a download
+                job.payload["fixes"] = []
+                job.payload["fixes_reason"] = f"{type(exc).__name__}: {exc}"
+                log.note(f"{appid}: could not ask about fixes ({exc})")
+            else:
+                job.payload["fixes"] = list(found)
+                if found:
+                    job.payload["fixes_found"] = len(found)
+                    log.note(f"{appid}: {len(found)} published fix(es)")
+
         info = options.load_info(appid)
         if name and not info.name:
             info.name = name
@@ -260,9 +313,16 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
 
     A job that failed to download is not patched -- there is nothing at
     `job.payload["dest"]` -- and the failure is left as the job's outcome.
+
+    **Both early returns still hand off to `_chain_fixes`.** `--fix` and
+    `--game-fixes` are independent: patching is safe and needs no credential,
+    while a fix overwrite is one-way and its download needs a token, so the
+    default is off for both but neither implies the other. Returning straight
+    through on `not options.fix` would have made `--game-fixes` a flag that does
+    nothing unless `--fix` was also passed, which is a flag that lies.
     """
     if not options.fix:
-        return download_line
+        return _chain_fixes(job, options, None, download_line)
     dest = job.payload.get("dest")
     # `not dest` is the whole guard. This also read `job.state == jobs_mod.FAILED`,
     # which can never be true here: `JobManager._run` sets RUNNING before it calls
@@ -274,9 +334,10 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
     # download never reaches this line at all; and `_work_app` sets `dest` before
     # downloading, so `not dest` is not what catches that path either -- the raise is.
     if not dest:
-        return download_line
+        return _chain_fixes(job, options, None, download_line)
 
     job.set_phase("patching")
+    carried: Any = None
     try:
         # The appid from the lua that just downloaded this game, carried across
         # rather than re-derived. A depot does not always ship `steam_appid.txt`
@@ -289,11 +350,19 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
         fix_options = options.fix_options
         if fix_options is not None and job.appid:
             fix_options = dataclasses.replace(fix_options, appid=job.appid)
+        # Carried out of the `try` so the fixes half can still use it. A patch
+        # that failed is not a reason to skip the fix: a voices38-class fix
+        # replaces `steam_api64.dll` with a build that answers Steamworks itself,
+        # so on a title where the patch failed the fix may be the whole remedy.
+        carried = fix_options
         outcome = options.apply_fix(Path(dest), fix_options)
     except Exception as exc:  # noqa: BLE001 - a patch problem is not a download one
         job.payload["fix_state"] = "failed"
         job.payload["fix_reason"] = f"{type(exc).__name__}: {exc}"
-        return download_line + "; patching failed"
+        # The patch failed; the fix still gets its turn, and the line says both,
+        # because "patching failed" alone would read as "nothing was tried".
+        return _chain_fixes(job, options, carried,
+                            download_line + "; patching failed")
 
     data = outcome.to_dict() if hasattr(outcome, "to_dict") else {}
     job.payload["fix_state"] = data.get("state", "")
@@ -304,7 +373,53 @@ def _chain_fix(job: "jobs_mod.Job", options: Options, download_line: str) -> str
     job.payload["emulated"] = data.get("emulated", [])
     if not data.get("ok", True):
         return download_line + f"; patching did not finish ({data.get('reason')})"
-    return download_line + "; " + (data.get("detail") or "nothing to patch")
+    return _chain_fixes(job, options, fix_options, download_line
+                        + "; " + (data.get("detail") or "nothing to patch"))
+
+
+def _chain_fixes(job: "jobs_mod.Job", options: Options, fix_options: Any,
+                 line: str) -> str:
+    """Apply a per-game fix, after the patch. Separate from `_chain_fix` on purpose.
+
+    **After**, and not instead of. `zaku fix` answers the Steamworks API and
+    unpacks SteamStub; a fix supplies what Steamworks never carried. Where they
+    overlap -- which is measurable, not theoretical: the reference implementation's
+    own record for app 2161700 lists six `steam_api64.dll` replacements and nine
+    `steam_settings/` additions -- **the fix wins**, and it is meant to. Running it
+    first would mean gbe_fork overwrote the fix's own build seconds later.
+
+    **Never instead of the patch, and never before the download.** A fix that fails
+    is appended to the line and recorded on the job; the download's `state` is not
+    touched, because a downloaded game with an unapplied fix is still a successful
+    download and marking it otherwise would throw away the expensive half.
+
+    Separate function rather than a few more lines in `_chain_fix` because the two
+    have different guards, different failure vocabulary and different injection
+    points, and one function doing both is how a reader stops being able to tell
+    which half refused.
+    """
+    if not options.apply_game_fixes or options.apply_fixes is None:
+        return line
+    available = job.payload.get("fixes") or []
+    if not available:
+        return line
+    dest = job.payload.get("dest")
+    if not dest:
+        return line
+
+    try:
+        phrase, applied = options.apply_fixes(Path(dest), fix_options, available)
+    except Exception as exc:  # noqa: BLE001 - a fix problem is not a download one
+        job.payload["fixes_reason"] = f"{type(exc).__name__}: {exc}"
+        return line + "; no fix applied"
+
+    # The ids the caller says it wrote, not the ids the catalogue offered. A fix
+    # with no `fix` slot, or one whose download could not be keyed, is named in
+    # the phrase as not applied and must not appear here.
+    job.payload["fixes_applied"] = [str(i) for i in applied]
+    if not applied:
+        job.payload.setdefault("fixes_reason", "no fix applied")
+    return line + (f"; {phrase}" if phrase else "")
 
 
 def _work_depots(job: jobs_mod.Job, options: Options, creds, cancel,
@@ -578,6 +693,9 @@ def outcome_for(job: jobs_mod.Job, app: str) -> Outcome:
         fix_state=str(job.payload.get("fix_state") or ""),
         fix_detail=str(job.payload.get("fix_detail") or ""),
         fix_reason=str(job.payload.get("fix_reason") or ""),
+        fixes_found=int(job.payload.get("fixes_found") or 0),
+        fixes_applied=list(job.payload.get("fixes_applied") or []),
+        fixes_reason=str(job.payload.get("fixes_reason") or ""),
         detected=str(job.payload.get("detected") or ""),
         unpacked=list(job.payload.get("unpacked") or []),
         emulated=list(job.payload.get("emulated") or []),
@@ -651,6 +769,18 @@ def print_report(outcomes: Sequence[Outcome], stream=None) -> None:
                       f"{outcome.detected or outcome.fix_state}"
                       f"{'  ' + outcome.fix_reason if outcome.fix_reason else ''}"
                       "\n")
+    # The fixes half, counted on its own line again. A fix is not a patch: it is
+    # one-way, it overwrites files the patch wrote, and a game whose fix failed is
+    # still a successfully downloaded and patched game. Folding it into the totals
+    # above would make those totals wrong in both directions at once.
+    applied = [o for o in outcomes if o.fixes_applied]
+    if applied:
+        missed = [o for o in applied if o.fixes_reason]
+        out.write(f"{len(applied) - len(missed)} with a fix applied, "
+                  f"{len(missed)} not, of {len(outcomes)} total\n")
+        for outcome in missed:
+            out.write(f"{'':>9}  {outcome.appid or outcome.app}  "
+                      f"{outcome.fixes_reason}\n")
     out.flush()
 
 

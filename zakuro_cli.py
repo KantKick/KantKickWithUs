@@ -72,7 +72,10 @@ import entitlement                       # noqa: E402
 import engines                            # noqa: E402
 import fetch                              # noqa: E402
 import fix as fix_mod                     # noqa: E402
+import fixapply                           # noqa: E402
 import fixjournal                         # noqa: E402
+import fixrecord                          # noqa: E402
+import gamefixes                          # noqa: E402
 import gamedirs                           # noqa: E402
 import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
@@ -885,6 +888,51 @@ def cmd_verify(ctx: Context) -> int:
     return 0 if ok else 1
 
 
+def _apply_game_fixes(game_dir: Path, fix_options, available: list) -> tuple[str, list[str]]:
+    """Fetch and apply the published fixes for one downloaded game.
+
+    Called by `batch` once per job, **after** the patch, and returning the phrase
+    that goes on the job's line together with the ids it actually wrote. Every fix
+    carrying a `fix` slot is applied, in the order the service lists them --
+    newest first, as served, so the last one applied is the oldest build, which is
+    the one a version-pinned lua names. Nothing here is undoable, so the order is
+    reported rather than assumed to be the only one that works.
+
+    **The returned ids are the ones written, not the ones offered.** A fix with no
+    `fix` slot, or one whose bytes could not be fetched, is named in the phrase as
+    not applied and is kept out of the list `batch` records. Building that list
+    from `available` instead was a field that said "applied" about a file this
+    function never touched.
+
+    A `Unreachable` from the tokenless catalogue, or from the authenticated
+    download, becomes the job's reason and not an exception: a batch of fifty
+    games with no token must still download and patch all fifty.
+    """
+    done: list[tuple[str, str]] = []
+    skipped: list[str] = []
+    for item in available:
+        if not getattr(item, "has_fix", False):
+            skipped.append(f"{item.title or item.id[:8]} (no fix slot)")
+            continue
+        outcome = fixapply.from_download(game_dir, item, fix_options.appid
+                                         if fix_options else 0)
+        if outcome.ok:
+            label = f"{item.title or item.id[:8]}"
+            done.append((str(getattr(item, "id", "")), f"{label}: {outcome.detail}"))
+        else:
+            skipped.append(f"{item.title or item.id[:8]}: {outcome.reason}")
+
+    for _, line in done:
+        log.note(f"  fix applied -- {line}")
+    for line in skipped:
+        log.warn(f"  fix not applied -- {line}")
+    if not done:
+        return "no fix applied", []
+    applied = [fix_id for fix_id, _ in done]
+    return (f"{len(done)} fix(es) applied: " + "; ".join(line for _, line in done),
+            applied)
+
+
 def cmd_batch(ctx: Context) -> int:
     """Run a list of apps through the queue.
 
@@ -931,6 +979,13 @@ def cmd_batch(ctx: Context) -> int:
             check_engines=True,
         ),
         apply_fix=fix_mod.game,
+        # The per-game fixes half, wired the same way `apply_fix` is: injected, so
+        # `batch` depends on neither module and a test can drive the chain with
+        # neither present. The lookup is guest-safe -- 404 means "no fix for this
+        # title", which is the answer for most of Steam and is not a failure.
+        fix_lookup=lambda appid: gamefixes.fixes(appid),
+        apply_game_fixes=bool(getattr(ctx.args, "game_fixes", False)),
+        apply_fixes=_apply_game_fixes,
     )
 
     step("downloading")
@@ -1821,6 +1876,189 @@ def cmd_crack(ctx: Context) -> int:
     return 0 if ok else 1
 
 
+def cmd_fixes(ctx: Context) -> int:
+    """What fixes exist for a title, or for a tag, and which are applied here.
+
+    **Read-only, and guest-safe.** Both catalogue endpoints are public and both
+    were verified live, so this command works on a machine with no lua.tools
+    account at all. Only the *download* needs a token, and that lives on
+    `fixapply` / `gamefixes.download` rather than here.
+
+    Three shapes, because they answer three different questions and one flag
+    cannot answer all three:
+
+    - `zaku fixes 2161700` -- this title. Asked of the **server**, not the cached
+      catalogue, so a fix published since the catalogue was fetched is not
+      reported as "none". That is the difference between a cached third-party view
+      and the thing that knows.
+    - `zaku fixes --tag voices38-crack` -- everything carrying a tag. The only
+      shape that needs the whole catalogue, and the one that is a browse.
+    - `zaku fixes <game dir> --applied` -- what is applied *in this folder*, read
+      from `fixrecord`. No network at all.
+
+    Exit codes mirror `scan`, which is the sibling read-only command: **0**
+    nothing to do, **1** something to do, **2** could not read. So a script can
+    branch on it without parsing prose -- and `scan`'s meaning is preserved
+    rather than inverted, which would have made `--applied` on a clean game look
+    like a failure.
+    """
+    as_json = bool(getattr(ctx.args, "json", False))
+    quiet = bool(getattr(ctx.args, "quiet", False))
+    # No `emit = _quiet_if(...)` here, unlike `cmd_crack`: every branch below
+    # gates on `as_json` / `quiet` itself, because the three shapes write to
+    # different streams. Binding it to a name and never reading it would have
+    # looked like the quiet flag worked while doing nothing.
+    query = (getattr(ctx.args, "game", "") or "").strip()
+    tag = (getattr(ctx.args, "tag", "") or "").strip()
+    search = (getattr(ctx.args, "search", "") or "").strip()
+
+    # ── what is applied in a directory. No network, so it runs first and alone.
+    if getattr(ctx.args, "applied", False):
+        directory = Path(query)
+        if not directory.is_dir():
+            print(f"{directory} is not a directory", file=sys.stderr)
+            return 2
+        found = fixrecord.applied(directory)
+        if as_json:
+            print(json.dumps({"game": str(directory),
+                              "applied": [a.to_dict() for a in found]}, indent=1))
+        elif not found:
+            step(f"no fix has been applied to {directory} by this tool")
+        else:
+            step(f"{len(found)} fix record(s) in {directory}")
+            for item in found:
+                print(fixrecord.describe_one(item), file=sys.stderr)
+        # 1 when something is applied and still there, 0 when there is nothing to
+        # do or only records whose files are gone -- a leftover record is not work
+        # waiting to be done.
+        return 1 if any(a.state == fixrecord.STATE_APPLIED
+                        or a.state == fixrecord.STATE_DRIFTED for a in found) else 0
+
+    # ── a browse. Needs the catalogue, and the catalogue is the whole catalogue.
+    if tag or search or not query:
+        try:
+            catalogue = gamefixes.listings()
+        except gamefixes.Unreachable as exc:
+            if as_json:
+                print(json.dumps({"ok": False, "error": str(exc)}, indent=1))
+            else:
+                print(str(exc), file=sys.stderr)
+            return 2
+
+        if tag:
+            rows = catalogue.with_slug(tag)
+            if not rows:
+                known = ", ".join(t.slug for t in catalogue.tags)
+                message = f"no game carries the tag {tag!r}. Known: {known}"
+                if as_json:
+                    print(json.dumps({"ok": True, "tag": tag, "games": [],
+                                      "tags": [t.to_dict() for t in catalogue.tags]},
+                                     indent=1))
+                else:
+                    print(message, file=sys.stderr)
+                return 0
+        else:
+            rows = catalogue.search(search) if search else catalogue.games
+
+        if as_json:
+            print(json.dumps({"ok": True, "games": [g.to_dict() for g in rows],
+                              "tags": [t.to_dict() for t in catalogue.tags]},
+                             indent=1))
+        elif not quiet:
+            step(f"{len(rows)} game(s) of {len(catalogue.games)} in the "
+                 f"fix catalogue")
+            for game in rows:
+                names = ", ".join(t.name for t in game.tags)
+                print(f"  {game.appid:>8}  {game.name}  [{names}]  "
+                      f"{game.fix_count} fix(es)", file=sys.stderr)
+        return 1 if rows else 0
+
+    # ── one title, asked of the server.
+    try:
+        target = gamefixes.resolve(query)
+        if not target.appid:
+            print(target.note or f"could not resolve {query!r}", file=sys.stderr)
+            return 1
+        found = gamefixes.fixes(target.appid)
+    except gamefixes.Unreachable as exc:
+        if as_json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=1))
+        else:
+            print(str(exc), file=sys.stderr)
+        return 2
+
+    label = f"{target.name} (app {target.appid})" if target.name \
+        else f"app {target.appid}"
+    if as_json:
+        print(json.dumps({"ok": True, "resolved": target.to_dict(),
+                          "game": target.name, "appid": target.appid,
+                          "fixes": [f.to_dict() for f in found]}, indent=1))
+    elif not quiet:
+        if not found:
+            step(f"{label}: no fixes published")
+            if target.note:
+                step(target.note)
+            step("a fix is applied with `zaku fixapply`, and needs a zip you "
+                 "already have -- see README for the token")
+        else:
+            step(f"{label}: {len(found)} fix(es)")
+            for item in found:
+                print(f"  {gamefixes.describe(item)}", file=sys.stderr)
+                if item.description:
+                    first = item.description.strip().splitlines()[0].lstrip("# ").strip()
+                    if first:
+                        print(f"      {first[:110]}", file=sys.stderr)
+    return 1 if found else 0
+
+
+def cmd_fixapply(ctx: Context) -> int:
+    """Drop a fix's files into a game directory. One-way, recorded, contained.
+
+    A separate command from `fix` rather than a flag on it, for the reason the
+    two are separate acts: `fix` answers Steamworks and unpacks SteamStub, while
+    a fix supplies what Steamworks never carried. **This runs after `fix`, not
+    before** -- where the two overlap, and they do (a voices38-class fix replaces
+    `steam_api64.dll` outright), the fix wins, and it is meant to.
+
+    `--from` takes a zip the operator already has, which is what makes this
+    command usable with no lua.tools account at all: the download needs a token,
+    and a command that could only obtain its own input would be untestable
+    everywhere except a signed-in machine. `gamefixes.download` is an extra way to
+    produce that file, not the only one.
+
+    Nothing here is undoable, by decision. No backups are kept and no restore
+    exists -- see `fixapply`'s docstring -- and what is left behind is a
+    `fixrecord` saying what was written, which `zaku fixes --applied` reads back.
+    """
+    as_json = bool(getattr(ctx.args, "json", False))
+    quiet = bool(getattr(ctx.args, "quiet", False))
+    directory = Path(ctx.args.game)
+    archive = getattr(ctx.args, "from_zip", "") or ""
+    fix_id = (getattr(ctx.args, "fix_id", "") or "").strip()
+
+    outcome = fixapply.apply(directory, fixapply.Options(
+        archive=archive, fix_id=fix_id,
+        title=getattr(ctx.args, "fix_title", "") or "",
+        appid=int(getattr(ctx.args, "appid", 0) or 0),
+        dry_run=bool(getattr(ctx.args, "dry_run", False))))
+
+    if as_json:
+        print(json.dumps(outcome.to_dict(), indent=1))
+    elif outcome.ok or outcome.state == fixapply.DRY_RUN:
+        if not quiet:
+            step(outcome.detail)
+            for rel in outcome.written:
+                print(f"  {rel}", file=sys.stderr)
+    else:
+        print(outcome.reason or outcome.detail, file=sys.stderr)
+        if outcome.detail and outcome.reason:
+            print(outcome.detail, file=sys.stderr)
+
+    if outcome.state == fixapply.DRY_RUN:
+        return 0
+    return fixapply.OK if outcome.ok else fixapply.FAILED
+
+
 def cmd_tools(ctx: Context) -> int:
     """Report on, or install, the external binaries."""
     action = ctx.args.action
@@ -2497,6 +2735,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="with --fix: deploy gbe_fork for the Steamworks API")
     p.add_argument("--steamless", action="store_true",
                    help="with --fix: remove SteamStub packing with Steamless")
+    p.add_argument("--game-fixes", action="store_true",
+                   help="after the patch, apply this title's published fix from "
+                        "lua.tools if it has one. Off by default: a fix "
+                        "overwrites the files the patch just wrote, which is the "
+                        "point of a fix and also not something to do unasked. "
+                        "Fetching one needs ZY_FIXES_TOKEN; asking whether one "
+                        "exists needs nothing")
     p.add_argument("--package-token", default="", help="package access token")
     p.set_defaults(func=cmd_batch, auth=True)
 
@@ -2672,6 +2917,41 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--steam-root", default="",
                    help="the Steam install to act on")
     p.set_defaults(func=cmd_entitlement, auth=False)
+
+    p = sub.add_parser("fixes", help="what fixes exist for a title or a tag "
+                                     "(read-only, needs no account)")
+    p.add_argument("game", nargs="?", default="",
+                   help="an app id or a game name; or, with --applied, a game "
+                        "directory to read applied fixes out of")
+    p.add_argument("--tag", default="", metavar="SLUG",
+                   help="every game carrying this tag slug, e.g. online-fix, "
+                        "ubisoft, voices38-crack")
+    p.add_argument("--search", default="", metavar="TEXT",
+                   help="substring of name or appid, across the whole catalogue")
+    p.add_argument("--applied", action="store_true",
+                   help="read this game directory's fix records instead of "
+                        "asking the service. Writes nothing and uses no network")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--quiet", action="store_true")
+    p.set_defaults(func=cmd_fixes, auth=False)
+
+    p = sub.add_parser("fixapply", help="drop a fix's files into a game "
+                                        "directory. One-way, and recorded")
+    p.add_argument("game", help="a game directory the fix applies to")
+    p.add_argument("--from", dest="from_zip", default="", metavar="ZIP",
+                   help="the fix archive to apply. Required -- a fix is applied "
+                        "from a file you have, so this works with no account")
+    p.add_argument("--fix-id", dest="fix_id", default="", metavar="ID",
+                   help="which fix this is, for the record under .zaku-fixes/. "
+                        "Whatever `zaku fixes <appid>` printed")
+    p.add_argument("--title", dest="fix_title", default="", metavar="TEXT",
+                   help="the fix's build id, kept in the record for display")
+    p.add_argument("--appid", type=int, default=0, metavar="N")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would be written, and stop")
+    p.add_argument("--quiet", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_fixapply, auth=False)
 
     p = sub.add_parser("tools", parents=[out], help="install or report on tools")
     p.add_argument("action", nargs="?", default="status",

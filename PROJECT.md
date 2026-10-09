@@ -18,14 +18,19 @@ from a LuaTools package and makes it run without Steam. Two halves:
    **Steamless**.
 3. **Package** — `zaku crack` writes the patch as a zip, so it is shareable
    without the 3.65 GB it applies to.
+4. **Per-game fixes** — `zaku fixes` lists what lua.tools publishes for a title and
+   `zaku fixapply` drops one in, *after* the patch. The catalogue half works as a
+   guest; only the download needs a token.
 
-All three are driven by the same `Options` → `Outcome` contract, so the pipeline
+All four are driven by the same `Options` → `Outcome` contract, so the pipeline
 is callable as a library — there is a UI planned.
 
-Everything works. All three have been run against real games end to end, and every
-change restores byte-identically. The patch side has two deployments and picks
-between them: swap `steam_api*.dll` where one exists, load the emulated client in
-through the proxy where none does, never both.
+Everything works. All three of the first have been run against real games end to
+end, and every change restores byte-identically. The patch side has two
+deployments and picks between them: swap `steam_api*.dll` where one exists, load
+the emulated client in through the proxy where none does, never both. The fixes
+half has been verified against a **real prior apply by another implementation** —
+app 2161700, 16 files, every one hashed on both sides.
 
 ---
 
@@ -38,12 +43,17 @@ spacebunny/
 ├── convos.py          read previous opencode conversations out of its SQLite db
 ├── map1.txt           (pre-existing, unrelated)
 ├── tut.txt            (pre-existing, unrelated)
-└── zaku/              the tool, and these three docs. 38 flat Python modules, one git repo
+└── zaku/              the tool, and these three docs. 43 flat Python modules, one git repo
     ├── PROJECT.md     this file — orientation
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
     ├── README.md      1000+ lines of reference. The real documentation.
-    ├── zakuro_cli.py  the CLI; 20 subcommands, no logic of its own
+    ├── zakuro_cli.py  the CLI; 22 subcommands, no logic of its own
+    ├── gamefixes.py   the lua.tools fix catalogue, guest-safe
+    ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
+    ├── fixapply.py    drop a fix's files in, contained and recorded
+    ├── fixes_check.py the checks for those three
+    ├── _redability.py reverts each fix in turn to prove its check can go red
     ├── loader/        coldloader.c + build.py — our one engine, built from source
     ├── vendor/        steamless/ + gbe_fork/ + coldloader_proxy/ + loader/, committed
     └── *.py           every module; see `README.md` § Layout
@@ -84,13 +94,18 @@ zaku fix "<game dir>" --dry-run              # say what it would do
 
 zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
 
+zaku fixes <appid>                            # what fixes exist. Guest-safe
+zaku fixes "<game dir>" --applied             # what is applied here. No network
+zaku fixapply "<game dir>" --from fix.zip     # drop one in. One-way, recorded
+
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
-zaku batch <list> --fix                      # download AND patch, one queue
+zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 685
-python prep_check.py                         # 61
+python zaku_check.py                         # 836
+python prep_check.py                         # 57
 python selftest.py                           # 477
+python _redability.py                        # 35 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -105,13 +120,19 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1223 checks across those three suites, 1318 with `aes_check` and
+**1370 checks across those three suites, 1465 with `aes_check` and
 `manifest_check` added** — no Steam login, no child process against a real
 download. Run them after every commit.
 
-Both numbers were in these docs at once, without saying which was which: 685 + 61
-+ 477 is the three above, and 47 + 48 more makes 1318. A total is only meaningful
-next to what it totals.
+Those numbers were wrong in the last revision of this file, in a way worth
+recording: they were presented as 685 + 61 + 477, and `prep_check` prints **57**,
+not 61. The total had been carried forward from an earlier run instead of read
+off one. A total is only meaningful next to what it totals, and it is only worth
+writing down if someone read it off the run that day.
+
+Two of the `zaku_check` failures are host-dependent rather than broken — they want
+`C:\Games\A Date with Death\ADatewithDeath.exe`, which is not on this machine —
+and they fail identically on a clean tree.
 
 Three rules this codebase holds to, all learned the hard way:
 

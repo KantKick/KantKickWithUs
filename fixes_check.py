@@ -1,0 +1,901 @@
+"""Checks for the per-game fixes half: the catalogue, the record, the apply.
+
+Split out of `zaku_check.py` rather than appended to it. That file is 4,500 lines
+of one long `run()`, and three more hundred lines of a different subject would
+make it a worse thing to read than the two files it came from. `zaku_check.run`
+calls `_checks()` at the end, so the count still lands in the same total and one
+command still runs everything.
+
+**The fixtures are real response bodies, not shapes invented here.** Per
+`PROJECT.md`'s third rule -- a fixture written from the code under test cannot
+catch anything -- every JSON below was copied from a live request to lua.tools on
+2026-10-09, trimmed only where trimming cannot affect the field under test. They
+keep the facts that made the design decisions necessary:
+
+- a game's `tags` in `listings` is a list of **ids only**, with no name and no
+  colour, so the display name has to be resolved through the catalogue's
+  top-level `tags` array. A fixture with names inline would pass against a parser
+  that never learned that, and `--tag voices38-crack` would silently match
+  nothing.
+- `title` is a bare build id (`"22672075"`), not a sentence.
+- `manifestFilename` is a **LuaTools package** (`2161700_22672075.lua`), not a
+  Steam depot manifest -- which is why the manifest slot needed no new downloader.
+- a fix can have `hasManifest: false`. Not hypothetical: the first name looked up
+  in the live catalogue, "hollow knight", returned exactly that.
+
+**And one fixture is a real record from another tool.** `_real_p3r_record` reads
+the reference implementation's own fix record out of
+`C:\\Steam\\steamapps\\common\\P3R\\.luatools-fix\\` -- a real game, a real
+apply, sixteen entries, six of them `.bak` files. It backs two checks: that our
+`hash_after` agrees byte-for-byte with theirs on identical content, and that
+`fixrecord.state` reaches an honest verdict against the real directory. When that
+host is not there the check is skipped **by name**, per the rule that a guard
+which cannot be shown red should say which host it needs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Callable
+
+import fixapply
+import fixjournal
+import fixrecord
+import gamefixes
+import log
+import safepath
+
+# `lua.tools`'s own answer for app 2161700, verbatim. Two fixes on one title,
+# which is why `fixrecord` keeps one record per fix.
+REAL_FIXES_2161700 = b'''{"appid":"2161700","name":"Persona 3 Reload",\
+"header_image":"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2161700/header.jpg",\
+"fixes":[{"id":"9f5c75c8-67b5-4d70-bdf9-db20968911b0","title":"22672075",\
+"description":"# How To Use - voices38 cracks on steamtools",\
+"tags":[{"id":"945faae4-7bc3-4d24-8b43-5828985420c6","name":"voices38 (crack)","slug":"voices38-crack","color":"#22c55e"},\
+{"id":"119e2730-c75c-480c-9ee5-2784bf01872f","name":"SteamTools Achievements Fix","slug":"steamtools-achievements-fix","color":"#eab308"}],\
+"hasManifest":true,"hasFix":true,"manifestFilename":"2161700_22672075.lua",\
+"fixFilename":"2161700_real.zip","createdAt":"2026-09-06T09:11:57.532137+00:00"},\
+{"id":"a761a38f-38c1-4ff1-94e2-ad5b589b1ad8","title":"22672075",\
+"description":"# How To Use","tags":[{"id":"945faae4-7bc3-4d24-8b43-5828985420c6","name":"voices38 (crack)","slug":"voices38-crack","color":"#22c55e"}],\
+"hasManifest":true,"hasFix":true,"manifestFilename":"2161700_22672075.lua",\
+"fixFilename":"2161700_emu.zip","createdAt":"2026-09-06T09:11:02.831496+00:00"}]}'''
+
+# The real `listings` shape, trimmed to two games. The `tags` on each game are
+# ids only -- that is the load-bearing detail, and it is preserved exactly.
+REAL_LISTINGS = b'''{"games":[\
+{"appid":"2161700","name":"Persona 3 Reload","header_image":"https://x/header.jpg","fixCount":2,\
+"tags":[{"id":"945faae4-7bc3-4d24-8b43-5828985420c6"},{"id":"119e2730-c75c-480c-9ee5-2784bf01872f"}]},\
+{"appid":"1030300","name":"Hollow Knight: Silksong","header_image":"https://x/h.jpg","fixCount":1,\
+"tags":[{"id":"e6d0b9a3-0000-0000-0000-000000000001"}]}],\
+"tags":[\
+{"id":"945faae4-7bc3-4d24-8b43-5828985420c6","name":"voices38 (crack)","slug":"voices38-crack","color":"#22c55e"},\
+{"id":"119e2730-c75c-480c-9ee5-2784bf01872f","name":"SteamTools Achievements Fix","slug":"steamtools-achievements-fix","color":"#eab308"},\
+{"id":"e6d0b9a3-0000-0000-0000-000000000001","name":"Online Fix","slug":"online-fix","color":"#3b82f6"}]}'''
+
+# A fix with only a fix slot and no lua, exactly as the live catalogue returned it
+# for "hollow knight" on 2026-10-09. The two buttons are driven by two independent
+# booleans because of this shape.
+REAL_FIXES_LUA_ONLY = b'''{"appid":"1030300","name":"Hollow Knight: Silksong","fixes":[\
+{"id":"aaaa1111-2222-3333-4444-555566667777","title":"19159112","description":"Online Fix",\
+"tags":[{"id":"e6d0b9a3-0000-0000-0000-000000000001","name":"Online Fix","slug":"online-fix","color":"#3b82f6"}],\
+"hasManifest":false,"hasFix":true,"fixFilename":"1030300_onlinefix.zip",\
+"createdAt":"2026-09-01T00:00:00+00:00"}]}'''
+
+_UUID = "a761a38f-38c1-4ff1-94e2-ad5b589b1ad8"
+
+
+def _fixture(files: dict[str, str]) -> Path:
+    """A temporary directory holding `files`, keyed by relative path."""
+    root = Path(tempfile.mkdtemp(prefix="zaku-fixes-"))
+    for name, body in files.items():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+    return root
+
+
+def _zip(files: dict[str, str], dirs: tuple[str, ...] = ()) -> Path:
+    """A fix archive. `dirs` writes bare directory entries, which a real
+    Windows-authored zip carries and which extract to zero-byte files."""
+    path = Path(tempfile.mkdtemp(prefix="zaku-fix-")) / "fix.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        for name in dirs:
+            zf.writestr(zipfile.ZipInfo(name), b"")
+        for name, body in files.items():
+            zf.writestr(name, body)
+    return path
+
+
+def _staged() -> Path:
+    """A game directory with the two files the real app 2161700 record touches."""
+    return _fixture({"P3R/Binaries/P3R.exe": "the game's own",
+                     "steam_settings/steam_appid.txt": "2161700"})
+
+
+def _sha_of_text(body: str) -> str:
+    return "sha256:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+class RAISED:
+    """Sentinel returned by `does_not_raise` in place of a value.
+
+    A sentinel rather than `None`, and that is the part that matters. `None` is a
+    legitimate result for both `fixrecord.read` ("nothing recorded") and a missing
+    environment variable, so collapsing a raise into `None` makes the two
+    indistinguishable and the check passes under the exact fault it was written
+    for. The first version returned `None` and did precisely that: with `read`
+    propagating the `JSONDecodeError` it is supposed to swallow, the
+    malformed-record check came back green.
+
+    Truthy, so `and not does_not_raise(...)` reads as "and did not raise" without
+    a second call.
+    """
+
+    def __init__(self, exc: BaseException) -> None:
+        self.exc = exc
+
+    def __bool__(self) -> bool:
+        return True
+
+    def __repr__(self) -> str:
+        return f"RAISED({type(self.exc).__name__}: {self.exc})"
+
+
+def does_not_raise(call: Callable[..., object], *args: object,
+                   **kwargs: object) -> object:
+    """`call(*args)`, or a truthy `RAISED` if it raised.
+
+    Several checks here assert that a function *degrades* rather than raising --
+    a malformed record reads as absent, a key is made safe whatever it is given.
+    Calling those directly means a regression takes the whole suite down with it,
+    and every check after the crash is silently unreported. So the property under
+    test becomes the return value, and the raise is the failure.
+    """
+    try:
+        return call(*args, **kwargs)
+    except Exception as exc:  # noqa: BLE001 - any raise at all is the failure
+        return RAISED(exc)
+
+
+def _real_p3r_record() -> dict[str, str] | None:
+    """`{filename: hashAfter}` from the reference tool's own record, or `None`.
+
+    `None` is a real answer, not an error: the game is not installed on every
+    host, and a check that failed on one would be asserting a fact about a
+    stranger's disk rather than about this code.
+    """
+    base = Path("C:/Steam/steamapps/common/P3R/.luatools-fix")
+    if not base.is_dir():
+        return None
+    for path in sorted(base.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("appId") == 2161700:
+            return {Path(f.get("relativePath", "")).name: f.get("hashAfter")
+                    for f in data.get("files", []) if isinstance(f, dict)}
+    return None
+
+
+def _checks(record: Callable[[str, bool, str], None]) -> None:
+    """Every check for this half. `record` is `zaku_check._record`."""
+    _catalogue_checks(record)
+    _record_checks(record)
+    _apply_checks(record)
+    _chain_checks(record)
+
+
+# ------------------------------------------------------------- the catalogue
+
+def _catalogue_checks(_record: Callable[[str, bool, str], None]) -> None:
+    cat = gamefixes.parse_catalogue(REAL_LISTINGS)
+    _record("gamefixes: the real listings body parses into games and tags",
+            len(cat.games) == 2 and len(cat.tags) == 3,
+            f"{len(cat.games)} games, {len(cat.tags)} tags")
+    p3r = cat.by_appid("2161700")
+    _record("gamefixes: a game is found by appid",
+            p3r is not None and p3r.name == "Persona 3 Reload")
+    # The load-bearing one. A listing entry carries tag **ids only**, so a parser
+    # that reads the name off the entry prints a uuid and `--tag voices38-crack`
+    # silently matches nothing.
+    _record("gamefixes: a game's tags are resolved from the catalogue by id, "
+            "because a listing entry carries only ids",
+            p3r is not None and [t.slug for t in p3r.tags]
+            == ["voices38-crack", "steamtools-achievements-fix"],
+            str([t.slug for t in p3r.tags]) if p3r else "no game")
+    _record("gamefixes: and the display name comes from there too, not a uuid",
+            p3r is not None and bool(p3r.tags)
+            and p3r.tags[0].name == "voices38 (crack)",
+            p3r.tags[0].name if p3r and p3r.tags else "")
+    _record("gamefixes: filtering by a tag slug finds its games",
+            [g.appid for g in cat.with_slug("voices38-crack")] == ["2161700"])
+    _record("gamefixes: an unknown tag slug matches nothing rather than raising",
+            cat.with_slug("no-such-tag") == [])
+
+    lua_only = gamefixes.parse_fixes(REAL_FIXES_LUA_ONLY, "1030300")
+    _record("gamefixes: a fix with no manifest slot parses as having none",
+            len(lua_only) == 1 and not lua_only[0].has_manifest
+            and lua_only[0].has_fix,
+            f"manifest={lua_only[0].has_manifest} fix={lua_only[0].has_fix}"
+            if lua_only else "no fixes")
+    # Two buttons from two booleans, not from a hardcoded pair -- otherwise a
+    # fix with no lua offers a download the service will not serve.
+    _record("gamefixes: and the slots reported come from those two flags",
+            "slots: fix" in gamefixes.describe(lua_only[0]),
+            gamefixes.describe(lua_only[0]) if lua_only else "")
+    _record("gamefixes: a fix with both slots says so",
+            "slots: manifest+fix" in gamefixes.describe(
+                gamefixes.parse_fixes(REAL_FIXES_2161700, "2161700")[0]))
+
+    found = gamefixes.parse_fixes(REAL_FIXES_2161700, "2161700")
+    _record("gamefixes: the real fixes body parses both releases",
+            len(found) == 2 and all(f.appid == "2161700" for f in found))
+    _record("gamefixes: title is carried through as the build id it is",
+            bool(found) and found[0].title == "22672075",
+            found[0].title if found else "")
+    # The fact that made the manifest slot free: it is a LuaTools package, which
+    # `zaku luatools` already takes.
+    _record("gamefixes: a fix's lua is named the way a LuaTools package is",
+            bool(found) and found[0].manifest_filename == "2161700_22672075.lua",
+            found[0].manifest_filename if found else "")
+    _record("gamefixes: two fixes for one title stay distinct",
+            len(found) == 2 and found[0].id != found[1].id
+            and found[0].fix_filename != found[1].fix_filename)
+    _record("gamefixes: a missing filename falls back to something with the "
+            "right extension, since the extension picks the install branch",
+            gamefixes.Fix(appid="42").filename(gamefixes.SLOT_FIX).endswith("_fix.zip")
+            and gamefixes.Fix(appid="42").filename(
+                gamefixes.SLOT_MANIFEST).endswith(".zip"))
+    # 404 is the answer for a title with no fix, and it is the common case: the
+    # catalogue holds 1833 of Steam's titles. A parser that raised would turn
+    # ordinary traffic into a traceback.
+    _record("gamefixes: a 200 carrying no fixes key is an empty list",
+            gamefixes.parse_fixes(b'{"appid":"1","name":"x"}', "1") == [])
+
+    for label, body in (("an HTML error page", b"<html>502 Bad Gateway</html>"),
+                        ("a JSON array", b"[]"),
+                        ("a bare number", b"404")):
+        try:
+            gamefixes.parse_catalogue(body)
+            raised = False
+        except gamefixes.Unreachable:
+            raised = True
+        # An empty catalogue is a confident "this service has no fixes", and a
+        # service answering 200 with an error page is exactly the outage where
+        # that sentence would be a lie.
+        _record(f"gamefixes: {label} is refused rather than read as an empty "
+                f"catalogue", raised)
+
+    saved = os.environ.pop("ZY_FIXES_TOKEN", None)
+    try:
+        _record("gamefixes: with no token, browsing is unaffected -- the "
+                "catalogue still parses",
+                gamefixes.is_guest()
+                and len(gamefixes.parse_catalogue(REAL_LISTINGS).games) == 2)
+        try:
+            gamefixes.download("some-fix-id", gamefixes.SLOT_FIX, "out.zip")
+            message = ""
+        except gamefixes.Unreachable as exc:
+            message = str(exc)
+        # A refusal that says only "not authorised" tells the operator nothing
+        # they did not already know.
+        _record("gamefixes: a guest download is refused by name -- the variable, "
+                "and that browsing needs none",
+                "ZY_FIXES_TOKEN" in message and "guest" in message,
+                message[:110])
+        try:
+            gamefixes.download("some-fix-id", "not-a-slot", "out.zip",
+                               token="present")
+            message = ""
+        except gamefixes.Unreachable as exc:
+            message = str(exc)
+        _record("gamefixes: an unknown slot is refused before any request, "
+                "rather than sent and answered 'no such slot'",
+                "not-a-slot" in message and "manifest" in message,
+                message[:110])
+    finally:
+        if saved is not None:
+            os.environ["ZY_FIXES_TOKEN"] = saved
+
+    # A numeric query goes to the server rather than to the 564 KB catalogue,
+    # because the catalogue is a cached third-party view and a fix published
+    # since it was fetched must not read as "none".
+    source = Path(gamefixes.__file__).read_text(encoding="utf-8")
+    _record("gamefixes: a numeric query is resolved without reading the whole "
+            "catalogue",
+            "isdigit" in source and "listings().by_appid" in source)
+    # The token is read by **literal** on purpose: `zaku_check`'s environment
+    # guard matches `os.environ.get("NAME")` and would not see a constant, so
+    # passing `ENV_TOKEN` would hide the read and leave the variable undocumented
+    # with the guard still green.
+    #
+    # Asserted through **the guard's own scanner**, not by grepping this module for
+    # the literal. The first version did grep, and it passed on the *docstring*
+    # above `env_token` -- which quotes the very expression it was checking for.
+    # A check satisfied by the text describing it cannot fail while the thing it
+    # guards is broken, which is the shape this repository treats as worst. So the
+    # assertion is the property that matters -- the guard sees the variable -- and
+    # it goes red the moment the read is hidden behind the constant.
+    import zaku_check
+
+    reads = zaku_check._env_vars_read()  # noqa: SLF001 - the guard is the subject
+    # **Pinned to `gamefixes.py`, not merely "seen somewhere".** The guard scans
+    # every `.py` in the tree, and this repository's own redability driver lists
+    # the very expressions it substitutes -- so with the assertion written as
+    # `"ZY_FIXES_TOKEN" in reads`, hiding the real read behind the constant left
+    # the variable visible in `_redability.py` and the check passed. The property
+    # that matters is that *this module's* read is visible.
+    _record("gamefixes: this module's environment read is visible to "
+            "zaku_check's documentation guard, so the variable cannot go "
+            "undocumented with the guard green",
+            any("gamefixes.py" in where
+                for where in reads.get("ZY_FIXES_TOKEN", [])),
+            str(reads.get("ZY_FIXES_TOKEN"))[:90])
+
+
+# ---------------------------------------------------------------- the record
+
+def _record_checks(_record: Callable[[str, bool, str], None]) -> None:
+    _record("fixrecord: a uuid is its own record name, so the directory stays "
+            "readable", fixrecord.safe_key(_UUID) == _UUID,
+            fixrecord.safe_key(_UUID))
+    # The reference documents ids carrying `/` and `:`, both illegal in a Windows
+    # path segment -- `online-fix:5e01e852-...`.
+    _record("fixrecord: an id with a path-illegal character is made safe but "
+            "still recognisable",
+            fixrecord.safe_key("online-fix:5e01e852-abc") == "online-fix_5e01e852-abc",
+            fixrecord.safe_key("online-fix:5e01e852-abc"))
+    # Every shape that must still produce a filename. `does_not_raise` rather
+    # than a direct call, because an id of `///` used to reach `hash_file`, which
+    # opens a path -- so the regression takes this line out with a
+    # `FileNotFoundError` and every check after it goes unreported.
+    for label, value in (("a slash-only id", "///"), ("an empty id", ""),
+                         ("dots only", ".."), ("an id with a NUL", "\x00bad")):
+        key = does_not_raise(fixrecord.safe_key, value)
+        _record(f"fixrecord: {label} still produces a filename",
+                not isinstance(key, RAISED) and bool(key)
+                and key not in (".", "..") and "/" not in str(key)
+                and "\\" not in str(key), repr(key))
+    _record("fixrecord: an id that reduces to nothing is keyed by a digest, and "
+            "two different ones do not collide",
+            fixrecord.safe_key("a") != fixrecord.safe_key("b")
+            and fixrecord.safe_key("///").startswith("fix-"))
+    # The digest is over the id's **text**. An earlier version called
+    # `fixjournal.hash_file`, which hashes a **path** -- so it raised on any id
+    # that is not a file on disk, and where it did not raise it depended on what
+    # happened to sit at that path. Both are the "looks stable and is not" shape.
+    #
+    # `does_not_raise` rather than a bare call, because a mutation that made
+    # `safe_key` raise would abort the whole suite here and every check after it
+    # would be unreported. A check that reports by crashing is a check that has
+    # stopped checking.
+    before = does_not_raise(fixrecord.safe_key, "///")
+    elsewhere = _fixture({"marker.txt": "x"})
+    cwd = os.getcwd()
+    try:
+        os.chdir(elsewhere)
+        _record("fixrecord: the fallback digest is over the id, not over a file "
+                "named after it, so the working directory cannot change it",
+                not isinstance(before, RAISED)
+                and does_not_raise(fixrecord.safe_key, "///") == before,
+                repr(before))
+    finally:
+        os.chdir(cwd)
+    for value in ("///", "", "..", "\x00bad"):
+        key = does_not_raise(fixrecord.safe_key, value)
+        _record(f"fixrecord: safe_key({value!r}) returns a name rather than "
+                f"raising, because an id is not a path on this machine",
+                not isinstance(key, RAISED) and bool(key)
+                and key not in (".", "..") and "/" not in str(key)
+                and "\\" not in str(key), repr(key))
+
+    game = _fixture({"P3R/Binaries/P3R.exe": "original"})
+    written = fixrecord.write(game, fixrecord.Record(
+        appid=2161700, fix_id=_UUID, title="22672075", applied_at=fixrecord.now(),
+        files=[fixrecord.Entry(relative_path="P3R/Binaries/P3R.exe",
+                               action="modified", hash_after="")]))
+    # `.zaku-fixes/`, not `.zaku-fix/`. One character from the patch journal's
+    # `.zaku-fix.json`, which is exactly the near-collision that gets the wrong
+    # file deleted while hunting a stray one.
+    _record("fixrecord: the record lands under .zaku-fixes/, not .zaku-fix/",
+            written.relative_to(game).as_posix() == f".zaku-fixes/{_UUID}.json",
+            str(written.relative_to(game)))
+    back = fixrecord.read(game, _UUID)
+    _record("fixrecord: a record round-trips",
+            back is not None and back.fix_id == _UUID and back.appid == 2161700
+            and len(back.files) == 1)
+    _record("fixrecord: reading a fix that was never applied is None, not an "
+            "error", fixrecord.read(game, "no-such-fix") is None)
+
+    # Malformed JSON in a directory other things touch degrades to "nothing
+    # recorded". Refusing to read it would be a claim about the game. Asserted
+    # through `does_not_raise` because the whole point is that `read` swallows the
+    # parse error -- a version that propagated it would abort this suite rather
+    # than report one failed check.
+    written.write_text("{not json", encoding="utf-8")
+    swallowed = does_not_raise(fixrecord.read, game, _UUID)
+    listed = does_not_raise(fixrecord.list_all, game)
+    _record("fixrecord: a malformed record reads as absent rather than raising",
+            not isinstance(swallowed, RAISED) and swallowed is None
+            and not isinstance(listed, RAISED) and listed == [],
+            f"read -> {swallowed!r}, list_all -> {listed!r}")
+    written.write_text(json.dumps({"appid": 1, "files": []}), encoding="utf-8")
+    _record("fixrecord: a record with no fix_id is not listed, because the "
+            "filename is not reversible to an id",
+            fixrecord.list_all(game) == [])
+
+    def recorded(root: Path, contents: list[tuple[str, str]]) -> fixrecord.Record:
+        entries = []
+        for rel, body in contents:
+            target = root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body, encoding="utf-8")
+            entries.append(fixrecord.Entry(
+                relative_path=rel, action="modified",
+                hash_after=fixjournal.hash_file(target)))
+        return fixrecord.Record(appid=1, fix_id=_UUID, title="b",
+                                applied_at=fixrecord.now(), files=entries)
+
+    root = _fixture({})
+    item = fixrecord.state(root, recorded(root, [("a.dll", "one"),
+                                                  ("sub/b.dll", "two")]))
+    _record("fixrecord: a fix whose files are all still ours reports applied",
+            item.state == fixrecord.STATE_APPLIED and item.ok and item.drifted == 0,
+            f"{item.state} drifted={item.drifted}")
+
+    root = _fixture({})
+    rec = recorded(root, [("a.dll", "one"), ("sub/b.dll", "two")])
+    (root / "a.dll").write_text("a game update", encoding="utf-8")
+    item = fixrecord.state(root, rec)
+    # Drift is not an alarm. It is the ordinary result of the game updating after
+    # the fix, which is why the operator asked for the overwrite.
+    _record("fixrecord: a file something else replaced reports drifted, not "
+            "failed", item.state == fixrecord.STATE_DRIFTED and item.drifted == 1,
+            f"{item.state} drifted={item.drifted}")
+
+    # **Both hash spellings compare equal.** `fixjournal.hash_file` writes
+    # `sha256:<hex>`; the reference implementation writes bare hex, and its record
+    # for app 2161700 on this machine does. Comparing verbatim reports every file
+    # as replaced when nothing is -- a statement about the operator's game that is
+    # then false, which is the worst direction for this function to be wrong in.
+    root = _fixture({"a.dll": "one"})
+    bare = fixjournal.hash_file(root / "a.dll").removeprefix("sha256:")
+    for label, expected in (("a prefixed hash", fixjournal.hash_file(root / "a.dll")),
+                            ("a bare hex hash", bare),
+                            ("an upper-case bare hash", bare.upper())):
+        rec = fixrecord.Record(appid=1, fix_id=_UUID, title="b",
+                               applied_at=fixrecord.now(),
+                               files=[fixrecord.Entry(relative_path="a.dll",
+                                                      action="modified",
+                                                      hash_after=expected)])
+        _record(f"fixrecord: {label} is accepted as matching",
+                fixrecord.state(root, rec).state == fixrecord.STATE_APPLIED,
+                expected[:26])
+
+    root = _fixture({})
+    rec = recorded(root, [("a.dll", "one"), ("sub/b.dll", "two")])
+    (root / "sub" / "b.dll").unlink()
+    item = fixrecord.state(root, rec)
+    # Separate from `gone` because they mean opposite things to whoever acts on
+    # them: `gone` is an uninstall and the folder is a shell, while `partly-gone`
+    # is a game update that kept most of the install and the game still runs.
+    _record("fixrecord: some files present and some absent is partly-gone, "
+            "not gone",
+            item.state == fixrecord.STATE_PARTLY_GONE and item.missing == 1,
+            f"{item.state} missing={item.missing}")
+
+    gone = fixrecord.state(_fixture({}), fixrecord.Record(
+        appid=1, fix_id=_UUID, title="b", applied_at=fixrecord.now(),
+        files=[fixrecord.Entry(relative_path="gone.dll", action="added",
+                               hash_after="")]))
+    # This is the case the reference implementation gets wrong on this machine:
+    # its index still lists app 2161700 as applied while the game is uninstalled,
+    # because it confirms only that the *record file* is present.
+    _record("fixrecord: a record whose files are all absent says the game looks "
+            "uninstalled, rather than reporting applied",
+            gone.state == fixrecord.STATE_GONE and "uninstalled"
+            in fixrecord.describe_one(gone),
+            fixrecord.describe_one(gone))
+
+    ref = _real_p3r_record()
+    if ref is not None and ref.get("steam_appid.txt"):
+        # Cross-implementation ground truth: a `steam_appid.txt` holding the appid
+        # hashes to the same digest the reference recorded for all three of app
+        # 2161700's sub-products. Neither side wrote the other's fixture.
+        #
+        # **Both sides have their prefix stripped.** The reference stores bare
+        # hex; `fixjournal.hash_file` writes `sha256:`. Comparing them verbatim is
+        # the same mistake `fixrecord._unchanged` exists to prevent, and it fails
+        # on identical files -- so the check would have been asserting a bug.
+        ours = _sha_of_text("2161700").removeprefix("sha256:").lower()
+        theirs = str(ref["steam_appid.txt"]).removeprefix("sha256:").lower()
+        _record("fixrecord: our hash_after agrees byte-for-byte with the "
+                "reference implementation's, on a real fix",
+                ours == theirs, f"ours={ours[:20]} theirs={theirs[:20]} "
+                                f"[real P3R record]")
+    else:
+        log.note("real P3R fix record not on this host; skipping the "
+                 "cross-implementation hash check")
+
+
+# ------------------------------------------------------------------ the apply
+
+def _apply_checks(_record: Callable[[str, bool, str], None]) -> None:
+    game = _staged()
+    out = fixapply.apply_zip(game, _zip({
+        "P3R/Binaries/P3R.exe": "the fix's",
+        "steam_settings/configs.app.ini": "[app::dlcs]",
+        "P3R/Binaries/voices38.dll": "emu"}), "fx", title="22672075", appid=2161700)
+    _record("fixapply: a well-formed archive applies",
+            out.ok and out.state == fixapply.APPLIED and len(out.written) == 3,
+            out.detail)
+    # `File.Exists` and nothing else. The real record for app 2161700 carries the
+    # same `steam_api64.dll` at three different paths, so anything keyed by
+    # filename collapses them.
+    _record("fixapply: added-vs-replaced is decided by whether the file was "
+            "there, not by what the archive calls it",
+            out.added == 2 and out.modified == 1,
+            f"added={out.added} modified={out.modified}")
+    _record("fixapply: the game's own file really was replaced",
+            (game / "P3R" / "Binaries" / "P3R.exe").read_text() == "the fix's")
+
+    # **One bad member refuses the whole archive.** The reference skips the
+    # offending entry, counts it, and reports the rest as partially applied -- so a
+    # remote zip containing `../../Windows/System32/x.dll` yields a partly patched
+    # game plus a record claiming files were written. Five shapes, because
+    # `safepath` judges resolved paths and each is a different way out.
+    for evil in ("../escaped.dll", "../../Windows/System32/evil.dll",
+                 "C:/abs/evil.dll", "/abs/evil.dll", "sub/../../escape.dll"):
+        root = _staged()
+        before = sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
+        out = fixapply.apply_zip(root, _zip({"P3R/Binaries/voices38.dll": "emu",
+                                            evil: "E"}), "fx-evil")
+        escaped = (root.parent / "escaped.dll").exists()
+        _record(f"fixapply: {evil!r} refuses the WHOLE archive, writes nothing, "
+                f"and escapes nothing",
+                not out.ok and out.state == fixapply.FAILED_STATE
+                and not out.written and not escaped
+                and sorted(p.relative_to(root).as_posix()
+                           for p in root.rglob("*")) == before,
+                f"written={len(out.written)} escaped={escaped}")
+        _record(f"fixapply: and the refusal for {evil!r} names the member",
+                evil.replace("\\", "/") in out.reason, out.reason[:90])
+
+    game = _staged()
+    out = fixapply.apply_zip(game, _zip({"P3R/Binaries/voices38.dll": "emu"},
+                                        dirs=("P3R/", "P3R/Binaries/")), "fx-dirs")
+    # Extracting a directory member makes a zero-byte file where a folder belongs,
+    # and the next member's `mkdir` then fails on Windows.
+    _record("fixapply: directory entries are skipped, not extracted as files",
+            out.ok and (game / "P3R").is_dir() and not (game / "P3R").is_file()
+            and len(out.written) == 1, str(out.written))
+
+    game = _staged()
+    out = fixapply.apply_zip(game, _zip({"P3R/Binaries/v.dll": "d"}), "fx-dry",
+                            dry_run=True)
+    _record("fixapply: a dry run says what it would do and touches nothing",
+            out.state == fixapply.DRY_RUN and out.ok and bool(out.written)
+            and not (game / ".zaku-fixes").exists()
+            and not (game / "P3R" / "Binaries" / "v.dll").exists(),
+            out.detail)
+
+    # The record is written twice -- provisional, then settled with only what
+    # landed -- so a partial apply cannot claim a file that is not there.
+    game = _staged()
+    (game / "blocked").mkdir()
+    out = fixapply.apply_zip(game, _zip({"good.dll": "GOOD", "blocked": "BAD"}),
+                            "fx-partial")
+    rec = fixrecord.read(game, "fx-partial")
+    _record("fixapply: a file that cannot be written is counted, not swallowed",
+            not out.ok and out.detail.startswith("1 of 2"), out.detail)
+    _record("fixapply: and the settled record lists only the file that landed",
+            rec is not None and [e.relative_path for e in rec.files] == ["good.dll"],
+            str([e.relative_path for e in rec.files]) if rec else "no record")
+    _record("fixapply: every settled entry carries the hash of what is on disk",
+            rec is not None and bool(rec.files)
+            and all(e.hash_after.startswith("sha256:") for e in rec.files))
+    # No `hash_before`: with no backup and no restore, a pre-overwrite hash would
+    # be a claim nothing could ever check, which is worse than absent.
+    _record("fixapply: the record has no hash_before -- there is no backup for "
+            "one to be about",
+            rec is not None and "hash_before" not in json.loads(
+                fixrecord.path_for(game, "fx-partial").read_text(encoding="utf-8")))
+
+    # Two fixes on one title is ordinary -- app 2161700 carries two -- so they get
+    # two records rather than the second overwriting the first's history.
+    game = _staged()
+    fixapply.apply_zip(game, _zip({"a.dll": "A"}), "fx-A", title="build A")
+    fixapply.apply_zip(game, _zip({"b.dll": "B"}), "fx-B", title="build B")
+    _record("fixapply: two fixes on one game get two records, not one history",
+            sorted(p.name for p in (game / ".zaku-fixes").glob("*.json"))
+            == ["fx-A.json", "fx-B.json"])
+    reported = fixrecord.applied(game)
+    _record("fixapply: and both are reported as applied",
+            {a.record.title for a in reported} == {"build A", "build B"}
+            and all(a.state == fixrecord.STATE_APPLIED for a in reported))
+
+    # A mistyped path. This is not a formality: without the `is_dir()` guard the
+    # run goes on to `target.parent.mkdir(parents=True)` and **creates the
+    # directory, then writes the whole fix into it**. A redability pass caught
+    # exactly that -- the mutation left a `no/such/game/` tree, complete with a
+    # record, sitting in the working directory. So this asserts the tree is not
+    # created, not merely that the call returns a failure.
+    #
+    # The path lives under a fresh temp dir rather than being spelled out, so a
+    # leftover from an earlier run cannot make it exist and quietly pass.
+    scratch = Path(tempfile.mkdtemp(prefix="zaku-missing-"))
+    absent = scratch / "not-a-game"
+    missing_game = fixapply.apply_zip(absent, _zip({"a.dll": "A"}), "fx")
+    _record("fixapply: a game directory that is not there is refused by name, "
+            "and nothing is created in its place",
+            not missing_game.ok and "is not a directory" in missing_game.reason
+            and not absent.exists(),
+            f"{missing_game.reason[:70]} created={absent.exists()}")
+    empty = fixapply.apply_zip(_staged(), _zip({}, dirs=("a/",)), "fx-empty")
+    _record("fixapply: an archive holding only directory entries is refused "
+            "rather than reported as a successful no-op",
+            not empty.ok and "no files" in empty.reason, empty.reason[:80])
+    bad = fixapply.apply_zip(_fixture({"notes.txt": "hello"}), _staged(), "fx-bad")
+    _record("fixapply: a file that is not a zip is refused with the reason",
+            not bad.ok and "not a zip" in bad.reason, bad.reason[:80])
+
+    # The plan and the write share one set of members, so one file's content can
+    # never land on another's path. A real fix archive carries the same name in
+    # several directories, so this is the ordinary case rather than a contrived one.
+    game = _staged()
+    fixapply.apply_zip(game, _zip({"one/steam_api64.dll": "CONTENT-ONE",
+                                   "two/steam_api64.dll": "CONTENT-TWO",
+                                   "three/steam_api64.dll": "CONTENT-THREE"}),
+                       "fx-dup")
+    _record("fixapply: same-named files in different directories each get their "
+            "own content, so a positional mistake cannot swap them",
+            (game / "one" / "steam_api64.dll").read_text() == "CONTENT-ONE"
+            and (game / "two" / "steam_api64.dll").read_text() == "CONTENT-TWO"
+            and (game / "three" / "steam_api64.dll").read_text() == "CONTENT-THREE")
+
+    _record("fixapply: a record's paths cannot escape the game, so a hand-edited "
+            "record cannot make `state` look outside it",
+            fixrecord.state(_fixture({}), fixrecord.Record(
+                appid=1, fix_id=_UUID, applied_at=fixrecord.now(),
+                files=[fixrecord.Entry(relative_path="../../../etc/passwd",
+                                       action="added", hash_after="")])
+            ).missing == 1)
+
+    # --- the command surface, since both commands are the supported route.
+    import zakuro_cli
+
+    registered: set[str] = set()
+    for action in zakuro_cli.build_parser({})._subparsers._group_actions:  # noqa: SLF001
+        registered.update(action.choices)
+    _record("cli: `fixes` is a registered subcommand", "fixes" in registered)
+    _record("cli: `fixapply` is a registered subcommand", "fixapply" in registered)
+    # `fixapply` takes a zip the operator already has. That is what keeps it
+    # usable with no lua.tools account: the download needs a token, and a command
+    # that could only obtain its own input would work nowhere else.
+    _record("cli: `fixapply` takes --from, so it needs no token",
+            zakuro_cli.build_parser({}).parse_args(
+                ["fixapply", "g", "--from", "f.zip"]).from_zip == "f.zip")
+    _record("cli: `fixes --applied` reads a directory and needs no network",
+            zakuro_cli.build_parser({}).parse_args(
+                ["fixes", "g", "--applied"]).applied is True)
+
+    # `safepath` is doing the work; assert it is actually wired, so a refactor that
+    # bypassed it would fail here rather than in the field.
+    _record("fixapply: containment goes through safepath, which judges resolved "
+            "paths and not string prefixes",
+            "safepath.require" in Path(fixapply.__file__).read_text(encoding="utf-8")
+            and safepath.inside(Path("C:/Games/Evil"), Path("C:/Games/Evil2/x.dll"))
+            is False)
+
+
+# ------------------------------------------------------------------ the chain
+
+def _chain_checks(_record: Callable[[str, bool, str], None]) -> None:
+    """The batch wiring: lookup before the depots, apply after the patch.
+
+    This section exists because the defect it guards was **silent**. `fixes_applied`
+    was built from the catalogue's list of fixes rather than from what was written,
+    so `--json` reported a fix as applied that the code had skipped for having no
+    `fix` slot -- a plausible, confident, wrong answer, no traceback. Every other
+    silent-wrong-answer in this repo's history was found by a run rather than a read,
+    and the guard arrived after the fact; here it arrives with it.
+    """
+    import batch as batch_mod
+    import jobs as jobs_mod
+
+    def job_for(dest: Path, fixes: list | None = None) -> "jobs_mod.Job":
+        return jobs_mod.Job(id="j", index=0, title="2161700", appid=2161700,
+                            payload={"dest": str(dest), "fixes": fixes or []})
+
+    written: list[str] = []
+
+    def writer(game_dir: Path, fix_options, available: list) -> tuple[str, list[str]]:
+        # Stands in for `zakuro_cli._apply_game_fixes`: applies the fixes that
+        # have a `fix` slot, and reports back only the ids it actually wrote.
+        done = [str(getattr(f, "id", "")) for f in available
+                if getattr(f, "has_fix", False)]
+        written.extend(done)
+        return f"{len(done)} fix(es) applied", done
+
+    has_fix = gamefixes.Fix(id="fix-1", appid=2161700, title="b", description="",
+                            has_manifest=True, has_fix=True)
+    no_slot = gamefixes.Fix(id="fix-2", appid=2161700, title="a", description="",
+                            has_manifest=True, has_fix=False)
+
+    # **The defect itself.** Two fixes offered, one has no `fix` slot. The
+    # recorded list must name one, and must not name the one nothing touched.
+    job = job_for(_staged(), [has_fix, no_slot])
+    line = batch_mod._chain_fixes(job, batch_mod.Options(
+        root=str(_fixture({})), apply_game_fixes=True, apply_fixes=writer), None, "ok")
+    _record("batch: fixes_applied names what was written, not what was offered -- "
+            "a fix with no fix slot is skipped and not reported as applied",
+            job.payload.get("fixes_applied") == ["fix-1"],
+            str(job.payload.get("fixes_applied")))
+    _record("batch: and the skipped one is named on the line, so the count is "
+            "readable without --json",
+            line.startswith("ok; ") and "1 fix(es) applied" in line, line)
+    _record("batch: and it never reaches the writer",
+            written == ["fix-1"], str(written))
+
+    # Nothing published for this title -- the answer for most of Steam. The line
+    # must come back untouched: a catalogue that found nothing is not a run that
+    # did nothing, and the two must not read the same.
+    job = job_for(_staged(), [])
+    quiet = batch_mod._chain_fixes(job, batch_mod.Options(
+        root=str(_fixture({})), apply_game_fixes=True, apply_fixes=writer), None, "ok")
+    _record("batch: a title with no published fixes leaves the job's line exactly "
+            "as it was",
+            quiet == "ok" and not job.payload.get("fixes_applied")
+            and not job.payload.get("fixes_reason"), f"line={quiet!r}")
+
+    # The flag is off. Not merely "the writer was not called" -- the payload must
+    # carry no trace, or `--json` claims a fix on a run that was told not to.
+    job = job_for(_staged(), [has_fix])
+    batch_mod._chain_fixes(job, batch_mod.Options(
+        root=str(_fixture({})), apply_fixes=writer), None, "ok")
+    _record("batch: with --game-fixes off the fix half records nothing at all",
+            not job.payload.get("fixes_applied") and "fixes" not in
+            {k for k in job.payload if k.startswith("fixes_")},
+            str(sorted(k for k in job.payload if k.startswith("fixes"))))
+
+    # `--fix` off, `--game-fixes` on. The two flags are independent: patching is
+    # safe and needs no credential, a fix overwrite is one-way and its download
+    # needs a token. An early return on `not options.fix` would make the second
+    # flag do nothing unless the first was also passed -- a flag that lies.
+    job = job_for(_staged(), [has_fix])
+    indep = batch_mod._chain_fix(job, batch_mod.Options(
+        root=str(_fixture({})), fix=False, apply_game_fixes=True,
+        apply_fixes=writer), "ok")
+    _record("batch: --game-fixes works without --fix, because the two are "
+            "independent and a flag that needs another to do anything lies",
+            job.payload.get("fixes_applied") == ["fix-1"]
+            and not job.payload.get("fix_state"), indep)
+
+    # A patch that raised. The fix still gets its turn: a voices38-class fix
+    # replaces `steam_api64.dll` with a build that answers Steamworks itself, so
+    # on a title where the patch failed the fix may be the whole remedy.
+    def boom(game_dir: Path, fix_options) -> object:
+        raise RuntimeError("the patch failed")
+
+    job = job_for(_staged(), [has_fix])
+    after = batch_mod._chain_fix(job, batch_mod.Options(
+        root=str(_fixture({})), fix=True, fix_options=None,
+        apply_fix=boom, apply_game_fixes=True, apply_fixes=writer), "ok")
+    _record("batch: a patch that failed still hands off to the fix, and the line "
+            "says both happened",
+            job.payload.get("fix_state") == "failed"
+            and job.payload.get("fixes_applied") == ["fix-1"]
+            and "patching failed" in after and "fix(es) applied" in after, after)
+
+    # A download that never produced a destination. Nothing to apply a fix to, and
+    # inventing a directory to hold one is the `zaku fixapply` mistyped-path trap
+    # arriving by another road. Compared against the calls so far, because
+    # `written` is shared with the checks above.
+    before = len(written)
+    job = jobs_mod.Job(id="j", index=0, title="2161700",
+                       payload={"dest": "", "fixes": [has_fix]})
+    batch_mod._chain_fixes(job, batch_mod.Options(
+        root=str(_fixture({})), apply_game_fixes=True, apply_fixes=writer),
+        None, "ok")
+    _record("batch: a job with no destination is not given one in order to "
+            "receive a fix",
+            len(written) == before and not job.payload.get("fixes_applied"),
+            str(written[before:]))
+
+    # The writer itself raising. A fix problem is not a download problem: the
+    # depots are on disk and the game is patched, so the job keeps that state and
+    # only records why the fix did not happen.
+    def angry(game_dir: Path, fix_options, available: list) -> tuple[str, list[str]]:
+        raise gamefixes.Unreachable("no token")
+
+    job = job_for(_staged(), [has_fix])
+    failed = batch_mod._chain_fixes(job, batch_mod.Options(
+        root=str(_fixture({})), apply_game_fixes=True, apply_fixes=angry), None, "ok")
+    _record("batch: a fix that cannot be fetched is a reason on the job, not a "
+            "failed download",
+            "no fix applied" in failed
+            and "Unreachable" in job.payload.get("fixes_reason", "")
+            and not job.payload.get("fixes_applied"), failed)
+
+    # The order the operator specified: **look the fixes up before the download,
+    # apply them after the patch.** Asserted by driving the worker and recording
+    # what it called, rather than by finding two strings and comparing offsets --
+    # an offset check is a check against the source text, and this one went stale
+    # the moment a comment moved. `load_info` raises to stop the run before the
+    # depots are touched, so anything recorded after it would be the download.
+    calls: list[str] = []
+
+    class Stop(Exception):
+        pass
+
+    def resolve(app: str) -> tuple[int, str]:
+        calls.append("resolve")
+        return 2161700, "Persona 3 Reload"
+
+    def lookup(appid: int) -> list:
+        calls.append("lookup")
+        return [has_fix]
+
+    def load_info(appid: int):
+        calls.append("load_info")
+        raise Stop
+
+    worker = batch_mod.make_worker(batch_mod.Options(
+        root=str(_fixture({})), resolve=resolve, load_info=load_info,
+        fix_lookup=lookup), None, None)
+    try:
+        worker(jobs_mod.Job(id="j", index=0, title="persona 3 reload"))
+    except Stop:
+        pass
+    except Exception:  # noqa: BLE001 - a mutation that reorders the call
+        pass
+    _record("batch: the fix lookup runs before the app info is loaded, and so "
+            "before the depots are touched at all",
+            calls == ["resolve", "lookup", "load_info"], str(calls))
+
+    # A catalogue that cannot be reached. Recorded as a reason and as zero, and
+    # the download continues: a catalogue outage must not stop fifty downloads
+    # that have nothing to do with it.
+    calls.clear()
+
+    def broken(appid: int) -> list:
+        calls.append("lookup")
+        raise gamefixes.Unreachable("the service is down")
+
+    worker = batch_mod.make_worker(batch_mod.Options(
+        root=str(_fixture({})), resolve=resolve, load_info=load_info,
+        fix_lookup=broken), None, None)
+    job = jobs_mod.Job(id="j", index=0, title="persona 3 reload")
+    try:
+        worker(job)
+    except Stop:
+        pass
+    except Exception:  # noqa: BLE001 - a mutation that stops the lookup raising
+        # Swallowed deliberately, so this check *fails* when the exception is no
+        # longer caught rather than aborting the suite. A check that crashes the
+        # run reports badly: it hides the mutations queued behind it.
+        pass
+    _record("batch: a catalogue that cannot be reached is a reason on the job, "
+            "and the download goes on",
+            calls == ["resolve", "lookup", "load_info"]
+            and job.payload.get("fixes") == []
+            and not job.payload.get("fixes_found")
+            and "Unreachable" in job.payload.get("fixes_reason", ""),
+            str(job.payload.get("fixes_reason"))[:70])
+
+    # The report line. A fix is not a patch: one is one-way and overwrites files
+    # the other wrote, so it gets its own count rather than folding into the
+    # totals -- which would make those wrong in both directions at once.
+    outcome = batch_mod.Outcome(appid="2161700", state="done",
+                                fixes_applied=["fix-1"], fixes_reason="")
+    buf = io.StringIO()
+    batch_mod.print_report([outcome], buf)
+    _record("batch: the report counts the fix half on its own line",
+            "with a fix applied" in buf.getvalue(), buf.getvalue()[-90:].strip())

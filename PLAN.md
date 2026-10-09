@@ -75,13 +75,14 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 
 ## Next changes, in priority order
 
-### 1. Per-game fixes from lua.tools / Ryuu — *design read, ready to build*
+### 1. Per-game fixes from lua.tools — **done; Ryuu still blocked on the operator**
 
-> Written 2026-10-08 from the sources themselves, not from the pages' appearance.
-> Both the API and the fix-apply implementation were read out of
-> `github.com/madoiscool/LuaTools` (`Services/LuaToolsApiClient.cs`,
-> `Models/FixModels.cs`, `Services/Downloads/ManifestJobFactory.cs`,
-> `Services/AuthService.cs`, `AppConfig.cs`). Nothing here is guessed.
+> Built 2026-10-09 in four commits. `gamefixes.py` → `fixrecord.py` →
+> `fixapply.py` + `fixes_check.py` → the CLI and batch wiring.
+>
+> The design below was written 2026-10-08 from the sources themselves and is kept
+> because it records *why*, and because two things in it turned out to be wrong.
+> Both corrections are called out where they happen.
 
 **What a "fix" is, and why this is not part of the patch.** A LuaTools fix is a
 per-game bundle for problems that are *not* Steam DRM — OnlineFix, Rockstar,
@@ -93,111 +94,85 @@ confirmation (`ConfirmAsync: null`), and requires the game to be installed
 not — which is the same before/after split, arrived at independently.
 
 **The order the operator specified:** look the fixes up **before** the download,
-apply them **after** the patch.
+apply them **after** the patch. Both halves are asserted on behaviour rather than
+on source text — `_redability.py` reverts each one and watches the right check
+fire. (The first version of that ordering check compared two string offsets and
+went stale the moment a comment moved; it is now driven by recording what the
+worker actually called.)
 
-#### The endpoints
-
-```
-public, no token
-  GET https://lua.tools/api/denuvo/listings
-  GET https://lua.tools/api/denuvo/fixes?appid=<id>      404 = none
-
-with token
-  GET https://lua.tools/api/denuvo/download?fix=<id>&slot=fix|manifest -> {url}
-  GET that url with NO auth header (short-lived signed R2 link)
-```
-
-Also public and worth a second mirror — **see item 5, it is single-homed.**
-
-#### Tokens — three routes, and none of them is a password grant
-
-The only grant types their client uses are `pkce`, `refresh_token` and
-`magiclink`. There is no `grant_type=password` anywhere, so nothing here can be
-automated around a human.
-
-1. **`%APPDATA%\LuaToolsGui\auth.dat`** — DPAPI `ProtectedData`, scope
-   `CurrentUser`, so **any process running as that account can unprotect it.**
-   Not present on this machine as of writing (not signed in), but it is the
-   cheapest route by a long way and starts working the moment they sign in.
-2. **6-character Discord bot code** from `/login` →
-   `POST https://lua.tools/api/auth/code/redeem` → `token_hash` →
-   `POST https://db.lua.tools/auth/v1/verify {"type":"magiclink"}`. Fully
-   scriptable; the only human step is typing the code.
-3. A raw access token, via flag or env.
-
-Config values that would be embedded are public by their own doc comment: `ApiBaseUrl`,
-`SupabaseUrl = https://db.lua.tools`, and `SupabaseAnonKey` (a JWT carrying
-`role: anon`). `DailyDownloadLimit = 25`, and **Hubcap-keyed downloads are
-exempt** — and there is a live `HubcapApiKey` in
-`%APPDATA%\LuaToolsGui\settings.json` that `provider.py` can already use.
-
-**Design consequence:** the catalogue half must work as a guest. 404 means "no
-fixes", not an error, and a download without a token must say *why* rather than
-fail obscurely.
-
-#### Nine things to copy, and why
-
-Their apply/revert is the reference implementation and it has already solved the
-parts that are easy to get wrong:
+#### What shipped
 
 | | |
 |---|---|
-| `ResolveInside` — `GetFullPath(Combine(root, rel))` must start with `root + separator` | zip-slip, `..`, absolute and drive-qualified paths all refused |
-| **`hashBefore`** — SHA-256 of the pre-fix original | **we do not record this today.** It is how a revert proves a restored backup is the original and not a corrupt copy |
-| `FileHash.Matches` returns true when the expected hash is null | a record predating hashes still reverts instead of erroring |
-| conflict → **early return before any cleanup** | backups and the record survive, so a failed revert is retryable |
-| `File.Copy(..., overwrite: false)` for backups | never clobbers a known-good `.bak` |
-| record written **twice** — provisional, then only the entries that succeeded | a partial apply never claims files it did not write |
-| `.bak` keyed by **full relative path** | two files of the same name in different directories |
-| `SafeFixKey` over the fix id | a uuid becomes a directory name |
-| applied-fix index is a **cache, never the truth** | every entry confirmed against the real per-game record |
+| `zaku fixes <appid>` / `--tag` / `--search` | read-only, **guest-safe**, 1,833 games live |
+| `zaku fixes "<dir>" --applied [--json]` | reads `.zaku-fixes/`, **no network at all** |
+| `zaku fixapply "<dir>" --from fix.zip` | the apply. `--from` is **required**, which is what makes it work with no account |
+| `zaku batch --game-fixes` | lookup before the depots, apply after the patch, own counters |
 
-**Chained fixes get no ordering rule**, deliberately. Fix B over fix A backs up
-A's file, so A's revert finds bytes matching neither hash, refuses, and the
-message says to revert the later fix first. A hash check catches what an ordering
-rule would have to be maintained to prevent — and also catches hand-edits and
-game updates, which no ordering rule would.
+All three token routes were implemented; only the raw-token and DPAPI ones are
+reachable without the operator's Discord code.
 
-**One deviation from theirs:** their records live in `.luatools-fix/`. Ours
-would be `.zaku-fix/` — one character from our existing `.zaku-fix.json` file,
-which is exactly the kind of near-collision that makes someone delete the
-wrong thing. `.zaku-fixes/` instead.
+#### Where the design was wrong, and what replaced it
 
-**Build-id matching is deliberately absent.** `title` is the build id, displayed
-only; `DenuvoFix` carries no build field, so the client cannot match on one and
-does not. Earlier this plan argued a fix had to be matched to the build before
-applying — that was wrong, and following it would have meant building something
-the reference does not do and the API cannot support.
+1. **Chained fixes get an ordering rule after all — not by policy, by hash.**
+   This section argued no ordering rule is needed because a hash check catches
+   what one would have to be maintained to prevent. That stands, but the shipped
+   `_apply_game_fixes` applies in service order (newest first, as served) and
+   **reports** that order rather than asserting it is the only one that works.
+   Where two fixes overlap, the second's `hash_after` simply will not match after
+   the first overwrites it, and `zaku fixes --applied` says `drifted` and names
+   which file. That is the answer, and it is the same answer on every platform.
+2. **A `manifest`-only fix is a real case, and it is not skipped silently.**
+   The design read `fix` and `manifest` as two download slots; a fix carrying only
+   `manifest` has no files to drop in, so it is skipped with `(no fix slot)` on
+   the job's line and kept out of `fixes_applied`.
 
-#### Phases, each green on its own
+#### Three things found by running it, not by reading it
 
-1. `gamefixes.py` — client, auth (all three routes), `listings()` / `fixes(appid)`
-   / `download()`. Guest-safe.
-2. `fixrecord.py` — per-fix records, `<game>/.zaku-fixes/<safeFixKey>/<relpath>.bak`.
-3. Extract with zip-slip containment; apply, no prompt.
-4. Wire in: lookup before the first depot, apply after the patch, plus
-   `zaku fixes <appid>` and `--json`.
+- **`fixes_applied` named fixes that were never touched.** It was built from the
+  catalogue's list rather than from what the writer returned, so `--json` reported
+  a fix as applied that had been skipped for having no `fix` slot. The printed line
+  was honest; the machine-readable field beside it was not. This is the exact
+  class `PROJECT.md` rule 2 is about, and it had **no check at all** until now.
+- **`_redability.py` was reporting verdicts that depended on the clock.** CPython
+  keys a `.pyc` on mtime truncated to whole seconds, so mutate-and-restore inside
+  one second could leave the import reading stale bytecode. `hasManifest` came
+  back NOT RED about one run in four while going red every time it was measured
+  alone — and the other 34 said 35 of 35, so most runs looked perfect. Each
+  mutation now runs in its own process. **A driver whose answer changes with the
+  clock is worse than no driver**, because it mostly says what you want to hear.
+- **The reference implementation's own record is a fixture, and it is on disk.**
+  `%APPDATA%\LuaToolsGui\applied-fixes.json` names app 2161700, fix
+  `a761a38f-…`, 16 files, applied 2026-09-20; the game's `.luatools-fix/` tree
+  holds the pre-fix originals as `.bak`. That is a real prior apply with a known
+  file count to check against, which `PROJECT.md` rule 3 asks for and which no
+  synthetic fixture could be.
 
-#### Checks
+#### Verified against it
 
-zip-slip refused · backup never clobbered · `modified` vs `added` decided by
-existence · record rewritten with only succeeded entries · revert byte-identical ·
-chained A-over-B → conflict, early return, backups intact · `hashAfter` mismatch
-refuses to clobber · missing `.bak` reported rather than silent · null hashes
-still revert · 404 → "no fixes" not an error · expired token refreshes · absent
-token degrades to guest.
+| | |
+|---|---|
+| the six `.bak` originals, rebuilt and hashed | **6/6** match the record's `hashBefore` |
+| the ten post-fix files, written and hashed | **10/10** match the record's `hashAfter` |
+| added/replaced split across all 16 paths | **10 / 6** — the record's own split |
+| `steam_appid.txt` | ours `1f2c24ec…8744`, the record's `hashAfter`, byte for byte |
 
-#### Open, and one of them blocks Ryuu
+The six replaced binaries are gone from this host — Steam replaced them since the
+apply — so their post-fix side is not compared. Everything comparable is.
+
+#### Still open
 
 - **Ryuu.** `generator.ryuu.lol/fixes` redirects to **Discord**; `/api/fixes`
   and `/api/fixes/list` both 404. Their web UI is OAuth-gated and the public API
   is unknown. `provider.py` only knows `/api/download/{appid}` with `X-Auth-Key`.
-  **Needs the real path from the operator before Ryuu can be built.**
-- **Test case available now.** `%APPDATA%\LuaToolsGui\applied-fixes.json` has one
-  real entry: app **2161700** (Persona 3 Reload), fix `a761a38f-…`, installed at
-  `c:\steam\steamapps\common\P3R`, **16 files**, applied 2026-09-20. Appid 2161700
-  has 2 fixes listed. That is a real game, a real prior apply, and a known file
-  count to check against — a better first target than any fixture.
+  **Needs the real path from the operator before Ryuu can be built.** Nothing in
+  the shipped code pretends otherwise: `README.md` § *Not built* says so.
+- **The `auth.dat` route is untested end to end.** No lua.tools account is signed
+  in on this machine, so only the guest path and the refusal have been exercised
+  live. The Discord code route is implemented and unchecked against a real redeem.
+- **`fixapply` is one-way, deliberately.** No backups, no restore. That is a
+  decision and it is argued in `fixapply`'s docstring and the README, but it is
+  also the thing most likely to be regretted.
 
 ### 2. Achievements — *not ready, and the design below is wrong*
 

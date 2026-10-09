@@ -36,6 +36,8 @@ zaku scan "<game dir>"            # what does this need? writes nothing
 zaku fix "<game dir>"             # make it run without Steam
 zaku fix "<game dir>" --restore   # undo, exactly
 zaku crack "<game dir>"           # package that patch as a zip
+zaku fixes 2161700                 # what fixes exist for this title. No account needed
+zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
 ```
 
 ## `zaku get` â€” app id to files on disk
@@ -950,11 +952,20 @@ answer, not a fix for a broken game.
 ```
 zaku batch games.txt --fix --api-emulator
 zaku batch games.txt --fix --steamless
+zaku batch games.txt --fix --api-emulator --game-fixes
 ```
 
 `--fix` is **off by default**, so `zaku batch` does exactly what it did before.
 With it, each job patches the game it just downloaded, in place, and one list of
 app ids goes in and playable games come out.
+
+`--game-fixes` is a third, independent flag — see
+[`zaku fixes` and `zaku fixapply`](#zaku-fixes-and-zaku-fixapply--per-game-fixes-from-luatools).
+It looks up the title's published fixes **before the depots** and applies them
+**after the patch**, and its counters are counted separately from the download's
+and the patch's, for the same reason they are: a game downloaded, patched and
+then fixed is a third state, and folding it into either of the other two makes
+both wrong.
 
 The hook already existed: `_work_depots` records the destination at
 `job.payload["dest"]` (batch.py), so the patch chains onto whatever the download
@@ -1250,6 +1261,148 @@ the game.
 Staging a patch without touching an install is `zaku fix <copy>` then
 `zaku crack <copy>`; `fix` takes any directory.
 
+## `zaku fixes` and `zaku fixapply` -- per-game fixes from lua.tools
+
+`zaku fix` answers the Steamworks API and unpacks SteamStub. **A fix is neither of
+those.** A lua.tools fix is a per-game bundle for problems Steam never covered --
+OnlineFix, Rockstar, Ubisoft, `SteamTools Achievements Fix`, Denuvo, voices38 --
+and it lands **after** the patch, not instead of it.
+
+Where the two overlap, and they do, the fix wins: the reference implementation's
+own record for app 2161700 lists six `steam_api64.dll` replacements and nine
+`steam_settings/` additions. Running the patch afterwards would mean gbe_fork
+overwriting the fix's own build seconds later. So it runs the other way round, and
+where a patch *failed* the fix still gets its turn -- on some titles it is the
+whole remedy.
+
+### Looking, which needs nothing
+
+```
+zaku fixes 2161700                  # this title, asked of the server
+zaku fixes "persona 3 reload"       # ...or by name
+zaku fixes --tag voices38-crack     # everything carrying a tag
+zaku fixes --search "resident evil" # substring, across the whole catalogue
+zaku fixes "<game dir>" --applied   # what is applied in this folder; no network
+```
+
+Both catalogue endpoints are public and both were verified live, so this half
+works on a machine with no lua.tools account at all. **Only the download needs a
+token.**
+
+`zaku fixes <appid>` asks the *server*, not the cached catalogue, so a fix
+published since the catalogue was fetched is not reported as "none". That is the
+difference between a cached third-party view and the thing that knows.
+
+Exit codes mirror `scan`, its sibling read-only command: **0** nothing to do,
+**1** something to do, **2** could not read. A title with no fixes is `1` -- you
+asked and there is something to know -- and an unknown tag slug is `0` with the
+known slugs named, because nothing failed.
+
+Measured 2026-10-09 against the live service: **1,833 games**, 8 tags, **31**
+carrying `voices38-crack`, and app 2161700 carrying **2**.
+
+### Applying, which needs a token unless you have the zip
+
+```
+zaku fixapply "<game dir>" --from fix.zip --fix-id <id> --title <build> --appid <n>
+zaku fixapply "<game dir>" --from fix.zip --dry-run
+```
+
+`--from` is **required**, and that is the point. The download needs a token; a
+command that could only obtain its own input would work nowhere except a
+signed-in machine. A zip you already have works everywhere, which is also what
+makes this testable off-host.
+
+**Nothing here is undoable, by decision.** No backups are kept and there is no
+restore -- this is not `zaku fix`, and it does not pretend otherwise. What is left
+behind is a record under `<game>/.zaku-fixes/`, and `zaku fixes --applied` reads
+it back:
+
+```
+zaku fixes "<game dir>" --applied
+22672075  [applied]  4 of 4 file(s) present  unchanged since it was applied
+22672075  [drifted]  4 of 4 file(s) present  1 replaced since -- a game update, most likely
+```
+
+`.zaku-fixes/` rather than `.zaku-fix/`, which is one character from this tool's
+existing `.zaku-fix.json` journal -- exactly the near-collision that makes somebody
+delete the wrong thing.
+
+The record carries **no `hash_before`**, and its absence is deliberate: with no
+backup and no restore, a pre-overwrite hash would be a claim nothing could ever
+check, which is worse than absent. `hash_after` is there precisely so `--applied`
+can tell a game update from a hand-edit.
+
+### What it refuses
+
+- **One bad member refuses the whole archive.** A traversal entry
+  (`../../Windows/System32/...`), a drive-qualified path or an absolute path is
+  named, with the path it resolved to, and nothing is written. Skipping the
+  offender and writing the rest is what the reference implementation does, and it
+  turns a hostile zip into a partly-patched game.
+- **A game directory that is not there is refused by name**, and the directory is
+  *not created*. Without that guard the run makes the tree and writes the fix
+  into it -- found by a mutation, not by reading the code.
+- A file that is not a zip, an archive holding only directory entries, and a
+  backup that already exists are each refused with the reason rather than
+  half-done.
+
+`added` versus `replaced` is decided by **whether the file was there**, never by
+what the archive calls it. The real app 2161700 record carries the same
+`steam_api64.dll` at three different paths, so anything keyed by filename
+collapses them.
+
+### The record is the truth, and the index is a cache
+
+Every entry is confirmed against the per-game record, never against a cached list
+of "applied" ids -- which is how a fix reads as applied when the files under it
+were removed by a Steam verify.
+
+### In one queue
+
+```
+zaku batch games.txt --fix --api-emulator --game-fixes
+```
+
+`--game-fixes` is **off by default** and independent of `--fix`: patching is safe
+and needs no credential, a fix overwrite is one-way and its download needs a
+token, so neither should happen unasked and neither implies the other.
+
+The **lookup runs before the depots** -- so a multi-gigabyte download never
+starts before you can ask what fix exists for it -- and the **apply runs after
+the patch**, per job, with its own line in the report and its own counters in
+`--json`. A title with no published fixes leaves the job's line exactly as it was,
+because a catalogue that found nothing is not a run that did nothing.
+
+A catalogue that cannot be reached is recorded as a reason and as zero, and the
+download goes on: an outage must not stop fifty downloads that have nothing to
+do with it.
+
+### Verified against the reference implementation
+
+Driven from the real prior apply on this machine -- app **2161700**, fix
+`a761a38f-…`, **16 files** (6 replaced, 10 added), recorded at
+`%APPDATA%\LuaToolsGui\applied-fixes.json` and in the game's own
+`.luatools-fix/a761a38f-….json`:
+
+| | result |
+|---|---|
+| the six `.bak` originals, rebuilt and hashed | **6/6** match the record's `hashBefore` |
+| the ten post-fix files, written and hashed | **10/10** match the record's `hashAfter` |
+| added/replaced split across all 16 paths | **10 added, 6 replaced** -- the record's own split |
+| `steam_appid.txt` | ours `1f2c24ec615b487d516ec1f4966e92e7247496bf493ce4f7393442a844018744`, the record's `hashAfter` byte for byte |
+
+The six replaced binaries are no longer on this host -- Steam replaced them since
+the apply on 2026-09-20 -- so their post-fix side is not compared. Everything that
+can be compared, is.
+
+### Not built
+
+**Ryuu.** `generator.ryuu.lol/fixes` redirects to Discord, `/api/fixes` and
+`/api/fixes/list` both 404, and their web UI is OAuth-gated. `provider.py` only
+knows `/api/download/{appid}` with `X-Auth-Key`. It needs the real path from the
+operator before it can be built.
+
 ## Two different numbers
 
 Almost every confusing answer in this area is a depot id read as a manifest id.
@@ -1355,6 +1508,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
 | `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key` |
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
+| `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
 | `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
 | `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |

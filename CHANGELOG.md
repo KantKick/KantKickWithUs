@@ -4,9 +4,104 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1223** (`zaku_check` 685, `prep_check` 61,
+Repo: this directory. Tests: **1370** (`zaku_check` 836, `prep_check` 57,
 `selftest` 477 — the three the docs name), plus `aes_check` 47 and
-`manifest_check` 48 — **1318** run individually.
+`manifest_check` 48 — **1465** run individually.
+
+The previous revision of that header said `1223` from `685 + 61 + 477`.
+`prep_check` prints **57**, not 61, so the sum was carried forward rather than
+read off a run. Corrected 2026-10-09, with the numbers taken from the output of
+the day.
+
+---
+
+## 2026-10-09 — per-game fixes from lua.tools
+
+`PLAN.md` item 1, built in four commits. `zaku fixes` reads the published-fix
+catalogue with no account at all; `zaku fixapply` drops one into a game
+directory, contained and recorded; `zaku batch --game-fixes` does both in the
+download queue. It is a **fourth** thing the tool does, not a mode of `zaku fix`.
+
+### What it is, and where it sits
+
+A lua.tools fix is a per-game bundle for problems Steam never carried — OnlineFix,
+Rockstar, Ubisoft, SteamTools Achievements Fix, Denuvo, voices38. So it runs
+**after** the patch, never instead of it, and where the two overlap the fix wins.
+That overlap is measurable rather than theoretical: the reference implementation's
+own record for app 2161700 lists six `steam_api64.dll` replacements and nine
+`steam_settings/` additions. Running the patch afterwards would mean gbe_fork
+overwriting the fix's own build seconds later.
+
+**Verified against a real prior apply by the other implementation.** Ground truth
+is on disk — `%APPDATA%\LuaToolsGui\applied-fixes.json` names app 2161700, fix
+`a761a38f-…`, 16 files, applied 2026-09-20, and the game's own `.luatools-fix/`
+tree holds the pre-fix originals as `.bak`:
+
+| | |
+|---|---|
+| the six `.bak` originals, rebuilt and hashed | **6/6** match the record's `hashBefore` |
+| the ten post-fix files, written and hashed | **10/10** match the record's `hashAfter` |
+| added/replaced split across all 16 paths | **10 / 6** — the record's own split |
+| `steam_appid.txt` | ours `1f2c24ec…8744`, the record's `hashAfter`, byte for byte |
+
+Six of the sixteen post-fix binaries are no longer on this host — Steam replaced
+them since the apply — so their post-fix side is not compared. Everything that
+can be compared, is.
+
+### Three defects found while finishing it
+
+**`fixes_applied` named fixes that were never touched.** `batch._chain_fixes`
+built the list from the catalogue's fixes rather than from the ids the writer
+returned, so `--json` reported a fix as applied that `_apply_game_fixes` had just
+skipped for having no `fix` slot. The printed line was honest — it named the skip
+— and the machine-readable field beside it was not, which is the arrangement
+`PROJECT.md` rule 2 calls the serious kind of wrong. The fix changes the injected
+callable's contract to return `(phrase, applied_ids)`. **It had no check at all**,
+which is the other half of the finding: `_chain_checks` exists now and holds ten.
+
+**`_redability.py` reported verdicts that depended on the clock.** CPython keys a
+`.pyc` on the source's mtime *truncated to whole seconds* plus its size, so
+mutate-and-restore inside one second restores the size — and if a `__pycache__`
+entry carries that same second, the import reads the stale bytecode instead of
+the file on disk. `hasManifest is ignored` came back NOT RED about **one run in
+four** while going red every time it was measured on its own; the other 34
+reported 35 of 35, so most runs looked perfect. Each mutation now runs in its own
+process, with `PYTHONDONTWRITEBYTECODE=1` and the cache cleared first. Four
+consecutive runs, 35 of 35, baseline 91. A driver whose answer changes with the
+clock is worse than no driver, because most of the time it says what you want to
+hear.
+
+**A documentation guard that could not see its own subject.** The env guard
+requires a *string literal* in `os.environ.get(...)`, which is the right
+constraint — a constant is invisible to it, and the mutation that reads
+`os.environ.get(ENV_TOKEN, "")` defeats it. The first cut at this feature passed
+that constant and so slipped past a guard it should have reddened.
+
+### Two smaller things, recorded because they were nearly wrong
+
+- **A mistyped path creates the game.** Without the `is_dir()` guard,
+  `zaku fixapply no/such/game` made the directory tree and wrote the fix into it,
+  complete with a record. A mutation pass caught this, not a read of the code. The
+  check now asserts the tree is *not* created, not merely that the call fails.
+- **A directory entry extracted as a file** is what a real Windows-authored zip
+  carries: `P3R/Binaries/` extracts to a zero-byte file where a folder belongs,
+  and the next member's `mkdir` then fails on Windows. Zero-byte entries are
+  skipped rather than extracted.
+
+### What was deliberately not built
+
+- **Ryuu.** `generator.ryuu.lol/fixes` redirects to Discord, `/api/fixes` and
+  `/api/fixes/list` both 404, the web UI is OAuth-gated. `provider.py` knows only
+  `/api/download/{appid}` with `X-Auth-Key`. **Still needs the real path from the
+  operator**, and nothing in the shipped code pretends otherwise.
+- **A restore for `fixapply`.** One-way, by decision: no backups, no revert. That
+  is argued in `fixapply`'s docstring and in the README, and it is also the thing
+  most likely to be regretted. The record carries no `hash_before` for the same
+  reason — with no backup and no restore it would be a claim nothing could check,
+  which is worse than absent. `hash_after` is there so `--applied` can tell a game
+  update from a hand-edit.
+- **`manifest`-only fixes applied.** They carry no files to drop in, so they are
+  skipped with `(no fix slot)` on the job's line and kept out of `fixes_applied`.
 
 ---
 
