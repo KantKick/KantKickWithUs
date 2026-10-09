@@ -1158,6 +1158,33 @@ def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
     return entries, source
 
 
+def _sha_is_placeholder(sha: bytes) -> bool:
+    """Is this mapping's `sha_content` a placeholder rather than a digest?
+
+    **Steam writes 20 NUL bytes into `sha_content` for a mapping it describes as
+    zero bytes.** Half-Life 2's depot 221 has 35 such mappings -- 34 of them
+    directories, one of them a genuinely empty file -- and not one of them
+    carries a real hash.
+
+    Which makes hashing an empty file against it a comparison nothing can win:
+    SHA-1 of no bytes is `da39a3ee...`, the placeholder is `b"\\x00" * 20`, and
+    every empty file misses. The 34 directories never got there because the
+    `is_dir()` test answers first, so the only way to see it is a depot that
+    happens to contain an empty *file* -- and then the census reports "present
+    but not matching the manifest" for a depot that is byte-complete, on every
+    run, for ever.
+
+    That is what happened: depot 221 verified 1323/1324 with its byte total exact,
+    the one "wrong" entry was unsatisfiable, and the run abandoned the 8.3 GiB of
+    depots behind it.
+
+    A real digest is 20 bytes of SHA-1 and will not be all NUL with any
+    meaningful probability -- and where it somehow is, the file is empty and
+    accepting it is the right answer anyway.
+    """
+    return not sha or not bytes(sha).strip(b"\x00")
+
+
 def census_entry(target: Path, entry: FileEntry, verify: bool = True) -> str:
     """`"missing"`, `"wrong"` or `"ok"` for one manifest entry against disk.
 
@@ -1179,17 +1206,36 @@ def census_entry(target: Path, entry: FileEntry, verify: bool = True) -> str:
     depots that had not started yet.
 
     Existence is the test instead, and either shape is accepted -- a directory, or
-    a genuinely empty file, because a depot may contain one of those too and the
-    manifest cannot tell the two apart: both hash to the SHA-1 of no bytes.
+    a genuinely empty file, because a depot may contain one of those too. And for
+    a zero-byte mapping Steam usually pins no content at all: `sha_content` is 20
+    NUL bytes, a placeholder rather than a digest, so there is nothing to hash
+    *against* and hashing anyway would fail every time. See
+    `_sha_is_placeholder`, and depot 221 for what that costs when it is missed.
+
+    `"empty-absent"` is the fourth state, and it exists because of depot 234.
+    That depot is 115 entries of which **114 are empty directories** -- 3,175
+    bytes of real content in one file, and the rest paths that hold nothing.
+    DepotDownloader creates files and does not create empty directories, so those
+    114 paths are not on disk and always will not be. Reported as `missing` they
+    fail a byte-complete depot on every run, and `fetch.py` marks a depot failed on
+    exactly that -- which abandoned the two DLC depots queued behind it.
+
+    So it is reported and not fatal, which is the honest shape: an empty directory
+    carries no content, so its absence does not make the depot incomplete, and
+    nothing here claims it was verified. The parent must exist, or the whole
+    subtree is genuinely absent and `missing` is the right answer.
     """
     if entry.size == 0:
+        placeholder = _sha_is_placeholder(entry.sha)
         try:
             if target.is_dir():
                 return "ok"
             if target.is_file() and target.stat().st_size == 0:
-                if not verify or not entry.sha:
+                if not verify or placeholder:
                     return "ok"
                 return "ok" if _verify(target, entry) else "wrong"
+            if placeholder and target.parent.is_dir():
+                return "empty-absent"
         except OSError:
             return "missing"
         return "missing"
@@ -1236,7 +1282,9 @@ def tally(depot_id: int, manifest_id: int, key_hex: str, dest: Path | str,
         "depot": int(depot_id), "manifest": int(manifest_id), "dir": str(dest),
         "source": source, "files": 0, "verified": 0, "expected": len(entries),
         "bytes": 0, "expected_bytes": sum(e.size for e in entries.values()),
-        "wrong": [], "missing": [], "unsafe": [],
+        # An empty directory the manifest lists and the downloader does not
+        # create. Counted, named, and not a failure -- see `census_entry`.
+        "wrong": [], "missing": [], "unsafe": [], "empty_absent": [],
     }
     for path, entry in sorted(entries.items()):
         target = _safe_target(dest, path)
@@ -1247,6 +1295,8 @@ def tally(depot_id: int, manifest_id: int, key_hex: str, dest: Path | str,
         if state == "missing":
             result["missing"].append(path)
             continue
+        if state == "empty-absent":
+            result["empty_absent"].append(path)
         result["files"] += 1
         # The manifest's size, not the file's. They are equal for a real file --
         # `census_entry` has already established that -- and for a directory the
@@ -1255,9 +1305,12 @@ def tally(depot_id: int, manifest_id: int, key_hex: str, dest: Path | str,
         # was entirely correct.
         result["bytes"] += entry.size
         if verify:
+            # `empty-absent` is counted as present and deliberately not as
+            # verified: it has no content to verify. Putting it in `wrong` would
+            # say "you fetched this badly" about a path no downloader creates.
             if state == "ok":
                 result["verified"] += 1
-            else:
+            elif state == "wrong":
                 result["wrong"].append(path)
     result["complete"] = (not result["missing"] and not result["wrong"]
                           and result["files"] == result["expected"])

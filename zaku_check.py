@@ -74,6 +74,18 @@ REAL_KEY = "ab" * 32
 REAL_MANIFEST = Path(__file__).with_name("real_658621.manifest")
 REAL_MANIFEST_ID = 2378265908064537538
 
+# A second real manifest, for the opposite shape: depot 234 of Half-Life 2 is 115
+# entries of which **114 are empty directories** -- 3,175 bytes of real content in
+# one file and the rest paths holding nothing at all. Vendored for the same reason
+# as the first one: a synthetic manifest written by the same code that reads it
+# cannot show what Steam actually puts in `sha_content` for a zero-byte mapping,
+# and what it puts there is 20 NUL bytes rather than a digest. DepotDownloader
+# creates files and not empty directories, so all 114 are absent on disk after a
+# download the driver reports as successful.
+EMPTY_MANIFEST = Path(__file__).with_name("real_234.manifest")
+EMPTY_MANIFEST_ID = 488462887721122399
+EMPTY_KEY = "5daa4d2379f218e856f6d8c7ef665d6d70887883f4ca9cd3afbd10d1fe2ec2d0"
+
 
 def _cache_has_anything(out: Path) -> bool:
     """Is any manifest sitting in the cache for `out`? Nonexistent counts as empty."""
@@ -1731,6 +1743,101 @@ def run() -> list[tuple[str, bool]]:
                                            sha=good_entry.sha)) == "wrong")
     _record("cdn: a zero-length mapping with nothing there is missing",
             cdn.census_entry(Path(census_root) / "nope" / "dir", dir_entry) == "missing")
+
+    # **Steam pins no content for a zero-byte mapping.** It writes 20 NUL bytes
+    # into `sha_content`, and Half-Life 2's depot 221 has 35 such mappings with
+    # not one real hash among them. Hashing an empty file against that placeholder
+    # is a comparison nothing can win -- SHA-1 of no bytes is `da39a3ee...` -- so
+    # a depot that is byte-complete reports "present but not matching" for ever,
+    # on every run. The 34 directories never showed it, because `is_dir()` answers
+    # first; the one empty *file* did, and it cost the 8.3 GiB of depots queued
+    # behind it.
+    placeholder_entry = cdn.FileEntry(path="zero.res", size=0, sha=b"\x00" * 20)
+    (Path(census_root) / "zero.res").write_bytes(b"")
+    _record("cdn: an empty file satisfies a zero-byte mapping whose sha is a "
+            "placeholder, because there is no digest to hash against",
+            cdn.census_entry(Path(census_root) / "zero.res", placeholder_entry) == "ok",
+            "20 NUL bytes is not a SHA-1 of anything")
+    _record("cdn: and a real empty-file hash is still verified, not waved through",
+            cdn.census_entry(Path(census_root) / "empty.bin",
+                             cdn.FileEntry(path="empty.bin", size=0,
+                                           sha=good_entry.sha)) == "wrong"
+            and cdn.census_entry(Path(census_root) / "empty.bin",
+                                 cdn.FileEntry(path="empty.bin", size=0,
+                                               sha=empty_sha)) == "ok")
+    _record("cdn: a placeholder is recognised as one, and a digest is not",
+            cdn._sha_is_placeholder(b"\x00" * 20)
+            and cdn._sha_is_placeholder(b"")
+            and not cdn._sha_is_placeholder(empty_sha)
+            and not cdn._sha_is_placeholder(good_entry.sha))
+
+    # --- the empty-directory depot, against its real manifest ------------------
+    #
+    # 114 of depot 234's 115 entries hold nothing, and no downloader creates an
+    # empty directory. Counted as missing they fail a byte-complete depot on every
+    # run forever, and `fetch.py` marks a depot failed on exactly that -- which is
+    # what abandoned the two DLC depots queued behind it on the first attempt.
+    empty_root = _fixture({"depot/.keep": ""})
+    empty_dir = Path(empty_root) / "depot"
+    empty_entries, _ = cdn.parse_manifest(EMPTY_MANIFEST.read_bytes(), EMPTY_KEY)
+    _record("cdn: this fixture is 114 empty mappings and one real file",
+            len(empty_entries) == 115
+            and sum(1 for e in empty_entries.values() if e.size == 0) == 114
+            and all(cdn._sha_is_placeholder(e.sha)
+                    for e in empty_entries.values() if e.size == 0),
+            f'{len(empty_entries)} entries')
+    nothing = cdn.tally(234, EMPTY_MANIFEST_ID, EMPTY_KEY, empty_dir,
+                        out=empty_root)
+    # Nothing at all on disk: the whole subtree is absent, and saying so is
+    # right. This is the direction that keeps the fix honest -- `empty-absent`
+    # must not become a way of calling an empty download complete.
+    _record("cdn: an empty destination is 115 missing, because the subtree is "
+            "absent rather than empty",
+            len(nothing["missing"]) == 115 and nothing["complete"] is False,
+            f'missing={len(nothing["missing"])} '
+            f'empty_absent={len(nothing["empty_absent"])}')
+
+    # What a real download leaves: the one real file, and the parent directories
+    # that came with it. DepotDownloader creates files and not empty directories.
+    the_file = next(p for p, e in empty_entries.items() if e.size)
+    (empty_dir / the_file).parent.mkdir(parents=True, exist_ok=True)
+    (empty_dir / the_file).write_bytes(b"\0" * empty_entries[the_file].size)
+    for path, entry in empty_entries.items():
+        if not entry.size:
+            (empty_dir / path).parent.mkdir(parents=True, exist_ok=True)
+    realistic = cdn.tally(234, EMPTY_MANIFEST_ID, EMPTY_KEY, empty_dir,
+                          out=empty_root)
+    _record("cdn: with the parents present, the empty paths are reported rather "
+            "than called missing",
+            realistic["missing"] == [] and realistic["files"] == 115,
+            f'missing={len(realistic["missing"])} files={realistic["files"]}')
+    _record("cdn: and the only thing still wrong is the file this fixture "
+            "deliberately wrote as holes -- not one of the empty paths",
+            realistic["wrong"] == [the_file],
+            f'wrong={realistic["wrong"][:3]}')
+    # `complete` needs `wrong` empty, and the one real file here is written as
+    # zeros because its real bytes are the depot's, not ours to invent. A size
+    # census over the same directory is complete, which is the statement that the
+    # empty directories are not what is holding it back.
+    _record("cdn: so a size census of that depot is complete, with nothing "
+            "missing",
+            cdn.tally(234, EMPTY_MANIFEST_ID, EMPTY_KEY, empty_dir,
+                      out=empty_root, verify=False)["complete"] is True)
+    # Not a guessed split: creating a parent also creates any empty mapping that
+    # *is* that parent, so some of the 114 are real directories afterwards. The
+    # invariant is that every entry lands in exactly one bucket and none of them
+    # is missing.
+    _record("cdn: every entry is accounted for, present or reported empty",
+            realistic["verified"] + len(realistic["empty_absent"])
+            + len(realistic["wrong"]) == 115
+            and realistic["verified"] > 0
+            and len(realistic["empty_absent"]) > 90,
+            f'verified={realistic["verified"]} '
+            f'empty_absent={len(realistic["empty_absent"])}')
+    _record("cdn: and its byte total is the manifest's",
+            realistic["bytes"] == realistic["expected_bytes"] == 3175,
+            f'{realistic["bytes"]} vs {realistic["expected_bytes"]}')
+
     (Path(census_root) / "full.bin").write_bytes(b"not empty")
     _record("cdn: a file with bytes cannot satisfy a zero-length mapping",
             cdn.census_entry(Path(census_root) / "full.bin",
