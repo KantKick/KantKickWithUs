@@ -75,7 +75,131 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 
 ## Next changes, in priority order
 
-### 1. Achievements — *not ready, and the design below is wrong*
+### 1. Per-game fixes from lua.tools / Ryuu — *design read, ready to build*
+
+> Written 2026-10-08 from the sources themselves, not from the pages' appearance.
+> Both the API and the fix-apply implementation were read out of
+> `github.com/madoiscool/LuaTools` (`Services/LuaToolsApiClient.cs`,
+> `Models/FixModels.cs`, `Services/Downloads/ManifestJobFactory.cs`,
+> `Services/AuthService.cs`, `AppConfig.cs`). Nothing here is guessed.
+
+**What a "fix" is, and why this is not part of the patch.** A LuaTools fix is a
+per-game bundle for problems that are *not* Steam DRM — OnlineFix, Rockstar,
+Ubisoft, "SteamTools Achievements Fix", Denuvo, voices38. So it lands **after**
+the emulator patch, not instead of it: our patch answers Steamworks, the fix
+supplies what Steamworks never covered. Their own client applies one with no
+confirmation (`ConfirmAsync: null`), and requires the game to be installed
+(`CanDownloadFix => GameInstalled && !IsApplied`) while a `manifest` slot does
+not — which is the same before/after split, arrived at independently.
+
+**The order the operator specified:** look the fixes up **before** the download,
+apply them **after** the patch.
+
+#### The endpoints
+
+```
+public, no token
+  GET https://lua.tools/api/denuvo/listings
+  GET https://lua.tools/api/denuvo/fixes?appid=<id>      404 = none
+
+with token
+  GET https://lua.tools/api/denuvo/download?fix=<id>&slot=fix|manifest -> {url}
+  GET that url with NO auth header (short-lived signed R2 link)
+```
+
+Also public and worth a second mirror — **see item 5, it is single-homed.**
+
+#### Tokens — three routes, and none of them is a password grant
+
+The only grant types their client uses are `pkce`, `refresh_token` and
+`magiclink`. There is no `grant_type=password` anywhere, so nothing here can be
+automated around a human.
+
+1. **`%APPDATA%\LuaToolsGui\auth.dat`** — DPAPI `ProtectedData`, scope
+   `CurrentUser`, so **any process running as that account can unprotect it.**
+   Not present on this machine as of writing (not signed in), but it is the
+   cheapest route by a long way and starts working the moment they sign in.
+2. **6-character Discord bot code** from `/login` →
+   `POST https://lua.tools/api/auth/code/redeem` → `token_hash` →
+   `POST https://db.lua.tools/auth/v1/verify {"type":"magiclink"}`. Fully
+   scriptable; the only human step is typing the code.
+3. A raw access token, via flag or env.
+
+Config values that would be embedded are public by their own doc comment: `ApiBaseUrl`,
+`SupabaseUrl = https://db.lua.tools`, and `SupabaseAnonKey` (a JWT carrying
+`role: anon`). `DailyDownloadLimit = 25`, and **Hubcap-keyed downloads are
+exempt** — and there is a live `HubcapApiKey` in
+`%APPDATA%\LuaToolsGui\settings.json` that `provider.py` can already use.
+
+**Design consequence:** the catalogue half must work as a guest. 404 means "no
+fixes", not an error, and a download without a token must say *why* rather than
+fail obscurely.
+
+#### Nine things to copy, and why
+
+Their apply/revert is the reference implementation and it has already solved the
+parts that are easy to get wrong:
+
+| | |
+|---|---|
+| `ResolveInside` — `GetFullPath(Combine(root, rel))` must start with `root + separator` | zip-slip, `..`, absolute and drive-qualified paths all refused |
+| **`hashBefore`** — SHA-256 of the pre-fix original | **we do not record this today.** It is how a revert proves a restored backup is the original and not a corrupt copy |
+| `FileHash.Matches` returns true when the expected hash is null | a record predating hashes still reverts instead of erroring |
+| conflict → **early return before any cleanup** | backups and the record survive, so a failed revert is retryable |
+| `File.Copy(..., overwrite: false)` for backups | never clobbers a known-good `.bak` |
+| record written **twice** — provisional, then only the entries that succeeded | a partial apply never claims files it did not write |
+| `.bak` keyed by **full relative path** | two files of the same name in different directories |
+| `SafeFixKey` over the fix id | a uuid becomes a directory name |
+| applied-fix index is a **cache, never the truth** | every entry confirmed against the real per-game record |
+
+**Chained fixes get no ordering rule**, deliberately. Fix B over fix A backs up
+A's file, so A's revert finds bytes matching neither hash, refuses, and the
+message says to revert the later fix first. A hash check catches what an ordering
+rule would have to be maintained to prevent — and also catches hand-edits and
+game updates, which no ordering rule would.
+
+**One deviation from theirs:** their records live in `.luatools-fix/`. Ours
+would be `.zaku-fix/` — one character from our existing `.zaku-fix.json` file,
+which is exactly the kind of near-collision that makes someone delete the
+wrong thing. `.zaku-fixes/` instead.
+
+**Build-id matching is deliberately absent.** `title` is the build id, displayed
+only; `DenuvoFix` carries no build field, so the client cannot match on one and
+does not. Earlier this plan argued a fix had to be matched to the build before
+applying — that was wrong, and following it would have meant building something
+the reference does not do and the API cannot support.
+
+#### Phases, each green on its own
+
+1. `gamefixes.py` — client, auth (all three routes), `listings()` / `fixes(appid)`
+   / `download()`. Guest-safe.
+2. `fixrecord.py` — per-fix records, `<game>/.zaku-fixes/<safeFixKey>/<relpath>.bak`.
+3. Extract with zip-slip containment; apply, no prompt.
+4. Wire in: lookup before the first depot, apply after the patch, plus
+   `zaku fixes <appid>` and `--json`.
+
+#### Checks
+
+zip-slip refused · backup never clobbered · `modified` vs `added` decided by
+existence · record rewritten with only succeeded entries · revert byte-identical ·
+chained A-over-B → conflict, early return, backups intact · `hashAfter` mismatch
+refuses to clobber · missing `.bak` reported rather than silent · null hashes
+still revert · 404 → "no fixes" not an error · expired token refreshes · absent
+token degrades to guest.
+
+#### Open, and one of them blocks Ryuu
+
+- **Ryuu.** `generator.ryuu.lol/fixes` redirects to **Discord**; `/api/fixes`
+  and `/api/fixes/list` both 404. Their web UI is OAuth-gated and the public API
+  is unknown. `provider.py` only knows `/api/download/{appid}` with `X-Auth-Key`.
+  **Needs the real path from the operator before Ryuu can be built.**
+- **Test case available now.** `%APPDATA%\LuaToolsGui\applied-fixes.json` has one
+  real entry: app **2161700** (Persona 3 Reload), fix `a761a38f-…`, installed at
+  `c:\steam\steamapps\common\P3R`, **16 files**, applied 2026-09-20. Appid 2161700
+  has 2 fixes listed. That is a real game, a real prior apply, and a known file
+  count to check against — a better first target than any fixture.
+
+### 2. Achievements — *not ready, and the design below is wrong*
 
 > **Corrected 2026-10-08.** What follows was written against app 1481080 and
 > app 4019220 falsifies it twice over. Kept because the reasoning about what is
@@ -142,7 +266,7 @@ nothing to read. That was worth checking before designing around it.
 
 ---
 
-### 2. The ColdClient apply mode — **done, and it was not the shape expected**
+### 3. The ColdClient apply mode — **done, and it was not the shape expected**
 
 This said *"do not build this speculatively"* for as long as there was nothing to
 build it against. There is now: app 658620, `BGI.exe`, a SteamStub 3.1 game that
@@ -167,7 +291,7 @@ path. That has not been tested because no such title is on this machine.
 
 ---
 
-### 3. The UI — *blocked on nothing, needs a decision*
+### 4. The UI — *blocked on nothing, needs a decision*
 
 The library contract is in place. What a UI needs is thin:
 
@@ -197,7 +321,7 @@ for o in outcomes:
 
 ---
 
-### 4. Generality — *needs titles, and it keeps finding things*
+### 5. Generality — *needs titles, and it keeps finding things*
 
 The Goldberg path is proven on **three** titles now, and each new one found a
 blind spot that several separate commits had to be written to close:
@@ -225,9 +349,25 @@ check. It is reported per job rather than failing the run.
 `appmanifest_*.acf` files. Two months of this project assumed otherwise. Anything
 that says "no Steam library on this machine" is wrong; see the entry below.
 
+**Manifest fetching is single-homed, and there is a second source sitting in
+plain sight.** `cdn.MANIFEST_MIRRORS` has exactly one entry,
+`https://manifest.luastools.xyz/m/{depot}/{manifest}`. `fetch_manifest` is written
+to walk a list and fall through, so one outage currently takes down every
+`.lua`-package download — which is the whole download path.
+
+LuaTools' own client names a second, token-free backend:
+`ManifestBackendUrl = http://167.235.229.108`, gated on a **fixed User-Agent**
+rather than a key (`ManifestBackendUserAgent = "secretgoonpoon"`), so guests can
+use it. Adding it is a one-line tuple entry and removes the single point of
+failure. **It is plain HTTP to a bare IP**, which is why it is flagged rather than
+added: an unencrypted manifest endpoint can hand us a doctored manifest, and a
+manifest is the thing that decides what bytes we fetch. Every manifest is checked
+against the *requested* depot and manifest id already, which limits the damage to
+"the wrong build, reported", but the transport is the weak point. Operator's call.
+
 ---
 
-### 5. Smaller things worth knowing about
+### 6. Smaller things worth knowing about
 
 | | |
 |---|---|
