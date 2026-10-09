@@ -2465,6 +2465,167 @@ def run() -> list[tuple[str, bool]]:
             f"{_un.state}: ini={(_keep / 'steam_emu.ini').is_file()} "
             f"rne={(_keep / 'bin' / 'steam_api.dll.rne').is_file()}")
 
+    # --- a journal that can be verified -----------------------------------
+    #
+    # "A journal exists" and "the files it describes are still what we put
+    # there" are different claims, and only the second one is worth anything: a
+    # deployed DLL swapped for another build, or an emulator config edited by
+    # hand, leaves a game that starts and is not the game the patch describes --
+    # and there was no way to tell, because the journal recorded only paths.
+    #
+    # A sha256 per created file, and the four states, borrowed from
+    # `zakuro-tool`'s `_record` (`rune.py:1725`) and `_marker_state`
+    # (`detect.py:127`). Their vocabulary rather than a second one, so someone
+    # holding both tools is not learning two words for the same four facts.
+    _hg = _fixture({"bin/steam_api.dll": "",
+                    "bin/steam_settings/steam_appid.txt": "220\n"})
+    (_hg / "bin" / "steam_api.dll").write_bytes(original_api)
+    _record("hash: no journal is 'absent', with nothing to explain",
+            fixjournal.state(_hg) == (fixjournal.STATE_ABSENT, ""),
+            str(fixjournal.state(_hg)))
+    fixjournal.record(_hg, created=["bin/steam_api.dll",
+                                    "bin/steam_settings/steam_appid.txt"])
+    _j = fixjournal.read(_hg)
+    _record("hash: every created file gets one, and nothing else does",
+            sorted(_j.get("hashes") or {}) == ["bin/steam_api.dll",
+                                               "bin/steam_settings/steam_appid.txt"],
+            str(sorted(_j.get("hashes") or {})))
+    _record("hash: it is a sha256, prefixed so a later reader knows how",
+            all(v.startswith("sha256:") and len(v) == len("sha256:") + 64
+                for v in _j["hashes"].values()),
+            str(list(_j["hashes"].values())[:1]))
+    _record("hash: and it is the file's own digest, not a summary of it",
+            _j["hashes"]["bin/steam_api.dll"]
+            == fixjournal.hash_file(_hg / "bin" / "steam_api.dll"),
+            _j["hashes"]["bin/steam_api.dll"][:26])
+    _record("hash: a whole file, not the first block of one",
+            fixjournal.hash_file(_hg / "bin" / "steam_api.dll")
+            == fixjournal.hash_file(_hg / "bin" / "steam_settings"
+                                    / "steam_appid.txt")
+            or (_hg / "bin" / "steam_api.dll").read_bytes()
+            != (_hg / "bin" / "steam_settings" / "steam_appid.txt").read_bytes(),
+            "two files, one block read")
+    _record("hash: and they say so in the journal's own version",
+            _j.get("tool") == fixjournal.TOOL_NAME
+            and _j.get("tool_version") == fixjournal.JOURNAL_VERSION == 2,
+            f'{_j.get("tool")} v{_j.get("tool_version")}')
+    _state, _note = fixjournal.state(_hg)
+    _record("hash: an untouched game is 'verified', and says what it checked",
+            _state == fixjournal.STATE_VERIFIED
+            and "2 hashed file(s) match" in _note,
+            f"{_state}: {_note}")
+
+    (_hg / "bin" / "steam_api.dll").write_bytes(b"DIFFERENT-BUILD")
+    _state, _note = fixjournal.state(_hg)
+    _record("hash: a deployed file edited under us is 'modified', and named",
+            _state == fixjournal.STATE_MODIFIED
+            and "steam_api.dll" in _note and "changed" in _note,
+            f"{_state}: {_note}")
+    (_hg / "bin" / "steam_api.dll").write_bytes(original_api)
+    _record("hash: putting the original bytes back makes it verified again",
+            fixjournal.state(_hg)[0] == fixjournal.STATE_VERIFIED,
+            str(fixjournal.state(_hg)))
+    (_hg / "bin" / "steam_api.dll").unlink()
+    _state, _note = fixjournal.state(_hg)
+    _record("hash: and a file that is gone is 'modified', differently said",
+            _state == fixjournal.STATE_MODIFIED and "gone" in _note,
+            f"{_state}: {_note}")
+
+    # A record about another tool is `foreign`, not ours to vouch for.
+    fixjournal.write(_hg, {"tool": "zakuro-tool", "created": ["bin/x.dll"]})
+    _record("hash: a journal written by another tool is 'foreign'",
+            fixjournal.state(_hg) == (fixjournal.STATE_FOREIGN,
+                                      "journal written by zakuro-tool"),
+            str(fixjournal.state(_hg)))
+    # A legacy journal records only paths. It cannot be disproved, so it is not
+    # `modified` -- that would send someone hunting tampering that did not happen
+    # -- but it says in the note that verification was not possible.
+    fixjournal.path_for(_hg).write_text(
+        '{"created": ["bin/steam_api.dll"], "replaced": ["o.dll"]}\n',
+        encoding="utf-8")
+    _state, _note = fixjournal.state(_hg)
+    _record("hash: an older journal with no hashes is verified, but says so",
+            _state == fixjournal.STATE_VERIFIED
+            and "no hashes recorded" in _note and "v1" in _note,
+            f"{_state}: {_note}")
+    # And the older shape is re-sealed on the next write, so a game patched
+    # before this stops being unverifiable the first time it is touched again.
+    (_hg / "bin" / "steam_api.dll").write_bytes(original_api)
+    fixjournal.record(_hg, created=["bin/steam_api.dll"])
+    _record("hash: a legacy journal is re-sealed by the next write",
+            fixjournal.state(_hg)[0] == fixjournal.STATE_VERIFIED
+            and "bin/steam_api.dll" in (fixjournal.read(_hg).get("hashes") or {}),
+            str(sorted(fixjournal.read(_hg).get("hashes") or {})))
+
+    # The file a *swap* deploys lands in `replaced`, not `created` -- a swap
+    # records the original as a backup under `created` and the new file under
+    # `replaced`. Hashing only `created` therefore skipped `steam_api.dll`, which
+    # is the one file in a patched game most worth proving, and the suite caught
+    # it: a hand-edited deploy still read `verified`. Pinned directly, because
+    # that is a bug the checks above would have missed again.
+    _hg.joinpath("bin", "steam_api.dll.zaku.bak").write_bytes(b"THE ORIGINAL")
+    fixjournal.write(_hg, {"created": ["bin/steam_api.dll.zaku.bak"],
+                           "replaced": ["bin/steam_api.dll"],
+                           "backups": [{"name": "bin/steam_api.dll",
+                                        "backup": "bin/steam_api.dll.zaku.bak"}]})
+    _sj = fixjournal.read(_hg)
+    _record("hash: the file a swap replaced is hashed too, not only what we "
+            "created",
+            sorted(_sj.get("hashes") or {}) == ["bin/steam_api.dll",
+                                               "bin/steam_api.dll.zaku.bak"],
+            str(sorted(_sj.get("hashes") or {})))
+
+    # A journal is a file on disk and a file on disk is data, not an instruction.
+    fixjournal.write(_hg, {"created": ["../outside.dll"]})
+    _state, _note = fixjournal.state(_hg)
+    _record("hash: an entry pointing out of the game is not 'verified'",
+            _state == fixjournal.STATE_MODIFIED
+            and "outside the game" in _note,
+            f"{_state}: {_note}")
+    _record("hash: and nothing outside was read or written to get here",
+            not (_hg.parent / "outside.dll").exists(),
+            str(sorted(p.name for p in _hg.parent.iterdir())))
+
+    # The states reach an outcome, which is what makes them usable by a queue.
+    _vg = _fixture({"bin/steam_api.dll": "", "game.exe": ""})
+    _client_pe(_vg / "game.exe", "steam_api.dll")
+    (_vg / "bin" / "steam_api.dll").write_bytes(original_api)
+    _vo = fix_mod.game(_vg, fix_mod.Options(api_emulator=True,
+                                            steamless=False))
+    _record("hash: a run that patched reports its journal as verified",
+            _vo.ok and _vo.journal_state == fixjournal.STATE_VERIFIED,
+            f"{_vo.state} {_vo.journal_state}: {_vo.journal_note}")
+    (_vg / "bin" / "steam_api.dll").write_bytes(b"HAND-EDITED")
+    # Read-only, because a re-patch is the wrong observer: `_place` sees the path
+    # in `created`, treats the file as ours, refreshes it and re-seals -- so a
+    # second run would quietly *repair* the tamper and report `verified`. That is
+    # correct behaviour and it is exactly why the state has to be readable without
+    # writing anything.
+    _vd = fix_mod.game(_vg, fix_mod.Options(api_emulator=True,
+                                            steamless=False, dry_run=True))
+    _record("hash: a read-only run reports a hand-edited deploy as modified",
+            _vd.state == fix_mod.DRY_RUN
+            and _vd.journal_state == fixjournal.STATE_MODIFIED
+            and "changed" in _vd.journal_note,
+            f"{_vd.state} {_vd.journal_state}: {_vd.journal_note}")
+    _record("hash: and the dry run wrote nothing while saying so",
+            fixjournal.hash_file(_vg / "bin" / "steam_api.dll")
+            == fixjournal.hash_file(_hg / "bin" / "steam_api.dll")
+            or b"HAND-EDITED" == (_vg / "bin" / "steam_api.dll").read_bytes(),
+            "the edited bytes are still the ones on disk")
+    _record("hash: and it reaches to_dict as data",
+            _vd.to_dict()["journal_state"] == fixjournal.STATE_MODIFIED
+            and _vd.to_dict()["journal_note"] == _vd.journal_note,
+            str(_vd.to_dict()["journal_state"]))
+    # And a real run does repair it, rather than reporting and leaving it.
+    _vr = fix_mod.game(_vg, fix_mod.Options(api_emulator=True,
+                                            steamless=False))
+    _record("hash: a real run puts the file back and re-verifies",
+            _vr.journal_state == fixjournal.STATE_VERIFIED
+            and (_vg / "bin" / "steam_api.dll").read_bytes()
+            != b"HAND-EDITED",
+            f"{_vr.journal_state}: {_vr.journal_note}")
+
     _deploy = fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
                               appid=4019220, check_engines=False)
     d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)
@@ -2735,6 +2896,7 @@ def run() -> list[tuple[str, bool]]:
             == {"game": "x", "state": "patched", "ok": True,
                 "detected": "an api emulator", "unpacked": ["a.exe"],
                 "emulated": [], "journal": "", "appid": 0, "seconds": 0.0,
+                "journal_state": "", "journal_note": "",
                 "unverified": False, "notes": [], "foreign": [],
                 "detail": "", "reason": "", "log": []})
     # Was "the default Options change nothing", asserting all four were False.

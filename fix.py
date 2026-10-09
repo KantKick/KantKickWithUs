@@ -139,6 +139,13 @@ class Outcome:
     unpacked: list[str] = field(default_factory=list)
     emulated: list[str] = field(default_factory=list)
     journal: str = ""
+    # The journal's four states -- absent / verified / modified / foreign -- and
+    # why. `verified` is the claim that every file we deployed is still exactly
+    # what we put there, which is what tells a reader the patch is the patch and
+    # not something edited afterwards. Its own fields because `journal` alone
+    # cannot distinguish "nothing of ours here" from "ours, and it has drifted".
+    journal_state: str = ""
+    journal_note: str = ""
     appid: int = 0
     seconds: float = 0.0
     detail: str = ""
@@ -174,6 +181,8 @@ class Outcome:
                 "unpacked": list(self.unpacked),
                 "emulated": list(self.emulated),
                 "journal": self.journal, "appid": self.appid,
+                "journal_state": self.journal_state,
+                "journal_note": self.journal_note,
                 "seconds": round(self.seconds, 1),
                 "unverified": self.unverified,
                 "notes": list(self.notes),
@@ -214,6 +223,7 @@ def game(directory: Path | str, options: Options | None = None,
         out.seconds = time.time() - started
         if out.journal or fixjournal.read(root):
             out.journal = str(fixjournal.path_for(root))
+        out.journal_state, out.journal_note = fixjournal.state(root)
         # What is in effect, not just what was on disk: a game that shipped no
         # `steam_appid.txt` and was given one reports that number here, so an
         # outcome never says appid 0 for a game that is not running as 0.

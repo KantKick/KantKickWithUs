@@ -42,7 +42,19 @@ TOOL_NAME = "zaku"
 # Bumped when the journal's *shape* changes, so a newer build reading an older
 # journal says so rather than silently missing fields. 1 = created/replaced/
 # backups. 2 = per-file sha256 (`hashes`), which makes a record verifiable.
-JOURNAL_VERSION = 1
+JOURNAL_VERSION = 2
+
+# The states a journal can be in, and the vocabulary for them.
+#
+# Taken from `zakuro-tool`'s `detect.py:127` because the alternative was to
+# invent a second vocabulary for the same four facts, and a reader holding both
+# tools would then have to learn two. `foreign` is the one that earned this: it is
+# what their `_marker_state` calls a marker written by anybody else, which is
+# exactly what a `zaku` journal is when their tool reads it.
+STATE_ABSENT = "absent"
+STATE_VERIFIED = "verified"
+STATE_MODIFIED = "modified"
+STATE_FOREIGN = "foreign"
 
 # Where the journal used to live. Read as a fallback so a game directory fixed
 # by an older build still restores rather than reporting nothing to undo and
@@ -52,6 +64,128 @@ _LEGACY = Path("steam_settings") / ".zaku-journal.json"
 # The suffixes the two operations use, longest-first so a name ending in one is
 # not matched against a prefix of the other.
 KNOWN_BACKUP_SUFFIXES = (".steamstub.bak", ".zaku.bak")
+
+
+def hash_file(path: Path | str) -> str:
+    """`sha256:<hex>` for a file, read in blocks so a 200 MB DLL is not a read.
+
+    The prefix is not decoration: a bare hex string is indistinguishable from a
+    future `sha512:` or a length, and a record that cannot say how it was computed
+    is not verifiable by a later reader.
+    """
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return f"sha256:{digest.hexdigest()}"
+
+
+def _seal(game_dir: Path | str, data: dict) -> dict:
+    """Fill in `hashes` for every file this journal describes, in place.
+
+    Sealed from the journal rather than at each write site, because there are five
+    places that write a file we own -- `_place`, `_seed_settings` for the config
+    and each asset directory, the backup copies -- and a hash recorded at each of
+    them is five chances to forget one. The journal already says what we did; the
+    hash belongs beside it.
+
+    **Three lists, not one.** A file we created, a file we *replaced*, and the
+    backup we moved aside are all files we now own, and they are in three
+    different lists. Hashing only `created` -- which is what the first version did,
+    and it was wrong in the way that matters -- skipped the `steam_api.dll` we had
+    just deployed, because a swap records the *original* under `created` as a
+    backup and the new file under `replaced`. So the one file in a patched game
+    most worth proving is the one file a tamper check would never look at.
+
+    A path that is not there is left out rather than hashed as missing: its
+    absence is the `modified` state's business, and recording a hash for a file
+    that does not exist would make `verified` reachable on a gutted directory.
+    """
+    root = Path(game_dir)
+    wanted: list[str] = list(data.get("created") or ())
+    wanted += [name for name in (data.get("replaced") or ())
+               if isinstance(name, str) and name not in wanted]
+    wanted += [entry["backup"] for entry in (data.get("backups") or [])
+               if isinstance(entry, dict) and isinstance(entry.get("backup"), str)
+               and entry["backup"] not in wanted]
+
+    hashes: dict[str, str] = dict(data.get("hashes") or {})
+    for rel in wanted:
+        if not isinstance(rel, str) or rel in hashes:
+            continue
+        try:
+            target = safepath.require(root, rel.replace("/", os.sep),
+                                      what=f"a journal hash for {rel}")
+        except safepath.Outside:
+            # A journal is a file on disk and a file on disk is data, not an
+            # instruction. An entry pointing out of the game is not hashed, and
+            # nothing is read.
+            continue
+        try:
+            hashes[rel] = hash_file(target)
+        except OSError:
+            continue
+    data["hashes"] = dict(sorted(hashes.items()))
+    return data
+
+
+def state(game_dir: Path | str) -> tuple[str, str]:
+    """`(state, note)` for a game directory's journal.
+
+    `verified` is the claim that every file we created is still byte-for-byte what
+    we put there. That is a stronger and more useful statement than "a journal
+    exists", and it is the one that catches the failure this journal was extended
+    to catch: a deployed DLL swapped for a different build, or an emulator config
+    edited by hand, either of which leaves a game that starts and is not the game
+    the patch describes.
+
+    An older journal with no `hashes` is `verified`, not `modified`. It says so in
+    the note, because the honest answer to "can you prove this?" from a record that
+    records only paths is *no*, and reporting that as a modification would send
+    someone hunting for tampering that did not happen.
+    """
+    data = read(game_dir)
+    if not data:
+        return STATE_ABSENT, ""
+    writer = data.get("tool")
+    if writer not in (None, TOOL_NAME):
+        return STATE_FOREIGN, f"journal written by {writer}"
+    version = data.get("tool_version", 1)
+    root = Path(game_dir)
+    # Before anything else: does this record describe *this* directory? A
+    # `created` entry pointing out of the game is either corrupt or hostile, and
+    # either way it is not a record of this game -- so nothing here can be
+    # verified and calling it `verified` would be a clean bill of health for a
+    # journal about somewhere else. `_seal` already refused to hash it.
+    for rel in data.get("created") or ():
+        if not isinstance(rel, str):
+            continue
+        try:
+            safepath.require(root, rel.replace("/", os.sep),
+                             what=f"a journal entry {rel}")
+        except safepath.Outside:
+            return STATE_MODIFIED, (f"the journal names a path outside the game: "
+                                    f"{rel}")
+    recorded = data.get("hashes") or {}
+    if not recorded:
+        return (STATE_VERIFIED,
+                f"written by this tool (v{version}, no hashes recorded)")
+    for rel, expected in sorted(recorded.items()):
+        try:
+            target = safepath.require(root, rel.replace("/", os.sep),
+                                      what=f"the journal hash for {rel}")
+        except safepath.Outside:
+            return STATE_MODIFIED, f"{rel} is recorded as pointing out of the game"
+        if not target.exists():
+            return STATE_MODIFIED, f"a file it patched is gone: {rel}"
+        try:
+            actual = hash_file(target)
+        except OSError as exc:
+            return STATE_MODIFIED, f"{rel} could not be read: {exc}"
+        if actual != expected:
+            return STATE_MODIFIED, f"{rel} changed since it was patched"
+    return (STATE_VERIFIED,
+            f"v{version}, all {len(recorded)} hashed file(s) match")
 
 
 def path_for(game_dir: Path | str) -> Path:
@@ -93,7 +227,7 @@ def write(game_dir: Path | str, data: dict) -> Path:
     never told to look for.
     """
     out = path_for(game_dir)
-    payload = dict(data)
+    payload = _seal(game_dir, dict(data))
     payload.setdefault("tool", TOOL_NAME)
     payload.setdefault("tool_version", JOURNAL_VERSION)
     safepath.write_text(game_dir, out,
