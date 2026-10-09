@@ -2191,6 +2191,90 @@ def run() -> list[tuple[str, bool]]:
                 str(sorted(p.relative_to(jg).as_posix() for p in jg.rglob("*")
                            if p.is_file())))
 
+    # --- the proxy deployment, whose journal nothing covered ------------------
+    #
+    # Every journal check above went through `apply`, the DLL swap. The proxy path
+    # had none at all, and it is the path both games patched here took: it
+    # deploys into the *executable's* directory, which for Half-Life 2 is `bin/`
+    # and for an Unreal title is `Massage/Binaries/Win64/`, so it is the one
+    # deployment whose writes are not beside the journal.
+    #
+    # What it did, in both, exactly: recorded `steam_settings/steam_appid.txt`,
+    # `steam_settings/configs.app.ini` and `steam_settings` -- paths at the game
+    # root that were never written, because the files went to `bin/steam_settings/`
+    # -- and recorded nothing at all for the ~40 template files it seeded there.
+    # `restore` deletes what the journal names, so `--restore` removed the three
+    # DLLs, reported `restored 3 path(s)`, and left a working crack in the
+    # directory. The game's own `steam_api.dll` was still there to be confused
+    # with the deployed one, which is the failure mode this module's docstring
+    # exists to prevent.
+    #
+    # The check that would have caught it is not "does the journal name the right
+    # string" -- it is "is every file this deployment wrote named by the journal",
+    # derived from the filesystem rather than from the code that wrote it. Both
+    # directions matter: a journal naming a path that does not exist is a lie, and
+    # a path written but unnamed is a leak.
+    px = fix_root / "proxy_journal"
+    (px / "bin").mkdir(parents=True)
+    (px / "bin" / "game.exe").write_bytes(
+        prep_check.build_pe(sections=[(".text", b"\0" * 0x4000)],
+                            imports=["winmm.dll", "user32.dll"]))
+    _before = {p.relative_to(px).as_posix(): p.read_bytes()
+               for p in px.rglob("*") if p.is_file()}
+    _snapshot = set(_before)
+    _pr = None
+    if engines.proxy_ready() is None:
+        _pr = goldberg.apply_proxy(px, appid=220, emit=quiet)
+    _record("proxy: a game importing winmm is patched through the proxy, with no "
+            "steam_api DLL to replace",
+            _pr is not None and _pr.ok, getattr(_pr, "message", "proxy not ready"))
+
+    if _pr is not None and _pr.ok:
+        _journal = goldberg.read_journal(px)
+        _created = list(_journal.get("created") or [])
+        _written = {p.relative_to(px).as_posix()
+                    for p in px.rglob("*") if p.is_file()
+                    and p.relative_to(px).as_posix() not in _snapshot
+                    and ".zaku-fix" not in p.name}
+        _named = set(_created)
+        _covers = {name for name in _named
+                   if not any(other != name and name.startswith(other + "/")
+                              for other in _named)}
+        _unrecorded = sorted(name for name in _written
+                             if not any(name == cover or name.startswith(cover + "/")
+                                        for cover in _covers))
+        _record("proxy: the journal names no path that was never written",
+                not [name for name in _created
+                     if name != ".zaku-fix.json" and not (px / name).exists()],
+                str([name for name in _created
+                     if name != ".zaku-fix.json" and not (px / name).exists()]))
+        _record("proxy: and names every file the deployment wrote, at its path "
+                "under the game -- including the seeded template tree",
+                not _unrecorded,
+                f'{len(_written)} written, unrecorded: {_unrecorded[:6]}')
+        # The specific thing that went wrong, pinned so it cannot come back as
+        # "the journal has the right number of entries".
+        _record("proxy: the emulator's files are named where they are, not at the "
+                "game root",
+                "bin/steam_settings/steam_appid.txt" in _named
+                and "steam_settings/steam_appid.txt" not in _named,
+                str(sorted(n for n in _named if "appid" in n)))
+        _record("proxy: the three DLLs beside the executable keep their subdirectory",
+                all(f"bin/{n}" in _named
+                    for n in ("winmm.dll", "coldloader.dll", "steamclient.dll")),
+                str(sorted(n for n in _named if n.endswith(".dll"))))
+        _prst = goldberg.restore(px, emit=quiet)
+        _after = {p.relative_to(px).as_posix(): p.read_bytes()
+                  for p in px.rglob("*")
+                  if p.is_file() and ".zaku-fix" not in p.name}
+        _record("proxy: and it round-trips: a subdirectory deployment restores "
+                "byte-identically",
+                _prst.ok and _after == _before,
+                f'{_prst.message}; left: {sorted(set(_after) - set(_before))}')
+        _record("proxy: with the crack gone and nothing of ours remaining",
+                not [n for n in _after if n != "bin/game.exe"],
+                str(sorted(set(_after) - {"bin/game.exe"})))
+
     _deploy = fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
                               appid=4019220, check_engines=False)
     d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)

@@ -220,7 +220,7 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
 
 
 def _seed_settings(root: Path, source: Path, appid: int, emit,
-                   created: list[str]) -> Path:
+                   created: list[str], journal_root: Path | None = None) -> Path:
     """Create and fill `steam_settings/`, and settle the app id. Returns it.
 
     Shared by both deployments, and it has to be shared rather than copied: the
@@ -231,11 +231,26 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
 
     `created` is the caller's list of paths we brought into existence; everything
     written here is appended to it so one journal covers both deployments.
+
+    **`journal_root` is not always `root`.** `root` is where the emulator's
+    configuration goes, which is the *executable's* directory, and the proxy
+    deployment is per-directory -- so it is `bin/`, or
+    `Massage/Binaries/Win64/`, not the game. The journal, on the other hand, is
+    one file at the game root and every entry in it is resolved against that root
+    by `restore`. Recording `steam_settings/steam_appid.txt` here therefore names
+    a path at the game root that was never written, and says nothing at all about
+    the file that was: `--restore` deletes the three DLLs it does know about,
+    reports success, and leaves forty files and a live `steam_settings/` behind
+    in `bin/`. That is not a hypothetical -- it is what both of the games this was
+    written for did. The same note is at the DLL swap, which had the identical
+    bug and the identical fix; this block is shared by two deployments and only
+    one of them passed its directory in.
     """
+    home = journal_root or root
     settings = root / "steam_settings"
     if not settings.is_dir():
         safepath.makedirs(root, settings)
-        created.append("steam_settings")
+        created.append(_relative(settings, home))
 
     # Seed from the vendored template -- but only the parts that are genuinely
     # generic, and this is the single most important judgement in this module.
@@ -268,12 +283,18 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
         if not item.is_file() or destination.exists():
             continue
         safepath.copy(item, root, destination)
+        created.append(_relative(destination, home))
         seeded += 1
     for name in GENERIC_ASSET_DIRS:
         item = template / name
         if not item.is_dir() or (settings / name).is_dir():
             continue
         safepath.tree(item, root, settings / name)
+        # The directory, not its files: it is ours whole -- the guard above skips
+        # any that already exists -- and one entry removes the tree. Recording
+        # every glyph and font individually would be 40 journal entries that all
+        # say the same thing.
+        created.append(_relative(settings / name, home))
         seeded += 1
     if seeded:
         emit(f"seeded {seeded} generic file(s)/dir(s) from the vendored template")
@@ -285,8 +306,7 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
     app_config = settings / "configs.app.ini"
     if not app_config.exists():
         safepath.write_text(root, app_config, APP_CONFIG)
-        if "steam_settings/configs.app.ini" not in created:
-            created.append("steam_settings/configs.app.ini")
+        created.append(_relative(app_config, home))
 
     # The app id, in the three states it can be in. Only the middle one is new,
     # and it is new because the first is a property of the *depot*, not of the
@@ -307,8 +327,7 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
     elif supplied:
         target = settings / "steam_appid.txt"
         safepath.write_text(root, target, f"{supplied}\n")
-        if "steam_settings/steam_appid.txt" not in created:
-            created.append("steam_settings/steam_appid.txt")
+        created.append(_relative(target, home))
         emit(f"wrote steam_settings/steam_appid.txt = {supplied} "
              f"(the game shipped none of its own)")
     else:
@@ -386,8 +405,7 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         if interfaces:
             safepath.write_text(root, settings / "steam_interfaces.txt",
                                 "\n".join(interfaces) + "\n")
-            if "steam_settings/steam_interfaces.txt" not in created:
-                created.append("steam_settings/steam_interfaces.txt")
+            created.append(_relative(settings / "steam_interfaces.txt", root))
             emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
                  f"read from {target.name}")
             break
@@ -623,8 +641,10 @@ def _apply_proxy(game_dir: Path | str, *, proxy: Path | str,
             done.append(target.name)
         # The emulator's configuration goes beside the DLLs that read it, which
         # is the executable's directory -- the same place the loader looks for
-        # `steam_appid.txt` and writes its log.
-        _seed_settings(directory, client_root, appid, emit, created)
+        # `steam_appid.txt` and writes its log. The journal is at the game root,
+        # which is not that directory; see `_seed_settings`.
+        _seed_settings(directory, client_root, appid, emit, created,
+                       journal_root=root)
 
     for rel in replaced:
         fixjournal.note_replacement(root, rel, f"{rel}{BACKUP_SUFFIX}")
