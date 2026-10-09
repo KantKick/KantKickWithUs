@@ -671,6 +671,61 @@ class PeFile:
         return PeFile(Path(path).read_bytes())
 
 
+# ------------------------------------------------------------------- the proxy
+
+# The system DLLs the vendored coldloader proxy answers for, in preference order.
+#
+# The order is a preference, not a correctness requirement, and the reason is
+# evidence rather than taste: `BGI.exe` -- the acceptance title for the proxy
+# path -- imports `winmm.dll` and not `version.dll`, and `winmm` is the import a
+# game is far likelier to have. A title importing both is still fine either way:
+# the proxy is loaded through *one* of them, and the other resolves to the real
+# System32 DLL, which is exactly what it did before. What does follow the choice
+# is the coverage obligation -- `engines.proxy_unforwarded` has to hold for the
+# name chosen here and only for that name.
+PROXY_NAMES = ("winmm.dll", "version.dll")
+
+
+def proxy_target(exe: "PeFile | Path | str") -> str:
+    """The name a proxy has to be deployed as for `exe`, or `PeError`.
+
+    A proxy is not injected; it is *loaded through a system DLL the game already
+    imports*, so the deployment name is not a choice to be made at deploy time --
+    it is a fact about the executable, and it has to be read from the import table
+    like any other. `winmm.dll` if the game imports it, else `version.dll` if it
+    does, else a refusal naming both and why.
+
+    Takes a `PeFile` or a path. A path is convenient and a `PeFile` is what a
+    caller holding one already has, and re-reading an executable to answer a
+    question about it is exactly the cost this module avoids elsewhere.
+
+    **Raises rather than returning nothing.** An empty string here would be read
+    as "no proxy needed", which is the one answer that is certainly wrong: this
+    function is only ever asked when something believes a proxy is in play.
+
+    **A refusal names what was looked for and what was found.** "Neither
+    winmm.dll nor version.dll, and this executable imports ..." can be acted on;
+    "no target" cannot.
+
+    **Known limit: delay-load imports are not read.** `imports()` walks the
+    ordinary import directory only, so a game that delay-loads `winmm.dll` is
+    reported as importing neither and refused here. That is the conservative
+    direction -- a refusal rather than a deploy under a name nothing imports --
+    and the proxy is not deployed by anything yet, so there is no case where this
+    has been wrong in the field. It is written down because it is the kind of
+    limit that otherwise gets rediscovered by a game.
+    """
+    pe = exe if isinstance(exe, PeFile) else PeFile.load(Path(exe))
+    dlls = pe.imports()
+    for name in PROXY_NAMES:
+        if name in dlls:
+            return name
+    found = ", ".join(dlls) if dlls else "nothing at all"
+    raise PeError(
+        f"imports neither {' nor '.join(PROXY_NAMES)}, and a proxy can only "
+        f"be loaded through one of them -- this executable imports {found}")
+
+
 # ------------------------------------------------------------------ reporting
 
 @dataclass

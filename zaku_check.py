@@ -3431,7 +3431,89 @@ def run() -> list[tuple[str, bool]]:
                 and not any(d.startswith("steam_api") for d in pe.imports()),
                 str(pe.imports()))
 
-    # `import_functions` is new and load-bearing, so it is checked against a PE that
+    # --- which name a proxy would be deployed under, per executable ------------
+    #
+    # Not a choice made at deploy time -- a fact about the executable. A proxy is
+    # loaded through a system DLL the game already imports, so the name has to be
+    # read from the import table like any other, and there are exactly two
+    # candidates. The interesting half is the refusal: a game importing neither
+    # cannot be served by a proxy, and that has to say which two were looked for.
+    _record("proxy: the candidate names are fixed, and winmm is preferred",
+            prep.PROXY_NAMES == ("winmm.dll", "version.dll"),
+            str(prep.PROXY_NAMES))
+
+    def _target_pe(*dlls: str) -> Path:
+        built = fix_root / f"target-{'+'.join(dlls) or 'none'}.exe"
+        built.write_bytes(prep_check.build_pe(sections=[(".text", b"\0" * 0x4000)],
+                                              imports=list(dlls)))
+        return built
+
+    _record("proxy: a game importing winmm is deployed as winmm",
+            prep.proxy_target(_target_pe("winmm.dll", "user32.dll")) == "winmm.dll")
+    _record("proxy: a game importing only version is deployed as version",
+            prep.proxy_target(_target_pe("version.dll", "user32.dll"))
+            == "version.dll")
+    # Pinned rather than left to chance: with the names in the other order this
+    # still passes, which is what "a preference, not a correctness requirement"
+    # means -- and a preference nobody asserts is a preference nobody chose.
+    _record("proxy: a game importing both gets winmm, whichever order the "
+            "imports are read in",
+            prep.proxy_target(_target_pe("version.dll", "winmm.dll")) == "winmm.dll")
+
+    try:
+        prep.proxy_target(_target_pe("user32.dll", "kernel32.dll"))
+        refusal, why = None, "no refusal raised"
+    except prep.PeError as exc:
+        refusal, why = str(exc), str(exc)
+    _record("proxy: a game importing neither is refused, not given a name",
+            refusal is not None, why[:200])
+    _record("proxy: and the refusal names both candidates it looked for",
+            refusal is not None
+            and "winmm.dll" in refusal and "version.dll" in refusal, why[:200])
+    _record("proxy: and what the executable does import, so the refusal is "
+            "actionable",
+            refusal is not None and "user32.dll" in refusal
+            and "kernel32.dll" in refusal, why[:200])
+
+    # The same refusal against a real title. `A Date with Death` is the game that
+    # needs nothing at all, which makes it the honest negative: a fixture would
+    # only prove the reader agrees with a fixture the reader also wrote.
+    clean_exe = Path(r"C:\Games\A Date with Death\ADatewithDeath.exe")
+    if clean_exe.is_file():
+        real_refusal: str | None = None
+        try:
+            prep.proxy_target(clean_exe)
+        except prep.PeError as exc:
+            real_refusal = str(exc)
+        _record("prep: a real game importing neither candidate is refused",
+                real_refusal is not None
+                and "winmm.dll" in real_refusal
+                and "version.dll" in real_refusal,
+                str(real_refusal)[:200])
+        _record("prep: and it is refused for what it imports, not for being "
+                "unknown",
+                real_refusal is not None and "user32.dll" in real_refusal,
+                str(real_refusal)[:200])
+    else:
+        for why in ("a real game importing neither candidate is refused",
+                    "and it is refused for what it imports, not for being unknown"):
+            _record(f"prep: {why}", False, f"needs {clean_exe}")
+
+    # **BGI's target name is read from a packed SteamStub.** That is the surprise
+    # worth pinning: this repo's history contains a conclusion that a packed
+    # binary hides its imports, which is why `prep` was believed unable to answer
+    # for a packed title at all. It hides its *strings* -- that is what the bind
+    # section is for -- and its import table reads fine. So the proxy name is
+    # knowable before the unpack, not after it.
+    if bgi.is_file():
+        packed_target = prep.proxy_target(bgi)
+        _record("proxy: BGI's deployment name is readable while it is still "
+                "SteamStub-packed, because the packer hides strings and not the "
+                "import table",
+                packed_target == "winmm.dll" and prep.scan_exe(bgi).variant == "3.1",
+                f"{packed_target}, variant "
+                f"{prep.scan_exe(bgi).variant}")
+
     # has real import names -- **not** `_client_pe`, whose builder writes an import
     # table containing only DLL names, with OriginalFirstThunk *and* FirstThunk
     # both zero. There are no function names in that fixture to find, so

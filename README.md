@@ -645,7 +645,48 @@ Override the location with `$ZAKU_PROXY_DIR`. There is deliberately no
 `--proxy-dir` flag yet: a flag that relocates an engine nothing deploys is an
 option with nothing to select.
 
-#### The coverage rule, and why it is not a list of twelve names
+#### Which name a proxy is deployed under
+
+The deployment name is not a choice made at deploy time. A proxy is loaded
+through a system DLL the game *already imports*, so the name is a fact about the
+executable and has to be read from the import table:
+
+```python
+prep.proxy_target(exe)     # "winmm.dll" | "version.dll", or raises PeError
+prep.PROXY_NAMES           # ("winmm.dll", "version.dll"), in preference order
+```
+
+`winmm.dll` is preferred, and the reason is evidence: `BGI.exe` — the acceptance
+title for this path — imports `winmm.dll` and not `version.dll`. A title
+importing **both** is fine either way, since the proxy is loaded through one of
+them and the other resolves to the real System32 DLL exactly as before. What
+follows the choice is the coverage obligation: `proxy_unforwarded` has to hold
+for the chosen name, and only for that name.
+
+It **raises** rather than returning nothing, and the refusal names both
+candidates and what the executable actually imports — `imports neither winmm.dll
+nor version.dll … this executable imports user32.dll, kernel32.dll` — because
+"no target" is not actionable and an empty string reads as "no proxy needed",
+which is the one answer certainly wrong here.
+
+**`BGI.exe`'s name is readable while it is still SteamStub-packed.** This
+repository's history contains a conclusion that a packed binary hides its
+imports, which is why `prep` was believed unable to say anything about a packed
+title before the unpack. It hides its *strings* — that is what the bind section
+is for — and the import table reads fine. So the proxy name is knowable before
+the unpack rather than after it, and that is now a check.
+
+**Known limit: delay-load imports are not read.** `imports()` walks the ordinary
+import directory only, so a game that delay-loads `winmm.dll` is reported as
+importing neither and refused. That is the conservative direction, and nothing
+deploys the proxy yet, so it has never been wrong in the field. It is written
+down because it is the kind of limit that otherwise gets rediscovered by a game.
+
+Nothing calls `proxy_target` yet: C13 deploys, and C15 chooses between swapping
+a Steamworks DLL and proxying. Wiring it into `zaku scan` earlier would put that
+decision in the detector, and a scan line reading "needs the proxy" is wrong for
+every title that has a `steam_api` DLL to swap.
+
 
 The twelve gaps above are *fine*, and a check that refused them would be wrong.
 So something has to say which gaps are allowed, and the obvious answer — a
