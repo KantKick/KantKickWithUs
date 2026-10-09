@@ -1327,13 +1327,15 @@ flags always beat it. See `config.example.json` for the shape.
 
 ## Environment
 
-Four prefixes, and what distinguishes them:
+Five prefixes, and what distinguishes them:
 
 | prefix | |
 |---|---|
 | `ZC_` | where Steam, SteamCMD and DepotDownloader live |
 | `ZY_` | the download path's own knobs |
 | `ZAKU_` | the engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`, `ZAKU_PROXY_DIR`, `ZAKU_LOADER_DIR`) — three vendored third-party binaries and one we build |
+| `ZAKURO_DIR` | where `zakuro-tool` is installed, so `zaku fix` can recognise a patch it made before adding a second emulator beside the same executable. Same default as the flag: unset. Without it, only the in-game fingerprints are checked, and the run says so rather than claiming the directory was clean |
+| `ZAKURO_MARKER_DIR` | just the folder `zakuro-tool` keeps its receipts in, for when it is installed somewhere else or moved. Read by that tool too, so setting it helps both |
 | `ZAKURO_FAKE_` | test scaffolding only; never set them by hand |
 
 Every variable the code reads is listed here, and `zaku_check.py` fails if one is

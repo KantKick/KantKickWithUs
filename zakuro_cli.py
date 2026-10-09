@@ -1617,6 +1617,12 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
     args = ctx.args
     no_emulator = bool(getattr(args, "no_emulator", False))
     no_steamless = bool(getattr(args, "no_steamless", False))
+    # The env fallback is here rather than in `fix.Options`, because a default is
+    # a decision a caller makes and `batch` builds this object too -- reading the
+    # environment inside the library would make the same object mean two different
+    # things depending on who built it.
+    zakuro_dir = (getattr(args, "zakuro_dir", "") or ""
+                 or os.environ.get("ZAKURO_DIR", ""))
     return fix_mod.Options(
         api_emulator=not no_emulator,
         steamless=not no_steamless,
@@ -1624,6 +1630,11 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
         dry_run=args.dry_run,
         gbe_dir=args.gbe_dir,
         engine_dir=args.engine_dir,
+        zakuro_dir=zakuro_dir,
+        # Read with a default for the same reason as the appid below: `batch`'s
+        # parser has no `--force`, and a flag it cannot spell must not be able to
+        # crash it.
+        force=bool(getattr(args, "force", False)),
         # Read with a default because `batch` builds the same object and its
         # parser has no such flag: there the appid comes from the lua package
         # per job, carried across by `_chain_fix`.
@@ -2744,6 +2755,18 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "steam_appid.txt. Without it the emulator runs as appid "
                         "0, so achievements, cloud and DLC do not work. Ignored "
                         "when the game declares one, which always wins")
+    p.add_argument("--zakuro-dir", default="", metavar="PATH",
+                   help="where zakuro-tool is installed, so a patch it made here "
+                        "is recognised before this one adds a second emulator to "
+                        "the same directory (default: $ZAKURO_DIR, or "
+                        "$ZAKURO_MARKER_DIR for its receipts alone). Its default "
+                        "receipt lives inside its own tree, so without this only "
+                        "the in-game fingerprints are checked")
+    p.add_argument("--force", action="store_true",
+                   help="patch even though another patcher has already been "
+                        "here. Two emulators in one process is the one outcome "
+                        "both tools forbid -- whichever loads second loses -- so "
+                        "this is an override of a refusal, not a preference")
     p.add_argument("--quiet", action="store_true",
                    help="print the outcome only, not the per-stage narration")
     p.add_argument("--json", action="store_true",

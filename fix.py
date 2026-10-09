@@ -111,6 +111,16 @@ class Options:
     # engine is still reported, just once, by the stage that needed it.
     check_engines: bool = True
 
+    # Where another patcher is installed, so its receipt can be found. Needed
+    # because its default receipt lives in a `markers/` folder inside its own
+    # tree, which nothing in the game directory points at. Empty means "not
+    # configured", and the run then says so rather than reporting a clean tree.
+    zakuro_dir: str = ""
+    # Patch anyway when another patcher's fingerprints are here. Off by default
+    # because the outcome of not asking is two emulators in one process, which
+    # both tools' documentation forbids and neither can detect alone.
+    force: bool = False
+
 
 @dataclass
 class Outcome:
@@ -152,6 +162,11 @@ class Outcome:
     # misleading result this could produce. It now comes back **patched** with the
     # missing half named, which a caller can show and an operator can act on.
     notes: list[str] = field(default_factory=list)
+    # Another patcher's signatures found in this directory, as `(kind, path)`.
+    # Its own field because "there is already a crack here and it is not ours" is
+    # a fact a caller has to be able to read without parsing prose, and because a
+    # refused run and a successful one must not look alike in a summary.
+    foreign: list[tuple[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"game": self.game, "state": self.state, "ok": self.ok,
@@ -162,6 +177,7 @@ class Outcome:
                 "seconds": round(self.seconds, 1),
                 "unverified": self.unverified,
                 "notes": list(self.notes),
+                "foreign": [list(f) for f in self.foreign],
                 "detail": self.detail, "reason": self.reason,
                 "log": list(self.log)}
 
@@ -206,6 +222,37 @@ def game(directory: Path | str, options: Options | None = None,
 
     if not root.is_dir():
         return finish(FAILED_STATE, False, reason=f"{root} is not a directory")
+
+    # Another patcher's work, before anything is deployed.
+    #
+    # Not after the scan, because the scan is not what decides this: the question
+    # is whether *we* are the only tool writing here, and that is answerable
+    # whether or not the game wants patching. And not after `--restore`, which
+    # returns below and only ever reads a journal of ours -- a game with a foreign
+    # marker and no journal of ours has nothing for it to undo, so it changes
+    # nothing whether we object or not.
+    out.foreign = fixjournal.foreign_findings(root, opts.zakuro_dir or None)
+    if out.foreign and not opts.force and not opts.restore:
+        kinds = sorted({kind for kind, _ in out.foreign})
+        where = fixjournal.zakuro_store_path(root, opts.zakuro_dir or None)
+        unverifiable = ("" if where is not None else
+                        "\n  Its default receipt lives inside its own install "
+                        "tree, which is not configured here, so that location "
+                        "was not checked. Set ZAKURO_MARKER_DIR or "
+                        "--zakuro-dir to check it.")
+        return finish(
+            FAILED_STATE, False,
+            reason=f"another patcher has been here ({fixjournal.join_and(kinds)}): "
+                   + ", ".join(path for _, path in out.foreign[:4])
+                   + (", ..." if len(out.foreign) > 4 else "")
+                   + "\n  Two emulators in one process is the one outcome both "
+                   "tools forbid: whichever loads second loses, and the game is "
+                   "left half-cracked with a journal describing half of it."
+                   + unverifiable
+                   + "\n  Undo that patch first, or pass --force.")
+    if out.foreign and opts.force:
+        say(f"! continuing over another patcher's work as asked: "
+            + ", ".join(path for _, path in out.foreign[:4]))
 
     report = prep.scan(root)
     out.detected = report.verdict

@@ -2275,6 +2275,196 @@ def run() -> list[tuple[str, bool]]:
                 not [n for n in _after if n != "bin/game.exe"],
                 str(sorted(set(_after) - {"bin/game.exe"})))
 
+    # --- another patcher's work in this directory ------------------------------
+    #
+    # Two emulators in one process is the outcome both tools forbid, and before
+    # this neither could see the other: `zakuro-tool` looks for its own receipt
+    # by name (`markers.find`) and ours is `.zaku-fix.json`, which it was never
+    # told about. So the pair silently double-patched, and the loser was whichever
+    # loaded second, with a journal describing half of it.
+    #
+    # The constants are replicated from `markers.py` and `const.py` rather than
+    # imported, so the check below pins the *values* rather than agreeing with
+    # whatever the other tool currently does. If it changes there, this says so.
+    THEIR_INSIDE = ".gse_autopatch.json"
+    THEIR_BESIDE = ".autopatch-marker.json"
+    THEIR_STORE_DIRNAME = "markers"
+    _record("fixjournal: the other patcher's in-game marker names are pinned",
+            fixjournal.ZAKURO_INSIDE_MARKER == THEIR_INSIDE
+            and fixjournal.ZAKURO_BESIDE_SUFFIX == THEIR_BESIDE,
+            f'{fixjournal.ZAKURO_INSIDE_MARKER} / '
+            f'{fixjournal.ZAKURO_BESIDE_SUFFIX}')
+
+    # A slug and digest computed here must land on the same filename as theirs.
+    # A filename scheme that drifts finds nothing, which is a silent miss -- the
+    # check would pass while detection quietly stopped working.
+    _fk = _fixture({"game.exe": "x"})
+    _their_dir = Path("D:/elsewhere/zakuro-tool")
+    _expected = (f"{fixjournal._zakuro_slug(_fk.name)}-"
+                 f"{fixjournal._zakuro_store_digest(_fk)}.json")
+    _ours = fixjournal.zakuro_store_path(_fk, _their_dir)
+    _record("fixjournal: a receipt path is slug-dash-digest.json, as theirs is",
+            _ours is not None
+            and _ours.parent.name == THEIR_STORE_DIRNAME
+            and _ours.name == _expected,
+            str(_ours))
+    _record("fixjournal: and the digest is 8 hex of sha256 over the folded "
+            "resolved path",
+            len(_expected.rsplit("-", 1)[1].removesuffix(".json")) == 8,
+            _expected)
+    # Case folding is load-bearing on Windows: the same folder reached as
+    # `C:\Games\x` and `c:/games/x` is one receipt, not two.
+    _folded = fixjournal._zakuro_store_digest(_fk)
+    _record("fixjournal: and two spellings of one path give one receipt",
+            _folded == fixjournal._zakuro_store_digest(
+                Path(str(_fk).upper() if str(_fk)[1:2] == ":" else
+                     str(_fk).replace("/", "\\"))),
+            _folded)
+    _record("fixjournal: a name that is all unsafe characters still makes a "
+            "file name",
+            fixjournal._zakuro_slug('<>:"/\\|?*') == "_" * 9
+            and "/" not in fixjournal._zakuro_slug("a/b"),
+            fixjournal._zakuro_slug('a/b'))
+    _record("fixjournal: and an empty name falls back to one that is not",
+            fixjournal._zakuro_slug("") == "game"
+            and fixjournal._zakuro_slug("...") == "game",
+            repr(fixjournal._zakuro_slug("...")))
+    _record("fixjournal: an unknown install is None, not a guess at a path",
+            fixjournal.zakuro_store_path(_fk) is None)
+    _record("fixjournal: $ZAKURO_MARKER_DIR overrides the install location, "
+            "because their default store is inside their own tree",
+            (os.environ.get("ZAKURO_MARKER_DIR") is not None
+             and fixjournal.zakuro_store_path(_fk) is not None)
+            or "ZAKURO_MARKER_DIR" not in os.environ,
+            os.environ.get("ZAKURO_MARKER_DIR", "unset"))
+
+    # Each fingerprint on its own, because they are found by different means and
+    # a single combined check would pass on whichever one still worked.
+    for label, rel, kind in (
+            ("its in-game receipt", THEIR_INSIDE, "receipt"),
+            ("its receipt beside the game", None, "receipt"),
+            ("its emulator config", "bin/steam_emu.ini", "config"),
+            ("its backup of a file it replaced", "bin/steam_api.dll.rne", "backup")):
+        _dir = _fixture({"game.exe": "x"})
+        if rel is None:
+            target = _dir.parent / f"{_dir.name}{THEIR_BESIDE}"
+        else:
+            target = _dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("{}" if kind == "receipt" else "[Game]", encoding="utf-8")
+        _found = fixjournal.foreign_findings(_dir)
+        _record(f"fixjournal: {label} is recognised as '{kind}'",
+                [k for k, _p in _found] == [kind]
+                and all(str(_dir) in p or str(_dir.parent) in p for _k, p in _found),
+                str(_found))
+
+    _record("fixjournal: a clean game has nothing to report",
+            fixjournal.foreign_findings(_fixture({"game.exe": "x"})) == [])
+    _record("fixjournal: a nested one is found too, not only the top level",
+            len(fixjournal.foreign_findings(
+                _fixture({"lib/x64/y/deep.rne": "x"}))) == 1)
+    _record("fixjournal: our own artefacts are not mistaken for another's",
+            fixjournal.foreign_findings(_fixture({
+                "bin/steam_api.dll": "x", "bin/coldloader.dll": "x",
+                "steam_settings/steam_appid.txt": "220\n",
+                "bin/steam_api.dll.zaku.bak": "x"})) == [])
+    _record("fixjournal: and neither is the file the game ships",
+            fixjournal.foreign_findings(_fixture({
+                "steam_api.dll": "x", "winmm.dll": "x",
+                "steam_appid.txt": "1481081\n"})) == [])
+
+    # The refusal itself, through `fix.game`, is checked below where `fix` is
+    # already imported -- `foreign_findings` cannot witness its own caller.
+    _record("fixjournal: an outcome carries no findings before anything ran",
+            fix_mod.Outcome().to_dict()["foreign"] == [],
+            str(fix_mod.Outcome().to_dict()["foreign"]))
+    _record("fixjournal: and findings survive to_dict as pairs, not prose",
+            fix_mod.Outcome(foreign=[("receipt", "x.json")]).to_dict()["foreign"]
+            == [["receipt", "x.json"]],
+            str(fix_mod.Outcome(foreign=[("receipt", "x.json")]).to_dict()["foreign"]))
+    del _fk
+
+    # The refusal itself, through `fix.game` -- `foreign_findings` cannot witness
+    # its own caller, and a green detection check says nothing about whether a
+    # caller acts on it.
+    #
+    # Built against a real `steam_api.dll` in a subdirectory, so the guard is
+    # exercised where it has to win: a game this tool *would* have patched. A
+    # refusal on a game needing nothing would prove much less.
+    _clean = _fixture({"bin/steam_api.dll": "", "game.exe": ""})
+    _client_pe(_clean / "game.exe", "steam_api.dll")
+    (_clean / "bin" / "steam_api.dll").write_bytes(original_api)
+    _ok = fix_mod.game(_clean, fix_mod.Options(api_emulator=True,
+                                                steamless=False))
+    _record("foreign: a game with nothing of theirs in it is still patched",
+            _ok.ok and _ok.state == fix_mod.PATCHED and not _ok.foreign,
+            f"{_ok.state} {len(_ok.foreign)} finding(s) {_ok.reason[:80]}")
+
+    _theirs = _fixture({"bin/steam_api.dll": "",
+                            "bin/steam_emu.ini": "[Game]\n",
+                            "game.exe": ""})
+    _client_pe(_theirs / "game.exe", "steam_api.dll")
+    (_theirs / "bin" / "steam_api.dll").write_bytes(original_api)
+    _before = sorted(p.name for p in _theirs.rglob("*"))
+    _no = fix_mod.game(_theirs, fix_mod.Options(api_emulator=True,
+                                                 steamless=False))
+    _record("foreign: and one with their config beside it is refused",
+            not _no.ok and _no.state == fix_mod.FAILED_STATE
+            and [k for k, _ in _no.foreign] == ["config"],
+            f"{_no.state} {[k for k, _ in _no.foreign]}")
+    _record("foreign: the refusal names the file it found",
+            "steam_emu.ini" in _no.reason, _no.reason[:120])
+    _record("foreign: and says what to do about it",
+            "--force" in _no.reason and "two emulators" in _no.reason.lower(),
+            _no.reason[:200])
+    _record("foreign: and is not silent about a location it could not check",
+            "ZAKURO_MARKER_DIR" in _no.reason or "not configured" in _no.reason,
+            _no.reason[:200])
+    _record("foreign: the refusal changed nothing on disk",
+            sorted(p.name for p in _theirs.rglob("*")) == _before
+            and not (_theirs / fixjournal.JOURNAL_NAME).exists(),
+            str(sorted(set(p.name for p in _theirs.rglob("*")) ^ set(_before))))
+    _record("foreign: so the game's own steam_api.dll is untouched",
+            (_theirs / "bin" / "steam_api.dll").read_bytes() == original_api
+            and not (_theirs / "bin" / "steam_api.dll.zaku.bak").exists())
+    _record("foreign: and the findings reach the outcome as data",
+            _no.to_dict()["foreign"] == [["config",
+                                           str(_theirs / "bin"
+                                               / "steam_emu.ini")]],
+            str(_no.to_dict()["foreign"]))
+
+    # `--force` is an override of a refusal rather than a preference, so it is
+    # checked by the thing it overrides.
+    _forced = _fixture({"bin/steam_api.dll": "",
+                        "bin/steam_emu.ini": "[Game]\n",
+                        "game.exe": ""})
+    _client_pe(_forced / "game.exe", "steam_api.dll")
+    (_forced / "bin" / "steam_api.dll").write_bytes(original_api)
+    _yes = fix_mod.game(_forced, fix_mod.Options(api_emulator=True,
+                                                  steamless=False, force=True))
+    _record("foreign: --force patches over it, and says that it did",
+            _yes.ok and _yes.foreign
+            and any("continuing over another patcher" in line
+                    for line in _yes.log),
+            f"{_yes.state} {len(_yes.log)} log line(s)")
+
+    # Restore reads a journal of ours and nothing else. A foreign marker with no
+    # journal of ours has nothing to undo, and must not become a licence to delete
+    # somebody else's files -- which is exactly what a pattern sweep would do.
+    _keep = _fixture({"steam_emu.ini": "[Game]\n",
+                           ".gse_autopatch.json": '{"tool": "zakuro-tool"}',
+                           "bin/steam_api.dll.rne": ""})
+    (_keep / "bin" / "steam_api.dll.rne").write_bytes(original_api)
+    _un = fix_mod.game(_keep, fix_mod.Options(api_emulator=True,
+                                              steamless=False, restore=True))
+    _record("foreign: --restore leaves another patcher's files completely alone",
+            _un.ok is False
+            and (_keep / "steam_emu.ini").is_file()
+            and (_keep / ".gse_autopatch.json").is_file()
+            and (_keep / "bin" / "steam_api.dll.rne").is_file(),
+            f"{_un.state}: ini={(_keep / 'steam_emu.ini').is_file()} "
+            f"rne={(_keep / 'bin' / 'steam_api.dll.rne').is_file()}")
+
     _deploy = fix_mod.Options(api_emulator=True, gbe_dir=str(gbe),
                               appid=4019220, check_engines=False)
     d1 = fix_mod.game(plug_dir, _deploy, emit=lambda _m: None)
@@ -2545,7 +2735,7 @@ def run() -> list[tuple[str, bool]]:
             == {"game": "x", "state": "patched", "ok": True,
                 "detected": "an api emulator", "unpacked": ["a.exe"],
                 "emulated": [], "journal": "", "appid": 0, "seconds": 0.0,
-                "unverified": False, "notes": [],
+                "unverified": False, "notes": [], "foreign": [],
                 "detail": "", "reason": "", "log": []})
     # Was "the default Options change nothing", asserting all four were False.
     # Two of them now default to True, which is the behaviour change this whole

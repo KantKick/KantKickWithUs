@@ -26,12 +26,23 @@ other's.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
+import unicodedata
 from pathlib import Path
 
 import safepath
 
 JOURNAL_NAME = ".zaku-fix.json"
+
+TOOL_NAME = "zaku"
+
+# Bumped when the journal's *shape* changes, so a newer build reading an older
+# journal says so rather than silently missing fields. 1 = created/replaced/
+# backups. 2 = per-file sha256 (`hashes`), which makes a record verifiable.
+JOURNAL_VERSION = 1
 
 # Where the journal used to live. Read as a fallback so a game directory fixed
 # by an older build still restores rather than reporting nothing to undo and
@@ -72,10 +83,21 @@ def write(game_dir: Path | str, data: dict) -> Path:
     load-bearing in principle: the journal is the file that decides what an undo
     deletes, so a journal written outside the game directory would be a set of
     instructions about somewhere else.
+
+    **Stamps who wrote it, here rather than at the call sites.** `goldberg` and
+    `steamless_unpack` both journal through `record`, and either could be the
+    first to run; a stamp that only one of them adds is a stamp missing from half
+    the journals this tool has ever written. It is what lets another tool tell a
+    `zaku` journal from its own -- `zakuro-tool` calls that case `foreign`
+    (`detect.py:135`) and currently only sees our file as a filename it was
+    never told to look for.
     """
     out = path_for(game_dir)
+    payload = dict(data)
+    payload.setdefault("tool", TOOL_NAME)
+    payload.setdefault("tool_version", JOURNAL_VERSION)
     safepath.write_text(game_dir, out,
-                        json.dumps(data, indent=2, sort_keys=True) + "\n")
+                        json.dumps(payload, indent=2, sort_keys=True) + "\n")
     return out
 
 
@@ -164,3 +186,143 @@ def forget(game_dir: Path | str) -> bool:
             # is not.
             continue
     return removed
+
+
+def join_and(items: list[str]) -> str:
+    """`a`, `a and b`, `a, b and c` -- for a list of things that were found.
+
+    Named for what it reads like rather than what it is, so the refusal reads as
+    a sentence instead of a comma-separated dump.
+    """
+    unique = sorted(set(items))
+    if len(unique) <= 1:
+        return "".join(unique)
+    return ", ".join(unique[:-1]) + " and " + unique[-1]
+
+
+# ---------------------------------------------------------------------------
+# Another patcher's work in this directory
+# ---------------------------------------------------------------------------
+#
+# `zaku fix` and `zakuro-tool` both answer the Steamworks API by dropping DLLs
+# beside an executable, and **two emulators in one process is the one outcome
+# both tools' documentation forbids** -- whichever loaded second loses, silently,
+# and the game is left half-cracked with a journal that describes half of it.
+#
+# Neither can see the other's work today, and not because either is careless:
+#
+#   - `zakuro-tool` looks for its own receipt in three known places
+#     (`markers.find`) and calls anything else `foreign`. Ours is
+#     `.zaku-fix.json`, a name it was never told about, so it is never found.
+#   - We looked for no one.
+#
+# So the pair silently double-patches. These constants are `zakuro-tool`'s,
+# replicated rather than imported, because importing them would be exactly the
+# coupling this tool does not have -- and because a detection that fails to load
+# is a detection that fails open.
+#
+# The one thing replication cannot buy is *location*: its default receipt lives
+# in a `markers/` folder inside its own install tree, so finding it means
+# knowing where it is installed. `ZAKURO_MARKER_DIR` (which it reads too) or an
+# explicit `tool_dir` resolves that; without one, the in-tree fingerprints below
+# are all we have, and `foreign_findings` says so rather than implying a clean
+# tree.
+
+_ZAKURO_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_ZAKURO_STORE_SEP = "-"
+_ZAKURO_STORE_HASH_LEN = 8
+_ZAKURO_STORE_DIRNAME = "markers"
+
+# `markers.inside_path` / `markers.beside_path` / `const.MARKER_FILENAME`.
+ZAKURO_INSIDE_MARKER = ".gse_autopatch.json"
+ZAKURO_BESIDE_SUFFIX = ".autopatch-marker.json"
+
+# Not a receipt -- fingerprints in the game tree itself. `steam_emu.ini` is
+# gbe_fork/RUNE's per-app config name and this tool never writes it; `.rne` is
+# `zakuro-tool`'s backup suffix, against our `.zaku.bak`. Either one present in
+# a directory is another patcher's signature, whether or not its receipt is
+# reachable.
+ZAKURO_FINGERPRINT_NAME = "steam_emu.ini"
+ZAKURO_BACKUP_SUFFIX = ".rne"
+
+
+def _zakuro_slug(name: str) -> str:
+    """`markers._slug`, verbatim: a folder name made safe to use as a file name."""
+    cleaned = _ZAKURO_UNSAFE.sub("_", name).strip(". ")
+    return unicodedata.normalize("NFC", cleaned) or "game"
+
+
+def _zakuro_store_digest(root: Path) -> str:
+    """`markers._path_digest`: 8 hex of sha256 over the resolved, folded path.
+
+    Case-folded, so a path reached two ways on Windows is one receipt; and
+    resolved, so `..` and a junction do not produce a second one. A game moved
+    or renamed lands on a different name and its old receipt is left behind --
+    their comment on this is that the game is still detected as patched, it just
+    loses the tamper check until it is patched again.
+    """
+    key = str(root.resolve()).casefold().encode("utf-8", "surrogatepass")
+    return hashlib.sha256(key).hexdigest()[:_ZAKURO_STORE_HASH_LEN]
+
+
+def zakuro_store_path(game_dir: Path | str,
+                     tool_dir: Path | str | None = None) -> Path | None:
+    """Where `zakuro-tool` would keep *this* game's receipt, or None if unknowable.
+
+    None is a real answer, not an error: its default store is a folder inside its
+    own install tree, and "where is that" is not something that can be inferred
+    from the game directory.
+    """
+    root = Path(game_dir)
+    override = os.environ.get("ZAKURO_MARKER_DIR")
+    if override:
+        base = Path(override).expanduser()
+    elif tool_dir:
+        base = Path(tool_dir).expanduser() / _ZAKURO_STORE_DIRNAME
+    else:
+        return None
+    return (base / f"{_zakuro_slug(root.name)}{_ZAKURO_STORE_SEP}"
+                  f"{_zakuro_store_digest(root)}.json")
+
+
+def foreign_findings(game_dir: Path | str,
+                     tool_dir: Path | str | None = None) -> list[tuple[str, str]]:
+    """`(kind, path)` for every sign another patcher has been here.
+
+    Kinds, in the order a person would want to read them:
+
+    - `receipt` -- a marker file. Unambiguous.
+    - `config` -- `steam_emu.ini`, another patcher's emulator config.
+    - `backup` -- a `.rne` file, another patcher's backup of something it replaced.
+
+    Walks the tree once. Deliberately *not* inferred from the emulated DLLs: a
+    `winmm.dll` beside an executable is exactly what this tool does too, so
+    treating one as evidence of anybody would refuse to patch a clean game.
+    """
+    root = Path(game_dir)
+    out: list[tuple[str, str]] = []
+
+    inside = root / ZAKURO_INSIDE_MARKER
+    if inside.is_file():
+        out.append(("receipt", str(inside)))
+    beside = root.parent / f"{root.name}{ZAKURO_BESIDE_SUFFIX}"
+    if beside.is_file():
+        out.append(("receipt", str(beside)))
+    store = zakuro_store_path(root, tool_dir)
+    if store is not None and store.is_file():
+        out.append(("receipt", str(store)))
+
+    try:
+        for path in root.rglob("*"):
+            if not path.is_file():
+                continue
+            name = path.name
+            if name == ZAKURO_FINGERPRINT_NAME:
+                out.append(("config", str(path)))
+            elif name.endswith(ZAKURO_BACKUP_SUFFIX):
+                out.append(("backup", str(path)))
+    except OSError:
+        # A tree we cannot walk is not a clean tree, but it is also not a reason
+        # to crash a patch run. The caller decides on what was found.
+        pass
+    return out
