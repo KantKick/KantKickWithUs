@@ -65,6 +65,7 @@ import acf                                # noqa: E402
 import appinfo as appinfo_mod            # noqa: E402
 import batch as batch_mod                # noqa: E402
 import cdn                                # noqa: E402
+import crackzip                           # noqa: E402
 import depotdownloader                    # noqa: E402
 import depotkeys                          # noqa: E402
 import entitlement                       # noqa: E402
@@ -1747,6 +1748,68 @@ def _quiet_if(quiet: bool):
     return collected.append
 
 
+def cmd_crack(ctx: Context) -> int:
+    """Package a patched game as a zip: the patch, without the game.
+
+    A separate command rather than a `fix` flag, because it needs a *patched*
+    directory and reading one is not the same act as writing one. `fix` changes a
+    game; `crack` only looks at the journal and copies what it names, so it cannot
+    patch anything by accident and needs none of the engine flags, the app id or
+    the Steam-library guard.
+
+    The zip is the inverse of the journal, so it holds exactly what this tool
+    wrote -- never a file the depot shipped, which is the same rule the undo obeys
+    for the same reason.
+    """
+    quiet = bool(getattr(ctx.args, "quiet", False))
+    as_json = bool(getattr(ctx.args, "json", False))
+    directory = Path(getattr(ctx.args, "game"))
+    destination = getattr(ctx.args, "zip_path", "") or ""
+
+    crack = crackzip.collect(directory)
+    if not crack.ok:
+        message = crack.describe()
+        if as_json:
+            print(json.dumps({"ok": False, "game": str(directory),
+                              "problems": crack.problems}, indent=2))
+        else:
+            print(message, file=sys.stderr)
+        return 1
+
+    if getattr(ctx.args, "dry_run", False):
+        if as_json:
+            print(json.dumps({"ok": True, "game": str(directory),
+                              "appid": crack.appid,
+                              "summary": crack.describe(),
+                              "files": crackzip.manifest(crack)["files"]},
+                             indent=2))
+        else:
+            step(f"{crack.describe()} for appid {crack.appid or 'unknown'}")
+            for entry in crack.entries:
+                print(f"  {entry.arcname}  {entry.size:,} bytes"
+                      + ("  (replaces the game's own)" if entry.replaces else ""))
+            step("dry run: no zip was written")
+        return 0
+
+    if not destination:
+        # Outside the game directory by default, and `build` refuses one inside it
+        # -- a zip written over the install it describes is a patch that deletes
+        # the game.
+        destination = str(directory.parent / f"crack-{crack.appid or 'unknown'}.zip")
+
+    ok, message = crackzip.build(directory, destination,
+                                 emit=_quiet_if(quiet or as_json))
+    if as_json:
+        print(json.dumps({"ok": ok, "game": str(directory),
+                          "zip": destination, "appid": crack.appid,
+                          "message": message}, indent=2))
+    elif not ok:
+        print(message, file=sys.stderr)
+    elif not quiet:
+        step(message)
+    return 0 if ok else 1
+
+
 def cmd_tools(ctx: Context) -> int:
     """Report on, or install, the external binaries."""
     action = ctx.args.action
@@ -2687,6 +2750,21 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="print the outcome as JSON on stdout; everything else "
                         "stays on stderr")
     p.set_defaults(func=cmd_fix, auth=False)
+
+    p = sub.add_parser("crack",
+                       help="package a patched game as a zip: the patch, not "
+                            "the 3.65 GB")
+    p.add_argument("game", help="a game directory that `zaku fix` has patched")
+    p.add_argument("--zip", dest="zip_path", default="", metavar="PATH",
+                   help="where to write the zip. Default: crack-<appid>.zip "
+                        "beside the game, outside it")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would go in it, and write nothing")
+    p.add_argument("--quiet", action="store_true",
+                   help="print the outcome only, not the per-file narration")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable on stdout; everything else on stderr")
+    p.set_defaults(func=cmd_crack, auth=False)
 
     # Applied last, to every parser -- see the docstring for why the top one
     # alone is not enough.

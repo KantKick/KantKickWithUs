@@ -13,17 +13,20 @@ exists for, and a synthetic fixture would have been built to pass.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 
 import acf as acf_mod
 import aes_check
 import batch as batch_mod
 import cdn
+import crackzip
 import depotkeys as depotkeys_mod
 import engines
 import fix as fix_mod
@@ -3733,6 +3736,102 @@ def run() -> list[tuple[str, bool]]:
             and pre_round != ["game.exe"],
             f"{round_out.state}: {round_out.detail}; left "
             f"{sorted(p.name for p in proxy_game.iterdir())}")
+
+    # --- crack-only packaging: the inverse of the journal ----------------------
+    #
+    # The acceptance property is not "a zip appears". It is that unzipping it over
+    # an untouched copy of the game reproduces the patch exactly, which is what
+    # makes a 1.3 MB file a stand-in for 3.65 GB.
+    crack_dir = fix_root / "crackgame"
+    crack_dir.mkdir(parents=True)
+    _named_import_pe(crack_dir / "game.exe", "winmm.dll", "timeGetTime")
+    (crack_dir / "thegame's own data.arc").write_bytes(b"3.65 GB in spirit")
+    fix_mod.game(crack_dir, fix_mod.Options(appid=4242, check_engines=False),
+                 emit=lambda m: None)
+
+    collected = crackzip.collect(crack_dir)
+    _record("crack: the patch is collectable, and the app id is read the way the "
+            "loader reads it",
+            collected.ok and collected.appid == 4242,
+            f"{collected.describe()} appid={collected.appid}")
+
+    zip_path = fix_root / "out" / "crack-4242.zip"
+    made, made_message = crackzip.build(crack_dir, zip_path,
+                                        emit=lambda m: None)
+    _record("crack: and it builds", made and zip_path.is_file(), made_message)
+
+    with zipfile.ZipFile(zip_path) as archive:
+        packed = archive.namelist()
+        record = json.loads(archive.read(crackzip.MANIFEST_NAME))
+        # Unpack over a pristine copy and compare trees. The game's own file must
+        # not be in the zip: shipping the game inside a crack-only archive is the
+        # failure this command exists to make impossible.
+        virgin = fix_root / "crackgame-virgin"
+        virgin.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(crack_dir / "game.exe", virgin / "game.exe")
+        shutil.copyfile(crack_dir / "thegame's own data.arc",
+                        virgin / "thegame's own data.arc")
+        archive.extractall(virgin)
+
+    def _tree(folder: Path) -> dict[str, str]:
+        return {str(p.relative_to(folder)): hashlib.sha256(
+            p.read_bytes()).hexdigest()
+            for p in sorted(folder.rglob("*"))
+            if p.is_file() and p.name not in (fixjournal.JOURNAL_NAME,
+                                              crackzip.MANIFEST_NAME)
+            and not p.name.endswith(fixjournal.KNOWN_BACKUP_SUFFIXES)}
+
+    _record("crack: unzipping it over an untouched game reproduces the patch "
+            "byte for byte",
+            _tree(virgin) == _tree(crack_dir),
+            f"zip {_tree(virgin)} vs patched {_tree(crack_dir)}")
+    _record("crack: and it carries no file the game shipped",
+            "thegame's own data.arc" not in packed
+            and not [n for n in packed
+                     if n.endswith(fixjournal.KNOWN_BACKUP_SUFFIXES)],
+            str(sorted(n for n in packed
+                       if "data.arc" in n or n.endswith(".bak"))))
+    _record("crack: no path appears twice, which would make the archive's order "
+            "decide its content",
+            len(packed) == len(set(packed)),
+            f"{len(packed)} entries, {len(set(packed))} distinct")
+    _record("crack: the manifest names the app id and hashes every file it "
+            "carries",
+            record.get("appid") == 4242
+            and {f["path"] for f in record["files"]} == set(packed)
+            - {crackzip.MANIFEST_NAME}
+            and all(len(f["sha256"]) == 64 for f in record["files"]),
+            str(record.get("appid")))
+    _record("crack: and a file it replaced carries the original's hash, so "
+            "unzipping over the wrong build is a comparison rather than a "
+            "mystery",
+            all(not f.get("original_sha256")
+                or len(f["original_sha256"]) == 64
+                for f in record["files"]),
+            str([f["path"] for f in record["files"] if f.get("original_sha256")]))
+
+    # The three refusals, each of which is a zip that would have been wrong.
+    empty_dir = fix_root / "crack-empty"
+    empty_dir.mkdir(parents=True, exist_ok=True)
+    (empty_dir / "game.exe").write_bytes(b"MZ")
+    _record("crack: a game with no journal is refused rather than packaged from "
+            "what is on disk",
+            not crackzip.collect(empty_dir).ok
+            and "no journal" in crackzip.collect(empty_dir).describe(),
+            crackzip.collect(empty_dir).describe()[:160])
+    inside, inside_message = crackzip.build(crack_dir, crack_dir / "in.zip",
+                                            emit=lambda m: None)
+    _record("crack: and writing the zip inside the game it packages is refused -- "
+            "that would overwrite the game",
+            not inside and "inside the game directory" in inside_message,
+            inside_message[:160])
+    (crack_dir / "winmm.dll").unlink()
+    _record("crack: a journal entry with nothing on disk is refused, because a "
+            "zip from a half-restored directory unpacks into a broken game with "
+            "a manifest claiming it is fine",
+            not crackzip.collect(crack_dir).ok
+            and "not on disk" in crackzip.collect(crack_dir).describe(),
+            crackzip.collect(crack_dir).describe()[:160])
 
     # --- our own coldloader: the engine whose source is in this repository ----
     #
