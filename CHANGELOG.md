@@ -10,6 +10,108 @@ Repo: this directory. Tests: **1166** (`zaku_check` 628, `prep_check` 61,
 
 ---
 
+## 2026-10-08, later
+
+### `be3f57b` — docs: three files were corrupted by an edit, and nothing tracked them
+
+**What happened.** A commit-message fix at 15:49 went through PowerShell with
+an array that had been flattened, so `$p[0]` was one character and
+`String.Replace` was called with a single character on each side. It rewrote
+`PROJECT.md`, `PLAN.md` and `CHANGELOG.md` and did this to each:
+
+| | |
+|---|---|
+| every capital `S` in `PLAN.md` | → lowercase `t` — `Steam` → `tteam`, `SHA-1` → `tHA-1`, `Status` → `ttatus`, `PLATFORM_TAGS` → `PLATFORM_TAGt` |
+| every capital `T` in `CHANGELOG.md` | → lowercase `e` — `The` → `ehe` (×77), `Tests` → `eests`, `UTF-8` → `UeF-8`, `PROJECT.md` → `PROJECe.md` |
+| all three | read as cp1252 and written back with a BOM, so every `—` became `â€"` and every `→` became `â†’` |
+
+`PROJECT.md` took the encoding damage and no substitution, which is worth
+stating because the interrupted session's own note claimed otherwise: it
+asserted every `p` in that file had become a `y`, and there is not one.
+
+**No prose was lost.** It is an encoding round-trip and two single-character
+maps, both invertible, and the repair is mechanical:
+
+```
+raw.decode("utf-8").lstrip("\ufeff").encode("cp1252").decode("utf-8")
+```
+
+which succeeds on all three and brings back 26 / 34 / 114 em dashes and 2 / 1
+/ 17 arrows. What is left is the character map, and it has to be derived
+rather than guessed: 23 word forms over 41 occurrences in `PLAN.md`, 28 over
+138 in `CHANGELOG.md`.
+
+**Where the map came from, and the two entries it could not have got right.**
+The obvious source is this repository's own history, which is exactly what was
+not available — and the next best thing was opencode's SQLite database, which
+holds every `read` tool output a previous session produced. 36,362 parts dated
+before the corruption gave a 519,268-token vocabulary; a token absent from it
+whose one-character fix is present is damaged, and a token present in it is
+not. That resolves 42 of 49 occurrences in `PLAN.md` and 130 of 146 in
+`CHANGELOG.md`, and the residue is small enough to read:
+
+```
+PIGEON_QUEtTt  ->  PIGEON_QUESTS      not PIGEON_QUEST: both S's were hit
+COtT           ->  COST
+tFF            ->  SFF                the corpus agrees, and CHANGELOG.md
+                                     was never S-corrupted, so it says SFF
+UeF-8          ->  UTF-8
+ZY_SeEAM_ROOe  ->  ZY_STEAM_ROOT      checked against entitlement.py:91
+```
+
+The first two are the ones that matter. `PIGEON_QUESTS` and `COST` are
+achievement names, and the ground truth is on disk: the game's own
+`SOVEREIGN.ini` lists all 32, which is the same file `PLAN.md` cites when it
+says a name scan is the wrong approach. A token that differs from its
+neighbour by one letter in the middle is not a substitution a corpus
+frequency can adjudicate, and getting it wrong would have written a false
+achievement identifier into the file that argues names must not be invented.
+
+Every environment variable restored was checked against the code that reads
+it, in both directions: `ZY_STEAM_ROOT`, `ZC_STEAM_CONFIG_VDF`, `ZC_DDM_TOOLS`
+and `ZY_CONNECTIONS` all appear in `zaku/`, and `ZC_REAL_CONNECTIONS` appears
+nowhere — which is the point `9442306` makes, that it is documented and read by
+nothing. A restoration that made the docs name a variable the code reads would
+have been the wrong repair.
+
+**The root cause is a sentence, not a PowerShell quoting bug.** `PROJECT.md`
+said, in its own words, that these three files live at the workspace root
+"because they are about the *work* and the next agent finds them before they
+find the repository." That reasoning was sound and it is why there was no
+`git checkout`, no `git diff`, and no `git stash`: the three documents a
+repository is made of were outside the repository, on the strength of a
+discoverability argument. They are inside it now, the workspace keeps a
+`README.md` that points at them, and the sentence is gone.
+
+**Three checks, both directions.** Absent and duplicated are different
+failures. An edit made in a copy and never copied back leaves the repository a
+version behind with nothing to say so; an edit made in the copy reads as
+current, and it is the file the next session opens. So the guard checks that
+the three are here, that no copy of them is one directory up, and that
+`PROJECT.md` no longer makes the claim that put them there — the last one
+because the sentence is what sends a reader to the wrong file, not the layout.
+
+*Revert evidence, all three at once:* renaming `CHANGELOG.md` aside, dropping
+a copy of `PLAN.md` beside the repository and restoring the old sentence turns
+exactly **3 checks** red, each naming its own cause; `628 passed, 3 failed`.
+
+*Also corrected here:* `PROJECT.md` claimed **1261 checks** immediately after
+naming three suites which total 1166. Both numbers were true and neither said
+which was which — a total is only meaningful next to what it totals. The line
+now gives both, and both were re-derived from real runs rather than from the
+numbers the interrupted edit left behind: `zaku_check` 628, `prep_check` 61,
+`selftest` 477, `aes_check` 47, `manifest_check` 48.
+
+**What this cost, stated plainly.** Roughly an hour of a session's attention to
+recover three files whose content was never in doubt, and the recovery was
+possible at all only because a tool this repository does not own happens to
+keep a verbatim record of what it read. Neither of those is a good reason to
+leave documents untracked.
+
+zaku_check 628 → 631.
+
+---
+
 ## 2026-10-08
 
 One finding, in six commits, and it was not found by reading the code. It was
