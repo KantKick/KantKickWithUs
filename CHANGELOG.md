@@ -4,9 +4,9 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1166** (`zaku_check` 628, `prep_check` 61,
+Repo: this directory. Tests: **1223** (`zaku_check` 685, `prep_check` 61,
 `selftest` 477 — the three the docs name), plus `aes_check` 47 and
-`manifest_check` 48 — **1261** run individually.
+`manifest_check` 48 — **1318** run individually.
 
 ---
 
@@ -109,6 +109,210 @@ keep a verbatim record of what it read. Neither of those is a good reason to
 leave documents untracked.
 
 zaku_check 628 → 631.
+
+### The proxy path, end to end
+
+Eleven commits after that one, and the shape of them is worth naming before the
+detail: **six of them are the proxy path** — detect which name a game would be
+loaded under, prove the proxy can forward what this machine has, write our own
+loader, deploy it, and prove the whole thing on a real title by launching it. The
+other five are corrections the work exposed, and two of those came from *running*
+the game rather than from reading anything.
+
+| | |
+|---|---|
+| `a06a6d2` | docs: Steam is installed, and it was never searched for |
+| `5d60fe0` | fix: deploy both engines, and stop asking whether |
+| `bb79947` | scan: describe a folder rather than handing back a command |
+| `a0a7c0f` | **stop claiming to deploy to a game with no `steam_api` DLL** |
+| `4e016d0` | refuse to patch a game that lives inside a Steam library |
+| `a05ac8c` | vendor the coldloader proxy, and measure what it does not export |
+| `777586c` | **refuse a proxy that does not forward what the local DLL exports** |
+| `4f8a4ea` | **read the deployment name from the executable, or refuse** |
+| `1747920` | our own coldloader, built from source in this repository |
+| `c05533c` | **deploy the proxy path when there is no `steam_api` DLL to replace** |
+| `ad7602c` | crack-only zip: the patch without the 3.65 GB |
+
+### `a0a7c0f` — a game with no `steam_api` DLL was told it was being deployed
+
+`fix` printed `Deploying anyway`, and then deployed nothing. The three messages in
+a row — the note, the verb list, and the outcome's `detail: nothing to do` — were
+all true and none of them was about the same action.
+
+The cause was structural: `goldberg.apply` works by *replacing* an existing
+`steam_api` DLL, so a title that ships none has nothing to replace. Found on a
+real Ren'Py game (app 2835570): `state: patched`, `detail: nothing to do`, **zero
+files written**, and an exit code agreeing with the least useful of the three.
+
+This is the same species as `03ea88f` six commits earlier — a false *negative*
+presented as a result — reached from the other end. The fix was to stop claiming
+the deployment, and to say what was missing instead. What it did **not** do was
+stop: the answer to "there is nothing to swap" turned out to be "there is another
+way to deploy", which took six more commits and is the rest of this section.
+
+*Revert evidence:* three checks, one per message in the run's output, so the
+narration cannot agree with itself and disagree with the outcome.
+
+### `777586c` — a proxy that forwards nothing must be refused, not used
+
+`proxy_gaps` measured the answer and `proxy_ready` asserted on marker exports.
+Nothing consumed the measurement, because a strict rule would have refused the
+engine that ships: the 32-bit proxy is missing twelve exports, all WOW64 thunk
+entry points.
+
+So the rule had to be written, and the obvious form — a hardcoded set of the
+twelve — is the worse answer twice over. It pins today's Windows build, and it
+keeps passing if a proxy build loses `mciSendString` while still lacking all
+twelve.
+
+The rule is one sentence and needs no list:
+
+> **the proxy must forward every export of `System32\<dll>`, for both architectures**
+
+Stated against the 64-bit DLL because that is the set a game can actually *use*.
+Measured: all twelve gaps are in `SysWOW64/winmm.dll` and absent from
+`System32/winmm.dll`, which is what makes them thunks rather than missing
+forwards, and all 180 native exports are forwarded. A Windows update that adds an
+application export is refused; one that adds a thunk is still allowed.
+
+Three answers rather than one, because the empty case is ambiguous and only one of
+its meanings is a licence to deploy: `proxy_gaps` (the raw measurement),
+`proxy_unforwarded` (the decision), `proxy_unmeasurable` (why it could not be
+measured).
+
+*Revert evidence, three mutations run separately so none masks another:* ignoring
+which DLL is native → 3 red, including the readiness check that is the point;
+`proxy_ready` not consulting coverage → 1 red; a fresh cache key per call → 1 red.
+
+The first version of the cache check **could not fail**: it watched the cache's own
+key count, and corrupting a file changes its mtime and size, so a *correct* cache
+re-reads rather than serving the stale entry. It asserts the identity of the
+returned set now, and says why that is white-box.
+
+### `4f8a4ea` — BGI's deployment name is readable while it is still packed
+
+This repository's history contains a conclusion that a packed binary hides its
+imports. That is why `prep` was believed unable to say anything about a packed
+title before the unpack, and why the proxy path was scheduled after the unpack.
+
+**It hides its strings** — that is what the bind section is for — **and its import
+table reads fine.** `BGI.exe`, SteamStub 3.1, on disk right now: 14 imported DLLs
+and 8 `winmm` functions. So the name a proxy would be deployed under is knowable
+before the unpack, not after it. That is now a check rather than a claim, because
+the wrong version of it is already in this repository's history.
+
+`prep.proxy_target` raises rather than returning nothing when a game imports
+neither candidate, and the refusal names both and what the executable actually
+imports — `A Date with Death` is the real fixture for it, and needs nothing at
+all.
+
+*Revert evidence:* preference order reversed → 2 red; refusal replaced by an empty
+string → 5 red, including the real title.
+
+### `1747920` — the loader is ours, and it is source
+
+`vendor/coldloader_proxy` is somebody else's binary. `loader/coldloader.c` is not,
+and it is the only engine here whose source can be read, changed and rebuilt.
+
+The file name is the interface: the proxy hardcodes `coldloader.dll` and joins it
+against its own directory, so a loader called anything else is never loaded and
+fails **silently** — the proxy logs "Failed to load library" nowhere, carries on
+forwarding `winmm`, and the game starts behaving as unpatched.
+
+It imports `kernel32` and nothing else, which is the claim `/MT` exists to
+support: it runs inside somebody's game on a machine we do not control, where a
+missing `vcruntime140.dll` is a game that will not start for a reason that has
+nothing to do with the crack. *Revert evidence at the build rather than in the
+check:* rebuilt with `/MD`, four checks go red and the DLLs drop from 85 KB to
+9.7 KB. Mutating the check would only have proved the check can be edited.
+
+`DllMain` starts one thread and returns — `LoadLibrary` from inside `DllMain` runs
+under the loader lock and is the documented way to deadlock a process.
+
+**No registry writes, no watchdog, no overlay, no `TerminateProcess`.** Upstream
+sets two HKCU values and spawns a hidden `rundll32` to undo them. Whether those
+values are load-bearing is a measurement this repository had not taken, and zaku's
+journal restores registry state without a watchdog. This machine's Windows SDK
+turned out to have no `advapi32.h` anywhere, which made the choice concrete rather
+than theoretical: keeping them would have meant hand-declaring Win32 prototypes in
+a DLL injected into somebody's game.
+
+### `c05533c` — the proxy path, and the acceptance test that found two bugs
+
+`goldberg.apply_proxy` deploys beside the executable: the proxy under whichever of
+`winmm`/`version` the executable imports, our `coldloader.dll`, and the emulated
+`steamclient`. Every write through `safepath`, everything in the shared journal, so
+`restore` is the function it always was.
+
+**A `steam_api` DLL in the tree is the swap; none is the proxy. Never both** — two
+emulators in one process would both answer the same calls, and the loser is
+whichever loaded second.
+
+**The acceptance test passed**, staged to a copy of the real install — 2053 files,
+3.65 GiB:
+
+```
+unpack SteamStub 3.1 -> re-detect -> proxy as winmm.dll (x86)
+coldloader.dll: SteamAppId=658620 read from ...\steam_settings\steam_appid.txt
+coldloader.dll: loaded steamclient.dll -- done
+process alive after 30s
+```
+
+Restore: 2053 files before, 2053 after, **0 added, 0 removed, 0 changed** on size
+*and* nanosecond mtime, `BGI.exe` SHA-256 identical.
+
+**Two bugs, neither findable by reading the loader:**
+
+1. The log was UTF-16 with no BOM, so `type` and `Get-Content` rendered it as one
+   character per NUL. Now a BOM on creation — UTF-16 rather than UTF-8 because a
+   game directory can have a Japanese path in it.
+
+2. `steam_appid.txt` is written by Python, so it is ASCII. The loader read it into
+   a `wchar_t` buffer as though it were UTF-16, packing eight bytes into four wide
+   characters — so `SteamAppId` was set to four garbage characters. **The log line
+   came out looking right**, because the mangled bytes happened to be printable:
+   the environment variable was wrong and the log agreed with it. Now parsed as
+   bytes, digits accepted, anything else refused.
+
+**C14 and C17 are answered by that run.** The emulated client loaded, the game
+stayed up, and **nothing wrote a single registry value**. So the HKCU values are
+not load-bearing for this title and the watchdog that undoes them has nothing to
+undo — which is why neither was written.
+
+*Revert evidence:* no coverage refusal → 2 red; overwrite instead of backing up →
+2 red, including the restore, because the game's own `winmm.dll` could not be put
+back; deploy at the game root → 1 red; swap and proxy together → 1 red.
+
+The first pass of the second of those **crashed the suite** rather than failing
+it: a check reading a backup with `read_bytes()` raises when the backup is absent,
+and a crashed suite reports nothing at all.
+
+### `ad7602c` — the patch without the 3.65 GB
+
+`zaku crack` packages a patched game from the same journal `zaku fix --restore`
+reads, so the two cannot disagree about what is ours. Verified on the real title:
+**41 files, 1,346,557 bytes**, unzipped over an untouched copy of `BGI.exe`,
+reproducing the patched tree byte for byte.
+
+Three bugs, all found by running it:
+
+- **Every journal entry was refused**, because `steam_settings` is recorded as a
+  *directory* and the first version required every entry to be a file. It refused
+  every patched game it was pointed at.
+- **A directory entry means the whole tree.** Seeding gbe_fork's
+  `controller/glyphs/`, `fonts/` and `sounds/` is *one* entry covering 34 files.
+  The zip was byte-perfect on every file it had and silently missing the overlay
+  sounds — the worst shape a packaging bug can take, because it looks complete.
+- **The game's own packed executable shipped in the zip.**
+  `BGI.exe.steamstub.bak` is in the journal because Steamless *created* it.
+  `created` means "we made this file"; it does not mean "this file is part of the
+  patch".
+
+Also: every entry was labelled as replacing a file the game had shipped, which
+made the manifest a wall of false claims.
+
+*Revert evidence:* inferring the file list from the filesystem instead of reading
+the journal → 1 red, naming the game's own data file in the archive.
 
 ---
 

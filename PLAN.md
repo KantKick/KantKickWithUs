@@ -1,7 +1,8 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of the last commit: `264a80c`. 1166 checks green.
+> Status as of the last commit: `ad7602c`. 1223 checks green across three suites,
+> 1318 with the other two.
 
 ---
 
@@ -19,31 +20,35 @@ not sketched.
 | Detect `steam_api` and `steamclient` imports | done | 774 real PEs scanned, 0 crashes, 0 misreads |
 | **Detect an API reached by managed P/Invoke or by name** | done | `03ea88f`. app 4019220 was reported "nothing"; now "an api emulator, loaded by name" |
 | Answer the Steamworks API with gbe_fork | done | **two** titles: DRAMAtical launches; Dressmaker logs `Steam initialized as gse orca` |
+| **Answer it where there is no `steam_api` DLL to swap** | done | `c05533c`. app 658620: proxy as `winmm.dll`, client loaded, game alive |
+| Refuse a proxy that cannot forward what this PC exports | done | `777586c`. the rule, the three answers, and a refusal shown firing |
 | Remove SteamStub packing with Steamless | done | BGI.exe SteamStub 3.1 → clean, launches without Steam |
-| Undo either, exactly | done | round-trip byte-identical on all three titles |
+| Undo either, exactly | done | round-trip byte-identical on all three titles, 2053 files on the last |
+| **Package a patch as a zip** | done | `ad7602c`. 41 files, 1,346,557 bytes, reproduces the patch byte for byte |
 | Several games at once, queued | done | both real titles in one concurrent run |
 | Download **and** patch in one queue | done | `zaku batch --fix`, carrying the package's appid across |
 | Library-drivable contract for a UI | done | `fetch` and `fix` mirror each other |
 
 ### Verified round-trips
 
-Both games were staged, patched, restored, and checked against ground truth:
+Every game was staged, patched, restored, and checked against ground truth:
 
 - **DRAMAtical Murder** (app 1481080, api-emulator) — after apply + restore,
   all 16 depot files SHA-1 match manifest `4643713096940209872`, zero extras.
-- **BGI.exe** (app 658620, SteamStub 3.1) — after apply + restore, SHA-256
-  `0264CB02…D71F0`, byte-identical to the untouched install.
-- **Dressmaker** (app 4019220, api-emulator) — after apply + **launch** +
-  restore, 288/288 files SHA-1 match manifest `4927832881993919989`,
-  1,274,241,991 bytes, zero extras. The only title where the patched game has
-  been seen to run: its log reports `Steam initialized as gse orca`.
+- **BGI.exe** (app 658620, SteamStub 3.1 **and** the proxy path) — after apply +
+  **launch** + restore on a full 2053-file copy: 0 added, 0 removed, 0 changed on
+  size *and* nanosecond mtime, SHA-256 `0264CB02…D71F0` identical.
+- **Dressmaker** (app 4019220, api-emulator) — after apply + **launch** + restore,
+  288/288 files SHA-1 match manifest `4927832881993919989`,
+  1,274,241,991 bytes, zero extras. Its log reports `Steam initialized as gse
+  orca`.
 
-**This is the first time the Goldberg path has been proven on a title that
-reaches Steamworks the way most of the catalogue does.** DRAMAtical imports
-`steam_api` in its exe. Dressmaker P/Invokes it through Steamworks.NET, and
-every part of the tool that assumed an import table had to be repaired — five
-commits, none of them found by reading. `CHANGELOG.md` 2026-10-08 has the
-detail.
+**Two titles have now been proven by running the patched game**, and they are the
+two shapes that matter: DRAMAtical imports `steam_api` in its exe, Dressmaker
+P/Invokes it through Steamworks.NET, and BGI ships **no Steamworks DLL at all** and
+was answered by loading the emulated client through a proxy. `CHANGELOG.md`
+2026-10-08 has the detail; the third title took eleven commits and found two bugs
+that reading the code could not have.
 
 ### The download acceptance test
 
@@ -137,16 +142,28 @@ nothing to read. That was worth checking before designing around it.
 
 ---
 
-### 2. The ColdClient apply mode — *only if you own such a game*
+### 2. The ColdClient apply mode — **done, and it was not the shape expected**
 
-Detection is done and honest (see `CHANGELOG.md`). The apply mode is ~150 lines
-ported from SFF: deploy `steamclient.dll`/`steamclient64.dll`, the arch-correct
-loader, `extra_dlls/`, and generate `ColdClientLoader.ini`. All the binaries are
-already vendored and unused.
+This said *"do not build this speculatively"* for as long as there was nothing to
+build it against. There is now: app 658620, `BGI.exe`, a SteamStub 3.1 game that
+ships **no Steamworks DLL at all**.
 
-**Do not build this speculatively.** The harm was the wrong answer, and that is
-fixed. 0 of the 41 executables in a real library import `steamclient`. Build it
-when there is a title to test it against.
+What got built is not quite what this section predicted — not `extra_dlls/` and
+`ColdClientLoader.ini`, but the vendored combined proxy plus our own loader, which
+is the upstream design (`coldloader-proxy` + `coldloader.dll`) with the loader's
+source in this repository. Eleven commits; see `CHANGELOG.md`.
+
+**The registry question is settled in the direction that removed code.** This
+entry expected a watchdog and a registry snapshot/restore. The acceptance run
+needed neither: nothing wrote a value, the emulated client loaded and the game
+stayed up. So the two HKCU values upstream sets are not load-bearing for a
+SteamStub title, and neither the writes nor the watchdog exist.
+
+**What is left open is small and specific:** nothing for the path itself. A title
+that *imports* `steamclient.dll` directly is a different shape again — it would be
+served by the same client, but the proxy would have to win the import resolution,
+which it currently does by loading first rather than by being first on the search
+path. That has not been tested because no such title is on this machine.
 
 ---
 
@@ -156,7 +173,7 @@ The library contract is in place. What a UI needs is thin:
 
 ```python
 import fix
-outcomes = fix.many(dirs, fix.Options(api_emulator=True))
+outcomes = fix.many(dirs, fix.Options())
 for o in outcomes:
     o.to_dict()      # state, detected, unpacked, emulated, journal, appid, detail, reason
 ```
@@ -172,17 +189,27 @@ for o in outcomes:
   progress. **This is probably the first thing to change.**
 - Cancellation: `Job.cancel` exists; `fix.many` does not currently take a
   `cancel` callable. tame answer.
-- `--allow-in-steam-library` — the guard that refused `--out C:\Games`. A UI
-  should surface it as a checkbox rather than a cryptic error.
+- `--allow-in-steam-library` — the guard that refused `--out C:\Games`, and now
+  also refuses to patch a game inside one. A UI should surface it as a checkbox
+  rather than a cryptic error.
+- `crackzip.build` is callable the same way, so "patch and share" is one more
+  button rather than a subprocess.
 
 ---
 
 ### 4. Generality — *needs titles, and it keeps finding things*
 
-The Goldberg path is proven on **two** titles now, and the second one found a
-blind spot that five separate commits had to be written to close. Every one of
-them was found by *running* the tool, none by reading it. Assume the next title
-does the same and that reading the code is not how this gets caught.
+The Goldberg path is proven on **three** titles now, and each new one found a
+blind spot that several separate commits had to be written to close:
+
+| title | shape | what it found |
+|---|---|---|
+| 1481080 | imports `steam_api` in its exe | the `1337` template trap |
+| 4019220 | Mono/Unity, P/Invoke by name | five commits: an API nothing imports is not "nothing needed" |
+| 658620 | **no Steamworks DLL at all** | eleven commits, and two bugs only running the game could find |
+
+Every one of them was found by *running* the tool, none by reading it. Assume the
+next title does the same and that reading the code is not how this gets caught.
 
 When another `.lua` package arrives, the first thing to do is
 `zaku scan --all-under` and see whether the verdicts hold — and read the
@@ -194,19 +221,23 @@ Note the download path has its own ceiling, independent of this work: anonymous
 manifest requests for a title you don't own return **401**. That is an ownership
 check. It is reported per job rather than failing the run.
 
+**And a Steam install *does* exist** — `C:\Steam`, with a real `config.vdf` and 11
+`appmanifest_*.acf` files. Two months of this project assumed otherwise. Anything
+that says "no Steam library on this machine" is wrong; see the entry below.
+
 ---
 
 ### 5. Smaller things worth knowing about
 
 | | |
 |---|---|
-| **The appid on a bare folder** | `zaku fix --api-emulator` on a folder cannot know the appid, and Dressmaker ships no `steam_appid.txt`. The warning is correct and names both remedies; `zaku batch --fix` carries it. But under `--all-under` the appid **is** derivable from `appmanifest_<appid>.acf` matched on `installdir`, and we do not ask. Blocked on a real `.acf` fixture: `acf.py` refuses to fabricate one by design, there is no `.acf` in the repo, and there is no Steam library on this machine to capture one from. |
-| **teeing what the emulator did** | gbe_fork here does not log, in any of the ways checked: no `steam_log.txt`, no environment variable in either DLL, nothing in `configs.main.ini`. A Unity title's own `-logFile` is the only window, and that is how `Steam initialized as gse orca` was obtained. Worth knowing before designing anything that needs to observe a run. |
+| **The appid on a bare folder** | `zaku fix` on a folder cannot know the appid, and Dressmaker ships no `steam_appid.txt`. The warning is correct and names both remedies; `zaku batch --fix` carries it. Under `--all-under` the appid **is** derivable from `appmanifest_<appid>.acf` matched on `installdir`, and we do not ask — C2 forbids auto-reading a Steam install. That was defensible when no Steam install existed. **There is one**: `C:\Steam`, with 11 real `.acf` files including `658620`. So this is now a decision rather than a blocker, and the honest one is to leave the flag alone. |
+| **Seeing what the emulator did** | gbe_fork here does not log, in any of the ways checked: no `steam_log.txt`, no environment variable in either DLL, nothing in `configs.main.ini`. A Unity title's own `-logFile` is the only window for that half, and that is how `Steam initialized as gse orca` was obtained. **Our own loader does log**, to `steam_settings/zaku-loader.log`, which is what the proxy-path acceptance test reads. Worth knowing before designing anything that needs to observe a run: half the answer exists and half does not. |
 | **`cmd_fix` has no rendering guard** | The three restore guards drive `fix.game`, not the print condition, so they hold whatever that condition says. `zaku scan` is guarded at the `_scan_text` seam; `cmd_fix` has no equivalent. |
 | **DLC** | `[app::dlcs]` is written but **has never executed**. DRAMAtical has no DLC. It will get a DLC title eventually and that path is untested. |
-| **Linux** | The Goldberg path is portable — it is file copying. **Steamless unpacking is Windows-only** and says so rather than failing obscurely. |
+| **Linux** | The Goldberg path is portable — it is file copying. **Steamless unpacking is Windows-only**, and so is the proxy path: its coverage rule is measured against `System32` and `SysWOW64`, so `proxy_ready` refuses on a host that has neither rather than reporting a proxy it cannot check. Both say so. |
 | **`prep.py` as a script** | Still works standalone with `--json`, but `zaku scan` is now the supported route. |
-| **Stage three: repack** | Explicitly out of scope. `zaku` produces a directory of depot contents and stops. |
+| **Stage three: repack** | **Done, in the only form that made sense.** Not "repack the depot contents" — `zaku crack` packages the *patch*, from the journal, so a crack is shareable without the 3.65 GB it applies to. Verified: 41 files, 1,346,557 bytes, reproduces the patch byte for byte. |
 | **Platform tags** | `plan.PLATFORM_TAGS` holds SFF's **bracketed** forms (`[win]`, `[macos]`); a lua.tools package tags its depots `(windows)`, `(macos)`. Neither matches, so `os_matches` returns *"no oslist and no platform tag; kept"* and `--os windows` fetched 1.22 GiB of macOS content. **Correct, not a bug** — the conservative direction. Worth extending, in its own commit, because a tag that matches too eagerly drops content. |
 
 ---
@@ -221,8 +252,8 @@ Worth stating so nobody re-derives it:
 - **No `goldberg_updater` equivalent.** gbe_fork is vendored, not fetched. A
   crack has to work when the network does not and when upstream moves.
 - **No download of titles you don't own.** The 401 is reported, not circumvented.
-- **No packaging or installer.** Nothing writes outside the destination and
-  `~/.zaku`.
+- **No packaging or installer.** `zaku crack` packages a *patch*; it does not
+  build an installer and writes nothing outside the destination and `~/.zaku`.
 
 ---
 
@@ -235,11 +266,13 @@ Worth stating so nobody re-derives it:
   Copying it wholesale gives a crack that looks correct and reports your game as
   app 1337. `goldberg.py` seeds an **allowlist** instead. Read that comment before
   touching it.
-- **`prep` cannot see inside a SteamStub.** A packed binary hides its imports, so
-  what a game needs is unknowable until it is unpacked. `fix.game` unpacks, then
-  **re-detects**, then applies. Do not collapse that into one pass — it is exactly
-  the mistake that produced a confident wrong answer about `BGI.exe` earlier in
-  this project's history.
+- **`prep` CAN see inside a SteamStub.** This note said the opposite for months,
+  and it was wrong: a packed binary hides its *strings* — that is what the bind
+  section is for — and its import table reads fine. `BGI.exe`, SteamStub 3.1, on
+  disk: 14 imported DLLs and 8 `winmm` functions. So the proxy deployment name is
+  knowable *before* the unpack, which is why `fix` unpacks and re-detects anyway
+  (the SteamStub variant itself is still only visible from the decoded header) but
+  why nothing needs to be unknowable until then. `4f8a4ea`.
 - **A patched game still scans as unpatched.** Detection answers "what does this
   import", never "what was done to it". The journal is the only record, which is
   why `scan` reports it.

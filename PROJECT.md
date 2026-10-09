@@ -12,14 +12,20 @@ from a LuaTools package and makes it run without Steam. Two halves:
 
 1. **Download** — app id or game name in, verified files on disk out.
 2. **Patch** — detect what a downloaded game needs to start without Steam, and
-   deploy it: answer the Steamworks API with **gbe_fork** (Goldberg), and/or
-   remove Valve's **SteamStub** packing with **Steamless**.
+   deploy it: answer the Steamworks API with **gbe_fork** (Goldberg) by swapping
+   `steam_api*.dll`, or — for a game that ships none — load the emulated client in
+   through a **coldloader proxy**; and/or remove Valve's **SteamStub** packing with
+   **Steamless**.
+3. **Package** — `zaku crack` writes the patch as a zip, so it is shareable
+   without the 3.65 GB it applies to.
 
-Both halves are driven by the same `Options` → `Outcome` contract, so the whole
-pipeline is callable as a library — there is a UI planned.
+All three are driven by the same `Options` → `Outcome` contract, so the pipeline
+is callable as a library — there is a UI planned.
 
-Everything works. Both halves have been run against real games end to end, and
-every change restores byte-identically.
+Everything works. All three have been run against real games end to end, and every
+change restores byte-identically. The patch side has two deployments and picks
+between them: swap `steam_api*.dll` where one exists, load the emulated client in
+through the proxy where none does, never both.
 
 ---
 
@@ -37,8 +43,9 @@ spacebunny/
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
     ├── README.md      1000+ lines of reference. The real documentation.
-    ├── zakuro_cli.py  the CLI; 19 subcommands, no logic of its own
-    ├── vendor/        steamless/ (1.7 MiB) + gbe_fork/ (46.0 MiB), committed
+    ├── zakuro_cli.py  the CLI; 20 subcommands, no logic of its own
+    ├── loader/        coldloader.c + build.py — our one engine, built from source
+    ├── vendor/        steamless/ + gbe_fork/ + coldloader_proxy/ + loader/, committed
     └── *.py           every module; see `README.md` § Layout
 ```
 
@@ -68,18 +75,20 @@ zaku scan "<game dir>"                       # what does this need? writes nothi
 zaku scan --all-under "C:\Games"            # the whole library, read-only
 zaku fix "<game dir>" --api-emulator         # answer the Steamworks API
 zaku fix "<game dir>" --appid 4019220        # ...and tell it which app
-zaku fix "<game dir>" --steamless            # remove SteamStub packing
-zaku fix "<dir>" "<dir>" --api-emulator      # several, queued (default 2 at once)
-zaku fix --list games.txt --api-emulator     # from a file
-zaku fix --all-under "C:\Games" --api-emulator
+zaku fix "<game dir>" --no-steamless         # leave SteamStub packing alone
+zaku fix "<dir>" "<dir>"                     # several, queued (default 2 at once)
+zaku fix --list games.txt
+zaku fix --all-under "C:\Games"
 zaku fix "<game dir>" --restore              # undo, exactly
 zaku fix "<game dir>" --dry-run              # say what it would do
 
+zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
+
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
-zaku batch <list> --fix --api-emulator       # download AND patch, one queue
+zaku batch <list> --fix                      # download AND patch, one queue
 
-python zaku_check.py                         # 628
+python zaku_check.py                         # 685
 python prep_check.py                         # 61
 python selftest.py                           # 477
 ```
@@ -96,13 +105,13 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1166 checks across those three suites, 1261 with `aes_check` and
+**1223 checks across those three suites, 1318 with `aes_check` and
 `manifest_check` added** — no Steam login, no child process against a real
 download. Run them after every commit.
 
-Both numbers were in these docs at once, without saying which was which: 628 +
-61 + 477 is the three above, and 47 + 48 more makes 1261. A total is only
-meaningful next to what it totals.
+Both numbers were in these docs at once, without saying which was which: 685 + 61
++ 477 is the three above, and 47 + 48 more makes 1318. A total is only meaningful
+next to what it totals.
 
 Three rules this codebase holds to, all learned the hard way:
 

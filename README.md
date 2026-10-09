@@ -1,8 +1,10 @@
 # Zakuro-CLI
 
-Stage one of a three-stage pipeline: **download Steam depot contents**, addressed
-by app id or by manifest. Stages two (patch) and three (repack) are separate
-programs that take the directory this one produces.
+**Download** Steam depot contents addressed by app id or by manifest, and **patch**
+a downloaded game so it runs without Steam. It began as stage one of a
+three-stage pipeline, with patch and repack as separate programs. Both are here
+now, and the third became `zaku crack`: packaging the patch as a zip, so a crack
+can be shared without shipping the 3.65 GB it applies to.
 
 It fetches content that a logged-in Steam account is entitled to, and that is
 the whole of what it does. `app_update` and DepotDownloader both ask Steam
@@ -30,6 +32,10 @@ zaku describe 658620.lua          # read a lua or .manifest, print the plan
 zaku harvest --json               # every installed manifest, machine-readable
 zaku tools install                # fetch DepotDownloaderMod (+ steamcmd on Linux)
 zaku tools status --deep          # is everything actually runnable
+zaku scan "<game dir>"            # what does this need? writes nothing
+zaku fix "<game dir>"             # make it run without Steam
+zaku fix "<game dir>" --restore   # undo, exactly
+zaku crack "<game dir>"           # package that patch as a zip
 ```
 
 ## `zaku get` â€” app id to files on disk
@@ -520,9 +526,11 @@ command `scan` prints cannot describe a different job from the one `fix` runs.
 ## `zaku fix` — answering the Steamworks API
 
 ```
-zaku fix "<game dir>" --dry-run          # say what would happen
-zaku fix "<game dir>" --api-emulator     # do it
-zaku fix "<game dir>" --restore          # undo it
+zaku fix "<game dir>" --dry-run        # say what would happen
+zaku fix "<game dir>"                  # do it: both engines, by default
+zaku fix "<game dir>" --no-emulator    # ...except the emulator
+zaku fix "<game dir>" --no-steamless   # ...except the unpack
+zaku fix "<game dir>" --restore        # undo it, exactly
 ```
 
 `prep` says what a game needs; `fix` acts on it. They are separate commands
@@ -530,9 +538,18 @@ because `prep` never writes anything, which is what makes it safe to point at a
 game you care about — and because a command that reports *and* patches gives you
 no way to see the report before the patch.
 
-`--api-emulator` is required rather than implied by the verdict. Detection
-finding something and the tool acting on it are different decisions, and the
-person who owns the game directory should be the one making the second one.
+**Both engines deploy by default**, and the flags are exclusions:
+`--no-emulator` and `--no-steamless` turn one half off. `--api-emulator` and
+`--steamless` survive as accepted aliases, because they used to say "do this" and
+an old command line must not silently become "do not do this".
+
+What stopped this being the default was a false *negative*, not a cost. A Mono
+game using Steamworks.NET imports no Steam API at all -- the import lives in the
+assembly's P/Invoke table -- and was told *"If this game still will not start,
+the problem is not a Steamworks API or SteamStub."* That sentence was false, the
+game was on this machine, and it was printed with a straight face. There is no
+way to detect every way a game reaches Steamworks, so there is no point asking;
+the deployment is inert until something loads it.
 
 ### What gets deployed
 
@@ -549,6 +566,50 @@ day is one whose behaviour nobody can reproduce. Override with `--gbe-dir` or
 `$ZAKU_GBE_DIR`. An override pointing nowhere is reported as missing rather than
 falling back to the vendored copy, because building the crack from a different
 engine than the one you asked for is not a thing that should happen quietly.
+
+### Two deployments, and never both
+
+The deployment above works by **replacing** a `steam_api` DLL, which is the
+problem for every title that ships none: a Mono/Unity game using Steamworks.NET,
+and any game whose SteamStub resolves the API at runtime. For those there is a
+second one, deployed beside the executable:
+
+| | file | |
+|---|---|---|
+| proxy | `winmm.dll` or `version.dll` | the combined coldloader proxy, under whichever of the two the executable imports |
+| | `coldloader.dll` | ours, from `loader/coldloader.c`, which the proxy `LoadLibrary`s and calls nothing in |
+| | `steamclient[64].dll` | the emulated client, which our loader loads |
+
+**A `steam_api` DLL in the tree is the swap, and none is the proxy.** Never both:
+two emulators in one process would both answer the same calls, and the loser is
+whichever loaded second.
+
+Beside the **executable**, not the game root. A DLL is found through the
+importing module's own directory, so a proxy in the wrong directory is one that
+is never loaded, and it fails silently -- the proxy logs nothing and the game runs
+unpatched. A file already at that name is backed up and replaced rather than
+overwritten; `version.dll` in particular is something games and launchers really
+do ship. Both deployments write `steam_settings/` through one shared
+`_seed_settings`, because a second copy of that allowlist would be a second copy
+of the `1337` decision.
+
+The proxy deployment **refuses** rather than deploys when the proxy would not
+forward a function the game imports. That is a `GetProcAddress` failure at load
+time: the process does not start, and the error names nothing useful.
+
+**Proven on a real title.** `BGI.exe` (app 658620, SteamStub 3.1, no
+`steam_api` DLL anywhere) staged to a copy, unpacked, given the proxy, launched:
+
+```
+coldloader.dll running as pid 21060
+SteamAppId=658620 read from ...\steam_settings\steam_appid.txt
+loaded steamclient.dll -- done
+```
+
+and restoring left 2053 files, none added, none removed, none changed, with
+`BGI.exe` SHA-256 identical. That run also found that the registry values upstream
+coldloader writes are **not** load-bearing here: nothing wrote one, the client
+loaded and the game stayed up.
 
 ### The template is not copied wholesale
 
@@ -1134,6 +1195,61 @@ which is precisely how the fork differs from upstream.
 When the probe gets no answer, optional flags are skipped. That is the safe
 direction to be wrong in.
 
+## `zaku crack` -- the patch without the 3.65 GB
+
+A patched game directory is depot content: 3.65 GB for `BGI.exe`, of which the
+patch is 1.3 MB. `crack` packages the patch, built from the same journal
+`zaku fix --restore` reads, so the two cannot disagree about what is ours.
+
+```
+zaku crack "<game dir>"                     # crack-<appid>.zip beside the game
+zaku crack "<game dir>" --zip out.zip       # somewhere else
+zaku crack "<game dir>" --dry-run           # what would go in it
+```
+
+| journal says | zip contains |
+|---|---|
+| `created` | that file, as patched |
+| `replaced` | that file as patched, and the SHA-256 of what it displaced |
+| anything else | nothing |
+
+Nothing is inferred from the filesystem, for the same reason the undo infers
+nothing: depot `1481081` ships its own `steam_appid.txt`, and a packager that
+decided "a crack writes `steam_appid.txt`, so include it" would ship the game's
+own file as part of the crack.
+
+Three details that are not obvious and were each found by running it:
+
+- **Backups are excluded.** `created` means "we made this file"; it does not mean
+  "this file is part of the patch". `BGI.exe.steamstub.bak` is 1.3 MB of the
+  game's own packed executable, and shipping it inside a crack-only archive
+  defeats the point of the command.
+- **A directory entry means the whole tree.** The journal records what
+  `safepath.tree` created as the *directory*, so seeding gbe_fork's
+  `controller/glyphs/`, `fonts/` and `sounds/` is one entry covering 34 files.
+  Treating it as empty produced a zip that was byte-perfect on every file it had
+  and silently missing the overlay sounds.
+- **A file can be reachable twice** -- named in the journal *and* inside the
+  directory entry that seeding created. Both statements are true and writing it
+  twice makes an archive whose extraction order decides its content.
+
+`zaku-crack.json` travels with it: the app id, every path with its SHA-256, and
+for each replaced file the SHA-256 of the original. Hashing rather than shipping
+the originals because the originals are the game, and because a mismatch is what
+turns "unzipped over the wrong build" from a mystery into a comparison.
+
+Verified: 41 files, **1,346,557 bytes**, unzipped over an untouched copy of
+`BGI.exe`, reproducing the patched tree byte for byte.
+
+It refuses rather than builds when there is no journal, when a journal entry has
+nothing on disk (a half-restored directory would unpack into a broken game with a
+manifest claiming it is fine), and when the destination is inside the game
+directory -- a zip written over the install it describes is a patch that deletes
+the game.
+
+Staging a patch without touching an install is `zaku fix <copy>` then
+`zaku crack <copy>`; `fix` takes any directory.
+
 ## Two different numbers
 
 Almost every confusing answer in this area is a depot id read as a manifest id.
@@ -1500,7 +1616,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       560 checks over the modules above. Separate from aes_check
+zaku_check.py       685 checks over the modules above. Separate from aes_check
                     and prep_check, which it does not run.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -1528,30 +1644,46 @@ fix.py              the patch half as a function: Options/Outcome/game/many,
                     the contract a UI drives (mirrors fetch.py)
 gamedirs.py         which directories to act on: a list, a library root, and the
                     two shapes that must never become two jobs on one game
-goldberg.py         put gbe_fork in a game: replace steam_api, write
-                    steam_settings, and a journal so restore is exact
+goldberg.py         put gbe_fork in a game: replace steam_api, or deploy the
+                    proxy path beside the executable; write steam_settings; and
+                    a journal so restore is exact
 steamless_unpack.py drive the vendored Steamless CLI; success is decided by
                     re-detecting, not by a file appearing
 fixjournal.py       what fix changed, shared by both, so restore is exact
-engines.py          where Steamless and gbe_fork live, and whether they are whole
+crackzip.py         the patch as a zip: the inverse of the journal, plus a
+                    manifest of what it displaces
+engines.py          where the four engines live, and whether they are whole:
+                    Steamless, gbe_fork, coldloader-proxy, and our own coldloader
+loader/coldloader.c our loader: sets the appid, loads the emulated client, logs
+                    what it did. Built by loader/build.py
+loader/build.py     builds it for both architectures into vendor/loader/
 vendor/steamless/   Steamless.CLI.exe + Plugins/  (1.7 MiB)
 vendor/gbe_fork/    steam_api*.dll + steam_settings/ template  (46.0 MiB)
+vendor/coldloader_proxy/  the proxy, one binary for winmm and version  (242 KiB)
+vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 ```
 
 ### Tests
 
 ```
 python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 560 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 685 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python prep_check.py     #  61 checks, mostly synthetic PEs
 ```
 
-All three are offline: no network, no Steam login, no child process against a real
-download. `zaku_check.py` does read the vendored binaries under `vendor/` — it
-asserts the Steamless CLI and the gbe_fork DLLs are present and whole — so it
-wants a checkout rather than a bare source tree. Nothing is ever *run* from there.
+**1223 checks across the three suites above; 1318 with `aes_check` and
+`manifest_check`.** Both numbers are in these docs deliberately, because a total is
+only meaningful next to what it totals — 628 + 61 + 477 was quoted as "1261" for a
+while, which is the five-suite figure, with no indication that a different set was
+being counted.
+
+The suites are offline: no Steam login, no child process against a real download.
+`zaku_check.py` does read the vendored binaries under `vendor/` — it asserts the
+Steamless CLI, the gbe_fork DLLs, the proxy and our own loader are present and
+whole — so it wants a checkout rather than a bare source tree. Nothing is ever
+*run* from there.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
 something. Give it the package, and it checks **every depot in it**:
@@ -1699,13 +1831,31 @@ plus 32 icon `.jpg`s beside it. `displayName` and `description` are therefore
 **not** unobtainable; the earlier note that they should be left empty rather
 than invented was right only because one title was known.
 
-### The ColdClient apply mode
+### The ColdClient apply mode — **done, 2026-10-08**
 
-Detection only. See *Two import families* above for what is detected and why the
-deployment is a different shape. The binaries are vendored; only the driving code
-is missing.
+It was "detection only, the driving code is missing" for as long as there was
+nothing to drive. It is now the proxy path: `prep.proxy_target` reads the
+deployment name from the executable, `engines` refuses a proxy that would not
+forward what the local `System32` exports, `goldberg.apply_proxy` deploys it
+beside the executable, and `loader/coldloader.c` loads the emulated client once the
+proxy is there. Proven end to end on `BGI.exe` — see *Two deployments* above.
+
+What is still open is the part that was always uncertain: whether the two HKCU
+values upstream coldloader writes are load-bearing. They are **not**, for this
+title — nothing wrote one, the client loaded and the game ran — so the watchdog
+that undoes them was never built.
 
 ## Not in this repository
 
-Stage two (patch) and stage three (repack). This produces a directory of depot
-contents and stops there.
+**Downloading a game you do not own.** Anonymous manifest requests for a title
+your account is not entitled to return 401, and that refusal is reported per job
+rather than worked around.
+
+**A ticket forge, an ownership spoof, or an emulator layered over the Steam
+client.** The patch side deploys two specific emulators for titles that need
+them; it does not impersonate a client.
+
+**A `goldberg_updater` equivalent.** gbe_fork is vendored, not fetched. A crack
+has to work when the network does not and when upstream moves.
+
+**An installer.** Nothing writes outside the destination and `~/.zaku`.
