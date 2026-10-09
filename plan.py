@@ -291,7 +291,7 @@ def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
     return True, "no oslist and no platform tag; kept"
 
 
-def classify(depot_id: int, oslist: str, name: str) -> str:
+def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False) -> str:
     """Content, language, shared, runtime, or unknown.
 
     `unknown` is a real answer. App info frequently omits `oslist` and a depot
@@ -299,13 +299,35 @@ def classify(depot_id: int, oslist: str, name: str) -> str:
     guessing this wrong in the direction of "content" is what turns a 5 GB
     download into 40 GB, and guessing the other way produces a directory
     missing the game.
+
+    **A pinned manifest outranks the low-depot-number rule.** That rule says
+    Steam numbers a game's own depots from 1000 upwards and keeps the low block
+    for platform runtimes, which is true for most apps and false for older
+    Source-engine titles: Half-Life 2's depots are 221-234, so on its real
+    package every one of them was classified `runtime` and skipped, and the run
+    reported success having fetched 407 MiB of soundtrack DLC and none of the
+    game. Nothing else in a plan trusts a heuristic over a statement the package
+    makes about itself -- a verified sidecar already beats a lua pin, and a pin
+    beats a commented line -- and a depot somebody pinned a *build* for, with a
+    key beside it, is not a platform runtime.
     """
-    if depot_id in RUNTIME_DEPOTS or depot_id < appinfo_mod.FIRST_APP_DEPOT:
+    if depot_id in RUNTIME_DEPOTS:
         return RUNTIME
+    # Name evidence first, and it outranks the depot's number. A depot the lua
+    # calls "Russian" is a language pack whatever it is numbered, and a first cut
+    # that consulted the number first turned Half-Life 2's eight language depots
+    # into eight *unknown* depots -- fetched, 5.73 GiB of the wrong language.
     if _looks_like_language(name, oslist):
         return LANGUAGE
     if oslist or name:
         return CONTENT
+    # Nothing says what this depot is, so its number is the last thing left.
+    # Below the threshold that means a platform runtime -- unless the package
+    # pinned a build for it, which is a statement and a number is not.
+    if depot_id < appinfo_mod.FIRST_APP_DEPOT:
+        # Visible and unexplained beats silently skipped: unknown is fetched, and
+        # says so in the table rather than disappearing behind "runtime".
+        return UNKNOWN if pinned else RUNTIME
     return UNKNOWN
 
 
@@ -372,9 +394,12 @@ def build_plan(package: provider_mod.Package, *,
         info = depots.get(entry, None)
         depot_name = getattr(info, "name", "") or lua.names.get(entry, "")
         oslist = getattr(info, "oslist", "") or ""
-        role = classify(entry, oslist, depot_name)
-
+        # Resolved first: whether this depot is pinned decides how it is
+        # classified, so classifying before resolving would consult the wrong
+        # question.
         resolved = _resolve_one(lua, sidecar_manifests, public, entry)
+        role = classify(entry, oslist, depot_name,
+                        pinned=bool(resolved["manifest"]))
 
         row = DepotPlan(
             depot_id=entry,

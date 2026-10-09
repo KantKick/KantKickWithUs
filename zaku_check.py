@@ -802,14 +802,54 @@ def run() -> list[tuple[str, bool]]:
 
     _record("plan: a runtime depot is skipped",
             plan_mod.classify(1, "", "Shared") == plan_mod.RUNTIME)
-    _record("plan: a depot below the first-app threshold is runtime",
-            plan_mod.classify(900, "", "Some Depot") == plan_mod.RUNTIME)
+    _record("plan: an unlabelled depot below the first-app threshold is runtime",
+            plan_mod.classify(900, "", "") == plan_mod.RUNTIME)
+    # **This one used to assert the opposite, and the old assertion was wrong.**
+    # It said a *named* depot below 1000 is `runtime`, which is how Half-Life 2's
+    # language depots ended up skipped for the wrong reason and its content
+    # depots skipped for no reason at all. The lua says what a depot is; the
+    # number only fills a silence.
+    _record("plan: and a named one below it is content, because the lua says "
+            "what it is",
+            plan_mod.classify(900, "", "Some Depot") == plan_mod.CONTENT)
     _record("plan: a language depot is recognised",
             plan_mod.classify(CD, "", "english") == plan_mod.LANGUAGE)
     _record("plan: an unlabelled depot is unknown, not content",
             plan_mod.classify(CD, "", "") == plan_mod.UNKNOWN)
     _record("plan: a named depot above the threshold is content",
             plan_mod.classify(CD, "", "Win64 Binaries") == plan_mod.CONTENT)
+
+    # **A pinned manifest outranks the low-depot-number rule.**
+    #
+    # Found on a real package. Half-Life 2's depots are 221-234 -- older
+    # Source-engine titles are not numbered from 1000 upwards -- so every one of
+    # them fell below `FIRST_APP_DEPOT`, was classified `runtime`, and was
+    # skipped. The plan then reported success having fetched 407 MiB of soundtrack
+    # DLC and **none of the game**, with the game itself listed under "skipped:
+    # Steam runtime depot". A silent skip of the entire download is the worst
+    # failure this tool has, and it was one dry run away from a 9 GB one.
+    _record("plan: a depot below the threshold that the package pinned is not "
+            "runtime",
+            plan_mod.classify(221, "", "", pinned=True) == plan_mod.UNKNOWN)
+    _record("plan: and one the package did not pin still is",
+            plan_mod.classify(221, "", "") == plan_mod.RUNTIME)
+    _record("plan: Steam's own runtime depots stay runtime even when pinned",
+            plan_mod.classify(3, "", "", pinned=True) == plan_mod.RUNTIME)
+    # The real numbers, because a fixture that says "221" proves the rule changed
+    # but not that the rule was ever wrong.
+    low = _plan_for('addappid(220)\naddappid(221,1,"' + "bb" * 32 + '")\n'
+                    'setManifestid(221,"4622516436473900521")\n'
+                    'addappid(223,1,"' + "cc" * 32 + '") -- (macos)\n'
+                    'setManifestid(223,"5765085572202220494")\n')
+    _record("plan: and the plan fetches such a depot instead of skipping it",
+            low.depot(221) is not None and not low.depot(221).skipped,
+            str(getattr(low.depot(221), "skipped_reason", "")))
+    _record("plan: while a pinned low depot for another platform is still "
+            "excluded when --exclude says so",
+            (_plan_for('addappid(220)\naddappid(223,1,"' + "cc" * 32 + '")\n'
+                       'setManifestid(223,"5765085572202220494")\n',
+                       exclude=[223]).depot(223).skipped_reason) == "excluded",
+            "excluded")
 
     # The depot name reaches `classify` from app info, or from a trailing `-- Name`
     # comment on the lua's own addappid line. With no app info the comment is the
