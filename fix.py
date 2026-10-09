@@ -388,24 +388,55 @@ def game(directory: Path | str, options: Options | None = None,
                           reason=result.message)
         out.emulated = list(result.changed)
     else:
-        # **There is nothing here to deploy to, and saying so is the honest
-        # answer.** `goldberg.apply` works by swapping an existing `steam_api` DLL,
-        # so with no such DLL anywhere in the tree it can only write
-        # `steam_settings/` -- and doing that on its own would be a patch that
-        # changes nothing the game can act on, reported as `patched`.
+        # **There is no `steam_api` DLL to swap, which is a different problem
+        # rather than no problem.**
+        #
+        # `goldberg.apply` works by replacing an existing `steam_api` DLL, so with
+        # none in the tree it can only write `steam_settings/` -- and doing that
+        # alone would be a patch that changes nothing the game can act on,
+        # reported as `patched`.
         #
         # Found on a real title (app 2835570, a Ren'Py game): `zaku fix` reported
-        # `state: patched`, `detail: nothing to do`, and had written **zero files**.
-        # Three fields disagreeing with each other, and the exit code agreeing with
-        # the least useful of them. A game that reaches Steamworks some other way is
-        # the proxy case, not this one -- see `goldberg.apply_proxy`.
+        # `state: patched`, `detail: nothing to do`, and had written **zero
+        # files**. Three fields disagreeing with each other, and the exit code
+        # agreeing with the least useful of them.
+        #
+        # **So this branch picks between two deployments, and never both.** A
+        # `steam_api` DLL in the tree is the swap, which is proven on two titles.
+        # None is the proxy: the game reaches Steamworks without one, and the
+        # proxy gets the emulated client loaded through a system DLL the game
+        # already imports. Doing both would put two emulators in one process,
+        # both answering the same calls, and the loser would be whichever loaded
+        # second -- which is not a state worth shipping, so the swap always wins
+        # and the proxy only runs when there is nothing to swap.
+        proxy_name = _proxy_name(report)
+        if proxy_name:
+            say("")
+            say(f"There is no steam_api DLL in {root}, so there is nothing for "
+                f"gbe_fork to replace -- but this game imports {proxy_name}, which "
+                f"a proxy can be loaded through. Deploying that instead.")
+            out.notes.append(f"no steam_api DLL to replace, so the proxy path was "
+                             f"used ({proxy_name}) rather than the DLL swap")
+            result = goldberg.apply_proxy(root, gbe=opts.gbe_dir,
+                                          appid=opts.appid, emit=emit)
+            say(result.message)
+            if not result:
+                return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
+                              reason=result.message)
+            out.emulated = list(result.changed)
+            return finish(PATCHED, True,
+                          detail=join_and(_done(out)) or "nothing to do")
+
         say("")
         say(f"No steam_api DLL is present in {root}, so there is nothing for gbe_fork "
-            f"to replace -- and the emulator is reached by loading that DLL, so "
-            f"there is nothing this can do for this game. Nothing was written.")
-        out.notes.append("no steam_api DLL in the game to replace; a game that "
-                         "loads the API some other way needs a different "
-                         "deployment, which this does not do yet")
+            f"to replace -- and no executable here imports "
+            f"{' or '.join(prep.PROXY_NAMES)}, which is the only way a proxy can be "
+            f"loaded. There is nothing this can do for this game. Nothing was "
+            f"written.")
+        out.notes.append("no steam_api DLL in the game to replace, and no "
+                         "executable imports a DLL a proxy could be loaded "
+                         "through; a game reaching Steamworks some other way is "
+                         "outside what this detects")
         return finish(NOTHING, True, detail="nothing to do")
 
     return finish(PATCHED, True,
@@ -425,6 +456,27 @@ def _done(out: Outcome) -> list[str]:
 
 def _verbs(report: prep.Scan, opts: Options) -> list[str]:
     return _plan(report, opts)
+
+
+def _proxy_name(report: prep.Scan) -> str:
+    """The name a proxy could be deployed as here, or `""` if none fits.
+
+    Per executable and permissive: `prep.proxy_target` raises for an executable
+    importing neither candidate, and one such executable must not stop the others
+    from being considered -- a folder with a launcher and a game in it routinely
+    has an exe that imports neither.
+
+    Used by both the decision and the dry-run plan, so a plan cannot describe a
+    run that then does something else.
+    """
+    for entry in report.exes:
+        if not entry.readable:
+            continue
+        try:
+            return prep.proxy_target(entry.path)
+        except prep.PeError:
+            continue
+    return ""
 
 
 def _unmet(report: prep.Scan, opts: Options) -> list[str]:
@@ -454,9 +506,17 @@ def _unmet(report: prep.Scan, opts: Options) -> list[str]:
     # Named rather than skipped, and by either kind of evidence. A game needing the
     # emulated steamclient needs *something* done, and quietly doing the half we
     # can and returning success is the most misleading result this could produce.
-    if report.wants_client:
-        missing.append("an emulated steamclient, which this tool detects but "
-                       "does not deploy")
+    if report.wants_client and not report.api_files:
+        # The proxy path answers a client import by loading the emulated client
+        # from a DLL the game already imports, so this is no longer a note about
+        # something unimplemented -- it is the deployment that handles it, named
+        # here so the run below can be read as having been asked for.
+        missing.append(f"an emulated steamclient, which is deployed by loading it "
+                       f"through {_proxy_name(report) or 'a system DLL the game imports'}")
+    elif report.wants_client:
+        missing.append("an emulated steamclient as well as the API swap; only the "
+                       "swap is deployed, because two emulators in one process "
+                       "would both answer the same calls")
     return missing
 
 
@@ -475,10 +535,23 @@ def _plan(report: prep.Scan, opts: Options) -> list[str]:
         if report.wants_api:
             lines.append(f"replace steam_api DLL(s) with gbe_fork from "
                          f"{engines.gbe_dir(opts.gbe_dir)}")
-        else:
+        elif report.api_files:
             lines.append(f"deploy gbe_fork from {engines.gbe_dir(opts.gbe_dir)}; "
                          f"no Steamworks API was detected here, and deploying "
                          f"anyway costs inert files unless the game loads one")
+        elif _proxy_name(report):
+            # No `steam_api` DLL anywhere to swap, so the swap is not what this
+            # run would do. Saying so in a dry run matters more than usual: the
+            # plan is read as a promise, and the alternative is a plan describing
+            # a deployment that does not exist.
+            lines.append(f"deploy the proxy path as {_proxy_name(report)} from "
+                         f"{engines.proxy_dir()}, plus our coldloader and the "
+                         f"emulated client, because there is no steam_api DLL "
+                         f"here to replace")
+        else:
+            lines.append("nothing to deploy: no steam_api DLL to replace, and no "
+                         "executable imports a DLL a proxy could be loaded "
+                         "through")
         lines.append("write steam_settings/ and steam_interfaces.txt")
     return lines
 

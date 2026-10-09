@@ -102,6 +102,19 @@ static void zaku_log(const wchar_t *dir, const wchar_t *a, const wchar_t *b,
                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (out == INVALID_HANDLE_VALUE)
         return;
+
+    /* A UTF-16 byte-order mark, written only when the file is new. Without it
+     * `type`, `Get-Content` and every text editor read this as pairs of NUL and
+     * one character each -- which is what the first run of the acceptance test
+     * produced. UTF-16 rather than UTF-8 because a game directory can have a
+     * Japanese or Korean path in it, and mangling that would make the log lie
+     * about the one thing it exists to record. */
+    if (GetFileSize(out, NULL) == 0) {
+        const BYTE bom[2] = {0xFF, 0xFE};
+        DWORD bom_written = 0;
+        WriteFile(out, bom, sizeof(bom), &bom_written, NULL);
+    }
+
     DWORD written = 0;
     WriteFile(out, line, lstrlenW(line) * sizeof(wchar_t), &written, NULL);
     CloseHandle(out);
@@ -136,39 +149,75 @@ static BOOL zaku_copy(wchar_t *out, size_t cap, const wchar_t *a,
     return TRUE;
 }
 
-/* The appid beside the loader, or FALSE. `steam_appid.txt` is what the patch
- * writes, so reading it is how the loader learns the appid without being
- * configured -- there is nothing to keep in step with anything. */
-static BOOL zaku_read_appid(const wchar_t *dir, wchar_t *out, size_t cap)
+/* The appid beside the loader, or FALSE. `found` is set to the file that was
+ * read, or left NULL.
+ *
+ * **Two places, and the order matters.** `steam_appid.txt` at the game root is
+ * what a depot ships and what the DLL-swap deployment reads.
+ * `steam_settings/steam_appid.txt` is where *we* write it when the game ships
+ * none -- and the first run of the acceptance test read only the first, logged
+ * "no steam_appid.txt beside the loader", and ran the emulated client as appid 0:
+ * achievements, cloud and DLC all silently inert, behind a log line nobody was
+ * reading. Reading the game's own file first keeps a depot-declared appid
+ * winning.
+ *
+ * **Parsed as bytes, not decoded.** These files are written by Python, so they
+ * are ASCII or UTF-8 -- never UTF-16. The first version of this read them into a
+ * wchar_t buffer as though they were UTF-16, which packed eight bytes into four
+ * wide characters and set `SteamAppId` to four garbage ones. The log line came
+ * out looking *right*, because the mangled bytes happened to be printable: the
+ * environment variable was wrong and the log agreed with it. So: read bytes,
+ * accept ASCII digits, refuse anything else.
+ */
+static BOOL zaku_read_appid(const wchar_t *dir, wchar_t *out, size_t cap,
+                            const wchar_t **found)
 {
-    wchar_t path[ZAKU_PATH_MAX];
-    wchar_t buf[64];
-    size_t chars = 0;
+    static const wchar_t *const WHERE[] = {
+        L"\\steam_appid.txt",
+        L"\\steam_settings\\steam_appid.txt",
+    };
 
-    if (!zaku_copy(path, ZAKU_PATH_MAX, dir, L"\\steam_appid.txt"))
-        return FALSE;
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                           NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE)
-        return FALSE;
-    DWORD got = 0;
-    BOOL ok = ReadFile(f, buf, (DWORD)((cap - 1) * sizeof(wchar_t)), &got, NULL);
-    CloseHandle(f);
-    if (!ok || got < sizeof(wchar_t))
-        return FALSE;
+    if (found != NULL)
+        *found = NULL;
+    for (size_t w = 0; w < sizeof(WHERE) / sizeof(WHERE[0]); w++) {
+        wchar_t path[ZAKU_PATH_MAX];
+        BYTE raw[64];
+        DWORD got = 0;
 
-    chars = (size_t)(got / sizeof(wchar_t));
-    buf[chars] = L'\0';
-    while (chars > 0) {
-        wchar_t c = buf[chars - 1];
-        if (c == L'\r' || c == L'\n' || c == L' ' || c == L'\t')
-            buf[--chars] = L'\0';
-        else
-            break;
+        if (lstrcpyn(path, dir, ZAKU_PATH_MAX) == NULL ||
+            lstrcatW(path, WHERE[w]) == NULL)
+            return FALSE;
+        HANDLE f = CreateFileW(path, GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f == INVALID_HANDLE_VALUE)
+            continue;
+        BOOL ok = ReadFile(f, raw, (DWORD)sizeof(raw), &got, NULL);
+        CloseHandle(f);
+        if (!ok || got == 0)
+            continue;
+        if (found != NULL)
+            *found = path;
+
+        size_t start = 0;
+        while (start < got && (raw[start] == ' ' || raw[start] == '\t' ||
+                               raw[start] == '\r' || raw[start] == '\n'))
+            start++;
+        size_t end = start;
+        while (end < got && raw[end] >= '0' && raw[end] <= '9')
+            end++;
+        if (end == start)
+            continue;   /* the file is there and is not an app id */
+
+        size_t n = end - start;
+        if (n >= cap)
+            n = cap - 1;
+        for (size_t k = 0; k < n; k++)
+            out[k] = (wchar_t)raw[start + k];
+        out[n] = L'\0';
+        return TRUE;
     }
-    if (buf[0] == L'\0')
-        return FALSE;
-    return zaku_copy(out, cap, buf, NULL);
+    return FALSE;
 }
 
 static DWORD WINAPI zaku_worker(LPVOID unused)
@@ -177,6 +226,7 @@ static DWORD WINAPI zaku_worker(LPVOID unused)
     wchar_t appid[32];
     wchar_t pid_text[12];
     wchar_t error_text[12];
+    const wchar_t *appid_file = NULL;
 
     (void)unused;
 
@@ -210,12 +260,17 @@ static DWORD WINAPI zaku_worker(LPVOID unused)
     zaku_log(dir, L"coldloader.dll running as pid ", pid_text, L"");
     zaku_log(dir, L"game directory ", dir, L"");
 
-    if (zaku_read_appid(dir, appid, 32)) {
+    if (zaku_read_appid(dir, appid, 32, &appid_file)) {
         SetEnvironmentVariableW(L"SteamAppId", appid);
         SetEnvironmentVariableW(L"SteamGameId", appid);
-        zaku_log(dir, L"SteamAppId=", appid, L"");
+        zaku_log(dir, L"SteamAppId=", appid, L" read from ");
+        zaku_log(dir, L"  ", appid_file, L"");
+    } else if (appid_file != NULL) {
+        zaku_log(dir, L"found ", appid_file,
+                 L" but it holds no app id, so SteamAppId was not set");
     } else {
-        zaku_log(dir, L"no steam_appid.txt beside the loader; SteamAppId not set",
+        zaku_log(dir, L"no steam_appid.txt in the game root or in "
+                       L"steam_settings\\; SteamAppId not set",
                  NULL, NULL);
     }
 

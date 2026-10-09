@@ -219,62 +219,19 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         return Result(False, str(exc))
 
 
-def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
-           emit=log.note) -> Result:
-    """Put gbe_fork in `game_dir`. Idempotent.
+def _seed_settings(root: Path, source: Path, appid: int, emit,
+                   created: list[str]) -> Path:
+    """Create and fill `steam_settings/`, and settle the app id. Returns it.
 
-    `appid` is what the caller already knows about the title -- from the lua
-    package that downloaded it, or `--appid`. It is only used when the game
-    declares none itself; see the write below.
+    Shared by both deployments, and it has to be shared rather than copied: the
+    two differ in *which DLL* reaches the game, and are identical in what the
+    emulator reads once it is there. A second copy of this block would be a second
+    copy of the `1337` allowlist decision below, which is the single most
+    important judgement in this module.
 
-    `emit` takes a message because the caller may want them in the run log as
-    well as on the terminal, and a crack that prints to stdout is a crack whose
-    history nobody can read afterwards.
-
-    Every write below goes through `safepath`, which raises `safepath.Outside`
-    rather than writing somewhere else. `apply` catches it; this does not, so a
-    refusal raised here cannot be mistaken for a partial success.
+    `created` is the caller's list of paths we brought into existence; everything
+    written here is appended to it so one journal covers both deployments.
     """
-    root = Path(game_dir)
-    if not root.is_dir():
-        return Result(False, f"{root} is not a directory")
-
-    source = Path(gbe) if gbe else engines.gbe_dir()
-    problem = engines.gbe_ready(source)
-    if problem is not None:
-        return Result(False, problem.explain())
-
-    targets = api_dlls(root)
-    if not targets:
-        # Say *why* there is nothing to do, because "nothing to do" and "the
-        # wrong tool for this game" look identical from outside and only one of
-        # them is true. A game that links `steamclient.dll` needs something
-        # answered just as much as one that links `steam_api.dll`, but the fix is
-        # a different shape -- the client DLL plus a loader beside it -- and this
-        # module only performs the DLL swap.
-        try:
-            # `prep` is imported at module level now. This block only reads it, and
-            # detection must never be the thing that stops a patch -- so it stays a
-            # refusal in the exception's own terms rather than a crash.
-            clients = [d for entry in prep.scan(root).needs_client
-                       for d in entry.client_dlls]
-        except Exception as exc:  # noqa: BLE001 - never fail on a nicer message
-            clients = []
-            log.warn(f"could not check for a steamclient import: {exc}")
-        if clients:
-            return Result(False,
-                          f"{root} imports {', '.join(sorted(set(clients)))}, "
-                          f"which needs the emulated steamclient plus a loader. "
-                          f"That is a different deployment from the steam_api "
-                          f"DLL swap this module performs, and this tool does "
-                          f"not implement it.")
-        return Result(False,
-                      f"no steam_api.dll or steam_api64.dll in {root}, so there "
-                      f"is no Steamworks API here to answer")
-
-    journal = read_journal(root)
-    created: list[str] = list(journal.get("created") or [])
-
     settings = root / "steam_settings"
     if not settings.is_dir():
         safepath.makedirs(root, settings)
@@ -336,7 +293,7 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     # format: DRAMAtical ships a 7-byte `steam_appid.txt` and 1481081 is
     # SHA-1-verified against it, Dressmaker ships none, and until this a game
     # with none ran the emulator as appid 0 with nothing said. Achievements,
-    # cloud and DLC all need it; most other calls do not, so the DLL swap is
+    # cloud and DLC all need it; most other calls do not, so the deployment is
     # still worth doing and the answer is to say so rather than to refuse.
     declared = appid_of(root)
     supplied = int(appid or 0)
@@ -345,7 +302,6 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         # it is what the emulator reads, and 1481081 is verified against it.
         emit(f"  ! asked for appid {supplied} but the game declares {declared}; "
              f"the game's own file wins and nothing was written")
-        declared = declared
     elif declared:
         emit(f"game declares appid {declared} in steam_appid.txt")
     elif supplied:
@@ -360,6 +316,66 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
              "emulator runs as appid 0: achievements, cloud saves and DLC will "
              "not work. Pass --appid, or use download-and-patch in one step so "
              "the package's appid carries across.")
+    return settings
+
+
+def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
+           emit=log.note) -> Result:
+    """Put gbe_fork in `game_dir`. Idempotent.
+
+    `appid` is what the caller already knows about the title -- from the lua
+    package that downloaded it, or `--appid`. It is only used when the game
+    declares none itself; see the write below.
+
+    `emit` takes a message because the caller may want them in the run log as
+    well as on the terminal, and a crack that prints to stdout is a crack whose
+    history nobody can read afterwards.
+
+    Every write below goes through `safepath`, which raises `safepath.Outside`
+    rather than writing somewhere else. `apply` catches it; this does not, so a
+    refusal raised here cannot be mistaken for a partial success.
+    """
+    root = Path(game_dir)
+    if not root.is_dir():
+        return Result(False, f"{root} is not a directory")
+
+    source = Path(gbe) if gbe else engines.gbe_dir()
+    problem = engines.gbe_ready(source)
+    if problem is not None:
+        return Result(False, problem.explain())
+
+    targets = api_dlls(root)
+    if not targets:
+        # Say *why* there is nothing to do, because "nothing to do" and "the
+        # wrong tool for this game" look identical from outside and only one of
+        # them is true. A game that links `steamclient.dll` needs something
+        # answered just as much as one that links `steam_api.dll`, but the fix is
+        # a different shape -- the client DLL plus a loader beside it -- and this
+        # module only performs the DLL swap.
+        try:
+            # `prep` is imported at module level now. This block only reads it, and
+            # detection must never be the thing that stops a patch -- so it stays a
+            # refusal in the exception's own terms rather than a crash.
+            clients = [d for entry in prep.scan(root).needs_client
+                       for d in entry.client_dlls]
+        except Exception as exc:  # noqa: BLE001 - never fail on a nicer message
+            clients = []
+            log.warn(f"could not check for a steamclient import: {exc}")
+        if clients:
+            return Result(False,
+                          f"{root} imports {', '.join(sorted(set(clients)))}, "
+                          f"which needs the emulated steamclient plus a loader. "
+                          f"That is a different deployment from the steam_api "
+                          f"DLL swap this module performs, and this tool does "
+                          f"not implement it.")
+        return Result(False,
+                      f"no steam_api.dll or steam_api64.dll in {root}, so there "
+                      f"is no Steamworks API here to answer")
+
+    journal = read_journal(root)
+    created: list[str] = list(journal.get("created") or [])
+
+    settings = _seed_settings(root, source, appid, emit, created)
 
     # The interfaces file is regenerated from the game's own DLL every run, and
     # before the DLL is replaced -- scanning the copy we are about to overwrite
@@ -420,6 +436,208 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     return Result(True,
                   f"applied gbe_fork to {len(done)} DLL(s): {', '.join(done)}",
                   changed=done)
+
+
+def _place(source: Path, target: Path, root: Path, description: str,
+           created: list[str], mine: set[str]) -> str:
+    """Put `source` at `target`, backing up whatever was there if it was not ours.
+
+    Returns "created", "replaced" or "ours".
+
+    **A file already at `target` is not ours by default.** `winmm.dll` and
+    `version.dll` are both plausible things for a game or its launcher to ship --
+    `version.dll` especially, it is the DLL half the industry hijacks for
+    exactly this reason -- and overwriting one without a backup would leave a
+    game that cannot be put back the way it was. So: if the journal already
+    records this path as something we created, overwrite it; otherwise back it up
+    and record the replacement, which is what `restore` needs to put it back.
+
+    That is the same rule `steamless_unpack` and the DLL swap use, and the reason
+    it is a function rather than inline: three deployments each re-deciding
+    "was that file mine?" is how one of them eventually decides differently.
+    """
+    rel = _relative(target, root)
+    if target.exists():
+        if rel in mine:
+            _retry_copy(source, target, f"refresh of {description}", root=root)
+            return "ours"
+        backup = target.with_name(target.name + BACKUP_SUFFIX)
+        if not backup.exists():
+            _retry_copy(target, backup, f"backup of {target.name}", root=root)
+            if _relative(backup, root) not in created:
+                created.append(_relative(backup, root))
+        _retry_copy(source, target, f"replacement of {description}", root=root)
+        return "replaced"
+    _retry_copy(source, target, description, root=root)
+    if rel not in created:
+        created.append(rel)
+    return "created"
+
+
+def apply_proxy(game_dir: Path | str = "", *, proxy: Path | str = "",
+                loader: Path | str = "", gbe: Path | str = "",
+                appid: int = 0, emit=log.note) -> Result:
+    """Deploy the proxy path: no `steam_api` DLL exists, so load one in.
+
+    The DLL swap above cannot help a game that ships no `steam_api*.dll`,
+    because it works by replacing one -- and that is not a rare shape, it is the
+    shape every Mono/Unity title using Steamworks.NET has, and every title whose
+    SteamStub resolves the API at runtime. This is the other deployment:
+
+        <chosen name>      the proxy, under whichever of winmm.dll / version.dll
+                           this executable imports (`prep.proxy_target`)
+        coldloader.dll     ours, from loader/coldloader.c, which the proxy
+                           LoadLibrarys and calls nothing in
+        steamclient*.dll   the emulated client, which our loader loads
+
+    Beside the **executable**, not at the game root: a DLL is found through the
+    importing module's own directory, so a proxy in the wrong directory is a
+    proxy that is never loaded, and it fails silently -- the proxy logs nothing
+    and the game runs unpatched.
+
+    Every write goes through `safepath` and into the shared journal, so `restore`
+    is the same function it always was: a journal that lists what was created and
+    what was replaced undoes both, with no code here for it.
+
+    Refuses rather than deploys when the proxy would not forward a function the
+    game imports. That is a load-time `GetProcAddress` failure -- the process does
+    not start, with an error naming nothing useful -- so it is checked here where
+    the message can name the function.
+    """
+    try:
+        return _apply_proxy(game_dir, proxy=proxy, loader=loader, gbe=gbe,
+                            appid=appid, emit=emit)
+    except safepath.Outside as exc:
+        return Result(False, str(exc))
+
+
+def _apply_proxy(game_dir: Path | str, *, proxy: Path | str,
+                 loader: Path | str, gbe: Path | str,
+                 appid: int, emit) -> Result:
+    root = Path(game_dir)
+    if not root.is_dir():
+        return Result(False, f"{root} is not a directory")
+
+    proxy_root = Path(proxy) if proxy else engines.proxy_dir()
+    loader_root = Path(loader) if loader else engines.loader_dir()
+    client_root = Path(gbe) if gbe else engines.gbe_dir()
+
+    for name, directory, check in (
+            ("coldloader-proxy", proxy_root, engines.proxy_ready),
+            ("coldloader", loader_root, engines.loader_ready),
+            ("gbe_fork", client_root, engines.gbe_ready)):
+        problem = check(directory)
+        if problem is not None:
+            return Result(False, problem.explain())
+
+    report = prep.scan(root)
+    exes = [entry for entry in report.exes if entry.readable]
+    if not exes:
+        return Result(False,
+                      f"no readable executable in {root}, so there is nothing to "
+                      f"load a proxy into")
+
+    # Which name, per executable, and what to say about the ones that have none.
+    # `prep.proxy_target` raises for those rather than guessing, and the reasons
+    # are collected rather than raised from: one launcher with no `winmm` import
+    # in a folder with three executables must not stop the other two.
+    targets: list[tuple[prep.ExeReport, str, str]] = []   # (report, name, arch)
+    refused: list[str] = []
+    for entry in exes:
+        try:
+            name = prep.proxy_target(entry.path)
+        except prep.PeError as exc:
+            refused.append(f"{entry.path.name}: {exc}")
+            continue
+        arch = "x64" if entry.arch == "x64" else "x86"
+        targets.append((entry, name, arch))
+
+    if not targets:
+        return Result(False,
+                      f"no executable in {root} imports "
+                      f"{' or '.join(prep.PROXY_NAMES)}, and a proxy can only be "
+                      f"loaded through one of them:\n  "
+                      + "\n  ".join(refused))
+
+    # One deployment per directory, however many executables are in it.
+    plans: dict[Path, str] = {}
+    for entry, name, arch in targets:
+        plans.setdefault(entry.path.parent, name)
+
+    journal = read_journal(root)
+    created: list[str] = list(journal.get("created") or [])
+    mine = set(created)
+
+    # Coverage, twice, because there are two questions. The first is the
+    # machine's: does the proxy forward everything the local System32 exports?
+    # `proxy_ready` says yes or the engine is not usable at all. The second is
+    # this title's: does it forward what *these* executables import? A proxy can
+    # be complete for Windows and still miss one function a game wants.
+    for directory, name in sorted(plans.items(), key=lambda kv: str(kv[0])):
+        arch = "x64" if any(a == "x64" and e.path.parent == directory
+                            for e, _n, a in targets) else "x86"
+        gap = engines.proxy_unforwarded(proxy_root, arch)
+        if gap:
+            return Result(False,
+                          f"the {arch} proxy does not forward {len(gap)} export(s) "
+                          f"the local system DLL has, so it is not usable here: "
+                          + ", ".join(gap))
+        have = set(prep.PeFile.load(
+            proxy_root / arch / "coldloader-proxy.dll").exports())
+        for entry, entry_name, entry_arch in targets:
+            if entry.path.parent != directory or entry_arch != arch:
+                continue
+            try:
+                pe = prep.PeFile.load(entry.path)
+            except prep.PeError as exc:
+                return Result(False, f"{entry.path} unreadable as a PE: {exc}")
+            wanted = set(pe.import_functions(entry_name))
+            uncovered = sorted(wanted - have)
+            if uncovered:
+                return Result(False,
+                              f"{entry.path.name} imports {len(uncovered)} "
+                              f"function(s) from {entry_name} that the proxy does "
+                              f"not forward, which is a load-time failure with an "
+                              f"error naming nothing useful: "
+                              + ", ".join(uncovered))
+
+    done: list[str] = []
+    replaced: list[str] = []
+    for directory, name in sorted(plans.items(), key=lambda kv: str(kv[0])):
+        arch = "x64" if any(a == "x64" and e.path.parent == directory
+                            for e, _n, a in targets) else "x86"
+        emit(f"{directory}: deploying the proxy as {name} ({arch})")
+        client_name = "steamclient64.dll" if arch == "x64" else "steamclient.dll"
+
+        for source, target, description in (
+                (proxy_root / arch / "coldloader-proxy.dll", directory / name,
+                 f"the {arch} proxy as {name}"),
+                (loader_root / arch / engines.LOADER_NAME,
+                 directory / engines.LOADER_NAME,
+                 f"our {arch} coldloader"),
+                (client_root / client_name, directory / client_name,
+                 f"the emulated {arch} client")):
+            outcome = _place(source, target, root, description, created, mine)
+            if outcome == "replaced":
+                replaced.append(_relative(target, root))
+            done.append(target.name)
+        # The emulator's configuration goes beside the DLLs that read it, which
+        # is the executable's directory -- the same place the loader looks for
+        # `steam_appid.txt` and writes its log.
+        _seed_settings(directory, client_root, appid, emit, created)
+
+    for rel in replaced:
+        fixjournal.note_replacement(root, rel, f"{rel}{BACKUP_SUFFIX}")
+    fixjournal.record(root, created=created, proxy_dir=str(proxy_root),
+                      loader_dir=str(loader_root), proxy_deployment=True)
+
+    said = f"applied the proxy path in {len(plans)} director(y/ies): " \
+           + ", ".join(sorted(plans.values()))
+    if replaced:
+        said += f"; replaced {len(replaced)} file(s) the game already had, backed up"
+    if refused:
+        said += f"; {len(refused)} executable(s) import neither proxy name and were left alone"
+    return Result(True, said, changed=done)
 
 
 def _relative(path: Path, root: Path) -> str:

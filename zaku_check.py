@@ -324,6 +324,88 @@ def _client_pe(path: Path, dll: str) -> None:
                                          imports=[dll]))
 
 
+def _bytes_or_none(path: Path) -> bytes | None:
+    """A file's bytes, or `None` when it is not there.
+
+    A check that reads a file the thing under test may not have created does not
+    fail, it *crashes*, and a crashed suite reports nothing at all -- which is
+    exactly how the revert evidence for the shipped-`winmm.dll` check was lost the
+    first time round. The guard is one `is_file()` in three places otherwise.
+    """
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def _named_import_pe(path: Path, dll: str, *functions: str) -> Path:
+    """A PE importing `dll` **by function name**, not just by DLL name.
+
+    `prep_check.build_pe` writes import descriptors with a name RVA and nothing
+    else -- no thunk arrays at all -- so `import_functions` correctly returns `[]`
+    on anything it builds. That is the right answer for those fixtures and the
+    wrong one here: the proxy's coverage refusal is decided entirely by
+    *function names*, so a check written against a builder that cannot produce
+    them would be asserting that the reader fails.
+
+    So this builds the import table properly: descriptor, ILT, IAT, hint/name
+    entries, DLL name, in one `.idata` section. OriginalFirstThunk points at the
+    ILT because that is what an unbound binary has, and `prep` reads it first.
+    """
+    import struct
+
+    n = len(functions)
+    desc_size = 40                       # one descriptor plus the null terminator
+    ilt_rva = 0x1000 + desc_size
+    iat_rva = ilt_rva + 4 * (n + 1)
+    names_rva = iat_rva + 4 * (n + 1)
+    dll_rva = names_rva + sum(2 + len(f) + 1 for f in functions)
+    dll_rva += dll_rva % 2               # hint/name entries are word-aligned
+    total = dll_rva - 0x1000 + len(dll) + 1
+
+    data = bytearray(b"\0" * total)
+    struct.pack_into("<IIIII", data, 0, ilt_rva, 0, 0, dll_rva, iat_rva)
+
+    at = desc_size
+    for i, name in enumerate(functions):
+        rva = names_rva + sum(2 + len(f) + 1 for f in functions[:i])
+        struct.pack_into("<I", data, at + 4 * i, rva)       # ILT
+        struct.pack_into("<I", data, at + 4 * (n + 1) + 4 * i, rva)   # IAT
+    at = names_rva - 0x1000
+    for name in functions:
+        struct.pack_into("<H", data, at, 0)                 # ordinal hint
+        encoded = name.encode("latin-1") + b"\0"
+        data[at + 2:at + 2 + len(encoded)] = encoded
+        at += 2 + len(encoded)
+    data[dll_rva - 0x1000:dll_rva - 0x1000 + len(dll) + 1] = dll.encode() + b"\0"
+
+    blob = bytearray(b"\0" * (0x200 + len(data)))
+    blob[0:2] = b"MZ"
+    struct.pack_into("<I", blob, 0x3C, 0x80)
+    blob[0x80:0x84] = b"PE\0\0"
+    coff, opt = 0x84, 0x98
+    struct.pack_into("<HHIIIHH", blob, coff, 0x14C, 1, 0x12345678, 0, 0, 0xE0, 0x0102)
+    struct.pack_into("<H", blob, opt, 0x10B)               # PE32
+    struct.pack_into("<I", blob, opt + 16, 0x1000)         # entry point
+    struct.pack_into("<I", blob, opt + 28, 0x400000)       # image base
+    struct.pack_into("<I", blob, opt + 40, 0x2000)         # section alignment
+    struct.pack_into("<I", blob, opt + 44, 0x200)          # file alignment
+    struct.pack_into("<I", blob, opt + 56, 0x200)          # size of headers
+    struct.pack_into("<I", blob, opt + 92, 16)             # number of directories
+    struct.pack_into("<I", blob, opt + 96 + 8, 0x1000)     # import directory RVA
+    struct.pack_into("<I", blob, opt + 96 + 8 + 4,
+                     desc_size)                            # import directory size
+    sec = opt + 0xE0
+    blob[sec:sec + 8] = b".idata\0\0\0"
+    struct.pack_into("<I", blob, sec + 8, len(data))       # virtual size
+    struct.pack_into("<I", blob, sec + 12, 0x1000)         # RVA
+    struct.pack_into("<I", blob, sec + 16, len(data))      # raw size
+    struct.pack_into("<I", blob, sec + 20, 0x200)          # raw offset
+    blob[0x200:0x200 + len(data)] = data
+    path.write_bytes(bytes(blob))
+    return path
+
+
 def _packed_ish_pe() -> bytes:
     """A PE with a `.bind` section, so `prep.scan_exe` reads it as a candidate.
 
@@ -3513,6 +3595,144 @@ def run() -> list[tuple[str, bool]]:
                 packed_target == "winmm.dll" and prep.scan_exe(bgi).variant == "3.1",
                 f"{packed_target}, variant "
                 f"{prep.scan_exe(bgi).variant}")
+
+    # --- the proxy deployment, end to end, on a fixture that needs it ----------
+    #
+    # The acceptance test on the real title is C16 and cannot run here; what runs
+    # here is the shape of the thing -- which files, beside what, and what an undo
+    # does about each of them.
+    proxy_game = fix_root / "proxygame"
+    proxy_game.mkdir(parents=True)
+    _named_import_pe(proxy_game / "game.exe", "winmm.dll", "timeGetTime",
+                     "PlaySoundA", "mciSendCommandA")
+    _record("proxy: this fixture is the proxy case -- winmm, no Steamworks DLL",
+            not prep.scan(proxy_game).api_files
+            and prep.proxy_target(proxy_game / "game.exe") == "winmm.dll",
+            f"api_files={[p.name for p in prep.scan(proxy_game).api_files]}")
+
+    proxy_said: list[str] = []
+    proxy_out = fix_mod.game(proxy_game,
+                             fix_mod.Options(appid=1234, check_engines=False),
+                             emit=proxy_said.append)
+    _record("fix: a game with no steam_api DLL is deployed the proxy path, not "
+            "reported as nothing to do",
+            proxy_out.state == fix_mod.PATCHED
+            and "winmm.dll" in proxy_out.emulated,
+            f"{proxy_out.state} {proxy_out.detail}")
+    _record("fix: and the deployed name is the one the executable imports",
+            (proxy_game / "winmm.dll").is_file()
+            and not (proxy_game / "version.dll").exists(),
+            str(sorted(p.name for p in proxy_game.iterdir())))
+    _record("fix: the loader and the emulated client are deployed beside it, and "
+            "all three are the architecture of the executable",
+            (proxy_game / "coldloader.dll").is_file()
+            and (proxy_game / "steamclient.dll").is_file()
+            and not (proxy_game / "steamclient64.dll").exists(),
+            str(sorted(p.name for p in proxy_game.iterdir())))
+    appid_file = proxy_game / "steam_settings" / "steam_appid.txt"
+    _record("fix: and the emulator's configuration is written too",
+            (appid_file.read_text(encoding="utf-8").strip()
+             if appid_file.is_file() else "") == "1234",
+            str(sorted(p.name for p in (proxy_game / "steam_settings").iterdir()))
+            if (proxy_game / "steam_settings").is_dir() else "no steam_settings/")
+
+    # **Never both.** The two deployments put two emulators in one process, both
+    # answering the same calls, and the loser is whichever loaded second. So a
+    # game with a steam_api DLL gets the swap and no proxy, and this is the check
+    # that says so rather than trusting the branch order to stay that way.
+    both_dir = fix_root / "bothgames"
+    both_dir.mkdir(parents=True)
+    _named_import_pe(both_dir / "game.exe", "winmm.dll", "timeGetTime")
+    shutil.copyfile(gbe / "steam_api.dll", both_dir / "steam_api.dll")
+    both_said: list[str] = []
+    both_out = fix_mod.game(both_dir,
+                            fix_mod.Options(appid=1234, check_engines=False),
+                            emit=both_said.append)
+    _record("fix: a game with a steam_api DLL gets the swap and never the proxy",
+            both_out.state == fix_mod.PATCHED
+            and "steam_api.dll" in both_out.emulated
+            and not (both_dir / "winmm.dll").exists()
+            and not (both_dir / "coldloader.dll").exists(),
+            f"emulated={both_out.emulated}, "
+            f"files={sorted(p.name for p in both_dir.iterdir())}")
+
+    # The coverage refusal, with a fixture that genuinely imports a name the proxy
+    # does not export. This is the check that stops a crash on somebody's machine:
+    # an uncovered name is a `GetProcAddress` failure at load time, so the process
+    # does not start and the error names nothing useful.
+    uncovered_dir = fix_root / "uncovered"
+    uncovered_dir.mkdir(parents=True)
+    _named_import_pe(uncovered_dir / "game.exe", "winmm.dll",
+                     "timeGetTime", "NotARealWinmmExport")
+    uncovered_said: list[str] = []
+    uncovered_out = fix_mod.game(
+        uncovered_dir, fix_mod.Options(appid=1234, check_engines=False),
+        emit=uncovered_said.append)
+    _record("fix: a game importing a function the proxy cannot forward is "
+            "refused by name, not deployed",
+            uncovered_out.state == fix_mod.FAILED_STATE
+            and "NotARealWinmmExport" in uncovered_out.reason,
+            f"{uncovered_out.state}: {uncovered_out.reason[:160]}")
+    _record("fix: and nothing was written for it",
+            sorted(p.name for p in uncovered_dir.iterdir()) == ["game.exe"],
+            str(sorted(p.name for p in uncovered_dir.iterdir())))
+
+    # **Beside the executable, not at the game root.** A DLL is found through the
+    # importing module's own directory, so a proxy in the wrong directory is one
+    # that is never loaded -- and it fails silently, the game running unpatched.
+    nested = fix_root / "nestedgame"
+    (nested / "Data").mkdir(parents=True)
+    _named_import_pe(nested / "Data" / "game.exe", "version.dll", "VerQueryValueA")
+    nested_out = fix_mod.game(nested, fix_mod.Options(appid=1234,
+                                                      check_engines=False),
+                              emit=lambda m: None)
+    _record("fix: the proxy lands in the executable's own directory",
+            (nested / "Data" / "version.dll").is_file()
+            and not (nested / "version.dll").exists(),
+            f"state={nested_out.state}, "
+            f"root={sorted(p.name for p in nested.iterdir())}")
+
+    # A file the game already had is not ours to overwrite. `version.dll` is the
+    # one games and launchers really do ship, so this is not hypothetical.
+    shipped = fix_root / "shippedwinmm"
+    shipped.mkdir(parents=True)
+    _named_import_pe(shipped / "game.exe", "winmm.dll", "timeGetTime")
+    shipped_own = b"the game's own winmm.dll"
+    (shipped / "winmm.dll").write_bytes(shipped_own)
+    shipped_out = fix_mod.game(shipped, fix_mod.Options(appid=1234,
+                                                        check_engines=False),
+                               emit=lambda m: None)
+    _record("fix: a winmm.dll the game shipped is backed up and replaced, not "
+            "clobbered",
+            shipped_out.state == fix_mod.PATCHED
+            and _bytes_or_none(shipped / "winmm.dll.zaku.bak") == shipped_own,
+            f"state={shipped_out.state}, "
+            f"files={sorted(p.name for p in shipped.iterdir())}")
+    shipped_restore = fix_mod.game(shipped, fix_mod.Options(restore=True,
+                                                            check_engines=False),
+                                   emit=lambda m: None)
+    _record("fix: and the restore puts the game's own winmm.dll back, byte for "
+            "byte",
+            shipped_restore.ok
+            and _bytes_or_none(shipped / "winmm.dll") == shipped_own
+            and not (shipped / "winmm.dll.zaku.bak").exists(),
+            f"{shipped_restore.state}: {shipped_restore.detail}")
+
+    # The whole round trip, on the fixture: apply, undo, and the directory is
+    # what it was. A deploy whose undo is only correct for the files it happened
+    # to create is a deploy nobody can safely try.
+    pre_round = sorted(p.name for p in proxy_game.iterdir())
+    round_said: list[str] = []
+    round_out = fix_mod.game(proxy_game, fix_mod.Options(restore=True,
+                                                          check_engines=False),
+                             emit=round_said.append)
+    _record("fix: the proxy deployment round-trips -- undo leaves the game "
+            "directory exactly as it was",
+            round_out.ok
+            and sorted(p.name for p in proxy_game.iterdir()) == ["game.exe"]
+            and pre_round != ["game.exe"],
+            f"{round_out.state}: {round_out.detail}; left "
+            f"{sorted(p.name for p in proxy_game.iterdir())}")
 
     # --- our own coldloader: the engine whose source is in this repository ----
     #
