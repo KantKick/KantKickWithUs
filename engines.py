@@ -179,8 +179,9 @@ def gbe_ready(directory: Path | str = "") -> Missing | None:
     return None
 
 
-def proxy_ready(directory: Path | str = "") -> Missing | None:
-    """`None` when the proxy pair is present and loadable, else what is absent.
+def proxy_ready(directory: Path | str = "", *,
+                native: Path | str | None = None) -> Missing | None:
+    """`None` when the proxy pair is present, loadable and complete, else why not.
 
     Presence is not readiness, and for this engine the gap is bigger than it
     looks. The vendored `coldloader-proxy` is a **single combined binary** that
@@ -200,12 +201,39 @@ def proxy_ready(directory: Path | str = "") -> Missing | None:
     upstream build, because the local copy is what the loader will resolve
     against.
 
+    **Completeness is refused, not reported.** A proxy that loads and forwards
+    everything it declares still breaks a game the moment Windows adds an export
+    to `winmm.dll` that the proxy predates: the game imports it, the loader finds
+    nothing, and it gets a null return from a function that has to work. That is
+    silent, it happens on *this* PC after an update rather than on the build the
+    proxy was measured against, and no test fixture catches it -- so it is
+    `proxy_unforwarded` refusing here, per arch, at the point a deploy would ask.
+    The check is against the local DLLs on purpose: "the upstream build measured
+    180/180" is a statement about a moment, and this is a statement about the
+    machine.
+
     This checks the binaries exist and are readable PEs of the right
     architecture. It cannot check what a *given game* imports -- that depends on
     the game, and `fix` measures it per-title with
     `prep.PeFile.import_functions`.
+
+    `native` overrides the directory the coverage rule is measured against. It
+    exists so a test can point the rule at a DLL that is missing something and
+    watch the refusal fire; a deploy never sets it, because the whole point of
+    the rule is that it reads this machine's DLL rather than a remembered answer.
     """
     path = Path(directory) if directory else proxy_dir()
+
+    if os.name != "nt":
+        # Coverage is the whole of this check, and it is measured against the
+        # local System32 and SysWOW64. A host that has neither cannot answer it,
+        # and "cannot answer" is not "ready" -- the same rule as
+        # `steamless_runnable`, and for the same reason.
+        return Missing("coldloader-proxy", str(path),
+                       ("a Windows host -- forward coverage is measured "
+                        "against the local System32 and SysWOW64, and this "
+                        "host has neither",))
+
     absent: list[str] = []
     for arch in ("x86", "x64"):
         dll = path / arch / "coldloader-proxy.dll"
@@ -243,37 +271,159 @@ def proxy_ready(directory: Path | str = "") -> Missing | None:
                 return Missing("coldloader-proxy", str(path),
                                (f"{arch}/coldloader-proxy.dll to export the "
                                 f"functions of {real}",))
+        unforwarded = proxy_unforwarded(path, arch, native=native)
+        if unforwarded:
+            return Missing("coldloader-proxy", str(path),
+                           (f"{arch}: {len(unforwarded)} export(s) the local "
+                            f"system DLL has and this proxy does not forward, "
+                            f"so a game importing one would load and then get "
+                            f"nothing: " + ", ".join(unforwarded),))
+        blind = proxy_unmeasurable(path, arch, native=native)
+        if blind:
+            return Missing("coldloader-proxy", str(path),
+                           tuple(f"{arch}: {reason}" for reason in blind))
     return None
+
+
+_EXPORT_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
+
+
+def _exports_cached(path: Path) -> frozenset[str]:
+    """`prep`'s export table for `path`, cached on identity, mtime and size.
+
+    Coverage reads four System32 PEs per readiness check, and readiness is
+    consulted once per title per run -- so without this, a `--all-under` sweep
+    over a library pays for the same two DLLs once per game. Windows replaces
+    those DLLs in place, which is exactly the case where a stale cache would
+    matter, so the key carries mtime and size rather than the path alone: a
+    replaced `winmm.dll` is a different key and is re-read. That is the only
+    correctness question here, and it is the one the guard exists to answer.
+
+    Not cached across processes, deliberately: a long-lived cache that outlives
+    the file it describes is the failure mode, and an in-process one cannot.
+    """
+    import prep
+
+    stat = Path(path).stat()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    cached = _EXPORT_CACHE.get(key)
+    if cached is None:
+        cached = frozenset(prep.PeFile.load(Path(path)).exports())
+        _EXPORT_CACHE[key] = cached
+    return cached
 
 
 def proxy_gaps(directory: Path | str = "", arch: str = "x86",
                *, system: Path | str | None = None) -> list[str]:
-    """Functions a local System32 DLL exports that the proxy does not.
+    """Every function the arch's own system DLL exports that the proxy does not.
 
-    The answer is expected to be non-empty for 32-bit `winmm` -- see
-    `proxy_ready`. Exposing it rather than only asserting on it is the point:
-    the set is WOW32 thunk entry points today, and a future proxy build that also
-    lost a real one would be visible as a *different* name rather than hidden
-    inside an unchanged count.
+    Unclassified, and the answer is expected to be non-empty for 32-bit `winmm`
+    -- see `proxy_ready`. Exposing it rather than only asserting on it is the
+    point: the set is WOW32 thunk entry points today, and a future proxy build
+    that also lost a real one would be visible as a *different* name rather than
+    hidden inside an unchanged count.
+
+    For the answer that decides whether a deploy is allowed, ask
+    `proxy_unforwarded`. Entries beginning `# ` are not gaps: they are the
+    reasons coverage could not be measured at all.
+    """
+    gaps, problems = _measure(directory, arch, basis="view", system=system)
+    return gaps + problems
+
+
+def proxy_unforwarded(directory: Path | str = "", arch: str = "x86", *,
+                      native: Path | str | None = None) -> list[str]:
+    """Exports of the native system DLL that this proxy does not forward.
+
+    **The rule is one sentence: the proxy must forward everything
+    `System32/<dll>` exports, for both architectures.** Nothing else decides
+    whether a deploy is allowed.
+
+    It is stated against the 64-bit DLL rather than the arch's own view because
+    that is the set a game can actually *use*. The 32-bit view of `winmm.dll`
+    exports 192 names to System32's 180, and the extra twelve are WOW64 thunk
+    entry points -- `mci32Message`, `WOW32DriverCallback` and friends -- which the
+    64-bit layer calls and applications never do. Measured here: all twelve are
+    in `SysWOW64/winmm.dll` and absent from `System32/winmm.dll`, and all 180
+    native exports are forwarded.
+
+    So the check needs no list of thunk names, which matters because a hardcoded
+    list would be the worse answer twice: it pins today's Windows build, and it
+    keeps passing if a proxy build loses `mciSendString` while still lacking all
+    twelve. This survives an update in both directions -- a new application
+    export lands in System32 and is refused; a new thunk lands only in SysWOW64,
+    is still allowed, and shows up in `proxy_gaps`.
+
+    Empty means *measured and complete*. It does not mean *could not tell*: that
+    answer is `proxy_unmeasurable`, and they are separate on purpose, because an
+    empty list is exactly what a broken measurement also returns.
+    """
+    gaps, _ = _measure(directory, arch, basis="native", native=native)
+    return gaps
+
+
+def proxy_unmeasurable(directory: Path | str = "", arch: str = "x86", *,
+                       native: Path | str | None = None) -> list[str]:
+    """Why coverage could not be measured for `arch`, or `[]` if it could."""
+    _, problems = _measure(directory, arch, basis="native", native=native)
+    return problems
+
+
+def _measure(directory: Path | str, arch: str, *,
+             basis: str = "native",
+             system: Path | str | None = None,
+             native: Path | str | None = None) -> tuple[list[str], list[str]]:
+    """Compare the proxy's exports with the local DLLs: `(gaps, problems)`.
+
+    One reader for both public answers, so they cannot drift apart: a name
+    reported as unforwarded is a name `proxy_gaps` also reports, and a `# `
+    problem is the reason the answer is empty rather than a gap.
+
+    `basis` picks which local DLL is the reference -- the arch's own view for the
+    raw measurement, the native 64-bit one for the rule. Split out as a parameter
+    rather than a flag on the caller because the two answers are asked about
+    *different files*, and a flag would let a caller pass the 32-bit directory
+    where the rule needs the 64-bit one without anything noticing.
+
+    Two lists because the empty case is ambiguous otherwise: "nothing is missing"
+    and "the DLL was not there to compare against" both come back empty, and only
+    one of them is a licence to deploy.
     """
     import prep
 
     root = Path(directory) if directory else proxy_dir()
-    if system is None:
-        system = _system_dir(arch)
+    if basis == "native":
+        source = Path(native) if native else _system_dir("x64")
+    else:
+        source = Path(system) if system else _system_dir(arch)
+
+    def exports(path: Path) -> frozenset[str]:
+        try:
+            return _exports_cached(path)
+        except prep.PeError as exc:
+            raise _Unreadable(str(path), exc) from exc
+
     gaps: list[str] = []
+    problems: list[str] = []
+    try:
+        have = exports(root / arch / "coldloader-proxy.dll")
+    except _Unreadable as exc:
+        return [], [f"# the {arch} proxy is unreadable ({exc})"]
     for real in ("winmm.dll", "version.dll"):
-        local = Path(system) / real
+        local = source / real
         if not local.is_file():
-            gaps.append(f"# {real} is not present at {local}")
+            problems.append(f"# {real} is not present at {local}")
             continue
         try:
-            have = set(prep.PeFile.load(root / arch / "coldloader-proxy.dll")
-                       .exports())
-            gaps.extend(sorted(set(prep.PeFile.load(local).exports()) - have))
-        except prep.PeError as exc:
-            gaps.append(f"# {real} unreadable ({exc})")
-    return gaps
+            gaps.extend(sorted(exports(local) - have))
+        except _Unreadable as exc:
+            problems.append(f"# {exc}")
+    return gaps, problems
+
+
+class _Unreadable(Exception):
+    """A PE `prep` would not read, carried with the path that named it."""
+
 
 
 def _system_dir(arch: str) -> Path:

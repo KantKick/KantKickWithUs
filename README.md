@@ -639,17 +639,57 @@ Coverage for any *given* game is per-title and is measured with
 load-time `GetProcAddress` failure rather than a warning.
 
 `engines.proxy_ready()` reports whether the pair is present, readable, the right
-architecture, and exporting something from each of the two DLLs it answers for.
+architecture, exporting something from each of the two DLLs it answers for, **and
+forwarding everything the local `System32` copy of those DLLs exports.**
 Override the location with `$ZAKU_PROXY_DIR`. There is deliberately no
 `--proxy-dir` flag yet: a flag that relocates an engine nothing deploys is an
 option with nothing to select.
+
+#### The coverage rule, and why it is not a list of twelve names
+
+The twelve gaps above are *fine*, and a check that refused them would be wrong.
+So something has to say which gaps are allowed, and the obvious answer — a
+hardcoded set of WOW32 thunk names — is the wrong one twice over. It pins today's
+Windows build, and it keeps passing if a proxy build loses `mciSendString` while
+still lacking all twelve.
+
+The rule is one sentence, and nothing else decides a deploy:
+
+> **The proxy must forward every export of `System32\<dll>`, for both
+> architectures.**
+
+Stated against the 64-bit DLL rather than the arch's own view because that is the
+set a game can actually *use*. The 32-bit view of `winmm.dll` exports 192 names
+to System32's 180, and the extra twelve are WOW64 thunk entry points — in
+SysWOW64, absent from System32 — which the 64-bit layer calls and applications
+never do. So a thunk appearing after a Windows update is still allowed, and an
+application export appearing in System32 is refused.
+
+| | |
+|---|---|
+| `engines.proxy_gaps(arch)` | the raw measurement, every gap including thunks. `x86` → twelve, `x64` → none |
+| `engines.proxy_unforwarded(arch)` | the gaps that are not thunks. `[]` on both arches today |
+| `engines.proxy_unmeasurable(arch)` | why coverage could not be measured at all — separate, because an empty list is exactly what a broken measurement also returns |
+
+`proxy_ready()` refuses on either, naming what is missing. Two details worth
+knowing:
+
+- **A non-Windows host is refused**, with that as the reason. Coverage *is* this
+  check, and it is measured against `System32` and `SysWOW64`; a host that has
+  neither cannot answer it, and "cannot answer" is not "ready" — the same rule as
+  Steamless, for the same reason.
+- **Export reads are cached** on path + mtime + size. Coverage reads four System32
+  PEs and readiness is consulted once per title, so a `--all-under` sweep would
+  otherwise pay for the same two DLLs once per game. The key carries mtime and
+  size because Windows replaces those DLLs in place, which is the only case where
+  a stale cache matters — and it is the case the rule exists to catch.
 
 ### Requirements for the engines
 
 | engine | needs |
 |---|---|
 | gbe_fork | nothing; it is a DLL |
-| coldloader-proxy | nothing; it is a DLL. Needs a Windows loader path for the name it is deployed as, and its own `coldloader.dll` loader beside it — **not yet deployed** |
+| coldloader-proxy | nothing; it is a DLL — but **Windows**, because readiness measures its forward coverage against the local `System32`/`SysWOW64` and refuses on a host that has neither. Needs a Windows loader path for the name it is deployed as, and its own `coldloader.dll` loader beside it — **not yet deployed** |
 | Steamless | **.NET Framework ≥ 4.5.2** (ships by default on Windows 10/11), and **Windows** — the CLI is a Windows PE, and on other hosts the tool says so rather than failing as an opaque exec error |
 
 ### Restore undoes what apply did, and nothing else

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -3288,6 +3289,131 @@ def run() -> list[tuple[str, bool]]:
     _record("proxy: the 64-bit proxy has no gaps at all",
             engines.proxy_gaps(arch="x64") == [],
             str(engines.proxy_gaps(arch="x64")))
+
+    # --- the rule that decides a deploy, measured against this machine --------
+    #
+    # `proxy_gaps` is the measurement. `proxy_unforwarded` is the decision, and
+    # the difference between them is the whole of C10: the twelve gaps are fine,
+    # and nothing in a *list* of twelve names is what says so.
+    #
+    # The discriminator is structural. A WOW64 thunk entry point is in the
+    # 32-bit view of a DLL and not in the 64-bit one -- that is what makes it a
+    # thunk -- so the rule is one sentence: **the proxy must forward everything
+    # System32/<dll> exports, for both architectures.** Everything below tests
+    # that sentence against the binaries on this PC, and the host-independence
+    # claim is what the last two checks are for.
+    for arch in ("x86", "x64"):
+        _record(f"proxy: {arch} forwards every export of the local System32 "
+                f"winmm and version",
+                engines.proxy_unforwarded(arch=arch) == [],
+                str(engines.proxy_unforwarded(arch=arch))[:200])
+        _record(f"proxy: {arch} and that was measured, not assumed",
+                engines.proxy_unmeasurable(arch=arch) == [],
+                str(engines.proxy_unmeasurable(arch=arch))[:200])
+
+    # Spelled out rather than left implied, because it is the property that makes
+    # the check work on somebody else's PC: a *new* thunk appearing in SysWOW64
+    # after a Windows update is still allowed, and a *new application* export
+    # appearing in System32 is refused. Asserting "gaps == 12" instead would pin
+    # today's Windows build and fail for the wrong reason on the next one.
+    wow32_view = Path(r"C:\Windows\SysWOW64")
+    native_view = Path(r"C:\Windows\System32")
+    if (wow32_view / "winmm.dll").is_file() and (native_view / "winmm.dll").is_file():
+        native_names = set(prep.PeFile.load(native_view / "winmm.dll").exports())
+        thunks = set(engines.proxy_gaps(arch="x86"))
+        _record("proxy: every 32-bit gap is absent from the 64-bit DLL, which "
+                "is what makes it a thunk and not a missing forward",
+                thunks and not (thunks & native_names),
+                f"also exported by System32: {sorted(thunks & native_names)}")
+    else:
+        # Rule 3: a check that cannot run on this host says so rather than
+        # passing quietly. Both views of winmm.dll are present on any Windows
+        # this tool supports, so this arm should never be reached.
+        _record("proxy: every 32-bit gap is absent from the 64-bit DLL, which "
+                "is what makes it a thunk and not a missing forward",
+                False, "SysWOW64/winmm.dll or System32/winmm.dll is absent")
+
+    # **The refusal has to be shown firing, or it is not a guard.** The fixture
+    # is a real 32-bit `winmm.dll` presented as the *native* one -- so the same
+    # twelve names that are allowed above are refused here, with nothing changed
+    # but which file the rule reads. That is the whole claim: the verdict comes
+    # from the local DLL's export table, not from a hardcoded list of thunk names
+    # that would keep passing if a proxy build lost a real export.
+    fake_native = fix_root / "fakenative"
+    fake_native.mkdir(parents=True, exist_ok=True)
+    thunk_source = wow32_view / "winmm.dll"
+    if thunk_source.is_file():
+        shutil.copyfile(thunk_source, fake_native / "winmm.dll")
+        shutil.copyfile(native_view / "version.dll", fake_native / "version.dll")
+        fired = engines.proxy_unforwarded(arch="x86", native=fake_native)
+        _record("proxy: point the rule at a DLL that exports something new and "
+                "it refuses, naming it",
+                set(thunks) <= set(fired), f"reported {sorted(fired)[:16]}")
+        blocked = engines.proxy_ready(native=fake_native)
+        _record("proxy: and readiness refuses, so a deploy cannot proceed",
+                blocked is not None
+                and "mci32Message" in " ".join(getattr(blocked, "wanted", ())),
+                str(getattr(blocked, "wanted", ()))[:200])
+        _record("proxy: while the real System32 copy of the same file is "
+                "accepted",
+                engines.proxy_unforwarded(arch="x86") == []
+                and engines.proxy_ready() is None,
+                str(engines.proxy_unforwarded(arch="x86"))[:200])
+    else:
+        for why in ("point the rule at a DLL that exports something new and it "
+                    "refuses, naming it",
+                    "and readiness refuses, so a deploy cannot proceed",
+                    "while the real System32 copy of the same file is accepted"):
+            _record(f"proxy: {why}", False,
+                    f"needs {thunk_source}, which is not on this host")
+
+    # The cache exists because readiness runs per title and coverage reads the
+    # system DLLs every time. Two properties, and they are not the same property.
+    #
+    # **It is used.** An unchanged file returns the *identical* set object, not an
+    # equal one: rebuilding it from the PE is the thing being avoided, and two
+    # equal frozensets are still two reads as far as this can tell. White-box --
+    # it reaches into a private helper -- because for an unchanged, readable file
+    # there is no black-box signal at all, and a check that cannot fail is worse
+    # than no check.
+    #
+    # **It invalidates.** mtime and size are in the key, so a replaced DLL is
+    # re-read rather than served from a stale entry, and a damaged one is never
+    # cached as the answer. Proved on the fixture's copy, **never** on the real
+    # System32: a test that leaves a system DLL damaged when it dies halfway is
+    # not worth the speed it buys.
+    if (fake_native / "version.dll").is_file():
+        cached_file = fake_native / "version.dll"
+        first_set = engines._exports_cached(cached_file)
+        _record("proxy: an unchanged DLL's exports come from cache, not a "
+                "second parse",
+                engines._exports_cached(cached_file) is first_set,
+                f"{len(first_set)} exports")
+
+        before = engines.proxy_unmeasurable(arch="x86", native=fake_native)
+        good_version = cached_file.read_bytes()
+        cached_file.write_bytes(b"not a PE at all")
+        while_broken = engines.proxy_unmeasurable(arch="x86", native=fake_native)
+        cached_file.write_bytes(good_version)
+        after_restore = engines.proxy_unmeasurable(arch="x86", native=fake_native)
+        _record("proxy: a DLL that stops being a PE is re-read, not answered "
+                "from cache",
+                not before and any("version.dll" in reason
+                                   for reason in while_broken),
+                f"before {before} / broken {while_broken}")
+        _record("proxy: and putting it back returns the original answer, so a "
+                "damaged DLL was never cached as one",
+                after_restore == before,
+                f"before {before} / restored {after_restore}")
+    else:
+        for why in ("an unchanged DLL's exports come from cache, not a second "
+                    "parse",
+                    "a DLL that stops being a PE is re-read, not answered from "
+                    "cache",
+                    "and putting it back returns the original answer, so a "
+                    "damaged DLL was never cached as one"):
+            _record(f"proxy: {why}", False,
+                    f"needs {fake_native / 'version.dll'}, which was not built")
 
     # **Coverage is per-title, so it has to be measurable per-title.** This is
     # what `fix` will use before deploying: the target's own import list against
