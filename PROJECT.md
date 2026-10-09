@@ -1,0 +1,296 @@
+# PROJECT.md — what this is, and how to pick it up
+
+> Read this first. Then `PLAN.md` (what to do next) and `CHANGELOG.md` (what
+> happened and why). `README.md` is the reference; this file is the map.
+
+---
+
+## 60-second version
+
+**`zaku`** is a command-line tool that downloads a Steam game's depot contents
+from a LuaTools package and makes it run without Steam. Two halves:
+
+1. **Download** — app id or game name in, verified files on disk out.
+2. **Patch** — detect what a downloaded game needs to start without Steam, and
+   deploy it: answer the Steamworks API with **gbe_fork** (Goldberg), and/or
+   remove Valve's **SteamStub** packing with **Steamless**.
+
+Both halves are driven by the same `Options` → `Outcome` contract, so the whole
+pipeline is callable as a library — there is a UI planned.
+
+Everything works. Both halves have been run against real games end to end, and
+every change restores byte-identically.
+
+---
+
+## Layout
+
+```
+spacebunny/
+├── AGENTS.md          operating spec for the assistant
+├── README.md          pointer, because these docs used to live out here
+├── convos.py          read previous opencode conversations out of its SQLite db
+├── map1.txt           (pre-existing, unrelated)
+├── tut.txt            (pre-existing, unrelated)
+└── zaku/              the tool, and these three docs. 38 flat Python modules, one git repo
+    ├── PROJECT.md     this file — orientation
+    ├── PLAN.md        what is done, what is next
+    ├── CHANGELOG.md   per-commit record, including the bugs found
+    ├── README.md      1000+ lines of reference. The real documentation.
+    ├── zakuro_cli.py  the CLI; 19 subcommands, no logic of its own
+    ├── vendor/        steamless/ (1.7 MiB) + gbe_fork/ (46.0 MiB), committed
+    └── *.py           every module; see `README.md` § Layout
+```
+
+There is no package structure. `zaku` is deliberately **flat** — every module is
+imported as a sibling (`import prep`, `import goldberg`). Follow that; do not
+introduce `fix_game/`-style subpackages.
+
+`PROJECT.md`, `PLAN.md` and `CHANGELOG.md` were at the workspace root until
+2026-10-08, on the grounds that a new agent finds them before it finds the
+repository. That reasoning was right and it cost a day: a bad PowerShell edit
+replaced every capital `S` in `PLAN.md` with a lowercase `t`, every capital `T`
+in `CHANGELOG.md` with an `e`, round-tripped both through cp1252 and added a BOM
+to all three — and with nothing tracking them, there was no `git checkout` for
+it. The text was recoverable only because opencode keeps the previous session's
+reads in its own database. They are in the repository now, discoverability is
+answered by the `README.md` beside them, and `zaku_check` fails if a copy turns
+up outside it again.
+
+---
+
+## The commands that matter
+
+```bash
+cd zaku
+
+zaku scan "<game dir>"                       # what does this need? writes nothing
+zaku scan --all-under "C:\Games"            # the whole library, read-only
+zaku fix "<game dir>" --api-emulator         # answer the Steamworks API
+zaku fix "<game dir>" --appid 4019220        # ...and tell it which app
+zaku fix "<game dir>" --steamless            # remove SteamStub packing
+zaku fix "<dir>" "<dir>" --api-emulator      # several, queued (default 2 at once)
+zaku fix --list games.txt --api-emulator     # from a file
+zaku fix --all-under "C:\Games" --api-emulator
+zaku fix "<game dir>" --restore              # undo, exactly
+zaku fix "<game dir>" --dry-run              # say what it would do
+
+zaku luatools <appid>.lua --out <root>       # download a package
+zaku get <appid> --provider <pkg> --out <root>   # download and verify
+zaku batch <list> --fix --api-emulator       # download AND patch, one queue
+
+python zaku_check.py                         # 628
+python prep_check.py                         # 61
+python selftest.py                           # 477
+```
+
+Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
+`4` a depot has a manifest but no usable key, `130` stopped.
+
+---
+
+## How to test your change
+
+```bash
+cd zaku
+python zaku_check.py && python prep_check.py && python selftest.py
+```
+
+**1166 checks across those three suites, 1261 with `aes_check` and
+`manifest_check` added** — no Steam login, no child process against a real
+download. Run them after every commit.
+
+Both numbers were in these docs at once, without saying which was which: 628 +
+61 + 477 is the three above, and 47 + 48 more makes 1261. A total is only
+meaningful next to what it totals.
+
+Three rules this codebase holds to, all learned the hard way:
+
+1. **A check that cannot fail is worse than no check.** Every regression guard in
+   this repo has been verified by reverting the fix and watching it go red. Do
+   that to yours too, and say so in the commit message. Note that this also means a
+   guard which *cannot* be shown red should say which host it needs — see rule 3.
+2. **A failure that is silent is the one that matters.** Most of the bugs fixed
+   here produced a plausible, confident, wrong answer rather than a traceback —
+   `prep.py game.exe` reporting "nothing needed" for a packed binary; a
+   containment test that matched nothing; a directory with no executable
+   reporting `state: patched`. When you add a guard, ask what it *says* when it
+   is wrong.
+3. **A fixture is written from the data, never from the code under test.** Added
+   2026-10-07, after this happened twice. There was no `config.vdf` **found** on
+   the machine this project was built on — not because it did not exist, but
+   because the search list did not include where Steam actually was (see above).
+   So the binary KeyValues reader was built from SteamKit2's schema, and then the
+   fixtures were spelled `Depots` to match the parser, while Steam writes
+   `depots`. Every check passed, and on a real install `zaku luatools` found no
+   keys and reported "held no depot keys", which reads as a statement about the
+   account. A synthetic fixture is a liability precisely when it is easy, and the
+   fix is to get the shape from somewhere other than the parser: a real file, a
+   published schema, or a second implementation.
+   **Both are now available** — `C:\Steam\config\config.vdf`, and 11 real ACFs —
+   so this rule has a host it can finally be shown against.
+
+   **And a guard that cannot be shown red is one you should delete.** Added
+   2026-10-08. The `.zaku.bak` check written alongside the by-name detection
+   passed under the exact fault it was written for, because a backup ends in
+   `.bak` and never matched the name allowlist. Replaced with the invariant that
+   could fail. Where a guard genuinely cannot be made red, the commit message
+   says which host it needs — `0e3f6bd` names the missing seam in `cmd_fix`
+   rather than pretending to cover it.
+
+`zaku_check.py` asserts on the vendor binaries existing but **never runs them**,
+so it wants a checkout, not a bare source tree.
+
+---
+
+## Orientation: read these in this order
+
+1. **This file** — the map.
+2. **`zaku/README.md`** — the reference. Long, but it is where the *why* lives.
+   The sections most worth your time:
+   - *Two import families* — why `steam_api` and `steamclient` are separate
+   - *The template is not copied wholesale* — the vendored `steam_settings/` is a
+     trap, and this is the single most important judgement in the code
+   - *The shape a UI drives* — the `fetch` ↔ `fix` contract
+   - *Backlog* — achievements and the ColdClient mode, with findings already done
+3. **`PLAN.md`** — the next changes.
+4. **`CHANGELOG.md`** — what broke along the way, so you don't reintroduce it.
+
+---
+
+## Conventions
+
+- **Flat modules**, no packages. `import prep`, not `from zaku.prep import`.
+- **`from __future__ import annotations`** at the top of every module.
+- **Comments explain why, never what.** The bar is "what a careful reader would
+  otherwise assume", not narration.
+- **Exit codes and error messages are the interface.** A refusal names the file
+  it wanted and the three places it looked.
+- **Never guess from a heuristic without saying so.** Detection results carry a
+  `*_why` field for exactly this.
+- **Stage, don't mutate.** A test runs against a copy under
+  `C:\zaku-test\staging\`, never the real install.
+
+---
+
+## Known environment facts
+
+- **Steam IS installed**, at **`C:\Steam`** — corrected 2026-10-08; three files
+  here said otherwise for a week. `steam.exe` 5.7 MB, `config\config.vdf`
+  39,544 bytes, `steamapps\` with **11 real `appmanifest_*.acf`**, and it was
+  *running* (pid 2568) when this was measured. `C:\Games` holds the games but is
+  **not** a registered library; `libraryfolders.vdf` lists only `C:\Steam` and
+  `D:\SteamLibrary`.
+  - **It has never been read.** `depotkeys` and `entitlement` each hardcoded two
+    `Program Files` paths, and `C:\Steam` is in neither, so "we look in the usual
+    places" had never once found the install that was right there. Those lists are
+    deleted as of `264a80c` — see `CHANGELOG.md`.
+  - Anonymous manifest requests for titles you don't own return **401**, which is
+    an ownership check, not a code defect. `zaku entitlement` gets a key off a
+    live client; it now defaults to **off** and needs a named `--steam-root`.
+- **`config.vdf` is real and answers the question it was written from.** It spells
+  the depot table `"depots"`, lowercase, at byte 13058; `"Depots"` does not appear
+  anywhere in it. That is `95cdfbd`, whose guard the changelog says "cannot be
+  shown red" — **it can now**, and the fixture to do it with is on disk.
+- **The tools are all present, and that is the half that matters.** `steamcmd` is
+  ready, DepotDownloaderMod v3.4.0 is installed, .NET 10 is on the box, and the
+  community keydb at `~/.local/share/zaku/fallback_depotkeys.json` holds
+  **369,418** entries. So depot keys resolve with no Steam client at all, and
+  `zaku get <appid> --provider <pkg>` runs end to end offline from the client.
+  Verified 2026-10-07: app 4019220, two depots, 2.40 GiB, exit 0. (**524
+   files, not the 578 previously recorded** — 288 come from the manifest the
+   package carries, 236 from the app's own depot, which the package has no
+   manifest for. The byte count was always right.)
+- Test fixtures live in `C:\zaku-test\` — `staging/` (copies of real games),
+  `scratch/` (one-file experiments), `pkg/` and `pkg-4019220/` (the trimmed
+  `.lua` packages, each in its **own** directory: a folder holding two luas is
+  the trap behind `46e3dd5`), plus a real download under `4019220/`.
+  `staging/Dressmaker/` is the current copy, clean and 288/288 verified.
+- **A reference crack for app 4019220** is on disk at
+  `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` — SOVEREIGN's, not ours. It
+  is the only worked example of a *complete* patch for this title: `SOVEREIGN.ini`
+  carries all 32 achievements with display names, descriptions, `hidden` flags
+  and global percentages, and `achievements/` holds 32 icon `.jpg`s. Measured,
+  not inferred, in `CHANGELOG.md`. It replaces **nothing**: it leaves Valve's
+  `steam_api64.dll` untouched and proxies via a root `winmm.dll`, where
+  `gbe_fork` replaces that DLL in place (so a patched install reads 287/288
+  against the manifest, and restore puts the 288th back).
+- **gbe_fork does not log in this build.** No `steam_log.txt`, no environment
+  variable in either DLL, nothing in `configs.main.ini`, and no
+  dump-the-achievements knob. A run can only be observed through the game's own
+  log — a Unity title takes `-logFile <path>`, which is how
+  `Steam initialized as gse orca` was captured. Check this before designing
+  anything that needs to see what a run did.
+- Research checkouts live in
+  `C:\Users\Mfree\AppData\Local\Temp\opencode\research\` — `SFF`, `SFF-upstream`,
+  `SFF-drappula`. `SFF` is the upstream project this work was ported from, and it
+  is **in a Temp directory**; treat it as volatile.
+- Steamless needs **.NET Framework ≥ 4.5.2** (default on Win10/11) and Windows.
+
+---
+
+## Picking up previous conversations
+
+The full working history is in opencode's SQLite database. It is **not** in the
+repo and **not** in git. **`convos.py` in this directory reads it:**
+
+```bash
+python convos.py                                    # recent sessions, this directory
+python convos.py <session id>                       # full transcript
+python convos.py <session id> --user-turns          # just what was asked
+python convos.py <session id> --tail 40 --width 200  # the end of it
+python convos.py --all-projects --subagents         # widen the search
+```
+
+It copies the database aside before reading, because the live one is ~1.8 GB with
+an active write-ahead log. **All three files must be copied** — `opencode.db`,
+`opencode.db-wal`, `opencode.db-shm`. Copying only the `.db` silently loses recent
+writes, which is the difference between finding yesterday's session and finding
+it empty.
+
+If you would rather query it yourself, the shape is:
+
+| table | holds |
+|---|---|
+| `session` | `id`, `title`, `directory`, `time_created/updated` (ms), `parent_id` |
+| `message` | `id`, `session_id`, `time_created`, `data` (JSON, has `role`) |
+| `part` | `id`, `message_id`, `session_id`, `time_created`, `data` (JSON) |
+
+- **The conversation text is in `part.data`**, where
+  `json_extract(data, '$.type') == 'text'` and the body is `.text`.
+- `session_message` exists in the schema but is **empty** for current sessions.
+  Use `message` + `part`.
+- `parent_id` marks a subagent session, and its title ends in `(@explore
+  subagent)`. Those read as fragments of somebody else's reasoning, so `convos.py`
+  excludes them unless you ask.
+- **`directory` is stored with forward slashes** (`C:/Users/...`) even on Windows.
+  Comparing it to `Path.cwd()` literally matches nothing, and an empty result is
+  indistinguishable from having no history — which is why `convos.py` normalises
+  both sides.
+
+### Sessions that matter for this project
+
+| session id | title | what it holds |
+|---|---|---|
+| `ses_ee2e0879cffeDxpwNNUlWp` | Reviewing project context and prior conversations | this one, 2026-10-08. The second title end to end: staged 4019220, found `zaku scan` reporting **"nothing needed"** for a game that cannot start, traced it to Steamworks.NET's managed P/Invoke, and repaired detection. Plus `df013ca`–`97a6b1c` written up for the first time. |
+| `ses_ee6fe9f0bffeG1X1qgfc8vwB1Y` | Continuing UI development from prior work | 2026-10-07. The UI plan of record (Milestone 1, six commits, **not started**), the Mocha/Frappe/black+pink decision, and the SOVEREIGN comparison that produced `df013ca`, `ee87555`, `8f485fa` and `97a6b1c`. Ends with the two open questions that became this work. |
+| `ses_ee7b4167cffeSn4nUb6x3Dhoc0` | Project structure review | 2026-10-07. The UI design session. Locked a design and wrote **no code**. |
+| `ses_eecd16c04ffeKDxV1dgVPXPjmu` | Saved conversation history access | 389 messages, 163 with text. SteamStub detection from the decoded header, the whole LuaTools/depot investigation, the SFF and RUNEAutoCracker audits, DRAMAtical. Every finding up to `9442306` in `CHANGELOG.md` comes from here. |
+| `ses_eec34d7e9ffe4EErYvjl23hRVH` | Continue previous opencode chat | `zaku fix`, `zaku scan`, `gamedirs`, `batch --fix`. |
+| `ses_ef1f34203ffeD6tipx90fCgNNV` | Capabilities overview | the download half from the beginning (2026-10-05). |
+
+Also worth knowing: `~/.local/share/opencode/log/opencode.log` (32 MB), and
+`~/.local/share/opencode/tool-output/` — raw tool results, referenced by the
+`tool_*` ids in `part.data` when a result was spilled to disk because it was too
+big to inline.
+
+---
+
+## If you only have five minutes
+
+1. `zaku scan --all-under "C:\Games"` — see what the tool thinks of a real library.
+2. `zaku fix "<dir>" --dry-run` — see what it would do, touching nothing.
+3. Read `zaku/README.md` § *The template is not copied wholesale*. That one
+   paragraph is why `goldberg.py` has an allowlist instead of copying the
+   vendored `steam_settings/`, and getting it wrong produces a crack that looks
+   correct and reports the game as app `1337`.

@@ -2657,6 +2657,42 @@ def run() -> list[tuple[str, bool]]:
     _record("docs: and the test scaffolding is kept out of it",
             not [n for n in read_vars if n.startswith(_ENV_TEST_PREFIX)])
 
+    # --- PROJECT.md, PLAN.md and CHANGELOG.md are in the repository ------------
+    #
+    # They were not, and it cost a day. On 2026-10-08 an edit run through
+    # PowerShell replaced every capital `S` in PLAN.md with a lowercase `t`, every
+    # capital `T` in CHANGELOG.md with an `e`, round-tripped both files through
+    # cp1252 and left a BOM on all three. Nothing tracked them, so there was no
+    # `git checkout` for it. The text came back from opencode's own record of a
+    # previous session's reads -- one word map, reviewed, with `PIGEON_QUESTS` and
+    # `COST` settled against the game's `SOVEREIGN.ini` because no frequency
+    # heuristic can tell a corrupted `S` from a real `t`.
+    #
+    # Both directions have happened and they are different failures. Absent: an
+    # edit made in a copy that was never copied back, so the repository is a
+    # version behind and nothing says so. Duplicated: an edit made in the copy,
+    # which then reads as current and is the file the next session opens.
+    _here = Path(__file__).resolve().parent
+    _root_docs = ("PROJECT.md", "PLAN.md", "CHANGELOG.md")
+    _absent = [n for n in _root_docs if not (_here / n).is_file()]
+    _record("docs: PROJECT.md, PLAN.md and CHANGELOG.md are in the repository",
+            not _absent,
+            f"missing from {_here}: " + ", ".join(_absent) if _absent else "")
+    # A bare clone has no sibling docs to be stale against, and then there is
+    # nothing outside this directory for the check to complain about.
+    _beside = [n for n in _root_docs if (_here.parent / n).is_file()]
+    _record("docs: and no copy of them is left outside it",
+            not _beside,
+            f"also in {_here.parent}: " + ", ".join(_beside) if _beside else "")
+    # The sentence that put them out here is what sends the next session to the
+    # wrong file, so the claim itself is guarded rather than only the file layout.
+    _project = _here / "PROJECT.md"
+    _project_text = _project.read_text(encoding="utf-8") if _project.is_file() else ""
+    _record("docs: and PROJECT.md no longer claims they live at the workspace root",
+            bool(_project_text) and "live at the workspace" not in _project_text,
+            "PROJECT.md is absent" if not _project_text else
+            "still claims the workspace root")
+
     # --- safepath: where a write is allowed, and how that is decided ----------
     #
     # Every other write in this tool goes through this check, and the check exists
