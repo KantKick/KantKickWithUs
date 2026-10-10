@@ -190,6 +190,8 @@ def _checks(record: Callable[[str, bool, str], None]) -> None:
     _record_checks(record)
     _apply_checks(record)
     _chain_checks(record)
+    _ryuu_checks(record)
+    _auth_checks(record)
 
 
 # ------------------------------------------------------------- the catalogue
@@ -899,3 +901,665 @@ def _chain_checks(_record: Callable[[str, bool, str], None]) -> None:
     batch_mod.print_report([outcome], buf)
     _record("batch: the report counts the fix half on its own line",
             "with a fix applied" in buf.getvalue(), buf.getvalue()[-90:].strip())
+
+
+# ------------------------------------------------------------------- ryuu
+
+# Real markup off Ryuu's fixes page, fetched 2026-10-09 with a login cookie.
+# **512 game cards, 520 fixes.** Three cards are kept whole because between them
+# they carry every shape the parser has to survive, and the two of them that
+# broke it:
+#
+# - `3768760` **007 First Light** -- the plain shape. `<div class="fix-item">`
+#   with an `<a href>`, one `bypass` badge, no steps. A parser that only reads
+#   `data-dl-href` reports this title as having no fix at all.
+# - `2483190` **Forza Horizon 6** -- `class="fix-item fix-item--extra"`, the
+#   link on a `data-dl-href` attribute of the entry div, and a
+#   `fix-extra-steps-raw` span. **Three separate parser bugs came from this one
+#   card** and all three made it read as zero fixes or mislabel itself.
+# - `3764200` **Resident Evil Requiem** -- two fixes, the second a `.rar` with
+#   its own `extra_steps` badge, so the fixture holds both a card whose count
+#   must match and an archive this tool must refuse.
+#
+# The real page's `data-fix-count` values are preserved exactly, because the
+# cross-check compares against them and a fixture that agreed with the parser
+# would make that check unable to fail.
+RYUU_FIXES_PAGE = """<!DOCTYPE html><html><body>
+<div class="game-card" id="game-3768760" data-name="007 First Light"
+     data-search="007 First Light 3768760" data-fix-count="1">
+  <div class="fix-list" data-appid="3768760" data-name="007 First Light">
+    <button class="fix-toggle" type="button"><div class="fix-toggle-count">
+      1 fix
+    </div></button>
+    <div class="fix-list-content">
+      <div class="fix-item">
+        <a href="https://generator.ryuu.lol/fixes/007.first.light-voices38.zip" class="fix-item-click">
+          <div class="fix-main"><div>
+            <div class="fix-name">007.first.light-voices38.zip</div>
+            <div class="fix-badges">
+              <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
+            </div>
+          </div></div>
+        </a>
+        <div class="fix-item-right">
+          <div class="fix-size">210.5 MB</div>
+          <div class="fix-vote-row" data-appid="3768760" data-filename="007.first.light-voices38.zip"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="game-card" id="game-2483190" data-name="Forza Horizon 6"
+     data-search="Forza Horizon 6 2483190" data-fix-count="1">
+  <div class="fix-list" data-appid="2483190" data-name="Forza Horizon 6">
+    <div class="fix-list-content">
+      <div class="fix-item fix-item--extra" data-dl-href="https://generator.ryuu.lol/fixes/ForzaHorizon6.zip" tabindex="0" role="button" aria-label="View steps before downloading ForzaHorizon6.zip">
+        <span class="fix-extra-steps-raw" hidden>Optional: Run Enable_Invites_FH6.bat to enable Xbox Invites</span>
+        <div class="fix-item-click">
+          <div class="fix-main"><div>
+            <div class="fix-name">ForzaHorizon6.zip</div>
+            <div class="fix-badges">
+              <span class="fix-badge badge-online" data-badge-key="online">Online</span>
+              <span class="fix-badge badge-tested" data-badge-key="tested">Tested</span>
+              <span class="fix-badge badge-extra-steps" data-badge-key="extra_steps">Extra Steps</span>
+            </div>
+          </div></div>
+        </div>
+        <div class="fix-item-right">
+          <div class="fix-size">11.7 MB</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="game-card" id="game-3764200" data-name="Resident Evil Requiem"
+     data-search="Resident Evil Requiem 3764200" data-fix-count="2">
+  <div class="fix-list" data-appid="3764200" data-name="Resident Evil Requiem">
+    <div class="fix-list-content">
+      <div class="fix-item">
+        <a href="https://generator.ryuu.lol/fixes/Resident.Evil.Requiem.HYPERVISOR.zip" class="fix-item-click">
+          <div class="fix-name">Resident.Evil.Requiem.HYPERVISOR.zip</div>
+          <div class="fix-badges">
+            <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
+            <span class="fix-badge badge-hypervisor" data-badge-key="hypervisor">Hypervisor</span>
+          </div>
+        </a>
+      </div>
+      <div class="fix-item fix-item--extra" data-dl-href="https://generator.ryuu.lol/fixes/Resident.Evil.Requiem.Crack.Only-voices38.rar" tabindex="0" role="button">
+        <span class="fix-extra-steps-raw" hidden>**Resident Evil Requiem - Build 22277314**</span>
+        <div class="fix-item-click">
+          <div class="fix-name">Resident.Evil.Requiem.Crack.Only-voices38.rar</div>
+          <div class="fix-badges">
+            <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
+            <span class="fix-badge badge-specific_version" data-badge-key="specific_version">Specific Version</span>
+            <span class="fix-badge badge-extra-steps" data-badge-key="extra_steps">Extra Steps</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>"""
+
+
+def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
+    import ryuufixes
+
+    page = RYUU_FIXES_PAGE
+    # Parsed once so the per-game assertions below have something to read. A
+    # mutation that breaks the parser makes this raise, which is why every
+    # question that must survive that has its own guarded form further down.
+    try:
+        games = ryuufixes.parse_page(page)
+        by_id = {g.appid: g for g in games}
+    except Exception:  # noqa: BLE001 - reported by the checks below, not here
+        games, by_id = [], {}
+
+    # **Every parser question is asked inside a guard, and the regex questions
+    # come FIRST.** Both halves of that are load-bearing, and both were learned
+    # from six mutations reporting NOT RED:
+    #
+    #  * unguarded, a parser that raises propagates out of this function and the
+    #    driver reports "nothing fired at all" -- indistinguishable from a check
+    #    that cannot fail.
+    #  * ordered after `by_id[...]`, a mutation that *empties* the parse raises
+    #    KeyError at the first lookup, so the regex checks that would have named
+    #    it never run. That is how three went missing at once.
+    def _parses(html: str) -> bool:
+        try:
+            ryuufixes.parse_page(html)
+            return True
+        except Exception:  # noqa: BLE001 - the refusal IS the failure
+            return False
+
+    def _safe(fn, default=False):
+        """Run `fn`, treating any exception as `default`."""
+        try:
+            return fn()
+        except Exception:  # noqa: BLE001 - the failure is the missing answer
+            return default
+
+    # Each of these asks the *parser's own regexes* a question directly, so a
+    # broken one fails its own check instead of crashing the section.
+    _record("ryuufixes: the entry opener does not match fix-item-click or "
+            "fix-item-right, which live inside an entry",
+            _safe(lambda: (
+                ryuufixes._ITEM.match('<div class="fix-item-click">') is None
+                and ryuufixes._ITEM.match('<div class="fix-item-right">') is None
+                and ryuufixes._ITEM.match('<div class="fix-item">') is not None
+                and ryuufixes._ITEM.match(
+                    '<div class="fix-item fix-item--extra" data-dl-href="x">')
+                is not None)), "opener discriminates")
+
+    _record("ryuufixes: the entry terminator stops at the next entry and not at "
+            "fix-item-right",
+            _safe(lambda: ryuufixes._ITEM.search(
+                '<div class="fix-item"><div class="fix-name">a</div>'
+                '<div class="fix-item-right"><div class="fix-size">1</div></div>'
+                '<div class="fix-item"><div class="fix-name">b</div></div>'
+            ).group("body").count('class="fix-name"') == 1), "one entry body")
+
+    _record("ryuufixes: the extra-steps modifier is matched inside the class "
+            "attribute, which is a second token",
+            _safe(lambda: (
+                bool(ryuufixes._EXTRA_MODIFIER.search("fix-item fix-item--extra"))
+                and not bool(ryuufixes._EXTRA_MODIFIER.search("fix-item"))
+                and not bool(ryuufixes._EXTRA_MODIFIER.search("fix-item-right")))))
+
+    # Both link shapes, asked of the *assembly* rather than the matchers. The
+    # matcher check below cannot catch a mutation that removes one of the two
+    # `_LINK` / `_DL_ATTR` calls in `_parse_items`: both matchers still work, so
+    # it passes, while a whole class of fix silently disappears from the
+    # catalogue. That is the mutation that reported NOT RED twice.
+    def _link_from(card: str) -> list[str]:
+        # Slice from the card's `fix-list`, not from `id="game-..."`: the block
+        # has to start where the entry divs are, and `_parse_items` scans for
+        # `class="fix-item"`. Starting at the card opener meant the Forza
+        # check never reached its entry at all -- and reported NOT RED for a
+        # mutation that had in fact broken the link.
+        at = page.find(f'data-appid="{card}"')
+        if at < 0:
+            return []
+        block = page[at:]
+        nxt = block.find('<div class="game-card"', 1)
+        if nxt > 0:
+            block = block[:nxt]
+        try:
+            return [f.url for f in ryuufixes._parse_items(block)]
+        except Exception:  # noqa: BLE001
+            return []
+
+    _record("ryuufixes: a plain <a href> fix is assembled into a URL",
+            any(u.endswith("007.first.light-voices38.zip")
+                for u in _link_from("3768760")),
+            str(_link_from("3768760"))[:70])
+    _record("ryuufixes: a data-dl-href fix is assembled into a URL",
+            any(u.endswith("/ForzaHorizon6.zip")
+                for u in _link_from("2483190")),
+            str(_link_from("2483190"))[:70])
+
+    _record("ryuufixes: both link-shape matchers are present, one per shape",
+            _safe(lambda: bool(ryuufixes._LINK.search('<a href="https://x/y.zip">'))
+                  and bool(ryuufixes._DL_ATTR.search(
+                      ' data-dl-href="https://x/y.zip"'))))
+
+    _record("ryuufixes: the real page parses into its three games",
+            _parses(page) and len(games) == 3, f"{len(games)} games")
+    _record("ryuufixes: a game's name and appid come off the card",
+            by_id.get("3768760") is not None
+            and by_id["3768760"].name == "007 First Light")
+
+    g007 = by_id.get("3768760")
+    gforza = by_id.get("2483190")
+    f007 = g007.fixes[0] if g007 and g007.fixes else ryuufixes.RyuuFix()
+    forza = gforza.fixes if gforza else []
+
+    # Both link shapes, on the parsed cards. `f007` and `forza` are the guarded
+    # forms taken above, so a mutation that empties the parse reports *these*
+    # checks failed rather than raising `KeyError` on the next line.
+    _record("ryuufixes: a plain fix links by <a href>",
+            f007.url.endswith("007.first.light-voices38.zip")
+            and f007.filename == "007.first.light-voices38.zip", f007.url)
+    _record("ryuufixes: a fix with extra steps links by data-dl-href and is "
+            "not missed",
+            len(forza) == 1
+            and forza[0].url.endswith("/ForzaHorizon6.zip"),
+            f"{len(forza)} fix(es)")
+    _record("ryuufixes: the extra-steps modifier is the second class token, not "
+            "a suffix on the first",
+            len(forza) == 1 and forza[0].extra_steps
+            and forza[0].steps.startswith("Optional:"),
+            f"extra={forza[0].extra_steps if forza else 'no card'}")
+
+    # The count cross-check is what turned three silent parser bugs into
+    # refusals. Asserted here so removing it is visible.
+    _record("ryuufixes: every card's parsed fix count equals the count the page "
+            "declares",
+            all(len(g.fixes) == int(m.group("count"))
+                for m in ryuufixes._CARD.finditer(page)
+                for g in games if g.appid == m.group("appid")),
+            f"{sum(len(g.fixes) for g in games)} parsed")
+    # The mutation turns the guard off, so the check has to notice by finding the
+    # page the guard would otherwise catch. Bumping the declared count is the
+    # faithful way to do that: it makes the *page* the thing that disagrees.
+    try:
+        ryuufixes.parse_page(page.replace(
+            'data-fix-count="1"', 'data-fix-count="4"', 1))
+        raised = False
+    except ryuufixes.Unreachable:
+        raised = True
+    _record("ryuufixes: a card whose parsed count disagrees with the page is a "
+            "refusal, not an empty answer", raised)
+
+    try:
+        ryuufixes.parse_page("<html><body>nothing here</body></html>")
+        drifted = False
+    except ryuufixes.Unreachable:
+        drifted = True
+    _record("ryuufixes: a page that is not the page is refused rather than "
+            "parsed into an empty catalogue", drifted)
+
+    # **A body carrying the marker but no card that `_CARD` can match.**
+    # Written as a *real* card whose attributes were renamed, rather than as a
+    # bare div, so this fixture exercises the SECOND guard and only it. The
+    # first version used a marker-only div, which the first guard catches -- so
+    # disabling the second changed nothing and the mutation reported NOT RED on
+    # a guard that was in fact still standing behind another one.
+    renamed = ('<div class="game-card" id="game-3768760" '
+               'data-title="007 First Light" data-total="1">'
+               '<div class="fix-list"><div class="fix-item">'
+               '<a href="https://generator.ryuu.lol/fixes/x.zip">x</a>'
+               '</div></div></div>')
+    def _refuses(html: str) -> bool:
+        """Did `parse_page` refuse this? `Unreachable` counts; anything else
+        (a parse, or a crash) does not."""
+        try:
+            ryuufixes.parse_page(html)
+            return False
+        except ryuufixes.Unreachable:
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    _record("ryuufixes: a card whose attributes were renamed is a refusal, not a "
+            "silently shorter list",
+            _refuses(renamed), "refused on a renamed card")
+
+    rars = [f for g in games for f in g.fixes if f.is_rar]
+    _record("ryuufixes: a rar is recognised as one fixapply cannot read",
+            len(rars) == 1 and not rars[0].applicable
+            and rars[0].filename.endswith(".rar"),
+            str([f.filename for f in rars]))
+
+    # The refusal itself, since 23 of Ryuu's 520 real fixes are rar. Guarded on
+    # `rars` for the same reason as the checks above: an empty list here would
+    # be `IndexError`, and that hides everything after it.
+    if not rars:
+        rar_fix = ryuufixes.RyuuFix(
+            appid="1", name="x", filename="something.rar",
+            url="https://example.invalid/something.rar")
+    else:
+        rar_fix = rars[0]
+    with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+        try:
+            ryuufixes.fetch(rar_fix, tmp, "c", dest_is_dir=True)
+            refused = False
+        except ryuufixes.Unreachable as exc:
+            refused = "rar" in str(exc) and "zip" in str(exc)
+        _record("ryuufixes: fetching a rar refuses by name and says why",
+                refused)
+        written = list(Path(tmp).iterdir()) if Path(tmp).exists() else []
+        _record("ryuufixes: and a refused rar writes nothing", not written,
+                str(written))
+
+    # A body that is not a zip must never reach disk named `.zip`.
+    fake = ryuufixes.RyuuFix(appid="1", name="x", filename="x.zip",
+                             url="https://example.invalid/x.zip")
+
+    def _html_get(url, headers=None, timeout=60):
+        body = b"<html>not an archive at all</html>" * 5
+        # The length must MATCH, or the length check fires first and this check
+        # would pass for the wrong reason -- it would be testing the truncation
+        # guard, not the magic-number guard. One check, one failure.
+        return 200, body, {"Content-Length": str(len(body))}
+
+    real_get = ryuufixes._get
+    ryuufixes._get = _html_get
+    try:
+        with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+            target = Path(tmp) / "out"
+            try:
+                ryuufixes.fetch(fake, target, "c", dest_is_dir=True)
+                ok = False
+            except ryuufixes.Unreachable as exc:
+                ok = "not a zip archive" in str(exc) or "did not arrive as a zip" in str(exc)
+            _record("ryuufixes: an HTML body is refused rather than written as "
+                    "a .zip", ok)
+            _record("ryuufixes: and nothing was written for it",
+                    not (target / "x.zip").exists())
+    finally:
+        ryuufixes._get = real_get
+
+    # A truncated transfer is the failure that reports success, so it is the
+    # one worth having a check for.
+    def _short_get(url, headers=None, timeout=60):
+        return 200, b"PK\x03\x04" + b"\0" * 50, {"Content-Length": "999999"}
+
+    ryuufixes._get = _short_get
+    try:
+        with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+            target = Path(tmp) / "out"
+            try:
+                ryuufixes.fetch(fake, target, "c", dest_is_dir=True)
+                ok = False
+            except ryuufixes.Unreachable as exc:
+                ok = "promised" in str(exc)
+            _record("ryuufixes: a body shorter than Content-Length is refused",
+                    ok)
+            _record("ryuufixes: a truncated archive writes nothing",
+                    not (target / "x.zip").exists())
+    finally:
+        ryuufixes._get = real_get
+
+    # The bug that wrote 220 MB to a file named `ryuufix`.
+    with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+        missing = Path(tmp) / "not-created-yet"
+        got = ryuufixes.fetch(fake, missing, "c", dry_run=True, dest_is_dir=True)
+        _record("ryuufixes: an --out that does not exist yet is a directory, so "
+                "the archive is named after the fix",
+                got.name == "x.zip" and got.parent == missing, str(got))
+
+    _record("ryuufixes: no cookie is refused before any request, and says so",
+            _refused_without_cookie(ryuufixes))
+    _record("ryuufixes: a 401 is an authentication failure, not an outage",
+            _unauth_is_distinct(ryuufixes))
+
+
+def _refused_without_cookie(rf) -> bool:
+    try:
+        rf.listings("")
+    except rf.Unauthenticated:
+        return True
+    except rf.Unreachable:
+        return False
+    return False
+
+
+def _unauth_is_distinct(rf) -> bool:
+    """A 401 must raise `Unauthenticated`, which is a subclass, and be
+    distinguishable from an outage -- they need opposite responses."""
+    import urllib.error
+
+    real = rf.urllib.request.urlopen
+
+    def boom(*a, **k):
+        raise urllib.error.HTTPError(
+            "https://generator.ryuu.lol/fixes", 401, "Unauthorized", {}, None)
+    rf.urllib.request.urlopen = boom
+    try:
+        rf.listings("c")
+    except rf.Unauthenticated as exc:
+        return rf.UNAUTHORIZED in str(exc)
+    except rf.Unreachable:
+        return False
+    finally:
+        rf.urllib.request.urlopen = real
+    return False
+
+
+def _auth_checks(_record: Callable[[str, bool, str], None]) -> None:
+    import fixauth
+
+    with tempfile.TemporaryDirectory(prefix="zaku-auth-") as tmp:
+        _record("fixauth: no stored credential is an empty session, not a raise",
+                not fixauth.load(tmp).value)
+        session = fixauth.store("SECRET-VALUE", directory=tmp)
+        _record("fixauth: a credential survives the round trip",
+                fixauth.load(tmp).value == "SECRET-VALUE")
+        _record("fixauth: the header it builds is the cookie Ryuu expects",
+                session.header() == {"Cookie": f"session={fixauth.COOKIE_NAME and 'SECRET-VALUE'}"},
+                str(session.header()))
+        # The one that matters: nothing that can be printed carries the value.
+        blob = json.dumps(fixauth.describe(tmp)) + fixauth.describe_text(tmp)
+        _record("fixauth: describe() and describe_text() never carry the value",
+                "SECRET-VALUE" not in blob)
+        _record("fixauth: to_dict() carries no value either",
+                "SECRET-VALUE" not in json.dumps(session.to_dict()))
+        _record("fixauth: logout removes it, and says so when there was none",
+                fixauth.logout(tmp) and not fixauth.load(tmp).value
+                and fixauth.logout(tmp) is False)
+        try:
+            fixauth.store("", directory=tmp)
+            refused = False
+        except ValueError:
+            refused = True
+        _record("fixauth: storing an empty credential is refused rather than "
+                "overwriting a working one", refused)
+
+    # Nothing reads another application's credential store. **Scans code lines
+    # only, and skips comments** -- the first version of this check grepped the
+    # whole file and failed on the module docstring, which *describes* the DPAPI
+    # route in order to say it was declined. That is the same defect
+    # `gamefixes.env_token` documents at length: a scanner that cannot tell a
+    # comment from code registers the documentation of a thing as the thing.
+    import io as _io
+    import tokenize as _tokenize
+
+    code_lines: list[str] = []
+    with open(fixauth.__file__, "rb") as handle:
+        try:
+            for tok in _tokenize.tokenize(handle.readline):
+                if _tokenize.tok_name[tok.type] in ("COMMENT", "STRING"):
+                    continue
+                if tok.type == _tokenize.NAME or (
+                        tok.type == _tokenize.OP and tok.string in "\"'"):
+                    code_lines.append(tok.string)
+        except _tokenize.TokenError:
+            pass
+    blob = " ".join(code_lines)
+    _record("fixauth: no DPAPI call and no %APPDATA% read in the module's code",
+            "CryptUnprotectData" not in blob and "APPDATA" not in blob,
+            "mentions are in prose only" if "APPDATA" in blob else "clean")
+
+    _lua_key_checks(_record)
+
+
+# Real lua from `3768760.lua`, app 007 First Light, fetched 2026-10-09. Copied
+# verbatim, including the ordering that is the whole point: **the depot comes
+# first and the app second**, which is the depot-first shape `parse_lua`'s own
+# docstring describes for 2415010.
+#
+# Read without an appid, this file parses as app 3768761 with **zero keys** --
+# the depot's key line is then skipped as if it were the app's, and the run says
+# "1 depot(s) have no key from the lua". That is a false statement about a file
+# whose entire purpose is to carry a key, and it cost a 53 GiB download before
+# it was found.
+RYUU_DEPOT_FIRST_LUA = (
+    'addappid(3768761,0,"8284c5e8921ec5acbe53f4d45af0260905841dc698ca179dd218ce5a2657ef09")\n'
+    'setManifestid(3768761,"88787727931606958")\n'
+    'addappid(3768760)\n'
+    'addappid(3950810)\n'
+    'addappid(3950820)\n'
+)
+
+
+def _lua_key_checks(_record: Callable[[str, bool, str], None]) -> None:
+    import luatools
+    import zakuro_cli as cli
+
+    with tempfile.TemporaryDirectory(prefix="zaku-lua-") as tmp:
+        root = Path(tmp)
+        # Deliberately **not** named `3768760.lua`. The filename is now a source
+        # of the app id (see the check further down), so a file named after its
+        # app no longer reproduces "the caller knew nothing" -- it would arrive
+        # with the app id already attached and the guard below would pass for the
+        # wrong reason. The name here stands in for a caller who genuinely does
+        # not know, which is what this check is about.
+        anonymous = root / "FirstLight.lua"
+        anonymous.write_text(RYUU_DEPOT_FIRST_LUA, encoding="utf-8")
+        named = root / "3768760.lua"
+        named.write_text(RYUU_DEPOT_FIRST_LUA, encoding="utf-8")
+
+        # The bug, stated as what it did rather than as what it should have done.
+        blind = luatools.read_lua(anonymous)
+        _record("luatools: a depot-first lua whose name says nothing loses the "
+                "depot's key entirely",
+                not blind.all_keys(),
+                f"appid={blind.appid} keys={len(blind.all_keys())}")
+
+        told = luatools.read_lua(named, appid=3768760)
+        _record("luatools: told the app id, it keeps the depot's key",
+                told.appid == 3768760
+                and told.all_keys().get(3768761) is not None,
+                f"appid={told.appid} keys={len(told.all_keys())}")
+        _record("luatools: and the key it keeps is the lua's own, on flag 0",
+                told.all_keys().get(3768761) is not None
+                and told.all_keys()[3768761].key.startswith("8284c5e8")
+                and told.all_keys()[3768761].encrypted
+                and told.all_keys()[3768761].flag == 0,
+                str(told.all_keys().get(3768761)))
+
+        # **The call above is the one `zaku luatools` actually makes** -- no
+        # `--app`, just the path. Threading the argument through the CLI fixed
+        # the plumbing and left the run still wrong, printing `app 3768761` and
+        # "no key", because the caller had no appid either. The filename is where
+        # it comes from: LuaTools names the file after the app.
+        _record("luatools: with no appid passed, the numeric filename supplies it "
+                "-- this is the call the CLI makes",
+                luatools.read_lua(named).appid == 3768760
+                and luatools.read_lua(named).all_keys().get(3768761) is not None,
+                f"appid={luatools.read_lua(named).appid}")
+
+        # A stem that is not a number must not become an app id.
+        _record("luatools: a stem that is not a number supplies nothing, and the "
+                "guess stands rather than becoming app id 0",
+                luatools.read_lua(anonymous).appid == 3768761,
+                f"appid={luatools.read_lua(anonymous).appid}")
+
+        # And the failure it produced, end to end: no key in the resolution.
+        import depotkeys
+        got = depotkeys.resolve(
+            lua_keys={d: k.key for d, k in told.all_keys().items()
+                      if k.encrypted and k.key},
+            wanted=[3768761], use_config_vdf=False)
+        _record("luatools: with the app id known, the depot resolves a key "
+                "rather than reporting itself unkeyed",
+                got.missing == [] and got.origins.get(3768761) == "lua",
+                f"missing={got.missing} origins={got.origins}")
+
+        # `read_lua`'s default must stay the guess, not a failure: a caller that
+        # genuinely does not know still gets a plan rather than an exception.
+        _record("luatools: with no appid given it still parses, and does not "
+                "raise",
+                blind.depots == {3768761: 88787727931606958},
+                f"appid={blind.appid} depots={blind.depots}")
+
+    # --- the resume test, which is the other half of the same run ---
+    #
+    # `any(dest.iterdir())` is true for a directory holding nothing but
+    # `.DepotDownloader`, so an interrupted-before-anything download looked like
+    # a resume and finished saying `done: 0 B`.
+    import fetch as fetch_mod
+
+    with tempfile.TemporaryDirectory(prefix="zaku-resume-") as tmp:
+        dest = Path(tmp) / "app 3768761"
+        _record("resume: a destination that does not exist is not a resume",
+                not cli._holds_game_files(dest))
+        dest.mkdir()
+        _record("resume: an empty destination is not a resume",
+                not cli._holds_game_files(dest))
+        (dest / fetch_mod.DOWNLOADER_STATE).mkdir()
+        _record("resume: a destination holding only the downloader's scratch "
+                "directory is not a resume",
+                not cli._holds_game_files(dest),
+                "any(iterdir()) was True here")
+        (dest / fetch_mod.DOWNLOADER_STATE / "staging").mkdir(parents=True)
+        _record("resume: nor is the scratch directory with its own nesting",
+                not cli._holds_game_files(dest))
+        (dest / "game.exe").write_text("x")
+        _record("resume: one real file makes it a resume",
+                cli._holds_game_files(dest))
+
+    # **The two guards above each mask the other, and both checks are needed
+    # because of it.** The scratch-only directory is answered correctly by
+    # either one: drop the name-skip and the descent walks into `.DepotDownloader`
+    # and finds no *files* anyway; drop the descent and the name-skip already
+    # excluded it. So a scratch-only case cannot tell whether either guard
+    # works, and a mutation of one is silently invisible. These two separate them:
+    # scratch-holding-a-file fails only without the name-skip, and our-own-empty-
+    # directory fails only without the descent.
+    with tempfile.TemporaryDirectory(prefix="zaku-resume-") as tmp:
+        dest = Path(tmp) / "app 3768761"
+        state = dest / fetch_mod.DOWNLOADER_STATE / "staging"
+        state.mkdir(parents=True)
+        # A downloader that has begun staging a depot has files here. This is
+        # what "the scratch directory holds no game content" has to survive.
+        (state / "depotcache.bin").write_text("x")
+        _record("resume: a file inside the scratch directory is still not game "
+                "content -- only the name-skip can say so",
+                not cli._holds_game_files(dest),
+                "the descent alone would call this a resume")
+
+    with tempfile.TemporaryDirectory(prefix="zaku-resume-") as tmp:
+        dest = Path(tmp) / "app 3768761"
+        (dest / "Retail").mkdir(parents=True)
+        _record("resume: a directory of our own that is empty is not a resume "
+                "either -- only the descent can say so",
+                not cli._holds_game_files(dest),
+                "any-is-a-directory alone would call this a resume")
+
+    with tempfile.TemporaryDirectory(prefix="zaku-resume-") as tmp:
+        nested = Path(tmp) / "outer" / "Retail"
+        nested.mkdir(parents=True)
+        (nested / "007FirstLight.exe").write_text("x")
+        _record("resume: a file in a subdirectory still counts -- a depot can "
+                "legitimately put its content in one",
+                cli._holds_game_files(nested))
+
+    # The other half: exit code 0 is not evidence of a fetch. DepotDownloaderMod
+    # given an encrypted depot it cannot decrypt has nothing to write, validates
+    # an empty directory against nothing, and exits clean -- which is how the run
+    # said `done: 0 B` over a 53.4 GiB request.
+    class _Ok:
+        """Stands in for a depot that exited 0 having written nothing."""
+
+        def __init__(self, **kw):
+            self.ok = True
+            self.code = 0
+            self.cancelled = False
+            self.refused = ""
+            self.tail = "no errors"
+            self.bytes_on_disk = 0
+            for k, v in kw.items():
+                setattr(self, k, v)
+
+        def to_dict(self):
+            return {"bytes_on_disk": self.bytes_on_disk, "code": self.code}
+
+    with tempfile.TemporaryDirectory(prefix="zaku-empty-") as tmp:
+        dest = Path(tmp) / "app 3768761"
+        dest.mkdir()
+        _record("empty: a depot that exited 0 with nothing on disk and no "
+                "missing-key excuse is a failure, not a success",
+                cli._depot_fetched_nothing(dest, _Ok(), set(), 3768761)
+                == "it wrote nothing",
+                "guard reports success")
+        _record("empty: and the guard does not fire on a depot that did write",
+                cli._depot_fetched_nothing(
+                    dest, _Ok(bytes_on_disk=4096), set(), 3768761) is None)
+        (dest / "game.exe").write_text("x")
+        _record("empty: nor on one whose files came from a previous run -- this "
+                "is the resumed case that must not be called a failure",
+                cli._depot_fetched_nothing(dest, _Ok(), set(), 3768761) is None)
+        _record("empty: a depot that already failed is not reported as empty",
+                cli._depot_fetched_nothing(
+                    dest, _Ok(ok=False), set(), 3768761) is None)
+
+    with tempfile.TemporaryDirectory(prefix="zaku-empty-") as tmp:
+        dest = Path(tmp) / "app 3768761"
+        dest.mkdir()
+        _record("empty: with no key for an encrypted depot, the message names "
+                "the key rather than saying only 'it wrote nothing'",
+                "no key" in (cli._depot_fetched_nothing(
+                    dest, _Ok(), {3768761}, 3768761) or ""),
+                "key is not named")

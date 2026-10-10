@@ -133,6 +133,104 @@ _INFORMATIONAL = re.compile(
     r"|using Steam3 Authentication)"
     , re.IGNORECASE)
 
+# **The build's own date, which the tool logs and nothing here was reading.**
+# DepotDownloaderMod prints, once per manifest:
+#
+#     Manifest 88787727931606958 (10/06/2026 13:55:17)
+#
+# That timestamp is the manifest's, and it is the most useful single fact about a
+# fetch -- "which build, and when did it ship" -- and until now it went into a
+# log file nothing ever reopened. `cmd_luatools` writes it into the game's own
+# `Zakuinfo.txt` as the build's date.
+#
+# Two lines carry the number and only one carries the date, and getting that
+# wrong would file every fetch under the wrong day:
+#
+#     Already have manifest 88787727931606958 for depot 3768761.   <- no date
+#     Manifest 88787727931606958 (10/06/2026 13:55:17)             <- the one
+#
+# So the parentheses are required rather than optional, and the date's own
+# internal slashes and colons are what make this unambiguous with `.*`. The
+# pattern is searched rather than matched -- see `manifest_dates` for why the
+# guard lives here and not in the anchor.
+#
+# The date is passed through as the tool wrote it, **not parsed into a datetime
+# and reformatted.** It is MM/DD/YYYY, which is the tool's invariant and not
+# Steam's, so converting it would bake an American date order into a record that
+# somebody in most of the world reads. A date this tool cannot interpret is
+# better than a date this tool silently moved across the day boundary.
+_MANIFEST_DATE = re.compile(
+    r"^\s*Manifest\s+(\d+)\s*\(([^)]+)\)\s*$", re.IGNORECASE)
+
+
+def manifest_dates(lines: Sequence[str]) -> dict[int, str]:
+    """`{manifest_id: "the date the tool printed"}` from one run's output.
+
+    Read from the **in-memory lines**, never from the log file. Nothing in this
+    module reopens a log it wrote -- `_refusal` and the progress echo both work
+    off the same list -- and re-reading the file would reintroduce the exact
+    problem this avoids: the log is overwritten on the next run of the same depot,
+    so a record built from it would answer about whatever ran last.
+
+    **`search`, not `match`, and the pattern carries the guard rather than the
+    anchor.** Two reasons, and the first is the practical one: this module
+    indents progress lines by two spaces, so a `^`-anchored pattern that assumed
+    column zero was one formatting change away from silently reading nothing.
+    The second is that it makes the guard *testable*. With `match`, the only thing
+    stopping the date-less `Already have manifest N for depot D.` line from being
+    recorded as a date is that the line does not begin with "Manifest" -- a
+    property of `match` and not of the pattern, so no mutation of the pattern
+    could demonstrate the guard still works. With `search`, the parentheses are
+    what refuse it, and that is a thing the pattern does and a mutation can take
+    away.
+    """
+    found: dict[int, str] = {}
+    for line in lines or ():
+        matched = _MANIFEST_DATE.search(line)
+        if not matched:
+            continue
+        gid, when = matched.group(1), matched.group(2).strip()
+        if gid and when:
+            # A repeated manifest is one line's date repeated; last wins, which
+            # is the same manifest's date anyway.
+            found[int(gid)] = when
+    return found
+
+
+# What crossed the network, which is not what landed on disk whenever the depot
+# is compressed:
+#
+#     Depot 3768761 - Downloaded 54456030224 bytes (57291721105 bytes uncompressed)
+#     Total downloaded: 54456030224 bytes (57291721105 bytes uncompressed)
+#
+# Both numbers are in the one line and both are worth keeping -- "the folder is
+# 53 GiB" and "I pulled 51 GiB" are both true, and only one of them is a
+# capacity question. The uncompressed figure is already known from the manifest,
+# so the *compressed* one is what had to be scraped out, and it is the number
+# that tells an operator whether a slow fetch was the depot's size or the link's.
+_DOWNLOADED_BYTES = re.compile(r"\bDownloaded\s+(\d+)\s+bytes\b", re.IGNORECASE)
+
+
+def transferred_bytes(lines: Sequence[str]) -> int:
+    """Bytes the tool reported downloading, or 0 if it never said.
+
+    Takes the **largest** match rather than the last, because the run prints a
+    per-depot line and then a `Total downloaded:` line that repeats it, and the
+    total is the larger of the two whenever more than one depot went through this
+    process. With one depot per process they agree; with a multi-depot `download`
+    call only the total is right.
+    """
+    best = 0
+    for line in lines or ():
+        matched = _DOWNLOADED_BYTES.search(line)
+        if not matched:
+            continue
+        try:
+            best = max(best, int(matched.group(1)))
+        except ValueError:
+            continue
+    return best
+
 
 class DepotDownloaderMissing(RuntimeError):
     """The binary is not installed or not where it was said to be."""
@@ -876,9 +974,26 @@ class DepotResult:
     depots: list[int] = field(default_factory=list)
     manifests: dict[int, int] = field(default_factory=dict)
     bytes_on_disk: int = 0
+    # Bytes that crossed the network, scraped from the tool's own
+    # "Downloaded N bytes" line. Less than `bytes_on_disk` whenever the depot is
+    # compressed, and the two answer different questions: one is how much room
+    # the folder needs, the other is how much the link had to carry.
+    transferred: int = 0
     seconds: float = 0.0
     refused: str = ""
     tail: str = ""
+    # Every line the child printed, not just the last 25 in `tail`. Added because
+    # `tail` is a debugging convenience sized for an error message, and the one
+    # fact worth keeping from a *successful* run -- `Manifest 88787727931606958
+    # (10/06/2026 13:55:17)`, the build's own date -- never survives it. Carried
+    # in memory rather than read back from `log_path`, which the next run of the
+    # same depot overwrites.
+    #
+    # Deliberately absent from `to_dict()`: it is the whole output of a tool that
+    # can print a progress line per file, which for a large depot is tens of
+    # thousands of lines, and every consumer of `to_dict` is a `--json` payload
+    # or a run-log row.
+    all_lines: list[str] = field(default_factory=list)
     argv: list[str] = field(default_factory=list)
     log_path: str = ""
 
@@ -891,6 +1006,7 @@ class DepotResult:
             "depots": list(self.depots),
             "manifests": {str(k): v for k, v in sorted(self.manifests.items())},
             "bytes_on_disk": self.bytes_on_disk,
+            "transferred": self.transferred,
             "seconds": round(self.seconds, 1),
             "refused": self.refused,
             "tail": self.tail,
@@ -985,9 +1101,11 @@ def download(appid: int, depots: Sequence[appinfo_mod.Depot], dest: Path, *,
         depots=[d.depot_id for d in chosen],
         manifests={d.depot_id: d.manifest_id for d in chosen},
         bytes_on_disk=final_size,
+        transferred=transferred_bytes(lines),
         seconds=time.time() - started,
         refused=refused,
         tail="\n".join(lines[-25:]),
+        all_lines=list(lines),
         argv=redact(argv),
         log_path=log_path,
     )
@@ -1027,6 +1145,56 @@ def _refusal(lines: Sequence[str], returncode: int) -> str:
     # version has not been taught.
     return (f"(exit {returncode} with no recognised refusal line; "
             f"the reason is in the log below)")
+
+
+def refused_a_credential(result: "DepotResult") -> bool:
+    """Did this fail on Steam declining to issue a **token or request code**?
+
+    Narrower than `DepotResult.refused`, which is any recognised refusal. The
+    question is "did Steam refuse to issue one of the credentials a download
+    needs?" -- a manifest request code, a PICS access token -- as opposed to a bad
+    depot key or a network fault, because those call for entirely different
+    responses from the operator.
+
+    The distinction matters most once a manifest file *is* in hand. `-manifestfile`
+    skips the manifest request code lookup, so a run holding one that still draws a
+    code refusal was refused for something else, and Steam's own wording
+    ("insufficient privileges") sends the reader looking for a purchase to make
+    when no purchase is what was asked about. Note that an access token is *not*
+    covered by the manifest file: a depot that needs one still needs it, which is
+    what `-apptoken` is for.
+
+    The lines are matched directly rather than by re-testing `result.refused`,
+    since that is a single string already stripped of the informational lines, and
+    a run can print both a credential refusal and something else with only the
+    first retained.
+    """
+    if getattr(result, "code", 0) == 0:
+        return False
+    for line in getattr(result, "all_lines", None) or ():
+        if _INFORMATIONAL.search(line):
+            continue
+        if _REFUSED.search(line) and _CREDENTIAL.search(line):
+            return True
+    return False
+
+
+# The phrases Steam uses when it declines to *issue a credential* -- a manifest
+# request code, or a PICS access token. Separate from `_REFUSED` on purpose: that
+# says "a depot was refused", this says "the thing naming which build was
+# refused", and telling those apart is what lets the caller say something useful
+# instead of "insufficient privileges" once a manifest file was already supplied.
+#
+# `Insufficient privileges to get access token` is in here and reads at first like
+# a purchase question, but it is the PICS token and the message is about the
+# *session's* standing rather than a licence. Both belong here, which is exactly
+# why the caller's message names the token and the branch rather than ownership.
+_CREDENTIAL = re.compile(
+    r"(No manifest request code was returned"
+    r"|Unable to download manifest"
+    r"|Encountered (?:error )?(?:downloading |for )?manifest"
+    r"|Insufficient privileges to get access token"
+    r"|Access token was rejected)", re.IGNORECASE)
 
 
 def _write_log(log_to: str, blob: str) -> str:
@@ -1217,7 +1385,8 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
                      exe: Path | None = None, max_threads: int = 0,
                      validate: bool = False, cancel=None, report=None,
                      log_to: str = "", version: Version | None = None,
-                     interactive: bool = False) -> DepotResult:
+                     interactive: bool = False,
+                     extra: Sequence[str] = ()) -> DepotResult:
     """Fetch **one** depot at **one** manifest. This is the LuaTools unit of work.
 
     Separate from `download` because of the `-manifestfile` property described on
@@ -1233,6 +1402,16 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
     matches and every existing file is skipped. Without `-validate` a resumed run
     downloads nothing, finds nothing wrong, and exits 0 -- success reported over a
     half-written directory.
+
+    **`extra` exists because without it these two routes could not reach
+    `-cellid` or `-use-lancache` at all.** `download` has taken `extra` since it
+    grew the flag table, but this function builds its own argv and had no way to
+    pass anything the table does not already name -- so `zaku luatools` and
+    `zaku get`, both of which come through here, parsed `--cellid` and
+    `--lancache` on `depots` only, and had no route to the two flags that can
+    pick a nearer CDN edge or use a LAN cache. It goes through `filtered_flags`
+    like every other caller, so a flag this build does not document is still
+    refused rather than passed.
     """
     dest = Path(dest).expanduser()
     dest.mkdir(parents=True, exist_ok=True)
@@ -1246,7 +1425,8 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
                       validate=validate, version=version,
                       manifest_files=({depot.depot_id: manifest_file}
                                       if manifest_file else None),
-                      keys_file=keys_file, app_token=app_token)
+                      keys_file=keys_file, app_token=app_token,
+                      extra=extra)
 
     started = time.time()
     lines, returncode, final_size, was_cancelled = _run_child(
@@ -1262,9 +1442,11 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
           depots=[depot.depot_id],
           manifests={depot.depot_id: depot.manifest_id},
           bytes_on_disk=final_size,
+          transferred=transferred_bytes(lines),
           seconds=time.time() - started,
           refused=refused,
           tail="\n".join(lines[-25:]),
+          all_lines=list(lines),
           argv=redact(argv),
           log_path=_write_log(log_to, "\n".join(lines)),
       )

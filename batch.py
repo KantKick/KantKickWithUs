@@ -121,6 +121,20 @@ class Options:
     validate: bool = False
     max_threads: int = 0
     dry_run: bool = False
+    # Flags handed straight to DepotDownloaderMod, already resolved by
+    # `zakuro_cli.depots_extra_flags`. **One field rather than eleven, and the
+    # reason is a bug.** `zaku batch` declared `--cellid`, `--lancache`, `--os`,
+    # `--osarch`, `--all-platforms`, `--all-languages`, `--all-archs`,
+    # `--manifest-only`, `--verify-all`, `--branch-password` and `--beta-password`,
+    # and read **none** of them: `Options` had no field for any, so every one was
+    # accepted, validated as a real flag, and dropped. A flag that is accepted and
+    # ignored is worse than a flag that is missing, because the operator has
+    # evidence the tool heard them.
+    #
+    # Carrying the finished list keeps this module independent of the CLI's
+    # argparse shape, and means a flag added to `depots_extra_flags` reaches batch
+    # without touching this dataclass -- which is what stops the drift recurring.
+    extra: Sequence[str] = ()
     # The executables, or None to let each driver search. Carried here rather
     # than read from a global because a batch is exactly the case where "the one
     # I meant" and "the one on PATH" must not be confused: fifty apps all
@@ -462,6 +476,7 @@ def _work_depots(job: jobs_mod.Job, options: Options, creds, cancel,
         info.appid, chosen, dest, branch=branch, creds=creds,
         exe=options.depotdownloader_exe,
         max_threads=options.max_threads, validate=options.validate,
+        extra=options.extra,
         cancel=cancel,
         report=lambda size: job.set_progress(size, total or 0),
         log_to=str(options.root / "logs" / f"depots-{info.appid}.log"))

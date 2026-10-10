@@ -374,6 +374,20 @@ def do_depotdownloader():
             return 3
         if delay:
             time.sleep(delay)
+        # **The two lines that carry a fetch's identity, because the real tool
+        # prints them and a stand-in that omits them cannot exercise anything
+        # that reads them.** DepotDownloaderMod announces each manifest's own
+        # timestamp, which is where `Zakuinfo.txt` gets the build's date, and it
+        # reports the compressed transfer separately from the uncompressed size,
+        # which is where the record gets the second number. Both were missing
+        # here, so a test asserting them would have been asserting the stand-in
+        # rather than the behaviour.
+        _manifest = pairs(argv, "-manifest")
+        if _manifest:
+            print("Manifest %s (10/06/2026 13:55:17)" % _manifest[0])
+        print("Already have manifest %s for depot %s." % (
+            _manifest[0] if _manifest else "0", depot))
+        sys.stdout.flush()
         if validate:
             print("Validating depot %s" % depot)
         else:
@@ -384,6 +398,10 @@ def do_depotdownloader():
                 print("Downloading depot %s file %d of %d"
                       % (depot, f + 1, files))
                 sys.stdout.flush()
+            _moved = files * size
+            print("Depot %s - Downloaded %d bytes (%d bytes uncompressed)"
+                  % (depot, _moved, _moved))
+            sys.stdout.flush()
         print("Download complete depot %s" % depot)
         sys.stdout.flush()
     print("Finished downloading %s depots" % len(depots))

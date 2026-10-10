@@ -563,11 +563,23 @@ def describe(fix: Fix) -> str:
     The slot list is derived rather than hardcoded to "lua + zip", because a fix
     with only a manifest is real and a line promising a zip that 404s later reads
     as a broken service rather than an absent slot.
+
+    **The title is a build id, and it is labelled as one.** `title` is the build
+    the fix was cut against -- a voices38 fix for build 22672075 carries title
+    "22672075" -- and it used to print bare, as an unlabelled number in a column
+    of prose. That reads as an id of the fix, which is what the fix's own `id`
+    is for, and the whole point of the number is that it names a *build* rather
+    than a release. `zaku fixes 3768760` printed `23388781` for an hour of
+    somebody's time before anyone noticed it was a Steam build id at all.
+
+    The manifest slot, when present, is worth naming in words rather than as the
+    word `manifest` in a `slots:` list -- see `cmd_fixes`, which says more,
+    because it can also say whether the lua is already on this machine.
     """
     slots = [s for s in (SLOT_MANIFEST, SLOT_FIX) if fix.has_slot(s)]
     tags = ", ".join(t.name for t in fix.tags) or "untagged"
-    return (f"{fix.title or 'unnamed build'}  [{tags}]  "
-            f"slots: {'+'.join(slots) or 'none'}")
+    build = f"build {fix.title}" if fix.title else "no build id"
+    return (f"{build}  [{tags}]  slots: {'+'.join(slots) or 'none'}")
 
 
 def main(argv: list[str] | None = None) -> int:

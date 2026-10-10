@@ -26,6 +26,8 @@ zaku app 1145360                  # SteamCMD: what my licence points at
 zaku depots 1145360               # DepotDownloader: specific manifests
 zaku luatools ./DarkAndDarker.zip # a LuaTools package, one process per depot
 zaku verify 1145360               # re-check what is on disk
+zaku verify 3768760               # ...against the build Zakuinfo.txt records, not
+                                  #   whatever the store ships today
 zaku batch apps.txt               # a whole list, through the queue
 zaku owned                        # what is in this library
 zaku describe 658620.lua          # read a lua or .manifest, print the plan
@@ -38,6 +40,10 @@ zaku fix "<game dir>" --restore   # undo, exactly
 zaku crack "<game dir>"           # package that patch as a zip
 zaku fixes 2161700                 # what fixes exist for this title. No account needed
 zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
+zaku auth status                   # is a credential stored? never prints it
+zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
+zaku fixes <appid> --ryuu --out D  # scrape Ryuu for this title and fetch its fix
+zaku fixes 3768760 --fetch         # the fix's build, then the fix. One command
 ```
 
 ## `zaku get` â€” app id to files on disk
@@ -484,6 +490,32 @@ reported `Downloaded 0 bytes` on all five depots is what that looks like.
 This is also what LuaTools does â€” `SteamService.cs` removes the same directory
 once a download succeeds.
 
+**That scratch directory is not content, and treating it as content is how a
+53 GiB download reported success having fetched nothing.** `zaku luatools` decided
+whether a run was a resume with `any(dest.iterdir())`, which is *true* for a
+directory holding nothing but `.DepotDownloader`. A run stopped before writing a
+single byte leaves exactly that behind, so the next run called itself a resume,
+passed `-validate`, compared an empty directory against the manifest, and finished:
+
+```
+[1/1] depot 3768761 manifest 88787727931606958  (resuming, validating first)
+done: 0 B in C:\zaku-test\app 3768761
+```
+
+Whether a destination is a resume is now asked of **content** rather than of
+directory entries: any entry that is not `.DepotDownloader`, at any depth, since a
+depot can legitimately put its files in a subdirectory and a directory holding only
+subdirectories is still a partial download worth resuming.
+
+**And exit code 0 is not evidence that anything was fetched.** DepotDownloaderMod,
+given an encrypted depot whose filename list it cannot decrypt â€” no key, the wrong
+key, or a key the run never had â€” has nothing to write, validates an empty directory
+against nothing, and exits clean. So a depot that claims success while the
+destination holds no game files is counted as a failure and says which of the two
+ways it happened, instead of being read as progress. The destination check is what
+tells it apart from a *resumed* depot that wrote nothing this run and is a
+legitimate completion of an earlier one.
+
 **One process per depot** because `-manifestfile` is single-valued. Passing
 several manifests would hand every depot the same one.
 
@@ -492,6 +524,101 @@ compares what is on disk against the manifest it was just handed, so without
 `-validate` a resumed run skips every existing file, fetches nothing, and exits 0
 over a half-written directory. It is on by default for that reason;
 `--no-validate` trades a real risk for a little speed and says so.
+
+## Which build is this? `Zakuinfo.txt`
+
+A depot directory has no name that says what it is. `C:\Games\app 3768760` is
+53 GiB of content and tells a reader nothing. So a successful `zaku luatools`
+writes the answer into the folder it just filled:
+
+```
+007 First Light -- fetched by zakuro-cli 0.1.0
+
+  Fetched       2026-10-09T16:37:41+00:00
+  App id        3768760
+  Branch        public
+  Steam build   (not fetched; app info is not read on this route)
+
+  Build identity -- depot and manifest ids. These are what this
+  folder holds, and they are stable: asking for the same manifest
+  id again is how you get the same bytes. A Steam buildid is not,
+  because it moves whenever a new build ships.
+
+         depot              manifest  built                  size
+       3768761     88787727931606958  10/06/2026 13:55:17    53.36 GiB
+                                      from the .manifest file
+
+  On disk       53.36 GiB (57,291,721,105 bytes)
+  Transferred   50.72 GiB (54,456,030,224 bytes over the network)
+  Depot keys    1 from lua
+```
+
+**The depot and manifest ids are the identity, and Steam's `buildid` is not.** A
+`buildid` is what the store's public branch points at; it moves when a new build
+ships whether or not these bytes changed, and nothing on the `luatools` route
+fetches app info unless `--public` was passed, so there is usually none to write.
+
+**The date is the manifest's own timestamp**, read out of DepotDownloaderMod's
+`Manifest 88787727931606958 (10/06/2026 13:55:17)` line — the most useful single
+fact about a fetch, and it costs nothing because the output is already in memory to
+decide whether the run succeeded. Nothing reopens the log file; the next run of the
+same depot overwrites it.
+
+**Written only after a clean run.** A record is a claim about what is on disk, and
+one written after a partial fetch would name a build that is not there — read by
+`zaku verify` as authority. A missing file says nothing and costs one re-download.
+
+A machine-readable twin lives at `.zaku/build.json`, written first and atomically
+through a `.part`, because the text file is the one people edit and the JSON is the
+one a program should parse. `Zakuinfo.txt` is skipped by the resume test above,
+along with `.zaku/`, so the second run after a clean fetch is not mistaken for a
+resume and does not re-validate 53 GiB for nothing.
+
+### `zaku verify` checks the folder, not the store
+
+`zaku verify` used to derive every manifest from current Steam app info, which
+answers *"is this folder still current?"*. For an archival download — the entire
+reason `zaku luatools` pins manifests — that is the wrong question: verifying an
+older build compared it against a manifest it was never fetched from and reported
+the result as though it were about the bytes on disk.
+
+So it reads `Zakuinfo.txt` first and verifies the depot/manifest pairs in it, and
+says so when the store has moved on since. The record is **searched for**, not
+derived, because the two commands do not derive the same folder: `luatools` only
+reads app info under `--public`, so a normal download lands in `<out>/app 3768760`
+while `verify` derives `<out>/007 First Light`. It looks in `--folder` first, then
+the derived path, then one level under `--out`, matched on **the appid recorded
+inside each file** rather than on the folder's name. An explicit
+`--depot-ids`/`--skip-depot` still wins. No record means the old behaviour.
+
+### Downloading faster: `--cellid`, `--lancache`, `--max-downloads`
+
+DepotDownloaderMod **is** a SteamKit2 client — the same library LuaTools and
+BetterSteamTools use, the same CDN, the same depot keys. There is no faster
+"Steam route" to switch to. SteamCMD's `app_update` cannot do this job at all: it
+takes an app id and a branch, never a depot or a manifest id, so it can only fetch
+"the version your licence points at" and lays files out in Steam's depot structure
+rather than a flat directory.
+
+What is real is three settings, now on `depots`, `luatools`, `get`, `plan` and
+`batch`:
+
+| flag | effect |
+|---|---|
+| `--cellid N` | fetch from a specific CDN edge. Omit for the one Steam suggests |
+| `--lancache` | use a LAN cache. **No effect on a first fetch** — it only has something to serve on a re-download, where it is the one setting that is genuinely transformative |
+| `--max-downloads N` | concurrent chunk downloads. Alias of `--max-threads`, resolved by one function for every command, which says which it used |
+
+They were declared on `depots` alone, so the two routes that do the most
+downloading could not reach either flag, and `batch` declared `--cellid` and
+`--lancache` and **silently dropped all eleven of its DepotDownloader flags**.
+`download_depot` had no `extra` parameter at all, which is the deeper half: there
+was no route from a flag to argv for `luatools` or `get`. `--cellid` also had no
+validation, so a typo reached the subprocess as `-cellid abc`.
+
+**Measure before believing.** One measured 53.36 GiB fetch on a fast line ran at
+**320–425 Mbps**, which is most of what the connection can carry — the entire
+remaining headroom is about 2x, and `-cellid` only helps if a nearer edge exists.
 
 ## `zaku scan` — what does this game need?
 
@@ -1308,6 +1435,208 @@ zaku fixapply "<game dir>" --from fix.zip --fix-id <id> --title <build> --appid 
 zaku fixapply "<game dir>" --from fix.zip --dry-run
 ```
 
+**Do not run `zaku fix` on a game whose fix supplies its own `steam_api64.dll`, and
+`zaku fixapply` refuses to let you get it wrong.**
+
+The documented order — `zaku fix` first, `zaku fixapply` second — is right. `zaku fix`
+deploys more than one Steam DLL: gbe_fork replaces `steam_api64.dll`, and the
+coldloader-proxy path adds `coldloader.dll`, an emulated `steamclient64.dll`, and a
+`winmm.dll`/`version.dll` proxy that loads the loader. A fix that ships its own
+`steam_api64.dll` overwrites **only that one file**, so the other three survive and the
+process is left with two implementations of the same API.
+
+**That is not, however, what crashed app 3768760, and this section was wrong about it
+for a while.** Windows recorded `0xc0000005` at fault offset `0x000000000c9fd01c` on
+every launch — the same address every time, and **the same address whether or not
+`zaku fix` had been deployed**. A cause that is identical with and without the thing
+blamed for it is not that cause. The real one is below: the fix was built for a
+different build of the game. The check stays, because the arrangement is genuinely bad
+and genuinely detectable, but it did not prevent this.
+
+`zaku fixapply` checks for it before writing anything, naming the command that
+resolves it:
+
+```
+XX this fix supplies its own Steam API (Retail/steam_api64.dll), and `zaku fix` has
+   already deployed another one here (steamclient64.dll, coldloader.dll). ... Run
+   `zaku fix --restore <dir>` first, then apply this fix on its own; it needs no
+   emulator, because it is one.
+```
+
+`--force` overrides it, for an operator who knows.
+
+**Only `coldloader.dll` and `steamclient64.dll` count as our deployment, and the
+proxy's own name deliberately does not.** The first version checked `winmm.dll` and
+`version.dll` too, and refused app 3768760 for a *game-supplied* `winmm.dll` on a
+folder `zaku fix` had never touched — that game ships its own, dated months before
+anything here ran. A refusal that fires on a clean game is worse than none: the
+operator learns to pass `--force`, and then it never fires at all.
+
+### Which build is the fix for? The fix's own lua says
+
+**This is the check that would have prevented the crash above, and it was the last
+one written.** A lua.tools fix carries **two slots** (LuaTools' own
+`FixesViewModel`: `CanDownloadManifest => HasManifest && ...`,
+`CanDownloadFix => HasFix && GameInstalled && !IsApplied`):
+
+- **manifest slot** — a lua pinning the exact depot manifests the fix was cut
+  against. LuaTools installs it to `<Steam>/config/stplug-in/<appid>.lua`, and its
+  own fix description says to put it there.
+- **fix slot** — the zip, extracted over the game folder.
+
+The manifest slot is not documentation. **It is the download descriptor**: it is how
+you get the build the fix fits.
+
+For app 3768760 the two luas on that machine disagreed, and that was the entire crash:
+
+| lua | pins |
+|---|---|
+| `Downloads\3768760.lua` — a freshly generated download package | `88787727931606958` (latest) |
+| `Steam\config\stplug-in\3768760.lua` — the fix's own manifest slot | `7322178669849310269` |
+
+The crack was built for the second. Applied to the first, the game died with an
+access violation at a fixed offset inside its own image. Both numbers were known the
+whole time — the folder's build in its `Zakuinfo.txt`, the fix's build in the lua —
+and nothing compared them.
+
+So:
+
+```
+zaku fixapply "<game dir>" --from fix.zip --for-lua "<Steam>/config/stplug-in/<appid>.lua"
+```
+
+refuses when the folder's build is not one the lua names, and names the command that
+fetches the right one. `--for-lua` is optional; a lua beside the archive or in the game
+directory is used if there is one, and **no lua at all is not a mismatch** — Ryuu
+publishes archives with no manifest slot, and refusing those would make the check
+useless rather than careful.
+
+`zaku fixes <appid>` now finds and prints the local lua, which is token-free and works
+before anything can be downloaded:
+
+```
+build 23388781  [voices38 (crack), SteamTools Achievements Fix]  slots: manifest+fix
+    this fix ships a lua pinning the build it was made for, and you have it:
+    C:\Steam\config\stplug-in\3768760.lua
+        pins depot 3768761 manifest 7322178669849310269
+        download that build with:  zaku luatools "C:\Steam\config\stplug-in\3768760.lua"
+```
+
+`zaku fixes` finds it only when you name your Steam install — `--steam-root`, or
+`ZY_STEAM_ROOT`. It is never guessed; see `entitlement.steam_roots` for why.
+
+### The manifest file, and why the 401 happens
+
+A lua is a **pin**, not a package. `setManifestid(3768761, "…")` names a build and
+carries nothing about what is in it. To download that build, DepotDownloader needs the
+build's *manifest listing* — the file names, sizes and hashes — and there are two ways
+to get it:
+
+| | what it costs |
+|---|---|
+| `-manifest <id>` | Steam issues a **manifest request code**, and refuses for a build the session has no entitlement to |
+| `-manifestfile <path>` | you hand it the listing; no code is requested at all |
+
+Asking by number is what produces:
+
+```
+No manifest request code was returned for depot 3768761 from app 3768760,
+  manifest 7322178669849310269
+Encountered 401 for depot manifest 3768761 7322178669849310269. Aborting.
+```
+
+That is app 3768760's real failure, and it is why a fix could not be installed
+despite already holding **both** the depot key and the lua naming the exact build. The
+key is not the thing being asked for — Steam never issues the code.
+
+**`zaku luatools` fetches the manifest file when one is not beside the lua**, from
+`manifest.luastools.xyz`, which needs no token:
+
+```
+no 3768761_7322178669849310269.manifest beside the lua; fetching the manifest
+listing for depot 3768761 manifest 7322178669849310269 rather than asking Steam
+for it, which needs an entitlement this session may not have
+manifest listing: 2,361,849 bytes from https://manifest.luastools.xyz/m/…
+```
+
+A file already beside the lua is used as it is and never re-fetched — a build you
+shipped is the build you meant. Fetched bytes are checked against the depot and manifest
+actually requested, so a mirror answering with a different build is refused rather than
+downloaded. The result is cached under `<out>/.zaku/`, so a re-run costs no network.
+
+**When no mirror answers, the run continues and names the 401.** Some depots *are*
+anonymously downloadable, so a mirror being down says nothing about whether this depot
+needs Steam, and a hard stop would take those down with it.
+
+**One case is still a token, and it says so.** `-manifestfile` skips the manifest request
+code, but not the **app access token**, which some depots need and which `-apptoken`
+provides. If a manifest file was handed over and Steam still declines a credential, the
+error now names the token and the branch rather than repeating "insufficient
+privileges" — which sends the reader looking for a purchase when no purchase is what was
+asked about.
+
+`zaku fixes --applied` now also reports which build a fix went onto, read from the
+folder's own record at apply time.
+
+### `zaku fixes --fetch` — the whole thing as one command
+
+```
+zaku fixes 3768760 --fetch --steam-root "C:\Steam" --out DIR
+zaku fixes 3768760 --fetch --out DIR --from fix.zip      # zip you already have
+zaku fixes 3768760 --fetch --out DIR --dry-run            # the plan, nothing moved
+```
+
+The three commands above are what `--fetch` runs, **in that order**: take the fix's
+manifest-slot lua, download *that* build, then apply the fix's zip. The order is the
+content of the command — it is LuaTools' own order, and doing it the other way round is
+how the crash above happens.
+
+Every input can come from disk or from the service, and only the service needs a token:
+
+| | from disk | from lua.tools |
+|---|---|---|
+| the lua | `--for-lua`, else `<Steam>/config/stplug-in/<appid>.lua` | fetched (token) |
+| the zip | `--from` | fetched (token) |
+
+**A machine with no token can still do the whole thing for any title whose lua it
+already has** — the common case, since LuaTools installs that lua as part of using the
+fix at all. What a token adds is starting from nothing.
+
+With neither input and no token it refuses and says which of the two is missing,
+rather than downloading something and guessing. A `--dry-run` prints the plan, spends no
+token and moves no bytes, and **still returns whatever the apply would return** — a
+rehearsal that found a real problem exits non-zero.
+
+`zaku batch --fix --game-fixes` now does the same for the whole list: it fetches the
+manifest slot as well as the fix slot, and hands the lua to the apply. **A fix that pins
+a build whose lua cannot be fetched is refused rather than applied unchecked** — an
+unchecked apply is the exact crash this exists to prevent, arriving through the one
+command that had no guard on it. A fix with no manifest slot at all (Ryuu) is still
+applied, because there was never anything to check against.
+
+### `zaku-loader.log`, and a dangling pointer in the loader
+
+Our `coldloader` sets `SteamAppId` from `steam_appid.txt` and logs which file it
+read. On 007 First Light every line said `read from` and then printed **nothing** —
+which reads as "read from nowhere" and is misleading, because the appid it had
+just set was correct.
+
+`zaku_read_appid` took a `const wchar_t **found` and pointed it at `path`, a
+`wchar_t[512]` declared **inside the loop body**, then returned. The caller's
+pointer referred to a dead stack frame, and it logged whatever bytes happened to be
+left there. It had been there for the loader's whole life and had never shown,
+because on the machine it was written on the dead stack still held the path — the
+README's sample output shows a correct-looking line. That is luck, not a passing
+test, and it was also undefined behaviour: the same code could have printed a
+plausible *wrong* path. The path is copied into caller-owned storage now.
+
+**And there was no acceptance test, which is why it survived.** There is now one: a
+tiny host process loads the built DLL against a fixture and reads the log back.
+Against the pre-fix source it scores **2 of 4** and reproduces the empty path
+exactly; against the fix, **4 of 4**, with every case naming the file it read —
+root `steam_appid.txt`, `steam_settings/steam_appid.txt`, no file at all, and a
+file that exists but holds no digits.
+
 `--from` is **required**, and that is the point. The download needs a token; a
 command that could only obtain its own input would work nowhere except a
 signed-in machine. A zip you already have works everywhere, which is also what
@@ -1396,12 +1725,84 @@ The six replaced binaries are no longer on this host -- Steam replaced them sinc
 the apply on 2026-09-20 -- so their post-fix side is not compared. Everything that
 can be compared, is.
 
+### Ryuu, which has no API and needs a login cookie
+
+`generator.ryuu.lol` publishes **520 per-game fixes across 512 games**, and there
+is no JSON endpoint for any of it: `/api/fixes` and `/api/fixes/list` both
+**404**. The catalogue is one HTML page and the archives are direct gated URLs.
+Measured 2026-10-09:
+
+```
+GET /fixes                              302 -> /login?next=/fixes  (no credential)
+GET /fixes        (session cookie)      200, 512 game cards, no pagination
+GET /fixes/<name>.zip                   401 {"error":"Login, auth_key, or auth_code required."}
+GET /fixes/<name>.zip (session cookie)  200, the archive
+```
+
+So the catalogue is **scraped** and the archive fetched. Ryuu names three
+credential routes in its own error; the cookie is the one a Discord login
+produces, and it is the one proven here.
+
+```
+zaku auth ryuu --cookie <value>         # once. never echoed back
+zaku auth status                        # whether one is stored. never its value
+zaku auth logout                        # removes it
+
+zaku fixes 3768760 --ryuu --dry-run     # what would be fetched, and where
+zaku fixes 3768760 --ryuu --out DIR     # fetch it, verified, then print the fixapply line
+```
+
+**007 First Light, end to end, measured:**
+
+```
+220,728,564 bytes, 9 members, sha256 4fb638bfec01a668...
+  Retail/007FirstLight.exe                     342,512,008
+  Retail/steam_api64.dll                         11,253,160
+  Retail/steam_api64.v38                            319,584
+  Retail/steam_settings/configs.app.ini              1,156
+  Retail/steam_settings/configs.user.ini               90
+  Retail/steam_settings/steam_appid.txt                 7   <- 3768760
+  Retail/voices38.dll                            4,796,128
+```
+
+**A fetched archive is verified before it is called fetched.** `Content-Length`
+against the bytes received, the zip magic, then the archive **opened and
+listed**. A 200 whose body is an HTML error page passes a status check, and
+handing that to `fixapply` is a half-patched game. The archive is validated in
+memory, never by re-opening the file it is about to write.
+
+**The scraping is fragile and the module says so.** No schema, no version, no
+deprecation path. So each card's parsed fix count is compared against the count
+the page itself declares (`data-fix-count`), and a disagreement is a **refusal**
+rather than an empty answer -- a renamed CSS class must not read as "this game
+has no fixes". Three parser bugs were found by running against the live page, and
+all three made a real fix vanish silently:
+
+- an entry terminator matching `fix-item-right`, which is a *child* of an entry
+- an entry opener matching `fix-item-click`, likewise
+- `--extra` read as a suffix on the first class token, when it is a second one
+
+**23 of the 520 are `.rar`**, which `fixapply` cannot read. Each is named and
+refused rather than skipped, because "Ryuu has a fix for this game" and "this
+tool can use it" are different claims.
+
+**Nothing here reads another application's files.** The DPAPI route --
+decrypting LuaTools' `%AppData%\LuaToolsGui\auth.dat` -- was designed, written
+down in `PLAN.md`, and then **declined at the operator's instruction**, because it
+means lifting a session token out of somebody else's credential store. What
+`zaku auth ryuu` reads is what you paste into it.
+
 ### Not built
 
-**Ryuu.** `generator.ryuu.lol/fixes` redirects to Discord, `/api/fixes` and
-`/api/fixes/list` both 404, and their web UI is OAuth-gated. `provider.py` only
-knows `/api/download/{appid}` with `X-Auth-Key`. It needs the real path from the
-operator before it can be built.
+**Ryuu's other two credential routes.** `ZY_RYUU_KEY` (`X-Auth-Key`) is what
+`provider.py` uses for the *manifest* endpoint, and Ryuu's 401 still names
+`auth_key` as accepted -- but a bad key and no key answer identically, so nothing
+here can confirm it works. It is documented as unverified rather than removed.
+`auth_code` is named by the server and implemented nowhere.
+
+**A rar reader.** The no-dependencies promise outranks 23 fixes. `7z` and `unrar`
+are installed on this machine, but nothing here shells out to one; the refusal
+names the file and the reason instead.
 
 ## Two different numbers
 
@@ -1506,7 +1907,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZC_DDM_TOOLS` | `~/.local/share/zakuro-cli/tools` | where DepotDownloaderMod is looked for |
 | `ZC_HOME` | `~/.local/share/zakuro-cli` | where `tools install` puts things |
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
-| `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key` |
+| `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key`. **Unverified**: Ryuu's own 401 names three accepted routes (`Login`, `auth_key`, `auth_code`) and a bad key and no key answer identically, so nothing here can confirm this header still works. `zaku auth ryuu` stores a login cookie instead, and that route is proven live |
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
 | `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
@@ -1877,6 +2278,17 @@ this audit has to get right or it invents failures:
   2415010's package it makes depot 2415011 the app, drops that depot's own key
   line, and leaves the largest depot in the package unkeyed and blocked. Every
   caller knows the app id, so it is passed in and the guess is only a fallback.
+
+  **Where the caller does not know, the filename does.** Passing the appid through
+  the CLI fixed the plumbing and left `zaku luatools <file>.lua` with no `--app`
+  still wrong, because nothing told the parser anything. LuaTools names a package
+  `<appid>.lua` â€” that is where the zip it serves got its name â€” so a purely
+  numeric stem is the app id by convention, used only when the caller passed
+  nothing and the guess would otherwise be taken. A stem that is not a number
+  changes nothing. App 3768760's package is the case: depot `3768761` listed
+  first, app `3768760` second, so the guess named the depot, discarded the key
+  sitting in the same file, and printed `1 depot(s) have no key from the lua` for
+  a 53.36 GiB depot whose only purpose is to carry one.
 
 All offline. `zaku_check.py` uses the real 658620 package as a fixture where it
 helps, because it is the case the whole `keys.py` design exists for: a lua whose

@@ -43,16 +43,18 @@ spacebunny/
 ├── convos.py          read previous opencode conversations out of its SQLite db
 ├── map1.txt           (pre-existing, unrelated)
 ├── tut.txt            (pre-existing, unrelated)
-└── zaku/              the tool, and these three docs. 43 flat Python modules, one git repo
+└── zaku/              the tool, and these three docs. 47 flat Python modules, one git repo
     ├── PROJECT.md     this file — orientation
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
     ├── README.md      1000+ lines of reference. The real documentation.
-    ├── zakuro_cli.py  the CLI; 22 subcommands, no logic of its own
+    ├── zakuro_cli.py  the CLI; 23 subcommands, no logic of its own
     ├── gamefixes.py   the lua.tools fix catalogue, guest-safe
     ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
     ├── fixapply.py    drop a fix's files in, contained and recorded
-    ├── fixes_check.py the checks for those three
+    ├── fixauth.py     the credential store for the fix sources; never prints a value
+    ├── ryuufixes.py   Ryuu's per-game fixes: scraped, because there is no API
+    ├── fixes_check.py the checks for those five
     ├── _redability.py reverts each fix in turn to prove its check can go red
     ├── loader/        coldloader.c + build.py — our one engine, built from source
     ├── vendor/        steamless/ + gbe_fork/ + coldloader_proxy/ + loader/, committed
@@ -97,15 +99,18 @@ zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
 zaku fixes <appid>                            # what fixes exist. Guest-safe
 zaku fixes "<game dir>" --applied             # what is applied here. No network
 zaku fixapply "<game dir>" --from fix.zip     # drop one in. One-way, recorded
+zaku auth status                              # is a credential stored? never prints it
+zaku auth ryuu --cookie <value>               # store a Ryuu login cookie, once
+zaku fixes <appid> --ryuu --out DIR           # scrape Ryuu for this title, fetch its fix
 
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 836
+python zaku_check.py                         # 869
 python prep_check.py                         # 57
 python selftest.py                           # 477
-python _redability.py                        # 35 mutations, each shown red
+python _redability.py                        # 54 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -120,7 +125,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1370 checks across those three suites, 1465 with `aes_check` and
+**1403 checks across those three suites, 1498 with `aes_check` and
 `manifest_check` added** — no Steam login, no child process against a real
 download. Run them after every commit.
 

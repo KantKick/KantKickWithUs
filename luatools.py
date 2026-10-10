@@ -635,13 +635,45 @@ def _read_names(plan: LuaPlan, text: str) -> None:
             plan.names[depot] = head
 
 
-def read_lua(path: Path | str) -> LuaPlan:
+def read_lua(path: Path | str, appid: int = 0) -> LuaPlan:
+    """Read a lua from disk. Pass `appid` when the caller knows it.
+
+    **The `appid` argument is not a convenience, it is the fix for a bug this
+    function had for its whole life.** It passed none, so `parse_lua` fell back
+    to "the first `addappid` is the app" -- and on a depot-first lua that guess
+    makes the *depot* the app. Everything keyed off `if appid != plan.appid`
+    then skips the depot's own key line as if it were the app's, so:
+
+        addappid(3768761,0,"8284c5e8...")      <- depot, listed first
+        setManifestid(3768761,"88787727931606958")
+        addappid(3768760)                       <- the app, listed second
+
+    parses as **appid 3768761, zero keys** -- and the run says "1 depot(s) have
+    no key from the lua", which is false in a way that costs a 53 GiB download.
+    Found by running `zaku luatools` against app 3768760, which is the same
+    class as the 2415010 case `parse_lua`'s docstring already describes.
+
+    So every caller that knows the app passes it. `_stage_package` and
+    `cmd_luatools` both do; the guess remains only for a caller who genuinely
+    does not know, where it is the best available answer.
+
+    **Where the caller does not know, the filename does.** Threading `appid`
+    through the CLI was not enough on its own: `zaku luatools <file>.lua` with
+    no `--app` still printed `app 3768761` and still said the depot had no key,
+    because nothing had told the parser anything. LuaTools names a package
+    `<appid>.lua` -- that is where the zip it serves got its name -- so a purely
+    numeric stem is the app id by convention, and it is used here only when the
+    caller passed nothing and the guess would otherwise be taken. A stem that is
+    not a number changes nothing: the guess stands.
+    """
     p = Path(path).expanduser()
     try:
         text = p.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         raise OSError(f"cannot read {p}: {exc}") from exc
-    return parse_lua(text, source=str(p))
+    if not appid and p.stem.isdigit():
+        appid = int(p.stem)
+    return parse_lua(text, source=str(p), appid=appid)
 
 
 def from_manifest_name(name: str) -> tuple[int, int]:

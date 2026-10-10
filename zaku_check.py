@@ -31,6 +31,7 @@ import depotkeys as depotkeys_mod
 import engines
 import fix as fix_mod
 import fixjournal
+import buildinfo_check
 import fixes_check
 import gamedirs
 import goldberg
@@ -4511,6 +4512,14 @@ def run() -> list[tuple[str, bool]]:
     # three hundred more of a different subject would make it worse to read than
     # the two files it came from. The count lands in this total either way.
     fixes_check._checks(_record)
+
+    # The download-tuning flags and the build record. Same reasoning as the line
+    # above: a third subject, a fourth file, and the count lands in this total
+    # either way. What makes it worth its own file is that three of the defects
+    # it covers were invisible to the whole suite -- `batch` accepting
+    # `--cellid` and dropping it, `download_depot` having no `extra` at all, and
+    # a `Zakuinfo.txt` that would have made every re-run re-validate 53 GiB.
+    buildinfo_check._checks(_record)
 
     return list(CHECKS)
 

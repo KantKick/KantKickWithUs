@@ -1,0 +1,1434 @@
+"""Checks for the download-tuning flags and the build record.
+
+Its own file for the reason `fixes_check.py` is its own file: `zaku_check.py` is
+already several thousand lines of one long `run()`, and these are a different
+subject again -- what a fetch *wrote down about itself*, and which flags reach
+the downloader at all. The count lands in `zaku_check.py`'s total either way.
+
+Every check here is written to fail when the behaviour is removed. That is not a
+formality: three of the defects this file covers were invisible to the suite
+entirely, and one of them -- `batch` accepting `--cellid` and dropping it -- is
+a flag that looks real in `--help` and does nothing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import struct
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Callable
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import appinfo as appinfo_mod                # noqa: E402
+import buildinfo                              # noqa: E402
+import depotdownloader as dd                 # noqa: E402
+import manifest as manifest_mod               # noqa: E402
+import fixapply                               # noqa: E402
+import zakuro_cli as cli                      # noqa: E402
+
+
+# A depot-first lua from app 3768760, the package whose key this file's sibling
+# `fixes_check.py` also uses. Named for the app so the filename-inference path in
+# `luatools` is the one exercised.
+_LUA = (
+    'addappid(3768761,0,"8284c5e8921ec5acbe53f4d45af0260905841dc698ca179'
+    'dd218ce5a2657ef09")\n'
+    'setManifestid(3768761,"88787727931606958")\n'
+    'addappid(3768760)\n'
+)
+
+
+def _parser() -> argparse.ArgumentParser:
+    return cli.build_parser()
+
+
+class _Ctx:
+    """Just enough of `Context` for the helpers under test, which between them
+    read `ctx.args` and nothing else.
+
+    Module-level rather than per-function because the first version defined one
+    inside each of two checks and they drifted: one took a parsed namespace and
+    the other took keyword arguments, so the shared helper was exercised through
+    two different shapes and neither check could be moved without breaking.
+    """
+
+    def __init__(self, args=None, **kw):
+        self.args = args if args is not None else argparse.Namespace(**kw)
+
+
+def _tuning_flags(record: Callable[[str, bool, str], None]) -> None:
+    """The three flags, and whether each of the four commands can reach them."""
+    parser = _parser()
+
+    class _Ctx:
+        """Just enough of `Context` for `depots_extra_flags` and `_thread_limit`,
+        which between them read `ctx.args` and nothing else."""
+
+        def __init__(self, args=None, **kw):
+            self.args = args if args is not None else argparse.Namespace(**kw)
+
+    class _Ctx:
+        """Just enough of `Context` for `depots_extra_flags` and `_thread_limit`,
+        which between them read `ctx.args` and nothing else."""
+
+        def __init__(self, args=None, **kw):
+            self.args = args if args is not None else argparse.Namespace(**kw)
+
+    # Each command's own required positional, which is irrelevant here and has to be
+    # present for the parser to get as far as the flags.
+    _POSITIONAL = {"luatools": ["pkg.zip"], "batch": ["apps.txt"],
+                   "depots": [], "get": ["658620"], "plan": ["658620"]}
+    for command in ("depots", "luatools", "get", "plan", "batch"):
+        args = parser.parse_args(
+            [command] + _POSITIONAL[command]
+            + ["--cellid", "7", "--lancache", "--max-downloads", "12"])
+        flags = cli.depots_extra_flags(_Ctx(args))
+        record(f"tuning: {command} reaches -cellid",
+               "-cellid" in flags and "7" in flags, str(flags))
+        record(f"tuning: {command} reaches -use-lancache",
+               "-use-lancache" in flags, str(flags))
+
+    # The alias, and the rule about which of two spellings wins. `_thread_limit`
+    # is the only resolver, so all four commands agree by construction.
+    record("tuning: --max-downloads alone resolves to its own value",
+           cli._thread_limit(_Ctx(max_threads=0, max_downloads=12)) == 12)
+    record("tuning: --max-threads alone resolves to its own value",
+           cli._thread_limit(_Ctx(max_threads=5, max_downloads=0)) == 5)
+    record("tuning: both given resolves to --max-threads, and says so",
+           cli._thread_limit(_Ctx(max_threads=5, max_downloads=12)) == 5)
+    record("tuning: neither given is 0, meaning the tool's own default stands",
+           cli._thread_limit(_Ctx(max_threads=0, max_downloads=0)) == 0)
+    record("tuning: the two spellings agreeing is not reported as a conflict",
+           cli._thread_limit(_Ctx(max_threads=12, max_downloads=12)) == 12)
+
+    # A command that declares none of them must not break the shared helper --
+    # that was the original defect, and it is invisible unless asked for.
+    record("tuning: the shared helper survives a parser declaring none of them",
+           cli.depots_extra_flags(_Ctx()) == [])
+
+    # The flag reaches argv. Built rather than parsed, because `filtered_flags`
+    # is what drops an unknown flag and that is the last thing between here and
+    # the subprocess.
+    version = dd.Version(
+        raw="v3.4.0",
+        flags=["-app", "-depot", "-manifest", "-dir", "-validate",
+               "-depotkeys", "-max-downloads", "-cellid", "-use-lancache"])
+    record("tuning: the probed build's thread flag is derived, not guessed",
+           version.thread_flag == "-max-downloads", version.thread_flag)
+    argv = dd.build_argv(
+        ["DD.exe"], appid=3768760,
+        depots=[appinfo_mod.Depot(depot_id=3768761,
+                                  manifest_id=88787727931606958)],
+        dest=Path("C:/x"), max_threads=16,
+        extra=["-cellid", "3", "-use-lancache"], version=version)
+    joined = " ".join(argv)
+    record("tuning: -cellid reaches argv", "-cellid 3" in joined, joined)
+    record("tuning: -use-lancache reaches argv", "-use-lancache" in joined,
+           joined)
+    record("tuning: -max-downloads reaches argv", "-max-downloads 16" in joined,
+           joined)
+
+    # `download_depot` had no `extra` at all, which is why neither flag could
+    # reach any depot fetched by the `luatools` or `get` routes.
+    import inspect
+    params = inspect.signature(dd.download_depot).parameters
+    record("tuning: download_depot accepts extra, so luatools and get can "
+           "reach these flags at all", "extra" in params, str(list(params)))
+
+    # And it forwards it, rather than accepting and dropping.
+    source = inspect.getsource(dd.download_depot)
+    record("tuning: and download_depot forwards extra to build_argv",
+           "extra=extra" in source)
+
+    # `batch` declared eleven DepotDownloader flags and read none of them. The
+    # regression test is for the two this change is about; the shape of the fix
+    # (one resolved list) is checked because eleven fields would drift again.
+    import batch as batch_mod
+    record("tuning: batch.Options carries the resolved flag list",
+           "extra" in {f.name for f in
+                       __import__("dataclasses").fields(batch_mod.Options)})
+    batch_source = inspect.getsource(batch_mod._work_depots)
+    record("tuning: and batch passes it to the downloader",
+           "extra=options.extra" in batch_source)
+
+
+def _cellid_checks(record: Callable[[str, bool, str], None]) -> None:
+    """`--cellid` had no validation: `abc` went straight into argv."""
+    def ctx(value=None):
+        return _Ctx(cellid="" if value is None else value)
+
+    record("cellid: a number is accepted", cli._check_cellid(ctx("3")) is None)
+    record("cellid: empty is accepted, meaning the tool's own suggestion",
+           cli._check_cellid(ctx("")) is None)
+
+    for bad in ("abc", "1; rm -rf", "-1", "3.5"):
+        try:
+            cli._check_cellid(ctx(bad))
+            refused = False
+            why = ""
+        except SystemExit as exc:
+            refused = True
+            why = str(exc)
+        record(f"cellid: {bad!r} is refused by name, not passed to the tool",
+               refused, why)
+    # A parser without the flag must not trip the check -- that is the whole
+    # point of reading it with getattr.
+    record("cellid: a command that declares no --cellid still works",
+           cli._check_cellid(_Ctx()) is None)
+
+
+def _buildinfo_checks(record: Callable[[str, bool, str], None]) -> None:
+    """The record itself: what it says, and that it survives being read back."""
+    lines = [
+        "Using app branch: 'public'.",
+        "Already have manifest 88787727931606958 for depot 3768761.",
+        "Manifest 88787727931606958 (10/06/2026 13:55:17)",
+        "Depot 3768761 - Downloaded 54456030224 bytes "
+        "(57291721105 bytes uncompressed)",
+        "Total downloaded: 54456030224 bytes (57291721105 bytes uncompressed)",
+    ]
+
+    # --- the build date, which is the point of the file ---
+    dates = dd.manifest_dates(lines)
+    record("buildinfo: the manifest's own date is read out of the output",
+           dates.get(88787727931606958) == "10/06/2026 13:55:17", str(dates))
+    record("buildinfo: the 'Already have manifest N for depot D' line, which "
+           "carries the same number and no date, is not mistaken for it",
+           dd.manifest_dates([lines[1]]) == {}, "a date would be invented")
+    record("buildinfo: a date-less manifest line yields nothing rather than a "
+           "wrong date", 88787727931606958 not in dd.manifest_dates([lines[1]]))
+    record("buildinfo: transferred bytes are the compressed figure, not the "
+           "uncompressed one",
+           dd.transferred_bytes(lines) == 54456030224,
+           str(dd.transferred_bytes(lines)))
+    record("buildinfo: and nothing is claimed when the tool never said",
+           dd.transferred_bytes(["no numbers here"]) == 0)
+
+    with tempfile.TemporaryDirectory(prefix="zaku-buildinfo-") as tmp:
+        root = Path(tmp)
+        (root / "Retail").mkdir()
+        (root / "Retail" / "007FirstLight.exe").write_text("x")
+
+        rec = buildinfo.Record(
+            appid=3768760, name="007 First Light", branch="public",
+            fetched_at=buildinfo.now(), dest=str(root),
+            depots=[buildinfo.DepotEntry(
+                depot_id=3768761, manifest_id=88787727931606958,
+                size_on_disk=57291721105,
+                built=dates.get(88787727931606958, ""),
+                name="voices", source="the .manifest file")],
+            size_on_disk=57291721105, transferred=54456030224,
+            key_origins={"lua": 1}, tool_version="0.1.0")
+
+        written = buildinfo.write(root, rec)
+        text = written.read_text(encoding="utf-8")
+        record("buildinfo: the readable file names the app",
+               "007 First Light" in text)
+        record("buildinfo: and the depot and manifest, which are the identity",
+               "3768761" in text and "88787727931606958" in text)
+        record("buildinfo: and the build's date", "10/06/2026 13:55:17" in text)
+        record("buildinfo: and the size on disk", "53.36 GiB" in text, text[:0])
+        record("buildinfo: and what crossed the network, separately",
+               "50.72 GiB" in text)
+        record("buildinfo: and where the keys came from, as a count",
+               "1 from lua" in text)
+        record("buildinfo: a Steam buildid is labelled as not being the identity",
+               "NOT this folder" in text or "not fetched" in text)
+        record("buildinfo: no key value is ever written",
+               "8284c5e8921ec5acbe53f4d45af0260905841dc698ca179dd218ce5a2657ef09"
+               not in text)
+
+        back = buildinfo.read(root)
+        record("buildinfo: read() round-trips the depot/manifest pair",
+               buildinfo.find_depots(back) == [(3768761, 88787727931606958)],
+               str(buildinfo.find_depots(back)))
+        record("buildinfo: and the build date survives it",
+               bool(back and back.depots and back.depots[0].built))
+
+        # The readable fallback: a folder copied without its `.zaku/` still
+        # answers, because the text is the file people actually copy around.
+        record("buildinfo: the readable file alone parses back to the ids",
+               buildinfo.find_depots(buildinfo._from_text(text))
+               == [(3768761, 88787727931606958)],
+               str(buildinfo.find_depots(buildinfo._from_text(text))))
+
+        # --- the interaction with the resume test ---
+        # This is the one that would have made every re-run after a clean fetch
+        # announce itself as a resume and re-validate 53 GiB for nothing.
+        only_record = Path(tmp) / "only-record"
+        only_record.mkdir()
+        buildinfo.write(only_record, buildinfo.Record(
+            appid=1, fetched_at=buildinfo.now(), dest=str(only_record),
+            depots=[buildinfo.DepotEntry(1, 2)], tool_version="0.1.0"))
+        record("buildinfo: a folder holding only the record is not a resume",
+               not cli._holds_game_files(only_record),
+               "the record would be mistaken for content")
+        record("buildinfo: and the .zaku/ twin is not content either",
+               not cli._holds_game_files(only_record))
+        record("buildinfo: a real file beside the record still is one",
+               cli._holds_game_files(root))
+
+        # --- missing, malformed, and never raises ---
+        # Each case states what `read` should do, because "does not raise" alone
+        # is satisfied by returning garbage. The first version of this block
+        # "broke" a record by overwriting the JSON while leaving a perfectly good
+        # text copy beside it, so `read` correctly returned that copy and the
+        # check failed -- four failures that were the test's fault, not the code's.
+        def broken(label: str, mangle) -> None:
+            folder = Path(tmp) / f"broken-{label}"
+            folder.mkdir()
+            buildinfo.write(folder, buildinfo.Record(
+                appid=1, fetched_at="x", dest=str(folder),
+                depots=[buildinfo.DepotEntry(7, 8)], tool_version="0.1.0"))
+            mangle(folder)
+            try:
+                got = buildinfo.read(folder)
+                raised, why = False, ""
+            except Exception as exc:  # noqa: BLE001 - not raising is the point
+                got, raised = None, True
+                why = f"{type(exc).__name__}: {exc}"
+            record(f"buildinfo: a {label} record never raises", not raised, why)
+            return got
+
+        def drop_all(folder: Path) -> None:
+            (folder / buildinfo.INFO_NAME).unlink(missing_ok=True)
+            (folder / ".zaku" / "build.json").unlink(missing_ok=True)
+
+        def only_bad_json(folder: Path) -> None:
+            drop_all(folder)
+            (folder / ".zaku").mkdir(exist_ok=True)
+            (folder / ".zaku" / "build.json").write_text("{oops")
+
+        def only_empty_text(folder: Path) -> None:
+            drop_all(folder)
+            (folder / buildinfo.INFO_NAME).write_text("")
+
+        def broken_json_only(folder: Path) -> None:
+            (folder / ".zaku" / "build.json").write_text("{oops")
+
+        def broken_recoverable(label: str):
+            """JSON unparseable, readable copy intact. `read` must fall back to
+            the text rather than give up -- the machine-readable copy is the one
+            that gets truncated, and the text is the one people copy around."""
+            folder = Path(tmp) / f"broken-{label}"
+            folder.mkdir()
+            buildinfo.write(folder, rec)
+            broken_json_only(folder)
+            try:
+                got = buildinfo.read(folder)
+                raised, why = False, ""
+            except Exception as exc:  # noqa: BLE001
+                got, raised = None, True
+                why = f"{type(exc).__name__}: {exc}"
+            record("buildinfo: an unparseable JSON beside a good copy never "
+                   "raises", not raised, why)
+            return got
+
+        record("buildinfo: a record that is simply absent reads as None",
+               broken("absent", drop_all) is None)
+        record("buildinfo: unparseable JSON with no readable copy reads as None",
+               broken("bad json", only_bad_json) is None)
+        record("buildinfo: an unparseable JSON beside a good copy still reads, "
+               "falling back to the readable file rather than failing",
+               broken_recoverable("bad json, good text") is not None)
+        record("buildinfo: an empty readable file with no JSON reads as None",
+               broken("empty", only_empty_text) is None)
+        # A JSON whose shape is wrong is *degraded*, not absent: `read` returns a
+        # record with no depots, and every caller falls back on that. What must
+        # not happen is an exception, or a record claiming depots it cannot name.
+        wrong = broken("wrong shape", lambda p: (p / ".zaku" / "build.json")
+                       .write_text('{"depots": "not a list", "appid": "x"}'))
+        record("buildinfo: a record of the wrong shape degrades to no depots "
+               "rather than raising or inventing them",
+               wrong is not None and buildinfo.find_depots(wrong) == [],
+               str(buildinfo.find_depots(wrong)))
+        record("buildinfo: a missing record finds no depots, so a caller falls "
+               "back rather than failing",
+               buildinfo.find_depots(None) == [])
+
+        # --- atomicity ---
+        # A record is a claim about what is on disk, so a truncated one that
+        # still parsed would name a build that was never fetched.
+        #
+        # **Observed rather than inferred.** "No .part file is left behind" is
+        # satisfied just as well by a write that never uses one, so it cannot
+        # tell an atomic write from a direct one -- which is exactly the mutation
+        # it was supposed to catch. What is watched here is `Path.write_text`
+        # itself, and the question is whether anything was ever written to a
+        # `.part` path. A direct write to the target writes to the target.
+        seen: list[str] = []
+        real_write_text = Path.write_text
+
+        def watching_write_text(self, *a, **kw):
+            seen.append(str(self))
+            return real_write_text(self, *a, **kw)
+
+        Path.write_text = watching_write_text          # type: ignore[method-assign]
+        try:
+            atomic_root = Path(tmp) / "atomic"
+            atomic_root.mkdir()
+            buildinfo.write(atomic_root, rec)
+        finally:
+            Path.write_text = real_write_text         # type: ignore[method-assign]
+
+        parts = [p for p in seen if p.endswith(".part")]
+        record("buildinfo: writes through a .part beside its target, so a "
+               "truncated file can never be read as a record",
+               len(parts) == 2, f"saw {len(parts)} .part write(s) of 2 copies")
+        record("buildinfo: and the finished file is the real one, not the .part",
+               buildinfo.read(atomic_root) is not None
+               and buildinfo.find_depots(buildinfo.read(atomic_root))
+               == [(3768761, 88787727931606958)])
+        leftovers = sorted(p.name for p in root.rglob("*.part"))
+        record("buildinfo: no .part file is left behind after a write",
+               not leftovers, str(leftovers))
+
+
+def _conflict_checks(record: Callable[[str, bool, str], None]) -> None:
+    """A fix shipping its own Steam API must not land on a patched game."""
+    with tempfile.TemporaryDirectory(prefix="zaku-conflict-") as tmp:
+        work = Path(tmp)
+        archive = work / "fix.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("Retail/007FirstLight.exe", b"MZ")
+            zf.writestr("Retail/steam_api64.dll", b"MZ")
+            zf.writestr("Retail/voices38.dll", b"MZ")
+            zf.writestr("Retail/steam_settings/steam_appid.txt", "3768760")
+
+        def game(*stubs: str) -> Path:
+            root = work / f"g{len(list(work.iterdir()))}"
+            (root / "Retail").mkdir(parents=True)
+            (root / "Retail" / "007FirstLight.exe").write_text("x")
+            for name in stubs:
+                (root / "Retail" / name).write_text("stub")
+            return root
+
+        # The real arrangement: our stack beside the game's own Steam DLLs.
+        ours = game("steamclient64.dll", "coldloader.dll", "winmm.dll")
+        out = fixapply.apply(ours, fixapply.Options(
+            archive=str(archive), appid=3768760, dry_run=True))
+        record("conflict: a fix supplying its own Steam API over a game `zaku "
+               "fix` patched is refused",
+               out.state == fixapply.FAILED_STATE and not out.ok, out.state)
+        record("conflict: and the refusal says how to resolve it",
+               "zaku fix --restore" in out.reason, out.reason[:120])
+        record("conflict: and nothing was written",
+               out.detail == "nothing was written", out.detail)
+
+        forced = fixapply.apply(ours, fixapply.Options(
+            archive=str(archive), appid=3768760, dry_run=True, force=True))
+        record("conflict: --force is the way past it, and only that way",
+               forced.state == fixapply.DRY_RUN, forced.state)
+
+        # The false positive this nearly shipped. 007 First Light ships its own
+        # winmm.dll, dated months before anything here ran; refusing on that
+        # would teach the operator to pass --force, and then the check never
+        # fires at all.
+        borrowed = game("winmm.dll", "version.dll")
+        out = fixapply.apply(borrowed, fixapply.Options(
+            archive=str(archive), appid=3768760, dry_run=True))
+        record("conflict: a game-supplied winmm.dll is NOT our proxy and does "
+               "not trigger the refusal",
+               out.state == fixapply.DRY_RUN, (out.reason or out.state)[:120])
+
+        clean = game()
+        out = fixapply.apply(clean, fixapply.Options(
+            archive=str(archive), appid=3768760, dry_run=True))
+        record("conflict: an unpatched game is not refused",
+               out.state == fixapply.DRY_RUN, (out.reason or out.state)[:120])
+
+        # A fix with no Steam API in it has nothing to conflict with, however
+        # the game was patched.
+        plain = work / "plain.zip"
+        with zipfile.ZipFile(plain, "w") as zf:
+            zf.writestr("Retail/notes.txt", "hi")
+        out = fixapply.apply(ours, fixapply.Options(
+            archive=str(plain), appid=3768760, dry_run=True))
+        record("conflict: a fix carrying no Steam API is never refused",
+               out.state == fixapply.DRY_RUN, (out.reason or out.state)[:120])
+
+        # The name matching is on the last component only.
+        record("conflict: 'Retail/steam_api64.dll' is recognised through its "
+               "directory",
+               fixapply.steam_api_members(
+                   fixapply.plan(clean, archive)) == ["Retail/steam_api64.dll"],
+               str(fixapply.steam_api_members(fixapply.plan(clean, archive))))
+
+
+# ---------------------------------------------------------------------------
+# The build the fix is for. App 3768760, whose crash had this cause and not the
+# one first blamed, so the fixture is that title's real numbers.
+# ---------------------------------------------------------------------------
+
+CRACK_MANIFEST = 7322178669849310269   # what the fix's own lua pins
+WRONG_MANIFEST = 88787727931606958    # what a generated package pins
+
+# The lua LuaTools installs at config/stplug-in/<appid>.lua for that fix, reduced
+# to the two directives that carry meaning. The real one also carries 23
+# `addappid` DLC lines, which say nothing about which build is wanted.
+_FIX_LUA = (
+    "addappid(3768760)\n"
+    f'addappid(3768761, 1, "{"ab" * 32}") -- 007 First Light (base)\n'
+    f'setManifestid(3768761, "{CRACK_MANIFEST}")\n'
+)
+_OTHER_LUA = (
+    "addappid(3768760)\n"
+    f'addappid(3768761, 1, "{"ab" * 32}")\n'
+    f'setManifestid(3768761, "{WRONG_MANIFEST}")\n'
+)
+
+
+def _crack_zip(path) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("Retail/007FirstLight.exe", b"MZ" + b"\0" * 64)
+        zf.writestr("Retail/steam_api64.dll", b"MZ" + b"\0" * 64)
+        zf.writestr("Retail/voices38.dll", b"MZ" + b"\0" * 64)
+
+
+def _fake_manifest(depot_id: int, manifest_id: int, *, size: int = 4096,
+                   filenames_encrypted: bool = True) -> bytes:
+    """A real, parseable `.manifest` naming exactly `depot_id`/`manifest_id`.
+
+    Built by hand rather than downloaded, because these checks must not need the
+    network and a captured real manifest would be a 2.3 MB fixture for four
+    scalars. The shape is what `manifest.read_from_bytes` actually walks -- a
+    `[uint32 magic][uint32 length]` run of sections, one of which carries the
+    protobuf metadata -- so a test failure here means the reader and the writer
+    disagree, rather than that the fixture was never a manifest.
+    """
+
+    def varint(value: int) -> bytes:
+        out = bytearray()
+        while True:
+            byte = value & 0x7F
+            value >>= 7
+            out.append(byte | (0x80 if value else 0))
+            if not value:
+                return bytes(out)
+
+    def field(number: int, value: int) -> bytes:
+        return varint(number << 3) + varint(value)
+
+    # Field numbers are `manifest`'s own constants, imported rather than typed
+    # out: guessing them produces a fixture that parses cleanly and reads back as
+    # depot 0, which then fails a *wrong* check about a wrong build. The names are
+    # what stop this drifting.
+    meta = (field(manifest_mod._FIELD_DEPOT_ID, depot_id)
+            + field(manifest_mod._FIELD_GID, manifest_id)
+            + field(manifest_mod._FIELD_FILENAMES_ENCRYPTED,
+                    1 if filenames_encrypted else 0)
+            + field(manifest_mod._FIELD_SIZE_ON_DISK, size))
+    # **The section payload is the field run itself, not a field wrapping it.**
+    # `_parse_metadata` starts at offset 0 and reads tags; prefixing a field-1
+    # "bytes" header makes it read that header's length byte as field 1's value
+    # and every field lands one position out. The result parses without error and
+    # reports depot 0 / manifest 0, which is a fixture that looks fine and
+    # verifies nothing. The magic numbers are the reader's, for the same reason.
+    return (struct.pack("<II", manifest_mod.METADATA_MAGIC, len(meta))
+            + meta
+            + struct.pack("<II", manifest_mod.EOF_MAGIC, 0))
+
+
+def _game_holding(root: Path, manifest: int) -> Path:
+    """A game folder whose build record says it holds `manifest`."""
+    game = root / f"app-{manifest}"
+    (game / "Retail").mkdir(parents=True)
+    (game / "Retail" / "007FirstLight.exe").write_text("x")
+    buildinfo.write(game, buildinfo.Record(
+        appid=3768760, dest=str(game), tool_version="0.1.0",
+        fetched_at=buildinfo.now(),
+        depots=[buildinfo.DepotEntry(3768761, manifest)]))
+    return game
+
+
+def _build_mismatch_checks(record: Callable[[str, bool, str], None]) -> None:
+    """The check that would have prevented the crash: lua's build vs disk's.
+
+    Every case here was real on app 3768760 -- a lua beside the fix pinning one
+    manifest, a freshly generated package pinning another, and the crack only
+    working with the first.
+    """
+    with tempfile.TemporaryDirectory(prefix="zaku-build-") as tmp:
+        root = Path(tmp)
+        archive = root / "3768760.zip"
+        _crack_zip(archive)
+        lua = root / "3768760.lua"
+
+        # --- the crash, exactly as it happened ---
+        # The fix's own lua is correct and always was: it pins CRACK_MANIFEST.
+        # What was wrong was the *download*, which came from a generated package
+        # pinning something else. So the lua here is the real one.
+        lua.write_text(_FIX_LUA)
+        wrong = _game_holding(root, WRONG_MANIFEST)
+        why = fixapply.build_mismatch(archive, wrong)
+        record("build: a fix whose lua pins a different build is refused",
+               bool(why), why[:120])
+        record("build: the refusal names both manifests, so the mismatch is "
+               "legible without running anything",
+               bool(why) and str(WRONG_MANIFEST) in why
+               and str(CRACK_MANIFEST) in why, why[:120])
+        record("build: and names the command that fetches the right build, "
+               "rather than only describing the problem",
+               "zaku luatools" in (why or ""), why[:120])
+
+        # --- the working arrangement must pass, or the check is useless ---
+        right = _game_holding(root, CRACK_MANIFEST)
+        record("build: a fix whose lua pins the build on disk is not refused",
+               fixapply.build_mismatch(archive, right) == "")
+
+        # --- and it must not refuse a fix that has no lua at all ---
+        # Ryuu publishes archives with no manifest slot, and half the ecosystem is
+        # in that position. A check that fires there is not careful, it is noise,
+        # and the operator's answer is --force -- after which it never fires.
+        lonely = root / "lonely.zip"
+        _crack_zip(lonely)
+        record("build: no lua anywhere is NOT a mismatch -- Ryuu has no manifest "
+               "slot and must stay usable",
+               fixapply.build_mismatch(lonely, right) == "")
+        record("build: a folder with no build record is not a mismatch either",
+               fixapply.build_mismatch(archive, root / "nothing-here") == "")
+
+        # --- a lua naming MORE depots than the folder has is a superset ---
+        # The DLC line needs a `setManifestid` of its own, or it never enters
+        # `plan.depots` and the "superset" case is not being exercised at all --
+        # which is what made the first mutation for it report NOT RED.
+        superset = (
+            "addappid(3768760)\n"
+            f'addappid(3768761, 1, "{"ab" * 32}")\n'
+            f'setManifestid(3768761, "{CRACK_MANIFEST}")\n'
+            "addappid(3950810)\n"
+            'setManifestid(3950810, "777888999")\n'
+        )
+        lua.write_text(superset)
+        record("build: a lua naming extra DLC depots the folder lacks is a "
+               "superset, not a disagreement",
+               fixapply.build_mismatch(archive, right) == "")
+
+        # --- --for-lua is honoured, and --force is the way past ---
+        explicit = root / "elsewhere" / "the.lua"
+        explicit.parent.mkdir()
+        explicit.write_text(_OTHER_LUA)
+        record("build: --for-lua is read when given, and the mismatch it names "
+               "is refused",
+               bool(fixapply.build_mismatch(archive, right, str(explicit))))
+        lua.write_text(_FIX_LUA)
+        record("build: but the same lua applied with --force is allowed",
+               fixapply.apply(wrong, fixapply.Options(
+                   archive=str(archive), appid=3768760, dry_run=True,
+                   force=True)).state == fixapply.DRY_RUN)
+
+        # --- and it fires through `apply`, not only as a helper ---
+        refused = fixapply.apply(wrong, fixapply.Options(
+            archive=str(archive), appid=3768760, dry_run=True))
+        record("build: `fixapply` itself refuses the mismatch and writes nothing",
+               refused.state == fixapply.FAILED_STATE
+               and refused.detail == "nothing was written",
+               f"{refused.state} / {refused.detail}")
+
+
+def _fix_record_checks(record: Callable[[str, bool, str], None]) -> None:
+    """The record learns which build it went onto -- and one parser, not two."""
+    import fixrecord
+
+    with tempfile.TemporaryDirectory(prefix="zaku-recbuild-") as tmp:
+        root = Path(tmp)
+        archive = root / "3768760.zip"
+        _crack_zip(archive)
+        (root / "3768760.lua").write_text(_FIX_LUA)
+        game = _game_holding(root, CRACK_MANIFEST)
+
+        out = fixapply.apply(game, fixapply.Options(
+            archive=str(archive), appid=3768760, fix_id="fix-1",
+            title="23388781"))
+        record("record: applying a fix succeeds on the right build",
+               out.state == "applied" and out.ok, out.state)
+
+        got = fixrecord.read(game, "fix-1")
+        record("record: it records the build the folder was on",
+               bool(got and got.manifests == [CRACK_MANIFEST]),
+               str(got.manifests if got else None))
+
+        # **The defect this field exposed.** `read` and `list_all` each built a
+        # `Record` from the same file. The field was added to one, so
+        # `zaku fixes --applied` reported "the build it was applied to was not
+        # recorded" for a record that carried it. Both must see it.
+        listed = {r.fix_id: r for r in fixrecord.list_all(game)}
+        record("record: and `list_all` sees it too -- one parser, not two",
+               listed.get("fix-1") is not None
+               and listed["fix-1"].manifests == [CRACK_MANIFEST],
+               str(listed["fix-1"].manifests if "fix-1" in listed else None))
+
+        applied = fixrecord.applied(game)
+        line = fixrecord.describe_one(applied[0])
+        record("record: `zaku fixes --applied` reports which build went on",
+               str(CRACK_MANIFEST) in line, line)
+        record("record: and the JSON carries it",
+               applied[0].to_dict().get("manifests") == [CRACK_MANIFEST],
+               str(applied[0].to_dict().get("manifests")))
+        record("record: the on-disk record is v2",
+               json.loads((game / ".zaku-fixes" / "fix-1.json").read_text())
+               ["version"] == 2)
+
+        # --- an older record still reads, and says "not known" ---
+        (game / ".zaku-fixes" / "old.json").write_text(json.dumps(
+            {"version": 1, "appid": 3768760, "fix_id": "old",
+             "title": "t", "applied_at": "", "files": []}))
+        old = fixrecord.read(game, "old")
+        record("record: a v1 record still reads, with the build unknown rather "
+               "than absent",
+               old is not None and old.manifests == [],
+               str(old.manifests if old else None))
+        record("record: and says so in words rather than staying silent",
+               "not recorded" in fixrecord.describe_one(
+                   fixrecord.state(game, old)))
+        # --- a hand-edited one must not crash the reader ---
+        (game / ".zaku-fixes" / "odd.json").write_text(json.dumps(
+            {"version": 2, "appid": "x", "fix_id": "odd", "title": None,
+             "manifests": ["nope", 5, None], "files": "not a list"}))
+        odd = fixrecord.read(game, "odd")
+        record("record: a record with junk in its build field reads rather "
+               "than raising, keeping only what is numeric",
+               odd is not None and odd.manifests == [5],
+               str(odd.manifests if odd else None))
+        # A *string* where a list belongs. Hand-edited records do this, and the
+        # tolerant version of this field is `x or []`, which passes a string
+        # straight through to be iterated one character at a time.
+        (game / ".zaku-fixes" / "str.json").write_text(json.dumps(
+            {"version": 2, "appid": 1, "fix_id": "str", "title": "t",
+             "manifests": "12345", "files": []}))
+        as_text = fixrecord.read(game, "str")
+        record("record: a record whose build field is a string reads as no "
+               "build, rather than as its characters",
+               as_text is not None and as_text.manifests == [],
+               str(as_text.manifests if as_text else None))
+
+
+def _local_lua_checks(record: Callable[[str, bool, str], None]) -> None:
+    """`zaku fixes` finding the lua the operator already has."""
+    import gamefixes as gf
+    import probe
+
+    with tempfile.TemporaryDirectory(prefix="zaku-steamhome-") as tmp:
+        root = Path(tmp)
+        (root / "config" / "stplug-in").mkdir(parents=True)
+        lua = root / "config" / "stplug-in" / "3768760.lua"
+        lua.write_text(_FIX_LUA)
+
+        plan = probe.stplugin_plan(root, 3768760)
+        record("lua: the client's pinning lua is found and read",
+               plan["found"] and plan["depots"] == {3768761: CRACK_MANIFEST},
+               str(plan))
+        record("lua: and it reports the manifest it pins, which is the build "
+               "to download",
+               plan["depots"].get(3768761) == CRACK_MANIFEST,
+               str(plan["depots"]))
+
+        missing = probe.stplugin_plan(root, 999999)
+        record("lua: a title with no lua says where one would be",
+               not missing["found"] and "999999.lua" in missing["note"],
+               missing["note"])
+
+        # A lua that names depots but pins nothing is not a build answer.
+        (root / "config" / "stplug-in" / "55.lua").write_text("addappid(55)\n")
+        loose = probe.stplugin_plan(root, 55)
+        record("lua: a lua that pins no manifest says so instead of pretending",
+               not loose["depots"] and "pins no manifest" in loose["note"],
+               loose["note"])
+
+        # The build id is labelled, not printed bare.
+        labelled = gf.describe(gf.Fix(appid="3768760", title="23388781"))
+        record("lua: the fix's build id is labelled as a build, not printed bare "
+               "where it reads like a fix id",
+               labelled.startswith("build 23388781"), labelled)
+
+        # The Steam root is never guessed -- `entitlement`'s rule, and it applies
+        # here because a search list is a list of places to look inside somebody's
+        # Steam.
+        class _Ctx:
+            def __init__(self, value=""):
+                self.args = argparse.Namespace(steam_root=value)
+
+        record("lua: with no Steam named, nothing is searched",
+               cli._named_steam_root(_Ctx("")) is None)
+        # A directory that holds neither `steamapps/` nor `config/` is not a
+        # Steam install, whatever else it is. Reporting "no lua" for one would
+        # say the operator has no pinning lua when the truth is they pointed the
+        # tool somewhere else -- and the temp dir above *does* hold `config/`,
+        # which is exactly why it is the wrong directory to ask this of.
+        not_steam = root / "just a folder"
+        not_steam.mkdir()
+        record("lua: a path that is not a Steam install is refused rather than "
+               "reported as 'no lua'",
+               cli._named_steam_root(_Ctx(str(not_steam))) is None)
+        record("lua: but one that really is a Steam install is accepted",
+               cli._named_steam_root(_Ctx(str(root))) == root)
+
+
+def _from_download_checks(record: Callable[[str, bool, str], None]) -> None:
+    """`zaku batch --fix --game-fixes` must fetch the lua, not just the zip.
+
+    This is the route the build guard could not see: a downloaded archive lands
+    in a directory with no lua beside it and none in the game folder, so
+    `build_mismatch` found nothing to compare and the fix went onto whatever
+    build the batch had just downloaded. Two of the mutations in this batch are
+    aimed at the two lines here, and neither had anything to fail until this
+    check existed.
+
+    `gamefixes.download` is stubbed rather than called, so this is offline and
+    costs nothing -- which is also why it can assert *which slot was asked for*,
+    which is the whole point.
+    """
+    import gamefixes as gf
+
+    with tempfile.TemporaryDirectory(prefix="zaku-fromdl-") as tmp:
+        root = Path(tmp)
+        game = _game_holding(root, CRACK_MANIFEST)
+        cache = root / "lua-cache"
+        cache.mkdir()
+        # A folder holding the WRONG build, so the guard has something to catch
+        # when the lua is handed to it.
+        stale = _game_holding(root, WRONG_MANIFEST)
+        asked: list[tuple[str, str]] = []
+
+        def fake_download(fix_id: str, slot: str, dest, *, token: str = ""):
+            asked.append((fix_id, slot))
+            if slot == gf.SLOT_MANIFEST:
+                Path(dest).write_text(_FIX_LUA, encoding="utf-8")
+            else:
+                # A **real** zip, so the apply that follows actually reaches the
+                # build check. The first version wrote a stub here, the apply
+                # failed on the archive before the guard was ever consulted, and
+                # nothing about how the lua reaches the apply was observable.
+                with zipfile.ZipFile(dest, "w") as zf:
+                    zf.writestr("Retail/voices38.dll", b"MZ")
+            return Path(dest)
+
+        real = gf.download
+        gf.download = fake_download
+        try:
+            fix = gf.Fix(id="fix-1", appid="3768760", title="23388781",
+                         has_manifest=True, has_fix=True,
+                         manifest_filename="3768760.lua",
+                         fix_filename="3768760.zip")
+            # **A folder holding the wrong build.** The lua is saved to a cache
+            # directory, so it is neither beside the archive nor in the game --
+            # which is what makes handing it over explicitly the only way the
+            # guard can see it.
+            outcome = fixapply.from_download(stale, fix, 3768760, token="t",
+                                             lua_dest=cache)
+            # And the same call against the folder holding the right build.
+            applied = fixapply.from_download(game, fix, 3768760, token="t",
+                                             lua_dest=cache)
+        finally:
+            gf.download = real
+
+        slots = [s for _f, s in asked]
+        record("from_download: the manifest slot is fetched as well as the fix "
+               "slot -- this is the batch route to the stale-fix crash",
+               gf.SLOT_MANIFEST in slots, str(slots))
+        record("from_download: and the fix slot is still fetched",
+               gf.SLOT_FIX in slots, str(slots))
+        record("from_download: the lua is saved under a name that can be "
+               "parsed, whatever the service calls the slot",
+               (cache / "3768760.lua").is_file(),
+               str(sorted(p.name for p in cache.iterdir())))
+        record("from_download: the lua is fetched before the zip, so the build "
+               "check has it in hand before anything is applied",
+               slots[:1] == [gf.SLOT_MANIFEST], str(slots))
+
+        # **The assertion the second mutation needs.** Run through
+        # `from_download`, because removing the `for_lua` argument there is
+        # exactly what must be visible: the lua is in a cache directory, so
+        # without being handed over the guard finds nothing beside the archive
+        # and nothing in the game folder, and the fix lands on the wrong build.
+        record("from_download: the fetched lua reaches the guard -- the wrong "
+               "build is refused and the right one is applied",
+               outcome.state == fixapply.FAILED_STATE
+               and applied.state == "applied",
+               f"wrong build {outcome.state}, right build {applied.state}")
+
+        # --- a fix with no manifest slot is not refused ---
+        asked.clear()
+        plain = gf.Fix(id="fix-2", appid="3768760", has_manifest=False,
+                       has_fix=True, fix_filename="3768760.zip")
+        real = gf.download
+        gf.download = fake_download
+        try:
+            fixapply.from_download(game, plain, 3768760, token="t")
+        finally:
+            gf.download = real
+        record("from_download: a fix with no manifest slot is not refused -- "
+               "Ryuu's archives never have one",
+               [s for _f, s in asked] == [gf.SLOT_FIX],
+               str([s for _f, s in asked]))
+
+        # --- a fix that HAS a manifest slot, and cannot be fetched, is refused ---
+        def refusing_download(fix_id: str, slot: str, dest, *, token: str = ""):
+            if slot == gf.SLOT_MANIFEST:
+                raise gf.Unreachable("the token is empty or expired")
+            with zipfile.ZipFile(dest, "w") as zf:
+                zf.writestr("Retail/voices38.dll", b"MZ")
+            return Path(dest)
+
+        real = gf.download
+        gf.download = refusing_download
+        try:
+            # The **right** build, so nothing else could refuse it: the only
+            # reason to come back failed is the lua that could not be fetched.
+            stalled = fixapply.from_download(game, fix, 3768760, token="",
+                                             lua_dest=cache)
+        finally:
+            gf.download = real
+        record("from_download: a fix that pins a build whose lua cannot be "
+               "fetched is refused, not applied unchecked",
+               stalled.state == fixapply.FAILED_STATE
+               and "without checking" in stalled.reason,
+               f"{stalled.state}: {stalled.reason[:90]}")
+
+
+def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
+    """The token routes of `--fetch`, with the service stubbed.
+
+    **Starting from nothing is the thing a token buys**, and it is the branch a
+    machine without one never reaches, so it had no coverage at all -- the only
+    way to exercise it against the live service would be to spend a token per
+    run. `gamefixes.download` is replaced instead, which also makes it possible
+    to assert *which slot* was asked for, which is the part that matters and the
+    part the live path could only show by not working.
+    """
+    import gamefixes as gf
+    import contextlib
+    import io
+
+    with tempfile.TemporaryDirectory(prefix="zaku-token-") as tmp:
+        root = Path(tmp)
+
+        def harness(extra: list[str], which: str, got: dict,
+                    stub_luatools: bool):
+            here = root / which
+            asked: list[str] = []
+
+            def fake_download(fix_id: str, slot: str, dest, *, token: str = ""):
+                asked.append(slot)
+                # `gamefixes.download` creates the parent before writing; a stub
+                # that does not is testing a stricter contract than the real one.
+                Path(dest).parent.mkdir(parents=True, exist_ok=True)
+                if slot == gf.SLOT_MANIFEST:
+                    Path(dest).write_text(_FIX_LUA, encoding="utf-8")
+                else:
+                    with zipfile.ZipFile(dest, "w") as zf:
+                        zf.writestr("Retail/voices38.dll", b"MZ")
+                return Path(dest)
+
+            real_dl, real_tok, real_lt = gf.download, gf.env_token, cli.cmd_luatools
+            gf.download = fake_download
+            gf.env_token = lambda: "a-token"
+            if stub_luatools:
+                # The download step is a separate command with its own coverage;
+                # stubbing it here is about reaching the zip fetch, not about it.
+                cli.cmd_luatools = lambda ctx: 0
+            try:
+                args = cli.build_parser().parse_args(
+                    ["fixes", "3768760", "--fetch", "--dry-run",
+                     "--out", str(here)] + extra)
+                ctx = cli.Context(args=args, creds=None, queue=None)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    got["code"] = cli._fetch_one_fix(
+                        ctx, gf.resolve("3768760"), gf.fixes("3768760"), here)
+            except SystemExit as exc:
+                got["exit"] = str(exc)
+            finally:
+                gf.download, gf.env_token, cli.cmd_luatools = \
+                    real_dl, real_tok, real_lt
+            got["asked"] = asked
+            return got
+
+        # --- no lua on the machine, but a token: fetched from the manifest slot
+        got = harness([], "nolua", {}, stub_luatools=True)
+        record("fetch: with a token and no lua on the machine, the fix's "
+               "manifest slot is fetched rather than refused",
+               got.get("asked", [])[:1] == [gf.SLOT_MANIFEST]
+               and "exit" not in got, str(got))
+
+        # --- a lua, but no zip on disk: fetched from the fix slot
+        got = harness(["--for-lua", str(_write_lua(root / "here.lua"))],
+                      "nozip", {}, stub_luatools=True)
+        record("fetch: with a token and no --from, the fix's zip is fetched "
+               "from the fix slot",
+               got.get("asked") == [gf.SLOT_FIX] and "exit" not in got, str(got))
+
+        # --- and with neither input and no token, it still refuses
+        real_tok = gf.env_token
+        gf.env_token = lambda: ""
+        try:
+            here = root / "notoken"
+            args = cli.build_parser().parse_args(
+                ["fixes", "3768760", "--fetch", "--dry-run", "--out", str(here)])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            with contextlib.redirect_stderr(io.StringIO()):
+                cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                                   gf.fixes("3768760"), here)
+            spoke = ""
+        except SystemExit as exc:
+            spoke = str(exc)
+        finally:
+            gf.env_token = real_tok
+        record("fetch: with no token and no lua, it refuses rather than "
+               "guessing the build",
+               "neither that lua nor a lua.tools token" in spoke, spoke[:90])
+
+
+def _write_lua(path: Path) -> Path:
+    path.write_text(_FIX_LUA, encoding="utf-8")
+    return path
+
+
+def _sidecar_checks(record: Callable[[str, bool, str], None]) -> None:
+    """A missing `.manifest` beside the lua is **fetched**, not merely reported.
+
+    **This is the whole reason app 3768760 could not be finished.** DepotDownloader
+    asked Steam for a manifest *by number*, which makes it request a manifest
+    request code; Steam refuses a code for a build the session has no entitlement
+    to, and the run ended `Encountered 401` with nothing downloaded. Both halves
+    were available the whole time -- the lua pins the manifest, and the manifest
+    listing itself is public -- and the code only ever looked for a file the user
+    might already have shipped. It never fetched one.
+
+    `-manifestfile` skips the code lookup entirely, which is why DepotDownloaderMod
+    documents the flag as required. So the fix is to stop treating the sidecar as
+    something to be handed over and start treating it as something to go and get.
+    """
+    import cdn
+
+    with tempfile.TemporaryDirectory(prefix="zaku-sidecar-") as tmp:
+        root = Path(tmp)
+        out = root / "out"
+        out.mkdir()
+        lua = root / "3768760.lua"
+        lua.write_text(_FIX_LUA, encoding="utf-8")
+
+        # ---- absent: fetched, cached, and reported ----
+        asked: list[tuple[int, int]] = []
+        real = cdn.fetch_manifest
+
+        def fetch(depot_id: int, manifest_id: int, **kw):
+            asked.append((int(depot_id), int(manifest_id)))
+            return _fake_manifest(int(depot_id), int(manifest_id)), \
+                f"https://mirror.example/m/{depot_id}/{manifest_id}"
+
+        cdn.fetch_manifest = fetch
+        try:
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua), "--out", str(out), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            _appid, _name, _depots, files, _keys, _tok = \
+                cli._plan_from_lua(ctx, lua, out_root=out)
+        finally:
+            cdn.fetch_manifest = real
+
+        record("sidecar: a lua with no .manifest beside it fetches one, because "
+               "asking Steam for the build by number needs an entitlement the "
+               "anonymous session does not have",
+               asked == [(3768761, CRACK_MANIFEST)], str(asked))
+        record("sidecar: and the fetched file is handed to the downloader, so "
+               "-manifestfile is passed and the code lookup is skipped",
+               3768761 in files and files[3768761].is_file(),
+               str({d: str(p) for d, p in files.items()}))
+        record("sidecar: the fetched file is cached under the depot/manifest "
+               "name the downloader's own flag expects",
+               files.get(3768761) is not None
+               and files[3768761].name == f"3768761_{CRACK_MANIFEST}.manifest",
+               files[3768761].name if 3768761 in files else "absent")
+        cached = cdn.cache_dir(out) / f"3768761_{CRACK_MANIFEST}.manifest"
+        record("sidecar: and it lands in the cache, so a re-run costs no "
+               "network at all",
+               cached.is_file(), str(sorted(p.name for p in cdn.cache_dir(out).iterdir()))
+               if cdn.cache_dir(out).is_dir() else "no cache dir")
+
+        # ---- present: used, and NOT re-fetched ----
+        asked.clear()
+        (root / f"3768761_{CRACK_MANIFEST}.manifest").write_bytes(
+            _fake_manifest(3768761, CRACK_MANIFEST))
+
+        # **Record the call, do not raise on it.** A stub that explodes makes the
+        # enclosing check crash rather than report False, and a crashing check is
+        # indistinguishable from a check that cannot fail -- which is the failure
+        # mode this whole file exists to catch. The mutation that skips the
+        # `beside.is_file()` early return then produces an honest red.
+        reached: list[str] = []
+
+        def counting(*a, **k):
+            reached.append("fetched")
+            # **A valid answer, not `None`.** The stub returning nothing makes the
+            # caller fail on `raw, where = ...`, and that raises rather than
+            # reporting -- so the mutation it is aimed at reads as a crash and the
+            # check as broken. Returning a real manifest means the only difference
+            # left is the fetch itself, which is the thing being asserted.
+            return _fake_manifest(3768761, CRACK_MANIFEST), "https://mirror.example/m"
+
+        cdn.fetch_manifest = counting
+        # **Defaults, so a mutation that makes this path raise cannot turn the
+        # check into a crash.** A crashing check reports as NOT RED, and the two
+        # are indistinguishable in the output -- one of them means the check is
+        # broken rather than the code.
+        plan2 = None
+        broken = ""
+        try:
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua), "--out", str(out), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            plan2 = cli._plan_from_lua(ctx, lua, out_root=out)
+        except SystemExit as exc:
+            broken = str(exc)
+        finally:
+            cdn.fetch_manifest = real
+        files2 = plan2[3] if plan2 else {}
+        record("sidecar: a .manifest already beside the lua is used as it is, "
+               "with no fetch -- a file the user shipped is the one they mean",
+               not broken and not reached and files2.get(3768761) is not None
+               and files2[3768761].parent == lua.parent,
+               f"refused={broken[:40]!r}, fetched={reached}, "
+               f"file={files2.get(3768761)}")
+
+        # ---- a mirror answering with the wrong build is refused ----
+        spoke = ""
+        cdn.fetch_manifest = lambda d, m, **k: (
+            _fake_manifest(3768761, WRONG_MANIFEST), "https://mirror.example/m")
+        try:
+            fresh = root / "fresh"
+            fresh.mkdir()
+            lua2 = fresh / "3768760.lua"
+            lua2.write_text(_FIX_LUA, encoding="utf-8")
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua2), "--out", str(fresh / "out"), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            cli._plan_from_lua(ctx, lua2, out_root=fresh / "out")
+        except SystemExit as exc:
+            spoke = str(exc)
+        finally:
+            cdn.fetch_manifest = real
+        record("sidecar: a mirror answering with a different build is refused "
+               "rather than downloaded -- that is a successful fetch of a depot "
+               "nobody asked for",
+               str(WRONG_MANIFEST) in spoke and str(CRACK_MANIFEST) in spoke,
+               spoke[:110])
+
+        # ---- an unreadable answer is refused too ----
+        spoke = ""
+        cdn.fetch_manifest = lambda d, m, **k: (b"not a manifest at all", "x")
+        try:
+            fresh2 = root / "fresh2"
+            fresh2.mkdir()
+            lua3 = fresh2 / "3768760.lua"
+            lua3.write_text(_FIX_LUA, encoding="utf-8")
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua3), "--out", str(fresh2 / "out"), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            cli._plan_from_lua(ctx, lua3, out_root=fresh2 / "out")
+        except SystemExit as exc:
+            spoke = str(exc)
+        finally:
+            cdn.fetch_manifest = real
+        record("sidecar: an unreadable answer is refused, not downloaded",
+               "unreadable manifest" in spoke, spoke[:110])
+
+        # ---- a mirror that fails outright falls back to asking by number ----
+        # **A refusal here would be the wrong call**, and the reason is worth
+        # stating: some depots are anonymously downloadable and many manifests
+        # are public, so a mirror being down says nothing about whether this
+        # particular depot needs Steam. The run continues and names the 401 --
+        # which is the honest version, rather than a hard stop that takes every
+        # anonymous depot down with it.
+        files4: dict = {}
+        said = ""
+        raised = ""
+        cdn.fetch_manifest = lambda d, m, **k: (None, "")
+        try:
+            fresh3 = root / "fresh3"
+            fresh3.mkdir()
+            lua4 = fresh3 / "3768760.lua"
+            lua4.write_text(_FIX_LUA, encoding="utf-8")
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua4), "--out", str(fresh3 / "out"), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            # Capture the warning rather than only the return value: the promise
+            # is that the 401 is *named*, and a check that only looked at the
+            # return would pass on a silent fallback.
+            with contextlib.redirect_stderr(io.StringIO()) as cap:
+                files4 = cli._plan_from_lua(ctx, lua4,
+                                            out_root=fresh3 / "out")[3]
+            said = cap.getvalue()
+        except SystemExit as exc:
+            raised = str(exc)
+        finally:
+            cdn.fetch_manifest = real
+        record("sidecar: when no mirror answers the run still proceeds, because "
+               "some depots are anonymous -- but the 401 is named up front",
+               not raised and files4 == {} and "401" in said,
+               f"refused={bool(raised)}, files={files4}, "
+               f"said 401={'401' in said}")
+
+
+def _luatools_route_checks(record: Callable[[str, bool, str], None]) -> None:
+    """**`zaku luatools` is not `zaku depots --source`.** Two code paths, one lua.
+
+    The sidecar fetch went into `_plan_from_lua` first, which is the `depots
+    --source` path, and the check passed -- while `zaku luatools`, which is what
+    `zaku fixes --fetch` actually calls, resolved the same lua by a different
+    function and still asked Steam for the build by number. A dry-run of the real
+    command showed no fetch at all, which is how it was caught.
+
+    So this drives `cmd_luatools` end to end and asserts the listing is fetched,
+    because "the helper works" and "the command reaches the helper" are different
+    claims and only the second one is the fix.
+    """
+    import cdn
+
+    with tempfile.TemporaryDirectory(prefix="zaku-route-") as tmp:
+        root = Path(tmp)
+        out = root / "out"
+        asked: list[tuple[int, int]] = []
+        real = cdn.fetch_manifest
+
+        def fetch(depot_id: int, manifest_id: int, **kw):
+            asked.append((int(depot_id), int(manifest_id)))
+            return _fake_manifest(int(depot_id), int(manifest_id),
+                                  size=53 * 1024 ** 3), "https://mirror.example/m"
+
+        cdn.fetch_manifest = fetch
+        try:
+            lua = root / "3768760.lua"
+            lua.write_text(_FIX_LUA, encoding="utf-8")
+            args = cli.build_parser().parse_args(
+                ["luatools", str(lua), "--out", str(out), "--dry-run"])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = cli.cmd_luatools(ctx)
+        except SystemExit:
+            code = -1
+        finally:
+            cdn.fetch_manifest = real
+
+        record("route: `zaku luatools` on a bare lua fetches the manifest listing, "
+               "not just `zaku depots --source` -- two code paths resolve one lua, "
+               "and only the one --fetch calls was reaching the download",
+               asked == [(3768761, CRACK_MANIFEST)], f"code={code}, asked={asked}")
+        cached = cdn.cache_dir(out) / f"3768761_{CRACK_MANIFEST}.manifest"
+        record("route: and it is cached under the destination, so a re-run costs "
+               "no network",
+               cached.is_file(), str(cached))
+
+
+def _credential_checks(record: Callable[[str, bool, str], None]) -> None:
+    """A credential refusal once a manifest file is in hand is not ownership.
+
+    Steam's own wording for this is `Insufficient privileges to get access
+    token`, which sends the reader looking for a purchase to make. Once
+    `-manifestfile` has been passed the manifest request code was never asked for,
+    so the credential being declined is the app access token -- which a manifest
+    file does not supply and which comes from the lua's `addtoken` instead.
+
+    The distinction is only drawable because `refused_a_credential` is narrower
+    than `refused`, which matches any recognised refusal including a plain bad
+    depot key, and a wrong key has nothing to do with a token.
+    """
+
+    def result(lines, code=2):
+        return dd.DepotResult(appid=3768760, ok=False, code=code, refused="x",
+                              tail="\n".join(lines), all_lines=list(lines))
+
+    record("credential: a refused manifest request code is recognised as one",
+           dd.refused_a_credential(result(
+               ["No manifest request code was returned for depot 3768761 from "
+                "app 3768760, manifest 7322178669849310269",
+                "Encountered 401 for depot manifest 3768761. Aborting."])),
+           "not recognised")
+    record("credential: an app access token refusal is recognised, which is the "
+           "one a manifest file cannot satisfy",
+           dd.refused_a_credential(result(
+               ["Insufficient privileges to get access token for app 3768761",
+                "No valid depot key for 3768761, unable to download."])),
+           "not recognised")
+    record("credential: a bad depot key is NOT a credential refusal -- it is a "
+           "key problem and a token problem has a different answer",
+           not dd.refused_a_credential(result(
+               ["Invalid depot key line", "Unable to decrypt file chunk"])),
+           "wrongly counted as a credential refusal")
+    record("credential: a network fault is not a credential refusal",
+           not dd.refused_a_credential(result(["Connection reset by peer"])),
+           "wrongly counted as a credential refusal")
+    record("credential: an exit code of 0 is never a credential refusal, however "
+           "the log reads -- the log explains, the exit code decides",
+           not dd.refused_a_credential(result(
+               ["No manifest request code was returned for depot 3768761"],
+               code=0)),
+           "wrongly counted as a credential refusal")
+    record("credential: the informational anonymous-login line is not read as a "
+           "refusal of anything",
+           not dd.refused_a_credential(result(
+               ["No username given. Using anonymous account with dedicated "
+                "server subscription."])),
+           "wrongly counted as a credential refusal")
+
+
+def _fetch_checks(record: Callable[[str, bool, str], None]) -> None:
+    """`--fetch`: the whole workflow, and the order being the content of it.
+
+    Rehearsed rather than performed. Every step is the real one -- `cmd_luatools`
+    and `cmd_fixapply` -- with `--dry-run` on, so the plan is exercised end to end
+    without a token spent or 53 GiB moved. The number that matters is the one the
+    rehearsal prints: which manifest it resolved.
+    """
+    import argparse
+    import gamefixes as gf
+    import contextlib
+    import io
+    import itertools
+
+    with tempfile.TemporaryDirectory(prefix="zaku-fetch-") as tmp:
+        root = Path(tmp)
+        out = root / "out"
+        _counter = itertools.count()
+        lua = root / "3768760.lua"
+        lua.write_text(_FIX_LUA)
+        archive = root / "fix.zip"
+        _crack_zip(archive)
+
+        def run(extra: list[str]) -> tuple[int, str]:
+            # **A fresh output directory per rehearsal.** They shared one at
+            # first, and that hid a real defect: the first run left its dest
+            # directory behind, so every later one took the "the game folder
+            # exists, go ahead and apply" branch and a mutation that forced that
+            # branch on the first run changed nothing at all. Each rehearsal now
+            # stands alone, which is also the isolation every check in this batch
+            # wants and did not have.
+            which = next(_counter)
+            here = root / f"out{which}"
+            args = cli.build_parser().parse_args(
+                ["fixes", "3768760", "--fetch", "--dry-run", "--out", str(here)]
+                + extra)
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            buf = io.StringIO()
+            code = 0
+            with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+                try:
+                    code = _run_fetch(ctx)
+                except SystemExit as exc:
+                    # `SystemExit("a message")` carries the message as its code,
+                    # which is how every refusal in this module raises. `main`
+                    # prints it to stderr on the way out; the harness is what
+                    # stands between us and that, so it writes it here.
+                    code = exc.code if isinstance(exc.code, int) else 1
+                    if not isinstance(exc.code, int):
+                        print(f"XX {exc.code}", file=sys.stderr)
+            return code, buf.getvalue()
+
+        def _run_fetch(ctx):
+            # The output directory this rehearsal was given, read back off the
+            # parsed args rather than closed over -- each run has its own.
+            return cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                                      gf.fixes("3768760"),
+                                      Path(ctx.args.out))
+
+        code, spoken = run(["--for-lua", str(lua), "--from", str(archive)])
+        record("fetch: the rehearsal succeeds end to end with both inputs on disk",
+               code == 0, f"exit {code}: {spoken[-200:]}")
+        record("fetch: and it resolved the manifest the fix's lua pins, not the "
+               "one a generated package would",
+               str(CRACK_MANIFEST) in spoken
+               and str(WRONG_MANIFEST) not in spoken,
+               spoken[-400:])
+        record("fetch: the order is lua, then the build, then the apply",
+               spoken.find("this fix is for") < spoken.find("downloading the build")
+               < spoken.find("applying"), "order not as expected")
+        record("fetch: a rehearsal stops without spending a token",
+               gf.is_guest(), "a token is set, so this proves nothing here")
+
+        # --- the refusals, which are the interesting half ---
+        code, spoken = run(["--from", str(archive)])
+        record("fetch: with no lua on this machine and no token, it refuses and "
+               "says how to fix that",
+               code != 0 and "ZY_FIXES_TOKEN" in spoken
+               and "--for-lua" in spoken, f"exit {code}: {spoken[-200:]}")
+        code, spoken = run(["--for-lua", str(lua)])
+        record("fetch: with no zip on this machine and no token, it refuses and "
+               "says how to fix that",
+               code != 0 and "ZY_FIXES_TOKEN" in spoken and "--from" in spoken,
+               f"exit {code}: {spoken[-200:]}")
+
+        # --- composing sub-commands must not corrupt the caller's flags ---
+        # The first version assigned attributes onto the `fixes` namespace and
+        # never unassigned them, so a refusal half way through left a namespace
+        # missing the attributes the next step reads. The observable form of that
+        # bug is a *later* run failing after an earlier one bailed out, so that is
+        # what gets asserted rather than the internal swap.
+        again, _ = run(["--for-lua", str(lua), "--from", str(archive)])
+        record("fetch: a run after a refused one still works -- the caller's "
+               "flags survive composing two commands",
+               again == 0, f"exit {again}")
+
+        # --- and `ctx.args` really is the caller's again afterwards ---
+        probe_args = cli.build_parser().parse_args(
+            ["fixes", "3768760", "--fetch", "--dry-run", "--out", str(out),
+             "--for-lua", str(lua), "--from", str(archive)])
+        probe_ctx = cli.Context(args=probe_args, creds=None, queue=None)
+        before = probe_ctx.args
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                cli._fetch_one_fix(probe_ctx, gf.resolve("3768760"),
+                                   gf.fixes("3768760"), out)
+            except SystemExit:
+                pass
+        record("fetch: and the caller's namespace object is the one left behind, "
+               "not a patched copy of it",
+               probe_ctx.args is before, "ctx.args was swapped and not restored")
+
+        # --- the lua is found in the Steam client without being told ---
+        steam = root / "Steam"
+        (steam / "config" / "stplug-in").mkdir(parents=True)
+        (steam / "config" / "stplug-in" / "3768760.lua").write_text(_FIX_LUA)
+        code, spoken = run(["--steam-root", str(steam), "--from", str(archive)])
+        record("fetch: the lua is taken from config/stplug-in/ without being "
+               "named on the command line",
+               code == 0 and "already installed" in spoken, spoken[-300:])
+
+
+
+def _checks(record: Callable[[str, bool, str], None]) -> None:
+    _tuning_flags(record)
+    _cellid_checks(record)
+    _buildinfo_checks(record)
+    _conflict_checks(record)
+    _build_mismatch_checks(record)
+    _fix_record_checks(record)
+    _local_lua_checks(record)
+    _sidecar_checks(record)
+    _luatools_route_checks(record)
+    _credential_checks(record)
+    _from_download_checks(record)
+    _fetch_token_checks(record)
+    _fetch_checks(record)
+
+
+if __name__ == "__main__":
+    results: list[tuple[str, bool]] = []
+
+    def _r(name: str, passed: bool, detail: str = "") -> None:
+        results.append((f"{name} [{detail}]" if detail else name, bool(passed)))
+
+    _checks(_r)
+    bad = [n for n, ok in results if not ok]
+    for name, passed in results:
+        if not passed:
+            print(f"  FAIL {name}")
+    print(f"{len(results) - len(bad)} passed, {len(bad)} failed")
+    raise SystemExit(1 if bad else 0)

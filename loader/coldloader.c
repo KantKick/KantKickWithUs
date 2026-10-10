@@ -149,8 +149,24 @@ static BOOL zaku_copy(wchar_t *out, size_t cap, const wchar_t *a,
     return TRUE;
 }
 
-/* The appid beside the loader, or FALSE. `found` is set to the file that was
- * read, or left NULL.
+/* The appid beside the loader, or FALSE. `found` receives the path of the last
+ * file that was opened and read, whether or not it held an app id, or the empty
+ * string when none was.
+ *
+ * **`found` is a buffer, and it was a `const wchar_t **`.** It pointed at `path`,
+ * declared inside the loop body below, and `return TRUE` took that stack frame
+ * with it: the caller was handed a dangling pointer and logged whatever the dead
+ * stack bytes happened to hold. On app 3768760 it held nothing, so every run
+ * logged
+ *
+ *     SteamAppId=3768760 read from
+ *
+ * with the path empty -- which reads as "read from nowhere" and sent the
+ * diagnosis after the appid, which was in fact correct. It is undefined
+ * behaviour, so it may as easily have printed a plausible-looking wrong path as
+ * an empty one, and the README's sample line shows it printing the right path.
+ * That is luck, not a passing test. The path is copied into caller-owned storage
+ * now, and the caller's array is what the log reads.
  *
  * **Two places, and the order matters.** `steam_appid.txt` at the game root is
  * what a depot ships and what the DLL-swap deployment reads.
@@ -170,15 +186,15 @@ static BOOL zaku_copy(wchar_t *out, size_t cap, const wchar_t *a,
  * accept ASCII digits, refuse anything else.
  */
 static BOOL zaku_read_appid(const wchar_t *dir, wchar_t *out, size_t cap,
-                            const wchar_t **found)
+                            wchar_t *found, size_t found_cap)
 {
     static const wchar_t *const WHERE[] = {
         L"\\steam_appid.txt",
         L"\\steam_settings\\steam_appid.txt",
     };
 
-    if (found != NULL)
-        *found = NULL;
+    if (found != NULL && found_cap > 0)
+        found[0] = L'\0';
     for (size_t w = 0; w < sizeof(WHERE) / sizeof(WHERE[0]); w++) {
         wchar_t path[ZAKU_PATH_MAX];
         BYTE raw[64];
@@ -196,8 +212,14 @@ static BOOL zaku_read_appid(const wchar_t *dir, wchar_t *out, size_t cap,
         CloseHandle(f);
         if (!ok || got == 0)
             continue;
-        if (found != NULL)
-            *found = path;
+        if (found != NULL && found_cap > 0) {
+            size_t n = lstrlenW(path);
+            if (n >= found_cap)
+                n = found_cap - 1;
+            for (size_t k = 0; k < n; k++)
+                found[k] = path[k];
+            found[n] = L'\0';
+        }
 
         size_t start = 0;
         while (start < got && (raw[start] == ' ' || raw[start] == '\t' ||
@@ -226,7 +248,11 @@ static DWORD WINAPI zaku_worker(LPVOID unused)
     wchar_t appid[32];
     wchar_t pid_text[12];
     wchar_t error_text[12];
-    const wchar_t *appid_file = NULL;
+    /* Caller-owned storage for the path `zaku_read_appid` found, because it used
+     * to hand back a pointer to its own dead stack frame and the log printed
+     * whatever was left there. See that function's comment. */
+    wchar_t appid_file[ZAKU_PATH_MAX];
+    appid_file[0] = L'\0';
 
     (void)unused;
 
@@ -260,12 +286,12 @@ static DWORD WINAPI zaku_worker(LPVOID unused)
     zaku_log(dir, L"coldloader.dll running as pid ", pid_text, L"");
     zaku_log(dir, L"game directory ", dir, L"");
 
-    if (zaku_read_appid(dir, appid, 32, &appid_file)) {
+    if (zaku_read_appid(dir, appid, 32, appid_file, ZAKU_PATH_MAX)) {
         SetEnvironmentVariableW(L"SteamAppId", appid);
         SetEnvironmentVariableW(L"SteamGameId", appid);
         zaku_log(dir, L"SteamAppId=", appid, L" read from ");
         zaku_log(dir, L"  ", appid_file, L"");
-    } else if (appid_file != NULL) {
+    } else if (appid_file[0] != L'\0') {
         zaku_log(dir, L"found ", appid_file,
                  L" but it holds no app id, so SteamAppId was not set");
     } else {

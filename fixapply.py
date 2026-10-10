@@ -83,6 +83,15 @@ class Options:
     # Write the record even though nothing was extracted. Never set by the CLI;
     # it exists so a dry run can be compared against the record a real run leaves.
     force_record: bool = False
+    # Apply a fix that ships its own Steam API over a game `zaku fix` has already
+    # patched. Off by default because the combination produces a game with two
+    # Steam API implementations in one process, which is a crash with no message
+    # -- see `_conflict`, where this was found. On means "I know, and I want it".
+    force: bool = False
+    # The lua whose pinned manifest this fix was built against. Optional: when
+    # empty, `build_mismatch` looks beside the archive and in the game directory.
+    # See that function for why comparing the two is the check this tool needed.
+    for_lua: str = ""
 
 
 @dataclass
@@ -199,6 +208,199 @@ def plan(game_dir: Path | str, archive: Path | str) -> list[Member]:
     return out
 
 
+# The DLL names a fix uses to supply its own Steam API, matched case-insensitively
+# against the *last path component*, so `Retail/steam_api64.dll` and
+# `steam_api.dll` both count and a file merely named in a directory called
+# `steam_api64` does not.
+STEAM_API_NAMES = frozenset({"steam_api64.dll", "steam_api.dll",
+                             "steamclient64.dll", "steamclient.dll"})
+
+
+def steam_api_members(members: Sequence[Member]) -> list[str]:
+    """Which of a fix's files are a Steam API implementation, if any."""
+    found: list[str] = []
+    for member in members:
+        name = Path(member.relative_path).name.lower()
+        if name in STEAM_API_NAMES:
+            found.append(member.relative_path)
+    return found
+
+
+def _deployed_steam_stack(root: Path, api_member: str) -> list[str]:
+    """What `zaku fix` put here that would fight a fix's own Steam API.
+
+    `zaku fix` deploys more than one Steam DLL. `gbe_fork` replaces
+    `steam_api64.dll`, and the coldloader-proxy path adds `coldloader.dll`, an
+    emulated `steamclient64.dll`, and a `winmm.dll`/`version.dll` proxy that
+    loads the loader. A fix that ships its own `steam_api64.dll` overwrites
+    **only that one file**. The emulated client, the loader and the proxy are
+    separate files the fix does not contain, so they survive -- and the process
+    ends up with two implementations of the same API.
+
+    **Only `coldloader.dll` and `steamclient64.dll` count, and the proxy's own
+    name deliberately does not.** The first version of this checked `winmm.dll`
+    and `version.dll` too, and refused app 3768760 for a *game-supplied*
+    `winmm.dll` on a folder `zaku fix` had never touched -- that game ships its
+    own, dated months before anything here ran. A refusal that fires on a clean
+    game is worse than no refusal: the operator learns to pass `--force`, and
+    then it never fires at all.
+
+    What is left are two names this repo vendors (`engines.LOADER_NAME` is
+    `coldloader.dll`, and the emulated client beside it is `steamclient64.dll`),
+    so their presence means *this* tool put them there.
+
+    Looked for in the directory the fix's own API DLL is landing in, because
+    that is the same directory the game's Steam DLLs are in and therefore the
+    same one ours would have been deployed into.
+    """
+    folder = (root / api_member).parent
+    present: list[str] = []
+    for name in ("steamclient64.dll", "steamclient.dll", "coldloader.dll"):
+        if (folder / name).is_file():
+            present.append(name)
+    return present
+
+
+def _conflict(root: Path, members: Sequence[Member]) -> str:
+    """Why this fix must not be applied over a patched game, or "".
+
+    Found on app 3768760, where the sequence was correct as documented and the
+    game still would not start. `zaku fix` ran first, as instructed, and deployed
+    gbe_fork plus the coldloader proxy, our loader and an emulated
+    `steamclient64.dll` into `Retail/`. The fix was applied second and replaced
+    `Retail/steam_api64.dll` -- which is all `cmd_fixapply`'s docstring claims it
+    does, and which is the part that is true. The other files are not in the fix
+    and so are untouched. Result: the game loaded a crack's `steam_api64.dll`
+    *and* our coldloader pulled an emulated `steamclient64.dll` into the same
+    process, and it crashed on launch with nothing in any log.
+
+    "The fix wins" was right about the one file and wrong about the stack. This
+    is the check that says so before anything is written, while it is still free
+    to refuse.
+    """
+    api = steam_api_members(members)
+    if not api:
+        return ""
+    # Every API member is checked, not just the first: a fix carrying both a
+    # 64-bit and a 32-bit DLL lands in two directories, and either may sit
+    # beside a deployed stack.
+    deployed: list[str] = []
+    for member in api:
+        for name in _deployed_steam_stack(root, member):
+            if name not in deployed:
+                deployed.append(name)
+    if not deployed:
+        return ""
+    return (
+        f"this fix supplies its own Steam API ({', '.join(api)}), and `zaku fix` "
+        f"has already deployed another one here ({', '.join(deployed)}). The fix "
+        f"would replace steam_api64.dll but the emulated client and the "
+        f"coldloader would both survive -- two Steam API implementations in one "
+        f"process, which is how app 3768760 crashed on launch with nothing in "
+        f"any log. Run `zaku fix --restore {root}` first, then apply this fix on "
+        f"its own; it needs no emulator, because it is one."
+    )
+
+
+def _folder_manifests(game_dir: Path | str) -> list[int]:
+    """The depot manifests this folder holds, per its own build record.
+
+    Empty when the folder has no `Zakuinfo.txt` -- a game this tool never
+    downloaded, or one downloaded before the record existed. That is "not known"
+    and the record says so, rather than claiming a build it cannot name.
+
+    Never raises: this runs inside `apply`, and a fix that is about to be
+    written must not be lost to an unreadable record beside it.
+    """
+    try:
+        import buildinfo
+        return [manifest for _depot, manifest
+                in buildinfo.find_depots(buildinfo.read(game_dir))]
+    except Exception:                      # noqa: BLE001 - never fatal here
+        return []
+
+
+def build_mismatch(archive: Path | str, game_dir: Path | str,
+                   for_lua: Path | str = "") -> str:
+    """Why this fix and this folder disagree about the build, or "".
+
+    **A lua.tools fix ships its build with it, and the two halves have to agree.**
+    The fix carries two slots, and the first is a lua pinning the exact depot
+    manifests the fix was cut against -- LuaTools installs it at
+    `config/stplug-in/<appid>.lua` and its own fix description tells you to put
+    it there. The second is the zip being applied here. Applying the second
+    without honouring the first is how app 3768760 crashed: the crack is built
+    for manifest `7322178669849310269`, a freshly generated download package
+    pinned `88787727931606958`, and the game died with `0xc0000005` at a fixed
+    offset inside the exe's own image -- the same offset on every launch, and the
+    same with and without anything else deployed alongside it.
+
+    Nothing in the tool compared the two numbers. Both were known the whole time:
+    the folder's build is in its `Zakuinfo.txt`, and the fix's is in the lua.
+
+    **Where the lua comes from:** the `for_lua` path, then a `<appid>.lua` beside
+    the archive, then any `*.lua` in the game directory. Deliberately those and
+    no search -- a lua turned up by globbing a 53 GiB tree is a file somebody put
+    there, and this is a check, not a discovery.
+
+    **No lua found is not a mismatch.** Half the ecosystem has no manifest slot at
+    all, Ryuu included, and refusing every fix that ships without one would make
+    this check useless rather than careful. Same when the folder has no
+    `Zakuinfo.txt`: nothing to compare against is not disagreement.
+
+    Returns a printable reason, or "". Never raises.
+    """
+    import buildinfo
+    import luatools
+
+    game = Path(game_dir).expanduser()
+    try:
+        record = buildinfo.read(game)
+    except Exception:                      # noqa: BLE001 - never fatal here
+        record = None
+    pinned = buildinfo.find_depots(record)
+    if not pinned:
+        return ""
+    ours = {manifest for _depot, manifest in pinned}
+
+    names = [f"{record.appid}.lua"] if record is not None else []
+    archive_path = Path(archive).expanduser()
+    candidates: list[Path] = []
+    if for_lua:
+        candidates.append(Path(for_lua).expanduser())
+    candidates += [archive_path.parent / n for n in names]
+    candidates += [game / n for n in names]
+    candidates += sorted(game.glob("*.lua"))
+
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        try:
+            plan = luatools.read_lua(candidate)
+        except (OSError, ValueError):
+            continue
+        if not plan.depots:
+            continue
+        theirs = set(plan.depots.values())
+        if ours <= theirs:
+            # Every manifest this folder holds is one the fix's lua names. A lua
+            # naming more depots than the folder has is a superset, not a
+            # disagreement -- DLC depots nobody downloaded.
+            return ""
+        return (
+            f"this fix's lua ({candidate}) pins "
+            + ", ".join(f"depot {d} manifest {m}"
+                        for d, m in sorted(plan.depots.items()))
+            + ", and this folder holds "
+            + ", ".join(f"depot {d} manifest {m}" for d, m in pinned)
+            + ". The fix is built for the build its lua names, so applying it "
+              "here is what crashed app 3768760. Download that build first -- "
+              f"`zaku luatools \"{candidate}\"` -- or pass --force to apply it "
+              "anyway."
+        )
+    return ""
+
+
 def apply(game_dir: Path | str, options: Options) -> Outcome:
     """Apply one fix to one game directory.
 
@@ -243,6 +445,28 @@ def apply(game_dir: Path | str, options: Options) -> Outcome:
         else:
             out.modified += 1
 
+    # Phase 1.5: refuse the arrangement that crashes the game, while refusing is
+    # still free. `--force` is the operator saying they know; the message names
+    # the restore command rather than only describing the problem, because a
+    # refusal nobody can act on is a refusal they will work around by deleting
+    # things.
+    clash = "" if options.force else _conflict(root, members)
+    if clash:
+        out.state = FAILED_STATE
+        out.reason = clash
+        out.detail = "nothing was written"
+        return _finish(out, started)
+
+    # And the build check, which is the one that would have caught app 3768760.
+    # Same phase and same reasoning: refusing is free until something is written.
+    if not options.force and options.archive:
+        wrong_build = build_mismatch(options.archive, root, options.for_lua)
+        if wrong_build:
+            out.state = FAILED_STATE
+            out.reason = wrong_build
+            out.detail = "nothing was written"
+            return _finish(out, started)
+
     if options.dry_run:
         out.state = DRY_RUN
         out.ok = True
@@ -253,7 +477,12 @@ def apply(game_dir: Path | str, options: Options) -> Outcome:
 
     record = fixrecord.Record(appid=options.appid, fix_id=options.fix_id,
                               title=options.title, applied_at=fixrecord.now(),
-                              source=str(archive))
+                              source=str(archive),
+                              # **Which build this went onto**, read out of the
+                              # folder's own build record. A fix is built for one
+                              # build, so this is what makes a stale application
+                              # visible later instead of only at launch time.
+                              manifests=_folder_manifests(root))
     record.files = [fixrecord.Entry(relative_path=m.relative_path,
                                     action=m.action, hash_after="")
                     for m in members]
@@ -325,15 +554,57 @@ def _finish(out: Outcome, started: float) -> Outcome:
 
 def apply_zip(game_dir: Path | str, archive: Path | str, fix_id: str,
               *, title: str = "", appid: int = 0,
-              dry_run: bool = False) -> Outcome:
+              dry_run: bool = False, for_lua: str = "") -> Outcome:
     """The whole call in one line, for a caller that has no options to tune."""
     return apply(game_dir, Options(archive=str(archive), fix_id=fix_id,
-                                   title=title, appid=appid, dry_run=dry_run))
+                                   title=title, appid=appid, dry_run=dry_run,
+                                   for_lua=for_lua))
+
+
+def manifest_slot_name(fix: gamefixes.Fix) -> str:
+    """The lua's filename, guaranteed to end `.lua`.
+
+    `Fix.filename`'s fallback for the manifest slot is `<appid>.zip`, because
+    that is what LuaTools' own client writes the download to. **Here the file has
+    to be a lua**, because the whole point of it is to be parsed for the manifest
+    it pins -- so a name that does not end `.lua` is replaced rather than kept.
+
+    A manifest slot served as `3768760.lua` is the normal case and is used as
+    given; only a nameless listing falls through to the substitution.
+    """
+    name = fix.filename(gamefixes.SLOT_MANIFEST)
+    if name.lower().endswith(".lua"):
+        return name
+    app = fix.appid or "unknown"
+    return name[:-4] + ".lua" if name.lower().endswith(".zip") else f"{app}.lua"
 
 
 def from_download(game_dir: Path | str, fix: gamefixes.Fix, appid: int,
-                  *, dest: Path | str = "", token: str = "") -> Outcome:
-    """Fetch a fix's zip and apply it. The one path that needs a token.
+                  *, dest: Path | str = "", token: str = "",
+                  lua_dest: Path | str = "", for_lua: str = "") -> Outcome:
+    """Fetch a fix's lua **and** its zip, and apply it. Needs a token.
+
+    **The lua slot is fetched, not just the zip, and that is the whole point.**
+    It used to download `SLOT_FIX` alone and apply it, which is how
+    `zaku batch --fix --game-fixes` would take a title whose newest fix is older
+    than the current build, drop the fix onto the current build, and report
+    success -- the identical crash `build_mismatch` exists to refuse, arriving
+    through a command the guard could not see, because a downloaded archive sits
+    in a temp directory with no lua beside it and none in the game folder.
+
+    So: fetch the manifest slot if the fix has one, keep it next to the archive,
+    and hand it to `apply` as `for_lua`. **A fix with no manifest slot is not
+    refused** -- Ryuu has none, and refusing would make this path unusable for
+    half the ecosystem; there is simply nothing to check against.
+
+    **A fix that has one, and cannot be fetched, is refused.** This used to log
+    a note and carry on, on the reasoning that an unchecked apply is better than
+    none. It is not: an unchecked apply is the exact crash this function exists
+    to prevent, reached again through the one command that had no guard on it.
+    The distinction that matters is already computed and is the one that carries
+    meaning -- a fix with no manifest slot was never checkable and is not made
+    worse by saying so, while a fix with one that could not be retrieved is
+    exactly the case where proceeding is guessing.
 
     Separate from `apply_zip` so that every other caller -- including every
     check -- is offline, and so the refusal for a missing token comes from
@@ -341,6 +612,26 @@ def from_download(game_dir: Path | str, fix: gamefixes.Fix, appid: int,
     """
     target = Path(dest).expanduser() if dest else Path(game_dir).parent / \
         fix.filename(gamefixes.SLOT_FIX)
+    lua_path = ""
+    if for_lua:
+        lua_path = str(for_lua)
+    elif fix.has_slot(gamefixes.SLOT_MANIFEST):
+        where = Path(lua_dest).expanduser() if lua_dest else target.parent
+        lua_file = where / manifest_slot_name(fix)
+        try:
+            gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, lua_file,
+                               token=token)
+            lua_path = str(lua_file)
+        except gamefixes.Unreachable as exc:
+            out = Outcome(game=str(game_dir), fix_id=fix.id, title=fix.title,
+                          appid=appid, state=FAILED_STATE)
+            out.reason = (
+                f"this fix pins a build ({fix.manifest_filename}), and the lua "
+                f"saying which one could not be fetched ({exc}); applying it "
+                f"without checking the build it was made for is the crash the "
+                f"check exists to prevent, so it is not applied")
+            return out
+
     try:
         gamefixes.download(fix.id, gamefixes.SLOT_FIX, target, token=token)
     except gamefixes.Unreachable as exc:
@@ -348,7 +639,8 @@ def from_download(game_dir: Path | str, fix: gamefixes.Fix, appid: int,
                       appid=appid, state=FAILED_STATE)
         out.reason = str(exc)
         return out
-    return apply_zip(game_dir, target, fix.id, title=fix.title, appid=appid)
+    return apply_zip(game_dir, target, fix.id, title=fix.title, appid=appid,
+                     for_lua=lua_path)
 
 
 def summarise(outcomes: list[Outcome]) -> str:

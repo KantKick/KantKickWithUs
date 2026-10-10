@@ -97,6 +97,15 @@ class Options:
     steam_root: str = ""
     library: str = ""
     connections: int = 0
+    # Flags handed straight to DepotDownloaderMod, already resolved by
+    # `zakuro_cli.depots_extra_flags`. This is what makes `-cellid` and
+    # `-use-lancache` reachable from `zaku get` at all: `_run_depot` builds its
+    # argv through `download_depot`, which takes no `extra` until this route and
+    # the `luatools` route needed one. Same shape and same reason as
+    # `batch.Options.extra` -- carrying the finished list keeps this module out of
+    # the CLI's argparse shape, and a flag added there reaches both without a
+    # field here.
+    extra: Sequence[str] = ()
     dry_run: bool = False
     keep_going: bool = False
     validate: bool = True
@@ -922,6 +931,9 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
             # exits 0 over a half-written directory.
             validate=bool(options.validate),
             cancel=None if cancel is None else cancel,
+            # `-cellid` and `-use-lancache` had no route here until
+            # `download_depot` grew `extra`. See `Options.extra`.
+            extra=options.extra,
             log_to=str(_depot_log(out_root, row.depot_id)),
         )
     except dd.DepotDownloaderMissing as exc:

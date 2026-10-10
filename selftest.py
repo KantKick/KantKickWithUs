@@ -2825,6 +2825,8 @@ def _luatools_command(checks: Checks, tmp: Path) -> None:
     import contextlib
     import io
 
+    import buildinfo
+
     made, _apps = _stack(tmp, "luatools")
     _stack_env(made, tmp)
     root = _package(tmp)
@@ -2866,6 +2868,46 @@ def _luatools_command(checks: Checks, tmp: Path) -> None:
     stray = [p for p in dest.rglob("*") if "depotkeys" in p.name.lower()]
     checks.check("luatools: the depot keys file does not survive the run",
                  not stray, str(stray))
+
+    # ---- Zakuinfo.txt, written by the real command ----
+    # End to end on purpose. Everything else about this feature is provable with
+    # a unit check against a record built by hand, and every one of those would
+    # have passed with the call to `buildinfo.write` deleted from the command --
+    # the file is written by `cmd_luatools`, and nothing else in the module knows
+    # that happens.
+    made_depots = sorted(dest.glob("*"))
+    written = None
+    for folder in made_depots:
+        if (folder / buildinfo.INFO_NAME).is_file():
+            written = folder
+            break
+    checks.check("luatools: the build record is written into the game folder",
+                 written is not None,
+                 f"{[str(f) for f in made_depots]} under {dest}")
+    if written is not None:
+        record = buildinfo.read(written)
+        text = (written / buildinfo.INFO_NAME).read_text(encoding="utf-8")
+        checks.check("luatools: it names the app and both depots",
+                     record is not None and record.appid == 658620
+                     and len(record.depots) == 2,
+                     f"appid={record.appid if record else None} "
+                     f"depots={buildinfo.find_depots(record)}")
+        checks.check("luatools: and it carries the build's own date, scraped "
+                     "from the downloader's output",
+                     bool(record and record.depots
+                          and record.depots[0].built == "10/06/2026 13:55:17"),
+                     str([d.built for d in record.depots] if record else None))
+        checks.check("luatools: and it separates bytes on disk from bytes "
+                     "transferred",
+                     bool(record and record.transferred > 0),
+                     f"transferred={record.transferred if record else None}")
+        checks.check("luatools: and no depot key value reached it",
+                     "302911e178f6" not in text)
+    # Note this run *does* resume, and correctly: there is real depot content
+    # here. The case where the record alone must not read as a resume -- a folder
+    # holding nothing but `Zakuinfo.txt` -- is a unit check in
+    # `buildinfo_check.py`, because it needs an empty game folder, which is not
+    # what this end-to-end produces.
 
     # A second run has content to resume into, and must then validate.
     args2 = cli.build_parser().parse_args([

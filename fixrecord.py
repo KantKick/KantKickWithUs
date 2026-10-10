@@ -63,7 +63,15 @@ RECORD_DIR = ".zaku-fixes"
 # Bumped when the record's *shape* changes, on `fixjournal.JOURNAL_VERSION`'s
 # reasoning: a newer build reading an older record says so rather than reporting
 # missing fields as an absence of files.
-RECORD_VERSION = 1
+#
+# **2 adds `manifests` and `build_id`, and the reason is app 3768760.** A fix
+# is built for one build, and applying it to another crashed the game with a
+# fault at a fixed offset -- so which build was it applied *to* stopped being a
+# display concern. `title` already carried the publisher's build id and was
+# documented as never matched on; these two record what is on disk, which is the
+# half that can be checked against something. A v1 record reads with both empty,
+# which is honest: nothing was known about its build.
+RECORD_VERSION = 2
 
 # A fix id is a uuid on the live catalogue, but the reference implementation
 # documents ids carrying `/` and `:` (`"online-fix:5e01e852-..."`), both illegal
@@ -114,7 +122,10 @@ class Entry:
 
 @dataclass
 class Record:
-    """What one applied fix wrote. Written twice; see `apply`'s phases."""
+    """What one applied fix wrote, and which build it went onto.
+
+    **Written twice; see `apply`'s phases.**
+    """
 
     appid: int = 0
     fix_id: str = ""
@@ -122,11 +133,22 @@ class Record:
     applied_at: str = ""
     source: str = ""
     files: list[Entry] = field(default_factory=list)
+    # The depot manifests the folder held when this fix was applied, taken from
+    # its `Zakuinfo.txt`. **This is the field that makes a stale fix detectable.**
+    # `title` is the publisher's build id and describes the fix; these describe
+    # what is on disk, and the two disagreeing is the crash -- a voices38 fix
+    # built against 23388781 landing on a folder of a later manifest, which
+    # produced `0xc0000005` at the same address on every launch.
+    #
+    # Empty for a v1 record, and empty whenever the folder had no build record
+    # to read. That is "not known", not "matched".
+    manifests: list[int] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {"version": RECORD_VERSION, "appid": self.appid,
                 "fix_id": self.fix_id, "title": self.title,
                 "applied_at": self.applied_at, "source": self.source,
+                "manifests": sorted(set(self.manifests)),
                 "files": [e.to_dict() for e in self.files]}
 
 
@@ -173,17 +195,13 @@ def read(game_dir: Path | str, fix_id: str) -> Record | None:
         return None
     if not isinstance(data, dict):
         return None
-    files = data.get("files") if isinstance(data.get("files"), list) else []
-    return Record(
-        appid=_as_int(data.get("appid")),
-        fix_id=str(data.get("fix_id") or ""),
-        title=str(data.get("title") or ""),
-        applied_at=str(data.get("applied_at") or ""),
-        source=str(data.get("source") or ""),
-        files=[Entry(relative_path=str(f.get("relative_path") or ""),
-                     action=str(f.get("action") or ""),
-                     hash_after=str(f.get("hash_after") or ""))
-               for f in files if isinstance(f, dict)])
+    # **`read` delegates to `_record_from` rather than parsing a second time.**
+    # It used to have its own Record construction beside the one `list_all` uses,
+    # and adding a field to the record updated only one of them: `read` saw the
+    # manifests, `list_all` dropped them, and so `zaku fixes --applied` reported
+    # "the build it was applied to was not recorded" for a record that carried it.
+    # Two parsers of one shape is the defect; there is now one.
+    return _record_from(data)
 
 
 def list_all(game_dir: Path | str) -> list[Record]:
@@ -217,12 +235,22 @@ def _as_int(value: Any) -> int:
 
 
 def _record_from(data: dict[str, Any]) -> Record:
+    """The one place a record file becomes a `Record`.
+
+    `manifests` is v2+. A v1 record has none, which reads as an empty list --
+    "not recorded" -- and every caller treats empty as unknown rather than as a
+    match. Coerced per element through `_as_int` for the same reason `appid` is:
+    a record file is data on disk and may have been hand-edited.
+    """
     files = data.get("files") if isinstance(data.get("files"), list) else []
+    manifests = (data.get("manifests")
+                 if isinstance(data.get("manifests"), list) else [])
     return Record(
         appid=_as_int(data.get("appid")), fix_id=str(data.get("fix_id") or ""),
         title=str(data.get("title") or ""),
         applied_at=str(data.get("applied_at") or ""),
         source=str(data.get("source") or ""),
+        manifests=[m for m in (_as_int(x) for x in manifests) if m],
         files=[Entry(relative_path=str(f.get("relative_path") or ""),
                      action=str(f.get("action") or ""),
                      hash_after=str(f.get("hash_after") or ""))
@@ -250,7 +278,8 @@ class Applied:
                 "appid": self.record.appid, "applied_at": self.record.applied_at,
                 "state": self.state, "files": len(self.record.files),
                 "present": self.present, "drifted": self.drifted,
-                "missing": self.missing}
+                "missing": self.missing,
+                "manifests": sorted(set(self.record.manifests))}
 
 
 def _unchanged(target: Path, expected: str) -> bool:
@@ -346,6 +375,13 @@ def describe_one(item: Applied) -> str:
     else:
         detail = (f"{item.missing} missing, {item.drifted} replaced -- the "
                   f"install is only partly there")
+    # The build this went onto, when it is known. The sentence that makes the
+    # record actionable rather than archival: a fix is built for one build, and
+    # without this a stale application is indistinguishable from a good one.
+    if record.manifests:
+        detail += (f"; applied to manifest {', '.join(str(m) for m in sorted(set(record.manifests)))}")
+    else:
+        detail += "; the build it was applied to was not recorded"
     return f"{label}  [{item.state}]  {counts}  {detail}"
 
 

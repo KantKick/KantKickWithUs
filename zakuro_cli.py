@@ -64,6 +64,7 @@ if str(HERE) not in sys.path:
 import acf                                # noqa: E402
 import appinfo as appinfo_mod            # noqa: E402
 import batch as batch_mod                # noqa: E402
+import buildinfo                         # noqa: E402
 import cdn                                # noqa: E402
 import crackzip                           # noqa: E402
 import depotdownloader                    # noqa: E402
@@ -73,6 +74,7 @@ import engines                            # noqa: E402
 import fetch                              # noqa: E402
 import fix as fix_mod                     # noqa: E402
 import fixapply                           # noqa: E402
+import fixauth                            # noqa: E402
 import fixjournal                         # noqa: E402
 import fixrecord                          # noqa: E402
 import gamefixes                          # noqa: E402
@@ -83,11 +85,14 @@ import keys as keys_mod                   # noqa: E402
 import log                                # noqa: E402
 import luatools                           # noqa: E402
 import manifest as manifest_mod           # noqa: E402
+import probe                               # noqa: E402
+import safepath                           # noqa: E402
 import parallel                           # noqa: E402
 import plan as plan_mod                   # noqa: E402
 import prep                               # noqa: E402
 import probe as probe_mod                 # noqa: E402
 import provider as provider_mod          # noqa: E402
+import ryuufixes                          # noqa: E402
 import steamapi                           # noqa: E402
 import steamcmd                           # noqa: E402
 import steamless_unpack                   # noqa: E402
@@ -598,7 +603,69 @@ def _free_space_check(dest: Path, needed: int) -> None:
     log.note(f"{human(free)} free at {dest}, needing about {human(needed)}")
 
 
-def _plan_from_lua(ctx: Context, lua: Path):
+def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
+                      out_dir: Path) -> Path | None:
+    """A usable `<depot>_<manifest>.manifest`, fetched if need be. Or `None`.
+
+    **Two ways to get one, and the order matters.** Beside the lua first: a file
+    the user shipped is the one they mean, and re-fetching it would be a way to
+    silently swap a build out from under them. Only when there is nothing beside
+    the lua does this reach the network, and then it says so on the way past,
+    because "why did this take thirty seconds" is a question a silent fetch makes
+    unanswerable.
+
+    The fetched bytes are checked by `cdn.fetch_manifest` against the depot and
+    manifest actually asked for, and re-read here as well. That check is not
+    defensive padding: fetching a mirror's idea of a *different* build is a
+    successful download of a depot nobody asked for, and the only moment it can be
+    caught is before the bytes reach the downloader.
+
+    A manifest id is a `uint64` and a depot id is small, but both arrive here from
+    a parsed lua, so they are coerced rather than trusted. A negative or absurd
+    value would otherwise produce a filename and a URL that are both wrong in
+    different ways, and the error would surface as a download failure.
+    """
+    depot_id, manifest_id = int(depot_id), int(manifest_id)
+    if depot_id <= 0 or manifest_id <= 0:
+        raise SystemExit(
+            f"depot {depot_id} manifest {manifest_id} is not a pair of ids this "
+            f"can fetch; the lua should pin a depot and a manifest")
+
+    beside = lua.parent / cdn.manifest_name(depot_id, manifest_id)
+    if beside.is_file():
+        return beside
+
+    log.note(f"no {beside.name} beside the lua; fetching the manifest listing "
+             f"for depot {depot_id} manifest {manifest_id} rather than asking "
+             f"Steam for it, which needs an entitlement this session may not "
+             f"have")
+    target = cdn.cache_dir(out_dir) / cdn.manifest_name(depot_id, manifest_id)
+    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out_dir)
+    if not raw:
+        log.warn(f"could not fetch the manifest listing for depot {depot_id} "
+                 f"manifest {manifest_id} ({where or 'no mirror answered'}); "
+                 f"the download will have to ask Steam for it, which fails "
+                 f"with HTTP 401 on a build this session does not own")
+        return None
+    # `fetch_manifest` verifies the ids itself; this is the second read of the
+    # same fact, and it is deliberate. It is the check that keeps a mirror's
+    # answer from becoming a download, so it is worth being certain rather than
+    # trusting that the other one ran.
+    info = manifest_mod.read_from_bytes(raw)
+    if info is None or info.depot_id != depot_id or info.manifest_id != manifest_id:
+        got = (f"depot {info.depot_id} manifest {info.manifest_id}"
+               if info is not None else "an unreadable manifest")
+        raise SystemExit(
+            f"{where} answered with {got}, not depot {depot_id} manifest "
+            f"{manifest_id}. Refusing to download a build that was not asked "
+            f"for.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(raw)
+    log.note(f"manifest listing: {len(raw):,} bytes from {where}")
+    return target
+
+
+def _plan_from_lua(ctx: Context, lua: Path, out_root: Path | str = ""):
     """A depot plan built from a LuaTools lua rather than from live app info.
 
     The archival path, and the one somebody handed you a zip for. It deliberately
@@ -610,6 +677,26 @@ def _plan_from_lua(ctx: Context, lua: Path):
     The manifest file beside the lua is used when it is there, so the download is
     driven by the manifest listing -- file names, sizes, hashes -- rather than
     trusting the CDN to serve what that manifest described.
+
+    **When it is not there, one is fetched** (see `_manifest_sidecar`), and this is
+    not a convenience. Asking DepotDownloader for a manifest *by number* makes it
+    request a manifest request code from Steam, and Steam refuses for a build the
+    session has no entitlement to:
+
+        No manifest request code was returned for depot 3768761 from app 3768760,
+          manifest 7322178669849310269
+        Encountered 401 for depot manifest 3768761 7322178669849310269.
+
+    That is app 3768760's real failure, and it is why a fix could not be installed
+    despite holding both the depot key and the lua naming the exact build. Handing
+    the tool `-manifestfile` skips the code lookup altogether -- DepotDownloaderMod
+    documents the requirement as "This Tool require a manifest file to work Due to
+    GetManifestRequestCode Verification" -- so the CDN serves the listing directly
+    and no Steam-side entitlement is consulted.
+
+    The lua is a *pin*, not a package: it names a depot and a manifest and nothing
+    about that build's file list. Fetching the listing is how the pin becomes a
+    download, and the mirror serves it without a token.
 
     Returns `(appid, name, depots, manifest_files, keys_path, token)`.
     """
@@ -629,13 +716,12 @@ def _plan_from_lua(ctx: Context, lua: Path):
               for i, (d, m) in enumerate(sorted(plan.depots.items()))]
 
     manifest_files: dict[int, Path] = {}
-    for depot_id, manifest in plan.depots.items():
-        sidecar = lua.parent / f"{depot_id}_{manifest}.manifest"
-        if sidecar.is_file():
+    for depot_id, manifest in sorted(plan.depots.items()):
+        # Fetched when absent, not merely reported missing: see the docstring
+        # above for what asking Steam by number costs.
+        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root)
+        if sidecar is not None:
             manifest_files[depot_id] = sidecar
-        else:
-            log.note(f"no {depot_id}_{manifest}.manifest beside the lua; asking "
-                     f"for depot {depot_id} manifest {manifest} by number")
 
     keys_path: Path | None = None
     if plan.keys_file_lines():
@@ -669,37 +755,53 @@ def depots_extra_flags(ctx: Context) -> list[str]:
     documentation warns against mixing OS depots and language depots under one
     `-dir`, and selecting the platform properly is the sanctioned way to avoid
     that -- better than identifying a content depot's id by hand.
+
+    **Every attribute is read with a default, because four commands share this
+    and they do not declare the same flags.** It was written as `ctx.args.cellid`
+    on the strength of one caller, which made it usable only by commands declaring
+    the whole set -- and the two that most need `-cellid` and `-use-lancache`
+    declared none of them. `luatools` and `get`/`plan` were the routes that could
+    not reach either flag at all. `getattr` rather than declaring the full set on
+    every parser: a parser that grows a flag nobody reads is a flag nobody
+    documents, and the set genuinely differs per command.
     """
+    def asked(name: str, default: str = "") -> str:
+        return str(getattr(ctx.args, name, default) or "")
+
+    def flag(name: str) -> bool:
+        return bool(getattr(ctx.args, name, False))
+
     extra: list[str] = []
-    if ctx.args.os:
-        extra += ["-os", ctx.args.os]
-    if ctx.args.osarch:
-        extra += ["-osarch", ctx.args.osarch]
-    if ctx.args.all_platforms:
+    if asked("os"):
+        extra += ["-os", asked("os")]
+    if asked("osarch"):
+        extra += ["-osarch", asked("osarch")]
+    if flag("all_platforms"):
         extra.append("-all-platforms")
-    if ctx.args.all_languages:
+    if flag("all_languages"):
         extra.append("-all-languages")
-    if ctx.args.all_archs:
+    if flag("all_archs"):
         extra.append("-all-archs")
-    if ctx.args.manifest_only:
+    if flag("manifest_only"):
         extra.append("-manifest-only")
-    if ctx.args.verify_all:
+    if flag("verify_all"):
         extra.append("-verify-all")
-    if ctx.args.branch_password:
-        extra += ["-branchpassword", ctx.args.branch_password]
-    if ctx.args.beta_password:
-        extra += ["-betapassword", ctx.args.beta_password]
-    if ctx.args.cellid:
-        extra += ["-cellid", str(ctx.args.cellid)]
-    if ctx.args.lancache:
+    if asked("branch_password"):
+        extra += ["-branchpassword", asked("branch_password")]
+    if asked("beta_password"):
+        extra += ["-betapassword", asked("beta_password")]
+    if asked("cellid"):
+        extra += ["-cellid", asked("cellid")]
+    if flag("lancache"):
         extra.append("-use-lancache")
-    if ctx.args.package_token:
-        extra += ["-packagetoken", ctx.args.package_token]
+    if asked("package_token"):
+        extra += ["-packagetoken", asked("package_token")]
     return extra
 
 
 def cmd_depots(ctx: Context) -> int:
     """Fetch specific depot manifests with DepotDownloader."""
+    _check_cellid(ctx)
     branch = ctx.args.branch or appinfo_mod.DEFAULT_BRANCH
     keys_path = None
     token = ""
@@ -714,7 +816,7 @@ def cmd_depots(ctx: Context) -> int:
         if not lua.is_file():
             raise SystemExit(f"no such file: {lua}")
         appid, _name, chosen, manifest_files, keys_path, token = \
-            _plan_from_lua(ctx, lua)
+            _plan_from_lua(ctx, lua, out_root=ctx.root)
         skipped: list[str] = []
         info = None
     else:
@@ -786,7 +888,7 @@ def cmd_depots(ctx: Context) -> int:
     result = depotdownloader.download(
         appid, chosen, dest, branch=branch, creds=ctx.creds,
         exe=ctx.depotdownloader_exe,
-        max_threads=ctx.args.max_threads, validate=ctx.args.validate,
+        max_threads=_thread_limit(ctx), validate=ctx.args.validate,
         filelist=ctx.args.filelist, language=ctx.args.language,
         cancel=ctx.stop_requested,
         report=lambda size: None,
@@ -862,8 +964,83 @@ def cmd_app(ctx: Context) -> int:
     return 0
 
 
+def _find_build_record(ctx: Context, appid: int, dest: Path) -> tuple[Path, Any]:
+    """Where a folder's `Zakuinfo.txt` is, and what it says.
+
+    **Searched rather than derived, because the two commands do not derive the
+    same folder.** `cmd_luatools` only reads app info when `--public` is passed,
+    so a normal LuaTools download lands in `<out>/app 3768760` -- the fallback
+    name -- while `cmd_verify` always reads app info and derives
+    `<out>/007 First Light`, the real install directory. Asking one for the
+    other's folder name is not a thing that works.
+
+    Three places, in order of how much they can be trusted:
+
+    1. `--folder`, when given. That is a path the operator proved, and it is
+       exactly what the flag is for.
+    2. The derived `dest`.
+    3. One level under `--out`, matched by **the appid recorded inside each
+       file** rather than by folder name. Bounded on purpose: `iterdir()`, not
+       `rglob`, so this cannot walk a 53 GiB tree; and matching on the record's
+       own `appid` rather than the folder's name, because the folder name is
+       precisely what is in doubt.
+
+    Returns `(folder, record)`, and `(dest, None)` when nothing was found --
+    which is the ordinary case for a folder this tool did not fetch, and leaves
+    `verify` doing exactly what it did before.
+    """
+    seen: list[Path] = []
+
+    def at(folder: Path) -> Any:
+        folder = Path(folder).expanduser()
+        if folder in seen:
+            return None
+        seen.append(folder)
+        if not folder.is_dir():
+            return None
+        return buildinfo.read(folder)
+
+    if ctx.args.folder:
+        record = at(Path(ctx.args.folder))
+        if record is not None:
+            return seen[-1], record
+
+    record = at(dest)
+    if record is not None:
+        return seen[-1], record
+
+    try:
+        children = sorted(ctx.root.iterdir())
+    except OSError:
+        children = []
+    for child in children:
+        if not child.is_dir():
+            continue
+        record = at(child)
+        if record is not None and record.appid == appid:
+            return seen[-1], record
+    return dest, None
+
+
 def cmd_verify(ctx: Context) -> int:
-    """Re-check downloaded depot contents against their manifests."""
+    """Re-check downloaded depot contents against their manifests.
+
+    **Checks the build the folder holds, not the build the store ships.** It used
+    to derive every manifest from current Steam app info, which answers "is this
+    folder still current?" -- so verifying a folder of an older build compared it
+    against a manifest it was never fetched from, and reported the result as
+    though it were about the bytes on disk. For an archival download, which is
+    the entire reason `zaku luatools` pins manifests, that is the wrong question
+    and it cannot be made to give the right answer.
+
+    So the folder's own `Zakuinfo.txt` is read first -- see `_find_build_record`
+    for why it has to be searched for -- and the depot/manifest pairs in it are
+    what get verified, against the folder it was found in. When the store has
+    moved on since, that is said outright rather than silently validating the
+    wrong build. An explicit `--depot-ids`/`--skip-depot` still wins, because an
+    operator who named depots has already answered the question. No record means
+    today's behaviour, unchanged.
+    """
     step("resolving")
     appid, _name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
 
@@ -878,13 +1055,40 @@ def cmd_verify(ctx: Context) -> int:
         exclude=_int_list(ctx.args.skip_depot))
     dest = appinfo_mod.destination(ctx.root, appid, info.installdir, info.name)
 
+    # **The record is looked for before the directory is required to exist.** The
+    # folder this tool wrote it into is not always the folder `verify` derives --
+    # `luatools` without `--public` writes `app 3768760` where this derives the
+    # real install name -- so checking first would refuse a folder that is right
+    # there under `--out`, one level down, with its own record naming it.
+    dest, recorded = _find_build_record(ctx, appid, dest)
     if not dest.is_dir():
         raise SystemExit(f"nothing downloaded at {dest}")
+
+    from_record = buildinfo.find_depots(recorded)
+    explicit = bool(str(getattr(ctx.args, "depot_ids", "") or "").strip()
+                    or str(getattr(ctx.args, "skip_depot", "") or "").strip())
+    if from_record and not explicit:
+        chosen = [appinfo_mod.Depot(depot_id=d, manifest_id=m, branch=branch,
+                                    name=entry.name or "")
+                  for (d, m), entry in zip(from_record, recorded.depots)]
+        log.say(f"verifying the build recorded in {buildinfo.INFO_NAME} at "
+                f"{dest}: "
+                + ", ".join(f"depot {d} manifest {m}" for d, m in from_record))
+        current = {d.depot_id: d.manifest_id for d in info.depots if d.manifest_id}
+        for depot_id, manifest_id in from_record:
+            if current.get(depot_id) not in (None, manifest_id):
+                log.note(f"depot {depot_id}: manifest {manifest_id} is on disk, "
+                         f"but the store now ships {current[depot_id]}. Checking "
+                         f"what is here, which is the point.")
+    elif from_record:
+        log.note(f"{buildinfo.INFO_NAME} records a build, but --depot-ids / "
+                 f"--skip-depot were given, so those win over it")
 
     step("verifying")
     ok = depotdownloader.verify(dest, appid, chosen, branch=branch, creds=ctx.creds)
     log.say("verified" if ok else "not verified -- see the note above")
-    ctx.emit({"appid": appid, "verified": ok, "dest": str(dest)})
+    ctx.emit({"appid": appid, "verified": ok, "dest": str(dest),
+              "from_record": bool(from_record) and not explicit})
     return 0 if ok else 1
 
 
@@ -904,18 +1108,25 @@ def _apply_game_fixes(game_dir: Path, fix_options, available: list) -> tuple[str
     from `available` instead was a field that said "applied" about a file this
     function never touched.
 
+    **The fix's lua slot is fetched alongside its zip**, which is load-bearing
+    here rather than tidier: `batch` has already put a build on disk by the time
+    this runs, so a fix built against an older one is applied to the wrong build
+    and the game dies at launch. See `fixapply.from_download`.
+
     A `Unreachable` from the tokenless catalogue, or from the authenticated
     download, becomes the job's reason and not an exception: a batch of fifty
     games with no token must still download and patch all fifty.
     """
     done: list[tuple[str, str]] = []
     skipped: list[str] = []
+    token = gamefixes.env_token()
     for item in available:
         if not getattr(item, "has_fix", False):
             skipped.append(f"{item.title or item.id[:8]} (no fix slot)")
             continue
         outcome = fixapply.from_download(game_dir, item, fix_options.appid
-                                         if fix_options else 0)
+                                         if fix_options else 0,
+                                         token=token)
         if outcome.ok:
             label = f"{item.title or item.id[:8]}"
             done.append((str(getattr(item, "id", "")), f"{label}: {outcome.detail}"))
@@ -933,6 +1144,58 @@ def _apply_game_fixes(game_dir: Path, fix_options, available: list) -> tuple[str
             applied)
 
 
+def _thread_limit(ctx: Context) -> int:
+    """The concurrency one download asks for, or 0 to leave the tool's default.
+
+    **`--max-threads` and `--max-downloads` are one knob under two names.** Both
+    reach DepotDownloaderMod's `-max-downloads`, or `-maxthreads` on upstream --
+    chosen by `Version.thread_flag`, which is derived by probing the binary rather
+    than guessed here. `--max-downloads` is the newer spelling and matches the
+    flag's real name; `--max-threads` is older and stays, because an existing
+    command line has to keep meaning what it meant.
+
+    `--max-threads` wins when both are given, **and this says so rather than
+    picking quietly** -- the same rule `fetch.thread_limit` already followed on
+    the `get` route, lifted here so all four commands agree.
+
+    0 is a real answer, not "unset": it means send no thread flag at all and let
+    DepotDownloaderMod's own default stand. `fetch.DEFAULT_CONNECTIONS` is
+    deliberately not substituted for the operator's answer.
+    """
+    threads = int(getattr(ctx.args, "max_threads", 0) or 0)
+    downloads = int(getattr(ctx.args, "max_downloads", 0) or 0)
+    if threads > 0 and downloads > 0 and threads != downloads:
+        log.warn(f"--max-threads {threads} and --max-downloads {downloads} are "
+                 f"the same setting; using --max-threads {threads}")
+    return threads or downloads
+
+
+def _check_cellid(ctx: Context) -> None:
+    """Refuse a `--cellid` that is not a cell number, here rather than downstream.
+
+    **There was no validation at all.** `--cellid` was `default=""` with no
+    `type=`, and the value was stringified straight into argv, so `--cellid abc`
+    became `-cellid abc`, passed `filtered_flags` (the flag is documented, and
+    `abc` does not start with `-`, so it rode along as the value), and reached
+    DepotDownloaderMod. The result would be a usage message from the tool or a
+    silent fall back to the suggested cell -- neither of which says "that was not
+    a number".
+
+    Checked once here for every command that declares the flag, because the
+    failure mode being guarded against is a typo reaching a subprocess, and the
+    cheapest place to catch a typo is before the subprocess exists.
+    """
+    raw = str(getattr(ctx.args, "cellid", "") or "").strip()
+    if not raw:
+        return
+    if not raw.isdigit():
+        raise SystemExit(
+            f"--cellid must be a CDN cell number, not {raw!r}. Leave it out to "
+            f"use the cell Steam suggests, which is what a run reported in its "
+            f"log as 'Using Steam3 suggested CellID: N'."
+        )
+
+
 def cmd_batch(ctx: Context) -> int:
     """Run a list of apps through the queue.
 
@@ -941,6 +1204,7 @@ def cmd_batch(ctx: Context) -> int:
     cancel flag, and which stream the display draws on.
     """
     step("reading the list")
+    _check_cellid(ctx)
     apps = batch_mod.read_apps(ctx.args.list)
     if not apps:
         raise SystemExit(
@@ -961,7 +1225,11 @@ def cmd_batch(ctx: Context) -> int:
         root=ctx.root,
         include_shared=ctx.args.include_shared,
         validate=ctx.args.validate,
-        max_threads=ctx.args.max_threads,
+        max_threads=_thread_limit(ctx),
+        # The eleven DepotDownloader flags `batch` declared and silently dropped,
+        # resolved once here. See `batch.Options.extra` for why this was a bug
+        # and not a simplification.
+        extra=depots_extra_flags(ctx),
         dry_run=ctx.args.dry_run,
         steamcmd_exe=ctx.steamcmd_exe,
         depotdownloader_exe=ctx.depotdownloader_exe,
@@ -1112,7 +1380,99 @@ def _as_appid(text: str) -> int:
     return int(value) if value.isdigit() else 0
 
 
-def _stage_package(spec: str) -> Package:
+def _holds_game_files(dest: Path) -> bool:
+    """Does this destination hold content, or only the downloader's own scratch?
+
+    **`any(dest.iterdir())` said yes to a directory holding nothing but
+    `.DepotDownloader`** -- the scratch directory DepotDownloaderMod creates
+    under `-dir`, which we cannot redirect and cannot ask it not to create. So a
+    run stopped before writing a single byte left exactly that behind, and the
+    next run read it as a resume: `-validate` went on, compared an empty
+    directory against the manifest, found nothing wrong, and finished saying
+
+        (resuming, validating first)
+        done: 0 B in C:\\zaku-test\\app 3768761
+
+    which is a successful download of nothing over a 53 GiB request. Found by
+    running it, on app 3768760.
+
+    So the question is asked of **content**, not of directory entries: any entry
+    that is not the downloader's scratch directory, at any depth, because a depot
+    can legitimately put its files in a subdirectory and a directory holding only
+    subdirectories is still a partial download worth resuming.
+
+    **`Zakuinfo.txt` is skipped for the same reason, and this one bites.** The
+    build record this tool writes into the game root is not content, and counting
+    it would make the *second* run after a clean fetch announce itself as a
+    resume and pay for a full `-validate` pass over 53 GiB that was already
+    verified when it was written. So it is skipped at any depth alongside the
+    scratch directory -- and the `.zaku/` directory holding its machine-readable
+    twin, because `zaku verify` writes nothing there but a folder copied out of
+    a game brings it along.
+    """
+    if not dest.is_dir():
+        return False
+    not_content = {fetch.DOWNLOADER_STATE, buildinfo.INFO_NAME, ".zaku"}
+    stack = [dest]
+    while stack:
+        here = stack.pop()
+        try:
+            entries = list(here.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.name in not_content:
+                continue
+            if entry.is_dir():
+                stack.append(entry)
+            else:
+                return True
+    return False
+
+
+# Set when a depot claims success while having written nothing. Read by the
+# checks; assigned in `cmd_luatools`.
+DEPOT_FETCHED_NOTHING = False
+
+
+def _depot_fetched_nothing(dest: Path, result: object, missing: set,
+                           depot_id: int = 0) -> str | None:
+    """Did this depot claim success without fetching anything? Returns why.
+
+    **DepotDownloaderMod's exit code is not evidence that a fetch happened.** Given
+    an encrypted depot whose filename list it cannot decrypt -- no key, the wrong
+    key, or a key the run never had -- it has nothing to write, validates an empty
+    directory against nothing, and exits 0. Reporting that as success is how a run
+    printed
+
+        (resuming, validating first)
+        done: 0 B in C:\\zaku-test\\app 3768761
+
+    over a 53.4 GiB request, with a missing key warned about three lines above it.
+
+    Two conditions, both required: the depot claims success, and the destination
+    holds no game files. The second is what stops a **resumed** depot that wrote
+    nothing *this* run but is a legitimate completion of an earlier one from being
+    called a failure -- the destination check is the only thing that can tell those
+    apart, which is why `_holds_game_files` exists and why the scratch directory
+    does not count toward it.
+
+    Returns `None` when there is nothing wrong. `missing` is the set of depots
+    known to have no key, so the message can name the cause rather than leaving
+    the operator to work out which of the two it was.
+    """
+    if not getattr(result, "ok", False):
+        return None
+    if getattr(result, "bytes_on_disk", 0):
+        return None
+    if _holds_game_files(dest):
+        return None
+    if depot_id and depot_id in set(missing):
+        return "no key for an encrypted depot, so there was nothing to write"
+    return "it wrote nothing"
+
+
+def _stage_package(spec: str, appid: int = 0) -> Package:
     """Read a package that is not a zip: a folder, a `.lua`, or a `.manifest`.
 
     The zip case is handled by `cmd_luatools` rather than here, because that
@@ -1126,20 +1486,24 @@ def _stage_package(spec: str) -> Package:
     what is missing is the app id, and a sibling `.lua` in the same folder
     usually supplies that. Where neither is available, `--app` says so and the
     failure names the flag rather than reporting the file as unusable.
+
+    `appid` is what `--app` said, and it is threaded into every lua read so a
+    depot-first file is not parsed with its own depot as the app. That mistake
+    silently drops every key the file carries.
     """
     src = Path(spec).expanduser()
     if not src.exists():
         raise SystemExit(f"no such file or directory: {src}")
     if src.is_dir():
-        return _read_package_dir(src)
+        return _read_package_dir(src, appid=appid)
 
     if src.suffix.lower() == ".lua":
-        package = _read_package_dir(src.parent)
+        package = _read_package_dir(src.parent, appid=appid)
         package.lua = src
         return package
     if src.suffix.lower() == ".manifest" or _MANIFEST_LOOKALIKE(src.name):
         depot_id, manifest_id = luatools.from_manifest_name(src.name)
-        package = _read_package_dir(src.parent)
+        package = _read_package_dir(src.parent, appid=appid)
         package.manifests[depot_id] = src
         return package
 
@@ -1150,13 +1514,18 @@ def _stage_package(spec: str) -> Package:
     )
 
 
-def _read_package_dir(root: Path) -> Package:
-    """The lua and the `.manifest` files in a directory."""
+def _read_package_dir(root: Path, appid: int = 0) -> Package:
+    """The lua and the `.manifest` files in a directory.
+
+    `appid` is passed through to `luatools.read_lua` for the reason its docstring
+    gives: without it a depot-first lua parses with the *depot* as the app and
+    every key it carries is then skipped as the app's.
+    """
     pkg = Package(root=root)
 
     for candidate in sorted(root.glob("*.lua")):
         try:
-            plan = luatools.read_lua(candidate)
+            plan = luatools.read_lua(candidate, appid=appid)
         except OSError:
             continue
         if plan.appid:
@@ -1213,6 +1582,94 @@ def _sidecars(pkg: Package) -> tuple[dict[int, Path], list[Resolved], list[str]]
     return files, resolved, problems
 
 
+def _write_build_info(ctx: Context, *, appid: int, dest: Path, info, plan,
+                      depots, results, files, built_by_manifest,
+                      resolution) -> None:
+    """Write `Zakuinfo.txt` into the folder that was just fetched.
+
+    **Never fatal.** A record is a convenience and a means to verifying the right
+    build later; a filesystem that will not accept the write must not turn a
+    53 GiB download that succeeded into a failed command. Every failure is a
+    warning naming the path, and the run still reports success -- because it did.
+
+    The sizes come from the results rather than from the manifests. `bytes_on_disk`
+    is what DepotDownloaderMod measured, and `transferred` is what it reported
+    crossing the network; a size read out of a manifest would be the size of the
+    build that *should* be there, which is a different claim and would go stale
+    the moment a resume leaves some files alone.
+    """
+    # **Keyed by manifest id, because `DepotResult.to_dict()` has no `depot_id`
+    # key at all** -- it carries `appid`, `depots` as a list and `manifests` as a
+    # `{depot: manifest}` mapping. The first version keyed this on
+    # `r.get("depot_id")`, which is 0 for every result, so every lookup missed,
+    # every result came back `None`, and the record was written with no transfer
+    # total and no measured size -- while looking entirely correct.
+    by_manifest: dict[int, dict] = {}
+    for entry in results:
+        for manifest_id in (entry.get("manifests") or {}).values():
+            try:
+                by_manifest[int(manifest_id)] = entry
+            except (TypeError, ValueError):
+                continue
+    names = plan.names if plan is not None else {}
+    entries: list[buildinfo.DepotEntry] = []
+    transferred = 0
+    # **The fetched list, not `resolved`.** `resolved` also carries the depots
+    # that were named and then skipped -- a depot with no manifest anywhere, a
+    # sidecar that did not match its name -- and a record listing those would be
+    # claiming this folder holds builds it does not. The first version passed
+    # `resolved` and listed four depots for a two-depot fetch; the check that
+    # caught it asserted the count and the ids, which is the only reason it was
+    # caught at all.
+    for row in depots:
+        result = by_manifest.get(row.manifest_id) or {}
+        size = 0
+        sidecar = files.get(row.depot_id) if files else None
+        if sidecar is not None:
+            try:
+                header = manifest_mod.read(sidecar)
+                size = int(header.size_on_disk) if header else 0
+            except (OSError, ValueError):
+                size = 0
+        entries.append(buildinfo.DepotEntry(
+            depot_id=row.depot_id,
+            manifest_id=row.manifest_id,
+            size_on_disk=size or int(result.get("bytes_on_disk") or 0),
+            built=built_by_manifest.get(row.manifest_id, ""),
+            name=str(row.name or names.get(row.depot_id, "") or ""),
+            source=str(result.get("why") or ""),
+        ))
+        transferred += int(result.get("transferred") or 0)
+
+    by_origin: dict[str, int] = {}
+    for origin in (resolution.origins or {}).values():
+        by_origin[origin] = by_origin.get(origin, 0) + 1
+
+    record = buildinfo.Record(
+        appid=appid,
+        name=(info.name if info is not None else "") or "",
+        branch=(ctx.args.branch or appinfo_mod.DEFAULT_BRANCH),
+        buildid=(info.buildid if info is not None else 0) or 0,
+        fetched_at=buildinfo.now(),
+        dest=str(dest),
+        depots=entries,
+        size_on_disk=steamcmd.dir_size(dest),
+        transferred=transferred,
+        key_origins=by_origin,
+        tool_version=VERSION,
+    )
+    try:
+        written = buildinfo.write(dest, record)
+    except (OSError, safepath.Outside) as exc:
+        log.warn(f"could not write the build record {dest / buildinfo.INFO_NAME}: "
+                 f"{exc}. The download is unaffected; only the note saying which "
+                 f"build it is.")
+        return
+    log.note(f"wrote {written.name}: {appid}, "
+             f"{len(entries)} depot(s), manifest "
+             f"{', '.join(str(e.manifest_id) for e in entries[:4])}")
+
+
 def cmd_luatools(ctx: Context) -> int:
     """Download a LuaTools package: one `.manifest` and one key per depot.
 
@@ -1234,8 +1691,14 @@ def cmd_luatools(ctx: Context) -> int:
     of a key is what makes a depot decryptable. `--login` switches to the logged
     in account for the depots that need an entitlement rather than just a key.
     """
+    _check_cellid(ctx)
     spec = ctx.args.package
     staging: Path | None = None
+    # What `--app` said, read **before** the package is parsed. It has to reach
+    # `read_lua`: a depot-first lua otherwise takes its own depot as the app, and
+    # every key the file carries is then skipped as the app's -- which reads as
+    # "1 depot(s) have no key" on a file whose whole purpose is to carry one.
+    asked_appid = _as_appid(ctx.args.app)
     try:
         step("reading the package")
         src = Path(spec).expanduser()
@@ -1247,10 +1710,10 @@ def cmd_luatools(ctx: Context) -> int:
             with zipfile.ZipFile(src) as zf:
                 depotdownloader._safe_members(zf)          # noqa: SLF001
                 zf.extractall(staging)
-            pkg = _read_package_dir(staging)
+            pkg = _read_package_dir(staging, appid=asked_appid)
             pkg.notes.append(f"unpacked {src.name}")
         else:
-            pkg = _stage_package(spec)
+            pkg = _stage_package(spec, appid=asked_appid)
 
         if pkg.stray:
             log.note(f"ignored {len(pkg.stray)} file(s) that are neither a "
@@ -1262,7 +1725,10 @@ def cmd_luatools(ctx: Context) -> int:
 
         plan: luatools.LuaPlan | None = None
         if pkg.lua:
-            plan = luatools.read_lua(pkg.lua)
+            # Same reason as above, and this is the read whose result reaches
+            # `depotkeys.resolve`. Passing nothing here is what produced
+            # "no key from the lua" for app 3768760.
+            plan = luatools.read_lua(pkg.lua, appid=asked_appid)
             log.say(f"{pkg.lua.name}: app {plan.appid or '(none)'}, "
                     f"{len(plan.depots)} pinned depot(s), "
                     f"{len(plan.disabled_depots)} commented out")
@@ -1277,7 +1743,7 @@ def cmd_luatools(ctx: Context) -> int:
         for problem in problems:
             log.warn(problem)
 
-        appid = _as_appid(ctx.args.app) or (plan.appid if plan else 0)
+        appid = asked_appid or (plan.appid if plan else 0)
         if not appid:
             raise SystemExit(
                 f"the package names no app id, and a .manifest file does not "
@@ -1340,6 +1806,18 @@ def cmd_luatools(ctx: Context) -> int:
             log.say(f"  depot {entry.depot_id} manifest {entry.manifest_id} "
                     f"({entry.why})"
                     + (f"  [{name}]" if name else "") + mark)
+            # **Fetch the listing when the package did not ship one.** This is
+            # the same fix as `_plan_from_lua`'s, and it had to be made twice: the
+            # two commands resolve a lua by entirely separate code, so fixing the
+            # one under `zaku depots --source` left `zaku luatools` -- which is
+            # what `zaku fixes --fetch` actually calls -- still asking Steam for
+            # the build by number, and still 401ing. The check for it was written
+            # against the first path and passed while the second was untouched.
+            if not files.get(entry.depot_id) and pkg.lua is not None:
+                fetched = _manifest_sidecar(entry.depot_id, entry.manifest_id,
+                                            pkg.lua, ctx.root)
+                if fetched is not None:
+                    files[entry.depot_id] = fetched
             sidecar = files.get(entry.depot_id)
             if sidecar is not None:
                 header = manifest_mod.read(sidecar)
@@ -1444,30 +1922,75 @@ def cmd_luatools(ctx: Context) -> int:
             # this run has already put there -- and the depots share one `-dir`,
             # so asking per depot makes every depot after the first look like a
             # resume and pay for a validation pass over files it just wrote.
-            resuming = any(dest.iterdir()) if dest.is_dir() else False
+            resuming = _holds_game_files(dest)
+            # `{manifest_id: the date the downloader printed for it}`. Filled
+            # from each depot's own output as it comes back, so the build date in
+            # `Zakuinfo.txt` is the one belonging to the manifest that was
+            # actually fetched -- not a date looked up now, which would be
+            # today's answer to a different question.
+            built_by_manifest: dict[int, str] = {}
             for index, depot in enumerate(depots, start=1):
                 ctx.checkpoint()
                 log.say(f"[{index}/{len(depots)}] depot {depot.depot_id} "
                         f"manifest {depot.manifest_id}"
                         + ("  (resuming, validating first)" if resuming else ""))
+                sidecar = files.get(depot.depot_id)
                 result = depotdownloader.download_depot(
                     appid, depot, dest,
-                    manifest_file=files.get(depot.depot_id),
+                    manifest_file=sidecar,
                     keys_file=keys_path,
                     app_token=plan.tokens.get(appid, "") if plan else "",
                     creds=creds, exe=ctx.depotdownloader_exe,
-                    max_threads=ctx.args.max_threads,
+                    max_threads=_thread_limit(ctx),
                     validate=ctx.args.validate or resuming,
+                    # `-cellid` and `-use-lancache` reached no depot before this:
+                    # `download_depot` had no `extra` parameter, so this route --
+                    # the one LuaTools packages come through -- could not ask for
+                    # a nearer CDN edge or a LAN cache even with the flags
+                    # declared. See its docstring.
+                    extra=depots_extra_flags(ctx),
                     cancel=ctx.stop_requested, report=lambda size: None,
                     log_to=str(ctx.root / "logs"
                                / f"luatools-{appid}-{depot.depot_id}.log"),
                     interactive=bool(getattr(ctx.args, "login", False)))
                 results.append({**result.to_dict(),
                                 "why": why_by_depot.get(depot.depot_id, "")})
+                # The build's date, read out of the output we already hold. See
+                # `depotdownloader.manifest_dates`; it costs nothing because the
+                # lines are in memory either way.
+                built_by_manifest.update(
+                    depotdownloader.manifest_dates(result.all_lines or []))
                 if not result.ok:
                     failed += 1
                     log.error(f"depot {depot.depot_id}: "
                               + (result.refused or f"exited {result.code}"))
+                    # **A manifest request code refused, when we had a manifest
+                    # file to hand, is a different failure from the same message
+                    # with none.** `-manifestfile` skips the code lookup, so if it
+                    # was passed and Steam still refused a code, the refusal is
+                    # about something other than entitlement and the bare
+                    # "insufficient privileges" is actively misleading: it points
+                    # at owning the game, and the answer here is that ownership is
+                    # not what was being asked about.
+                    if sidecar is not None and depotdownloader.refused_a_credential(result):
+                        # **Ownership is not what was refused here.** The manifest
+                        # file removes the request-code lookup, so the credential
+                        # Steam declined is the app access token -- which
+                        # `-manifestfile` does *not* supply and which `-apptoken`
+                        # exists to provide. Steam's own wording ("insufficient
+                        # privileges") sends the reader after a purchase, and that
+                        # is the wrong next step.
+                        log.error(
+                            f"depot {depot.depot_id}: a manifest file was handed to "
+                            f"the downloader ({sidecar.name}), so the manifest "
+                            f"request code was never asked for. What Steam "
+                            f"refused is the app access token, which a manifest "
+                            f"file does not supply -- this lua pins manifest "
+                            f"{depot.manifest_id} and carries "
+                            f"{'a' if plan and plan.tokens.get(appid) else 'no'} "
+                            f"token for app {appid}. If this depot needs one, it "
+                            f"has to come from the lua via addtoken(); owning the "
+                            f"game is not the question being asked here.")
                     for line in result.tail.splitlines()[-6:]:
                         log.note(f"  {line}")
                     if result.cancelled:
@@ -1475,12 +1998,48 @@ def cmd_luatools(ctx: Context) -> int:
                     if not ctx.args.keep_going:
                         break
 
+                # **Exit code 0 is not evidence that anything was fetched.**
+                # DepotDownloaderMod, given an encrypted depot whose filename
+                # list it cannot decrypt -- no key, wrong key, or a key this run
+                # never had -- has nothing to write, validates an empty directory
+                # against nothing and exits clean. That is how a run printed
+                # `done: 0 B` over a 53.4 GiB request. See `_depot_fetched_nothing`.
+                else:
+                    empty = _depot_fetched_nothing(
+                        dest, result, resolution.missing, depot.depot_id)
+                    if empty:
+                        failed += 1
+                        global DEPOT_FETCHED_NOTHING
+                        DEPOT_FETCHED_NOTHING = True
+                        log.error(f"depot {depot.depot_id}: exited "
+                                  f"{result.code} and fetched nothing -- {empty}. "
+                                  f"Nothing was downloaded; this is not a "
+                                  f"success.")
+                        for line in result.tail.splitlines()[-6:]:
+                            log.note(f"  {line}")
+                        if not ctx.args.keep_going:
+                            break
+
             ctx.emit({"appid": appid, "dest": str(dest),
                       "depots": results,
                       "failed": failed,
                       "ok": failed == 0})
             if failed:
                 return 2
+
+            # ---- record which build this is
+            #
+            # **Only after a clean run, and that ordering is the whole design.**
+            # A `Zakuinfo.txt` is a claim about what is on disk; written after a
+            # partial fetch it would name a build that is not there, and it would
+            # be read by `zaku verify` as authority. A missing file says nothing
+            # and costs one re-download; a wrong one is the failure this tool
+            # spends its effort avoiding.
+            _write_build_info(ctx, appid=appid, dest=dest, info=info,
+                              plan=plan, depots=depots, results=results,
+                              files=files, built_by_manifest=built_by_manifest,
+                              resolution=resolution)
+
             log.say(f"done: {human(steamcmd.dir_size(dest))} in {dest}")
             return 0
         finally:
@@ -1876,6 +2435,172 @@ def cmd_crack(ctx: Context) -> int:
     return 0 if ok else 1
 
 
+def _sub_args(ctx: Context, argv: list[str]):
+    """Swap in another command's flags for the length of one call.
+
+    **`--fetch` composes two commands, and each needs its own argparse
+    namespace.** Reusing `ctx.args` and poking attributes into it fails
+    immediately -- `cmd_luatools` reads `ctx.args.public` and the `fixes` parser
+    has no such flag -- and the alternative, making every command tolerate every
+    other command's flags, turns two parsers into one shared bag where a missing
+    attribute is a crash rather than a refusal.
+
+    So the sub-command is parsed properly, and `ctx.args` is put back afterwards
+    whatever happens, including when the sub-command raises.
+    """
+    saved = ctx.args
+    ctx.args = build_parser().parse_args(argv)
+    return ctx
+
+
+def _pick_fix(found: list):
+    """Which fix to act on when a title has several: the one with a `fix` slot.
+
+    Newest first, which is the order the service serves them in, and so the last
+    one a title applies is the oldest build -- which is the one a version-pinned
+    lua names. The first with a `fix` slot rather than simply the first, because
+    a fix carrying only a lua is a manifest and nothing to apply.
+    """
+    for item in found:
+        if getattr(item, "has_fix", False):
+            return item
+    return found[0]
+
+
+def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
+    """Download the build a fix was made for, then apply it. One command.
+
+    **The order is the content of this function**, and it is the order LuaTools'
+    own client uses: a fix's `manifest` slot is a lua pinning the exact depot
+    manifests the fix was cut against, and the `fix` slot is a zip that goes over
+    the game folder. Fetch the lua, download *that* build, then apply the zip --
+    never the other way round, which is how app 3768760 ended up with a crack
+    built for `7322178669849310269` sitting on a download of `88787727931606958`
+    and dying with `0xc0000005` at the same address on every launch.
+
+    **Every input can come from disk or from the service, and the service ones
+    need a token.** In order of preference:
+
+    - the lua: `--for-lua`, else the Steam client's `config/stplug-in/<appid>.lua`,
+      else fetched (token)
+    - the zip: `--from`, else fetched (token)
+
+    So a machine with no token can still do this whole thing for any title whose
+    lua it already has -- the common case, since LuaTools installs that lua as
+    part of using the fix at all. What a token adds is starting from nothing.
+
+    `--dry-run` prints the plan and stops, with no token spent and no byte moved.
+    """
+    appid = int(target.appid)
+    if not found:
+        raise SystemExit(f"no fix is published for {target.name or appid}")
+    fix = _pick_fix(found)
+    token = gamefixes.env_token()
+    out_dir = Path(out_dir).expanduser()
+    args = ctx.args
+
+    # ---- 1. the lua ----
+    lua = Path(args.for_lua).expanduser() if getattr(args, "for_lua", "") else None
+    if lua is None:
+        root = _named_steam_root(ctx)
+        if root is not None:
+            local = probe.stplugin_plan(root, appid)
+            if local["found"]:
+                lua = Path(local["path"])
+                step(f"using the lua already installed: {lua}")
+            elif fix.has_slot(gamefixes.SLOT_MANIFEST):
+                log.note(f"{local['note']}, so the build cannot be pinned from "
+                         f"what is on this machine")
+    if lua is None and fix.has_slot(gamefixes.SLOT_MANIFEST):
+        if not token:
+            raise SystemExit(
+                f"this fix pins the build it was made for in a lua, and this "
+                f"machine has neither that lua nor a lua.tools token. Point at "
+                f"it with --for-lua, or set {gamefixes.ENV_TOKEN} to fetch it. "
+                f"Applying the fix without it is what crashed app 3768760.")
+        step("fetching the lua pinning the build")
+        lua = out_dir / fixapply.manifest_slot_name(fix)
+        gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, lua, token=token)
+    if lua is None:
+        log.warn(f"this fix ships no lua, so the build it wants is unknown. It "
+                 f"will be applied to whatever is there -- which is what Ryuu's "
+                 f"archives require, and cannot be checked.")
+    elif lua.is_file():
+        try:
+            plan = luatools.read_lua(lua)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"{lua} could not be read: {exc}")
+        if plan.depots:
+            step("this fix is for "
+                 + ", ".join(f"depot {d} manifest {m}"
+                             for d, m in sorted(plan.depots.items())))
+
+    # ---- 2. the zip ----
+    archive = Path(args.from_zip).expanduser() if getattr(args, "from_zip", "") else None
+    if archive is None:
+        if not token:
+            raise SystemExit(
+                f"fetching the fix's own zip needs a lua.tools token, and none "
+                f"is set. Either set {gamefixes.ENV_TOKEN}, or point at a zip "
+                f"you already have with --from.")
+        step("fetching the fix")
+        archive = out_dir / fix.filename(gamefixes.SLOT_FIX)
+        gamefixes.download(fix.id, gamefixes.SLOT_FIX, archive, token=token)
+
+    # ---- 3. the build, from the lua ----
+    if lua is not None and lua.is_file():
+        step(f"downloading the build it names, via {lua}")
+        argv = ["luatools", str(lua), "--out", str(out_dir), "--app", str(appid)]
+        if getattr(args, "dry_run", False):
+            argv.append("--dry-run")
+        try:
+            code = cmd_luatools(_sub_args(ctx, argv))
+        finally:
+            ctx.args = args
+        if code:
+            log.error(f"the download failed (exit {code}); nothing was applied")
+            return code
+
+    # ---- 4. apply ----
+    dest = appinfo_mod.destination(out_dir, appid, "", f"app {appid}")
+    argv = ["fixapply", str(dest), "--from", str(archive),
+            "--appid", str(appid), "--fix-id", str(fix.id)]
+    if fix.title:
+        argv += ["--title", str(fix.title)]
+    if lua is not None:
+        argv += ["--for-lua", str(lua)]
+
+    if getattr(args, "dry_run", False):
+        # **A rehearsal has to finish, or it rehearses nothing.** `fixapply`
+        # refuses a directory that is not there, which is right for a real run and
+        # wrong here: nothing has been downloaded because that is what a dry run
+        # means. So the step is reported rather than attempted where the folder is
+        # absent -- and **where it does exist, its exit code is returned**, not
+        # swallowed. This block discarded it, so a rehearsal found a real problem
+        # and still exited 0.
+        argv.append("--dry-run")
+        step(f"applying {archive.name} to {dest}")
+        applied = 0
+        if dest.is_dir():
+            try:
+                applied = cmd_fixapply(_sub_args(ctx, argv))
+            finally:
+                ctx.args = args
+        else:
+            log.note(f"{dest} does not exist -- nothing was downloaded, because "
+                     f"this was a dry run. Without --dry-run it is created by "
+                     f"the step above.")
+        ctx.emit({"fetched": False, "dry_run": True, "appid": appid,
+                  "lua": str(lua or ""), "archive": str(archive),
+                  "dest": str(dest), "ok": applied == 0})
+        return applied
+
+    try:
+        return cmd_fixapply(_sub_args(ctx, argv))
+    finally:
+        ctx.args = args
+
+
 def cmd_fixes(ctx: Context) -> int:
     """What fixes exist for a title, or for a tag, and which are applied here.
 
@@ -1911,6 +2636,13 @@ def cmd_fixes(ctx: Context) -> int:
     query = (getattr(ctx.args, "game", "") or "").strip()
     tag = (getattr(ctx.args, "tag", "") or "").strip()
     search = (getattr(ctx.args, "search", "") or "").strip()
+
+    # Ryuu is a different service with a different credential and no JSON API,
+    # so it leaves before any of the lua.tools shapes are considered.
+    if getattr(ctx.args, "ryuu", False):
+        if not query:
+            raise SystemExit("`--ryuu` needs a game: zaku fixes <appid> --ryuu")
+        return _ryuu_for_appid(ctx, as_json)
 
     # ── what is applied in a directory. No network, so it runs first and alone.
     if getattr(ctx.args, "applied", False):
@@ -1989,6 +2721,12 @@ def cmd_fixes(ctx: Context) -> int:
 
     label = f"{target.name} (app {target.appid})" if target.name \
         else f"app {target.appid}"
+
+    # ── the whole workflow in one command, in the only order that works.
+    if getattr(ctx.args, "fetch", False):
+        out_dir = Path(getattr(ctx.args, "out", "") or DEFAULT_ROOT)
+        return _fetch_one_fix(ctx, target, found, out_dir)
+
     if as_json:
         print(json.dumps({"ok": True, "resolved": target.to_dict(),
                           "game": target.name, "appid": target.appid,
@@ -2008,7 +2746,216 @@ def cmd_fixes(ctx: Context) -> int:
                     first = item.description.strip().splitlines()[0].lstrip("# ").strip()
                     if first:
                         print(f"      {first[:110]}", file=sys.stderr)
+                # **The manifest slot is the build, and `slots: manifest+fix` does
+                # not say so.** The lua it carries pins the exact manifests the
+                # fix was cut against -- it is the download descriptor, not
+                # documentation -- and LuaTools installs it at
+                # `config/stplug-in/<appid>.lua`. For app 3768760 that file pins
+                # 7322178669849310269 while a freshly generated download package
+                # pins 88787727931606958, and applying the fix to the wrong build
+                # crashed the game with a fault at a fixed offset. The tool had
+                # both numbers and compared neither.
+                if item.has_slot(gamefixes.SLOT_MANIFEST):
+                    _say_local_pinning_lua(ctx, int(target.appid))
     return 1 if found else 0
+
+
+def _named_steam_root(ctx: Context) -> Path | None:
+    """The Steam install this run was pointed at, or `None`.
+
+    **`--steam-root` first, then `ZY_STEAM_ROOT`, and nothing else** --
+    `entitlement.steam_roots()`'s rule, applied here because that function reads
+    the environment only and a flag saying the same thing should win over it.
+
+    The shape check is the same one `entitlement.find_steam_root` does, kept
+    rather than deferred to that function because it already returned the wrong
+    answer once: given a path that is not a Steam install, a lua lookup against
+    it is a silent "nothing found", which reads as "you have no lua" when the
+    truth is "you pointed me somewhere else".
+    """
+    named = (str(getattr(ctx.args, "steam_root", "") or "").strip()
+             or entitlement.env_steam_root())
+    if not named:
+        return None
+    root = Path(named).expanduser()
+    if (root / "steamapps").is_dir() or (root / "config").is_dir():
+        return root
+    return None
+
+
+def _say_local_pinning_lua(ctx: Context, appid: int) -> None:
+    """Where this machine's pinning lua for `appid` is, and what it pins.
+
+    **Token-free and entirely local**, which is why it is worth having at all
+    while the fix catalogue can be browsed but not downloaded: the lua is either
+    already installed or it is not, and if it is, the correct build is knowable
+    without a token.
+
+    The Steam root is not guessed. `entitlement.steam_roots()` returns exactly
+    what `--steam-root` or `ZY_STEAM_ROOT` named, and says so when neither has --
+    which is the right behaviour here, because the alternative is a search list
+    of places to go looking inside somebody's Steam installation.
+    """
+    root = _named_steam_root(ctx)
+    if root is None:
+        print("  this fix ships a lua pinning the build it was made for; name "
+              "your Steam install to see whether you have it:",
+              file=sys.stderr)
+        print("      ZY_STEAM_ROOT=C:\\Steam   (or --steam-root)", file=sys.stderr)
+        return
+    plan = probe.stplugin_plan(root, appid)
+    if not plan["found"]:
+        print(f"  this fix ships a lua pinning the build it was made for, and "
+              f"you do not have it: {plan['note']}",
+              file=sys.stderr)
+        print(f"      fetching it needs a lua.tools token ({gamefixes.ENV_TOKEN}"
+              f"); without one, `zaku luatools` will fetch whatever manifest "
+              f"whatever lua you use pins --", file=sys.stderr)
+        print("      so use the fix's own lua, not a freshly generated "
+              "download package.", file=sys.stderr)
+        return
+    pinned = ", ".join(f"depot {d} manifest {m}"
+                       for d, m in sorted(plan["depots"].items()))
+    print(f"  this fix ships a lua pinning the build it was made for, and you "
+          f"have it: {plan['path']}", file=sys.stderr)
+    if pinned:
+        print(f"      pins {pinned}", file=sys.stderr)
+    if plan["note"]:
+        print(f"      {plan['note']}", file=sys.stderr)
+    print(f"      download that build with:  zaku luatools \"{plan['path']}\"",
+          file=sys.stderr)
+
+
+def cmd_auth(ctx: Context) -> int:
+    """Report on, store, or remove the credentials the fix sources need.
+
+    Three actions, and the default is the one that cannot do harm: `status`
+    reports whether a credential exists and **never prints it**. `ryuu` stores
+    one the operator pastes; `logout` deletes it.
+
+    **Nothing here reads another application's files.** The DPAPI route --
+    decrypting LuaTools' `%AppData%\\LuaToolsGui\\auth.dat` -- was designed,
+    written down in `PLAN.md`, and then declined, because it means lifting a
+    session token out of somebody else's credential store. What this tool reads
+    is what the operator hands it.
+    """
+    action = getattr(ctx.args, "action", "status")
+    as_json = bool(getattr(ctx.args, "json", False))
+
+    if action == "ryuu":
+        value = (getattr(ctx.args, "cookie", "") or "").strip()
+        if not value:
+            print("paste the session cookie after --cookie", file=sys.stderr)
+            print(f"  log in at {fixauth.RYUU_BASE} once, then in your browser "
+                  f"press F12 -> Application -> Cookies -> {fixauth.RYUU_BASE} "
+                  f"-> copy the cookie named '{fixauth.COOKIE_NAME}'",
+                  file=sys.stderr)
+            return 2
+        try:
+            session = fixauth.store(value, origin="ryuu")
+        except (ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        info = fixauth.describe()
+        if as_json:
+            print(json.dumps({"stored": True, **info}, indent=1))
+        else:
+            log.note(f"stored at {info['path']}")
+            log.note("  the value is not printed. `zaku auth logout` removes it.")
+        return 0 if session.value else 2
+
+    if action == "logout":
+        removed = fixauth.logout()
+        info = fixauth.describe()
+        if as_json:
+            print(json.dumps({"removed": removed, **info}, indent=1))
+        elif removed:
+            log.note(f"removed {info['path']}")
+        else:
+            log.note("no stored credential to remove")
+        return 0
+
+    info = fixauth.describe()
+    if as_json:
+        print(json.dumps(info, indent=1))
+    else:
+        print(fixauth.describe_text())
+    return 1 if not info["present"] else 0
+
+
+def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
+    """`zaku fixes <appid> --ryuu`: Ryuu's fix for one game, downloaded.
+
+    Separate from `cmd_fixes`'s lua.tools branch because Ryuu has no JSON API
+    (`/api/fixes` and `/api/fixes/list` both 404 -- measured) and needs a login
+    cookie, where lua.tools needs a bearer. Merging them would give one command
+    two unrelated credentials and one exit code for three distinct failures.
+    """
+    out = (getattr(ctx.args, "out", "") or "").strip()
+    destination = Path(out).expanduser() if out else Path.cwd()
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
+    wanted_slot = (getattr(ctx.args, "slot", "") or "").strip().lower()
+
+    session = fixauth.load()
+    if not session.value:
+        raise SystemExit(
+            "no Ryuu credential is stored. Log in at "
+            f"{fixauth.RYUU_BASE} once, then run `zaku auth ryuu` and paste the "
+            f"session cookie.")
+
+    try:
+        game = ryuufixes.for_appid(ctx.args.game, session.value)
+    except ryuufixes.Unreachable as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    if not game.fixes:
+        if as_json:
+            print(json.dumps({"ok": True, "appid": game.appid, "game": game.name,
+                              "fixes": []}, indent=1))
+        else:
+            step(f"{game.name} (app {game.appid}): Ryuu has no fix for this game")
+        return 1
+
+    usable = [f for f in game.fixes if f.applicable]
+    skipped = [f for f in game.fixes if not f.applicable]
+
+    if as_json:
+        print(json.dumps({"ok": True, "appid": game.appid, "game": game.name,
+                          "fixes": [f.to_dict() for f in game.fixes]}, indent=1))
+
+    if not usable:
+        step(f"{game.name} (app {game.appid}): {len(skipped)} fix(es), all of "
+             f"them archives this tool cannot apply")
+        for fix in skipped:
+            log.warn(f"  {fix.filename} -- a rar; `zaku fixapply` reads a zip. "
+                     f"Unpack it yourself and pass the result with --from.")
+        return 2
+
+    written: list[Path] = []
+    for fix in usable:
+        if dry_run:
+            step(f"would fetch {fix.filename} to {destination}")
+            continue
+        try:
+            path = ryuufixes.fetch(fix, destination, session.value,
+                                   dest_is_dir=True)
+        except ryuufixes.Unreachable as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        written.append(path)
+
+    for fix in skipped:
+        log.warn(f"  {fix.filename} not fetched: a rar, and `zaku fixapply` "
+                 f"reads a zip. Nothing else was left out.")
+
+    if not dry_run and written:
+        step(f"{len(written)} fix archive(s) in {destination}")
+        log.note("  apply one with:")
+        for path in written:
+            log.note(f"    zaku fixapply \"<game dir>\" --from "
+                     f"\"{path}\" --fix-id ryuu:{game.appid}")
+    return 0
 
 
 def cmd_fixapply(ctx: Context) -> int:
@@ -2040,7 +2987,9 @@ def cmd_fixapply(ctx: Context) -> int:
         archive=archive, fix_id=fix_id,
         title=getattr(ctx.args, "fix_title", "") or "",
         appid=int(getattr(ctx.args, "appid", 0) or 0),
-        dry_run=bool(getattr(ctx.args, "dry_run", False))))
+        dry_run=bool(getattr(ctx.args, "dry_run", False)),
+        force=bool(getattr(ctx.args, "force", False)),
+        for_lua=str(getattr(ctx.args, "for_lua", "") or "")))
 
     if as_json:
         print(json.dumps(outcome.to_dict(), indent=1))
@@ -2117,11 +3066,17 @@ def _fetch_options(ctx: Context, *, dry_run: bool = False) -> "fetch.Options":
         steam_root=ctx.args.steam_root,
         library=getattr(ctx.args, "library", ""),
         connections=ctx.args.connections or fetch.env_connections(),
+        # `--max-downloads` is the third spelling of this knob on the get route
+        # (`--connections`, `--max-threads`, and now the binary's own name), so
+        # it is folded into `connections` for `fetch.thread_limit` rather than
+        # becoming a fourth field on `fetch.Options`.
+        max_threads=max(int(getattr(ctx.args, "max_threads", 0) or 0),
+                        int(getattr(ctx.args, "max_downloads", 0) or 0)),
+        extra=depots_extra_flags(ctx),
         dry_run=dry_run or ctx.args.dry_run,
         keep_going=ctx.args.keep_going,
         validate=not ctx.args.no_validate,
         depotdownloader=getattr(ctx.args, "depotdownloader", "") or "",
-        max_threads=getattr(ctx.args, "max_threads", 0) or 0,
         username=getattr(ctx.args, "username", "") or "",
         password=getattr(ctx.args, "password", "") or "",
         log_run=getattr(ctx.args, "log_run", False),
@@ -2168,6 +3123,7 @@ def _appids_from(text: str) -> list[int]:
 
 def cmd_get(ctx: Context) -> int:
     """App ids in, depot contents on disk."""
+    _check_cellid(ctx)
     appids = _appids_from(ctx.args.app)
     if not appids:
         raise SystemExit("no app id given; try `zaku get 658620`, or pass a file "
@@ -2601,6 +3557,37 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     lib.add_argument("--library", default="",
                      help="a Steam library root, or its steamapps folder")
 
+    # **The three that tune how bytes arrive, and nothing else.** They were
+    # declared on `depots` alone, which left the two routes that do the most
+    # downloading -- `luatools` and `get` -- unable to reach `-cellid` or
+    # `-use-lancache` at all, and left `batch` declaring `--cellid` and
+    # `--lancache` and dropping them on the floor. Three symptoms of one cause:
+    # the flags were repeated per parser instead of shared. One parent now, so a
+    # fourth command cannot inherit the same drift.
+    #
+    # They are here rather than in `common` for the reason `--library` is: every
+    # command that uses `common` here reaches DepotDownloaderMod, and a flag
+    # accepted and ignored is worse than a flag that is missing.
+    tuning = shared(add_help=False)
+    tuning.add_argument("--cellid", default="",
+                        help="CDN cell to fetch from. Omit for the one Steam "
+                             "suggests; set it to pick a nearer edge, which is "
+                             "the one download setting that can change the "
+                             "speed materially on a fast line")
+    tuning.add_argument("--lancache", action="store_true",
+                        help="use a LAN cache if one is configured. No effect "
+                             "on a first fetch -- it only has something to "
+                             "serve on a re-download")
+    # A second spelling of `depots`'s existing `--max-threads`, which reaches
+    # DepotDownloaderMod's `-max-downloads` (or `-maxthreads` on upstream, chosen
+    # by `Version.thread_flag`, never guessed here). Aliased rather than renamed
+    # because an existing command line has to keep meaning what it meant.
+    tuning.add_argument("--max-downloads", type=int, default=0,
+                        metavar="N",
+                        help="same knob as --max-threads, under the name the "
+                             "flag has on the binary. Whichever is given, this "
+                             "command says which it used")
+
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     p = sub.add_parser("info", parents=[common, auth, out],
@@ -2631,7 +3618,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                        help="what the logged-in account holds")
     p.set_defaults(func=cmd_licenses, auth=True)
 
-    p = sub.add_parser("depots", parents=[common, auth, out],
+    p = sub.add_parser("depots", parents=[common, auth, out, tuning],
                        help="fetch specific depot manifests (DepotDownloader)")
     p.add_argument("--depot", action="append", metavar="DEPOT:MANIFEST",
                    help="add one by hand; repeatable")
@@ -2672,9 +3659,6 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="verify every file, not only the depots named")
     p.add_argument("--branch-password", default="", help="private branch password")
     p.add_argument("--beta-password", default="", help="beta branch password")
-    p.add_argument("--cellid", default="", help="CDN cell to fetch from")
-    p.add_argument("--lancache", action="store_true",
-                   help="use a LAN cache if one is configured")
     p.add_argument("--package-token", default="", help="package access token")
     p.set_defaults(func=cmd_depots, auth=True)
 
@@ -2695,7 +3679,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="do not check these depot ids")
     p.set_defaults(func=cmd_verify, auth=True)
 
-    p = sub.add_parser("batch", parents=[common, auth, out],
+    p = sub.add_parser("batch", parents=[common, auth, out, tuning],
                        help="run a list of apps through the queue")
     p.add_argument("list",
                    help="a file of app ids or names, one per line, or - for "
@@ -2722,9 +3706,6 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="verify every file, not only the depots named")
     p.add_argument("--branch-password", default="", help="private branch password")
     p.add_argument("--beta-password", default="", help="beta branch password")
-    p.add_argument("--cellid", default="", help="CDN cell to fetch from")
-    p.add_argument("--lancache", action="store_true",
-                   help="use a LAN cache if one is configured")
     p.add_argument("--fix", action="store_true",
                    help="patch each game after it is downloaded: answer its "
                         "Steamworks API, and unpack it if it is SteamStub "
@@ -2753,7 +3734,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     # `auth=True` so `--steam-user`/`--steam-pass` exist, but the credentials are
     # only *sent* when `--login` is given. The default is LuaTools' own: an
     # anonymous session plus depot keys, which needs no login and no Steam Guard.
-    p = sub.add_parser("luatools", parents=[auth, out],
+    p = sub.add_parser("luatools", parents=[auth, out, tuning],
                        help="download a LuaTools package (a .zip, a folder, a "
                             ".lua or a .manifest), one process per depot")
     p.add_argument("package", help="the <appid>.zip LuaTools serves, or an "
@@ -2869,6 +3850,10 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                          metavar="N",
                          help="DepotDownloaderMod's own thread count; 0 leaves "
                               "its default alone")
+    # `--connections` predates `--max-threads` on this route and is documented as
+    # an alias of it above. `--max-downloads` now comes from the shared `tuning`
+    # parent, so this route carries three spellings of one knob; `_thread_limit`
+    # resolves them the same way for every command, and says which it used.
     getplan.add_argument("--username", default="",
                          help="Steam account to authenticate with. Omit to use "
                               "the credentials already on this machine")
@@ -2895,11 +3880,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                               "else stays on stderr")
     getplan.add_argument("--quiet", action="store_true", help="less output")
 
-    p = sub.add_parser("get", parents=[getplan],
+    p = sub.add_parser("get", parents=[getplan, tuning],
                        help="app id -> depot contents on disk")
     p.set_defaults(func=cmd_get, auth=False)
 
-    p = sub.add_parser("plan", parents=[getplan],
+    p = sub.add_parser("plan", parents=[getplan, tuning],
                        help="print what `get` would do, and stop")
     p.set_defaults(func=cmd_plan, auth=False)
 
@@ -2931,9 +3916,54 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--applied", action="store_true",
                    help="read this game directory's fix records instead of "
                         "asking the service. Writes nothing and uses no network")
+    p.add_argument("--ryuu", action="store_true",
+                   help="ask Ryuu instead of lua.tools, and download the fix it "
+                        "has for this app id. Ryuu has no JSON API, so this "
+                        "scrapes its fixes page and needs `zaku auth ryuu`")
+    p.add_argument("--out", default="", metavar="DIR",
+                   help="where --ryuu writes the archive (default: this "
+                        "directory). Only used with --ryuu")
+    p.add_argument("--slot", default="", metavar="NAME",
+                   help="only this slot: 'fix' or 'manifest'. Ryuu publishes "
+                        "archives, so --ryuu currently honours 'fix' and says "
+                        "so for 'manifest'")
+    p.add_argument("--dry-run", action="store_true",
+                   help="with --ryuu, say which archive would be fetched and "
+                        "where; with --fetch, rehearse the whole workflow -- "
+                        "which lua, which build, which zip -- and stop. Every "
+                        "other shape of this command writes nothing already")
     p.add_argument("--json", action="store_true")
     p.add_argument("--quiet", action="store_true")
+    # A fix's `manifest` slot is a lua pinning the exact build it was cut
+    # against, and LuaTools installs it into the Steam client at
+    # `config/stplug-in/<appid>.lua`. Reading it is how `zaku fixes` can name the
+    # build to download. Not guessed and not searched for -- see
+    # `entitlement.steam_roots`, which is a list of places this tool may act
+    # inside somebody's Steam and so is only ever what the operator named.
+    p.add_argument("--steam-root", default=entitlement.env_steam_root(),
+                   help="the Steam install holding config/stplug-in/, if it is "
+                        "not named by ZY_STEAM_ROOT")
+    p.add_argument("--fetch", action="store_true",
+                   help="with a game: download the build this fix was made for, "
+                        "then apply it, in that order. Takes the fix's lua from "
+                        "--for-lua, from config/stplug-in/, or from the service; "
+                        "and the zip from --from or the service")
+    p.add_argument("--for-lua", dest="for_lua", default="", metavar="LUA",
+                   help="the fix's own lua, pinning the build it was made for. "
+                        "Used by --fetch and by `zaku fixapply`")
+    p.add_argument("--from", dest="from_zip", default="", metavar="ZIP",
+                   help="a fix archive you already have, for --fetch")
     p.set_defaults(func=cmd_fixes, auth=False)
+
+    p = sub.add_parser("auth", help="the credentials the fix sources need: "
+                                    "status, store one, remove one")
+    p.add_argument("action", nargs="?", default="status",
+                   choices=["status", "ryuu", "logout"])
+    p.add_argument("--cookie", default="", metavar="VALUE",
+                   help="the session cookie to store, for `zaku auth ryuu`. "
+                        "Never echoed back")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_auth, auth=False)
 
     p = sub.add_parser("fixapply", help="drop a fix's files into a game "
                                         "directory. One-way, and recorded")
@@ -2949,6 +3979,17 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--appid", type=int, default=0, metavar="N")
     p.add_argument("--dry-run", action="store_true",
                    help="say what would be written, and stop")
+    p.add_argument("--force", action="store_true",
+                   help="apply even though this fix supplies its own Steam API "
+                        "and `zaku fix` has already patched this game. The two "
+                        "together leave two Steam API implementations in one "
+                        "process; the refusal names the `zaku fix --restore` "
+                        "that resolves it")
+    p.add_argument("--for-lua", dest="for_lua", default="", metavar="LUA",
+                   help="the fix's own lua, pinning the build it was made for. "
+                        "Refuses to apply over a folder holding a different "
+                        "build. Omitted, one beside the archive or in the game "
+                        "directory is used if there is one")
     p.add_argument("--quiet", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_fixapply, auth=False)

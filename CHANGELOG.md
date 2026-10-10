@@ -4,18 +4,603 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1370** (`zaku_check` 836, `prep_check` 57,
-`selftest` 477 — the three the docs name), plus `aes_check` 47 and
-`manifest_check` 48 — **1465** run individually.
+Repo: this directory. Tests: **1563** (`zaku_check` 1024, `prep_check` 57,
+`selftest` 482 — the three the docs name), plus `aes_check` 47 and
+`manifest_check` 48 — **1656** run individually.
 
-The previous revision of that header said `1223` from `685 + 61 + 477`.
-`prep_check` prints **57**, not 61, so the sum was carried forward rather than
-read off a run. Corrected 2026-10-09, with the numbers taken from the output of
-the day.
+The previous revision of that header said `1547` from `1008 + 57 + 482`. That
+figure was correct for the day; `zaku_check` now prints **1022**.
+
+`zaku_check` runs `buildinfo_check` at the end, which is 133 of those 1022.
 
 ---
 
-## 2026-10-09 — per-game fixes from lua.tools
+## 2026-10-09, last — the manifest file, which is why app 3768760 could not be installed
+
+### The premise that was wrong for most of the session
+
+Both halves of a LuaTools download were in hand and it still would not run. The lua at
+`config/stplug-in/3768760.lua` named depot `3768761` manifest
+`7322178669849310269`; the depot key `8284c5e8…` was in the fallback database. Depot
+Downloader answered:
+
+```
+No manifest request code was returned for depot 3768761 from app 3768760,
+  manifest 7322178669849310269
+Encountered 401 for depot manifest 3768761 7322178669849310269. Aborting.
+```
+
+**The depot key was never the thing being asked for.** Asking for a manifest *by number*
+makes DepotDownloader request a manifest request code from Steam, and Steam declines to
+issue one for a build this session has no entitlement to. The key decrypts depot
+content; it does not name which build, and nothing downstream of it was ever reached.
+
+I spent this session asserting the key was sufficient, then the account needed owning,
+then blaming a VPN. All three were inferences from the error text, and the error text
+names a *manifest request code*, which I had read past twice.
+
+### The fix is twenty lines, and it is a fetch
+
+`-manifestfile` skips the code lookup entirely — DepotDownloaderMod documents the
+requirement as "This Tool require a manifest file to work Due to GetManifestRequestCode
+Verification". And the listing is public: `manifest.luastools.xyz` serves
+`3768761/7322178669849310269` anonymously, 2,361,849 bytes, verified against the
+requested ids.
+
+`_plan_from_lua` only ever looked for a `.manifest` **beside the lua** — something the
+user might already have shipped. Nobody thought to go and get one, so the run always
+fell through to the by-number path and always 401'd. `_manifest_sidecar` fetches it,
+caches it under `<out>/.zaku/`, and hands it to the downloader.
+
+### The same fix had to be made twice, and the check was green throughout
+
+The first pass went into `_plan_from_lua`, which is `zaku depots --source`. Its check
+passed. **`zaku luatools` resolves a lua by a different function entirely** — and that
+is the one `zaku fixes --fetch` actually calls — so it still asked Steam by number and
+still 401'd, with every check reporting green.
+
+The unit passed and the feature was broken, because "the helper works" and "the command
+reaches the helper" are different claims. A dry-run of the real command showed no fetch
+at all:
+
+```
+$ python zakuro_cli.py luatools "C:\Steam\config\stplug-in\3768760.lua" --out C:\zaku-probe --dry-run
+  depot 3768761 manifest 7322178669849310269 (pinned in the lua)
+  depot keys: 1 from lua
+  --dry-run: stopping before the download          <- nothing was fetched
+```
+
+After the second pass, against the real lua and the real mirror:
+
+```
+no 3768761_7322178669849310269.manifest beside the lua; fetching the manifest
+listing for depot 3768761 manifest 7322178669849310269 rather than asking Steam
+for it, which needs an entitlement this session may not have
+manifest listing: 2,361,849 bytes from https://manifest.luastools.xyz/m/…
+    3768761_7322178669849310269.manifest: 53.25 GiB on disk
+```
+
+**53.25 GiB** — and that is the fix's build, which is the whole point. There is now a
+check that drives `cmd_luatools` end to end rather than the helper, for the same
+reason.
+
+The general lesson is the one this file has now learned three times: a check written
+against the function you edited is not evidence about the function the user calls.
+
+**A file beside the lua still wins and is never re-fetched.** A build the user shipped
+is the build they meant, and quietly replacing it from a mirror is a way to change the
+answer without saying so.
+
+**Fetched bytes are re-read and compared** against the depot and manifest requested.
+`cdn.fetch_manifest` already checks this; the caller checks it again. Fetching a
+mirror's idea of a *different* build is a successful download of a depot nobody asked
+for, and the only moment it can be caught is before the bytes reach the downloader.
+
+**No mirror answering is not fatal.** Some depots are anonymously downloadable, so a
+mirror being down says nothing about whether this depot needs Steam. The run continues
+and names the 401 up front, rather than hard-stopping and taking every anonymous depot
+with it.
+
+### A refusal that reads as a purchase is now named correctly
+
+Steam's wording for a declined token is `Insufficient privileges to get access token`,
+which sends an operator looking for something to buy. Once a manifest file *is* in hand
+the manifest request code was never asked for, so the credential being declined is the
+**app access token** — which a manifest file does not supply and which `-apptoken`
+exists to provide. `depotdownloader.refused_a_credential` draws that line, and it is
+narrower than `refused` on purpose: a bad depot key is a different problem with a
+different answer, and a network fault is neither.
+
+### A stub that raises is not a check
+
+Three of the new checks reported NOT RED with `CRASH` as the reason, and all three were
+my fault rather than the code's: a `fetch_manifest` stub returning `None` makes the
+caller fail unpacking it, and a check that raises is **indistinguishable in the output**
+from a check that cannot fail — which is the exact failure this file exists to catch.
+The stubs now return valid manifests and record calls instead of exploding, and the
+fallback checks bind their results to defaults before the call rather than unpacking it
+after.
+
+That is also how the `_fake_manifest` helper was finished. The first version wrapped the
+protobuf field run in a field-1 "bytes" header, which made the reader consume that
+header's length byte as field 1's value; every field landed one position out and the
+fixture parsed cleanly as **depot 0, manifest 0**. It verified nothing and looked
+correct. Field numbers are now `manifest`'s own constants and the section payload is the
+bare field run.
+
+`buildinfo_check` 119 → **135**. `_redability` 89 → **98**, all red, baseline 279.
+
+---
+
+## 2026-10-09, later still — `zaku fixes --fetch`, and the batch hole behind it
+
+### The batch route had no guard on it
+
+`build_mismatch` found the fix's lua in three places: the `--for-lua` path, one
+beside the archive, and any `*.lua` in the game directory. **`fixapply.from_download`
+satisfied none of them.** It downloaded a fix into a temp directory, so there was no
+lua beside the archive, and the game folder had none either — so it applied a fix built
+for one manifest onto whatever build `zaku batch` had just downloaded, and reported
+success. The identical crash, through the one command the guard could not see.
+
+It now fetches `SLOT_MANIFEST` as well as `SLOT_FIX`, keeps the lua in a parseable
+name, and hands it to the apply as `for_lua`. LuaTools names the manifest slot after
+the fix, which is a `.zip` as often as not, so a saved file of that name is not a lua
+`read_lua` can parse — `fixapply.manifest_slot_name` normalises it.
+
+**What went wrong:** the check was written against `apply_zip`'s callers, and
+`from_download` was never one of them until the bug was already live. Three of the
+mutations aimed at this had nothing to fail against, because nothing tested the path
+at all.
+
+### A fix that pins a build and cannot say which one is now refused
+
+The fetch-failure path logged `applying it without checking the build it was made
+for` and carried on, on the reasoning that an unchecked apply beats no apply. **It
+does not**: it is the crash this function exists to prevent, reached again one line
+later. It refuses now, and the reason says so.
+
+The distinction that carries meaning is one already computed — `has_slot(SLOT_MANIFEST)`
+— and it is exactly the right one. A fix with no manifest slot was never checkable and
+is not made worse by saying so; Ryuu's archives have none and still apply. A fix with
+one that could not be retrieved is precisely the case where proceeding is guessing.
+
+### `zaku fixes --fetch` — the three commands, in the order that matters
+
+lua, then the build it names, then the zip. LuaTools' own order. Every input can come
+from disk or the service, and only the service needs a token, so a machine with no
+token can still do the whole thing for any title whose lua it already has — which is
+the common case, since LuaTools installs that lua as part of using the fix at all.
+
+### Two defects the checks found, both in code written the same session
+
+**The dry-run block discarded the apply's exit code.** A rehearsal that found a real
+problem — a refusal, a mismatch — still exited 0, which is the one thing a rehearsal
+exists to catch. It returns the apply's code now.
+
+**Four rehearsals shared one output directory, and that hid the guard above.** The
+first left its destination folder behind, so every later one took the "the game folder
+exists, go ahead and apply" branch. A mutation that forced that branch on the *first*
+run changed nothing, because by then it was what happened anyway. Each rehearsal gets
+its own directory now — which is the isolation every check in that batch wanted and
+did not have.
+
+### The token routes had no coverage at all
+
+`gamefixes.download` is stubbed rather than called, so the token branches are exercised
+offline and can assert **which slot was asked for** — the part that matters, and the
+part the live service could only demonstrate by not working. The stub creates the
+parent directory before writing, because the real one does and a stricter stub is not
+a stricter test.
+
+The two token mutations that CRASHed and SKIPped first were my own errors, not the
+code's: one set `lua = None` and blew up three lines later rather than changing
+behaviour, the other matched a line with the wrong indentation. A mutation that crashes
+is not a mutation.
+
+`buildinfo_check` 100 → **119**. `_redability` 79 → **89**, all red.
+
+---
+
+## 2026-10-09, later — Ryuu's fixes, which have no API
+
+007 First Light has a published fix. It is on `generator.ryuu.lol`, there is no
+JSON endpoint for it, and the catalogue is scraped.
+
+### What Ryuu actually is
+
+`/api/fixes` and `/api/fixes/list` both **404**, which is true and is why this
+is a scrape. What the earlier entry got wrong was the conclusion drawn from it.
+
+| | |
+|---|---|
+| `/fixes`, no credential | **302** to `/login?next=/fixes`, which 302s to `discord.com/api/oauth2/authorize` |
+| `/fixes`, login cookie | **200**, one page, **512 game cards**, **520 fixes**, no pagination |
+| `/fixes/<name>.zip`, no credential | **401** `{"error":"Login, auth_key, or auth_code required."}` |
+| the same, with the cookie | **200**, the archive |
+
+The server names **three** accepted routes, so `provider.py`'s `X-Auth-Key` is
+the second one and is **not** dead. It is also **unverifiable** from here: a bad
+key and no key answer identically, and only the error body tells the cases
+apart. An earlier note in this file called that route dead. Both notes were
+wrong in opposite directions and neither was measured before being written down.
+
+### 007 First Light, end to end
+
+    220,728,564 bytes, 9 members, crc ALL OK, sha256 4fb638bfec01a668...
+      Retail/007FirstLight.exe                 342,512,008
+      Retail/steam_api64.dll                     11,253,160
+      Retail/steam_api64.v38                        319,584
+      Retail/steam_settings/configs.app.ini          1,156
+      Retail/steam_settings/configs.user.ini            90
+      Retail/steam_settings/steam_appid.txt               7
+      Retail/voices38.dll                          4,796,128
+
+`steam_appid.txt` is 3768760. `zaku fixapply` took the archive as **7 added, 0
+replaced**, and `zaku fixes <dir> --applied` read the record back as
+`unchanged since it was applied`.
+
+### Four defects, all found by running it
+
+**A 220 MB archive was written to a file named after the output directory.**
+`fetch` asked `out.is_dir()` about a path that had not been created yet, so it
+answered no, took the path as the *filename*, and wrote it — while the command
+reported "1 fix archive(s)" and printed a `zaku fixapply` line pointing at the
+file. Found by looking for the file the command claimed to have written. The
+caller now says which it meant (`dest_is_dir`), because a path that does not
+exist cannot be inspected into giving the answer.
+
+**The archive was validated by opening the file it was about to write**, so the
+check read an empty file and an `--out` naming a missing directory failed with
+`No such file or directory` while a perfectly good archive sat in memory.
+Validated in memory now.
+
+**Three parser bugs, each making a real fix vanish silently.** An entry
+terminator matching `fix-item-right` (a *child* of an entry), an entry opener
+matching `fix-item-click` (likewise), and `--extra` read as a suffix on the first
+class token when the markup has it as a **second** one
+(`class="fix-item fix-item--extra"`). The first two made every card read as zero
+fixes; the count the page declares caught both. That cross-check is now the
+guard, and it is why the parser refuses rather than returning an empty catalogue.
+
+**Two of the three page-shape refusals are unremovable one at a time.** They are
+mutually redundant — measured, not assumed — so a mutation aimed at any single
+one of them reported NOT RED, correctly: the other two still refused. The
+redundancy stays (three independent refusals for "this is not the page" is a
+good trade) and `ryuufixes.STRICT` was added so one edit can take all three
+down. That is what makes the set testable at all.
+
+### `zaku luatools` said `done: 0 B` over a 53 GiB request
+
+The same session, going after app 3768760 with its own LuaTools package. Three
+defects, and the visible failure needed all three.
+
+**A depot-first lua was read as its own depot.** `read_lua` passed no appid, so
+the guess "the first `addappid` is the app" named depot `3768761` the app and
+then skipped that depot's key line as if it were the app's — the same shape as
+the 2415010 case documented in the README. The run printed
+`app 3768761` and `1 depot(s) have no key from the lua`: a false statement about a
+file whose entire purpose is to carry a key. `appid` is now threaded through
+`read_lua`, `_stage_package` and `cmd_luatools`.
+
+**Threading it was not enough.** `zaku luatools <file>.lua` with no `--app` still
+printed `app 3768761`, because the CLI did not know the app id either and there
+was no path from the filename. LuaTools names a package `<appid>.lua` — that is
+where the zip it serves got its name — so a purely numeric stem is now the app id
+by convention, used only when the caller passed nothing and the guess would
+otherwise be taken. A stem that is not a number changes nothing.
+
+**A directory holding only `.DepotDownloader` was a resume.** Whether a run was a
+resume was `any(dest.iterdir())`, which is *true* for the downloader's own
+scratch directory. A run stopped before writing a byte leaves exactly that
+behind, so the next run passed `-validate`, compared an empty directory against
+the manifest, found nothing wrong, and reported success having fetched nothing.
+Whether a destination holds content is now asked of content: any entry that is
+not `.DepotDownloader`, at any depth, since a depot can legitimately put its
+files in a subdirectory.
+
+**And exit code 0 is not evidence of a fetch.** DepotDownloaderMod, given an
+encrypted depot whose filename list it cannot decrypt, has nothing to write,
+validates an empty directory against nothing, and exits clean. A depot that
+claims success while the destination holds no game files is now a failure that
+names its cause. The destination check is what separates it from a *resumed*
+depot that wrote nothing this run and legitimately completed an earlier one.
+
+Three of these were mutually masking, and that is worth recording: the scratch-only
+directory was answered correctly by *either* guard alone, so a mutation of one was
+invisible until a case was added that isolates it — scratch-holding-a-file for the
+name-skip, our-own-empty-directory for the descent. Six mutations here reported
+NOT RED first, and five of the six were a check pointing at the wrong neighbour,
+not a check that could not fail.
+
+### What was refused, and why
+
+**A `.rar`, by name.** 23 of Ryuu's 520 are rar; `fixapply` reads a zip and the
+repo carries no dependencies. Reported rather than skipped, because "Ryuu has a
+fix for this game" and "this tool can use it" are different claims.
+
+**DPAPI.** The `%AppData%\LuaToolsGui\auth.dat` route was designed, written down
+in `PLAN.md`, and then **declined at the operator's instruction** — it means
+lifting a session token out of another application's credential store. Nothing
+in `fixauth.py` opens it, and a check asserts the module contains no DPAPI call
+and no `%APPDATA%` read, tokenising the source so the docstring that *describes*
+the declined route does not count as one.
+
+### Verification
+
+zaku_check **836 → 889** (+53). prep_check 57, selftest 477, unchanged. The two
+zaku_check failures are pre-existing and host-dependent.
+
+`_redability.py` **35 → 60** mutations, **60 of 60 red**, baseline 144. Six of the
+new ones are the `done: 0 B` defects below reproduced as mutations. `fixauth`,
+`ryuufixes` and `luatools` are on **both** module reset lists — a module left off
+either one makes every mutation against it blind, which the previous session
+found the hard way. **wrong `expect` substrings** naming a check that had not
+fired, one was a **check that tested the matchers instead of the assembly**, and
+one was a check slicing its fixture from the wrong element. Each is recorded at
+the mutation.
+
+---
+
+## 2026-10-09, later still — the build is now written down, and the crash explained
+
+Same operator, same title, a re-download that had to be planned before it was run.
+Four things: the crash had a cause, the loader had a bug that hid it, the folder now
+says what build it is, and three download flags that looked real stopped being
+fiction.
+
+### The crash was **not** two Steam API implementations. It was a build mismatch
+
+**Retracted, and the correction is the more useful finding.**
+
+`zaku fix` then `zaku fixapply`, in the documented order, on app 3768760. The game
+crashed on launch with nothing in any log. The first conclusion was that `zaku fix`
+and the crack were both providing a Steam API, because `zaku fix` deploys more than
+`steam_api64.dll` — the coldloader path adds `coldloader.dll`, an emulated
+`steamclient64.dll` and a proxy, none of which the fix touches, so all of them
+survived the overwrite.
+
+**Windows' own record says that is not what happened:**
+
+```
+Exception code:      0xc0000005      access violation
+Faulting module:     007FirstLight.exe   the exe itself, not a DLL
+Fault offset:        0x000000000c9fd01c   identical on every launch
+```
+
+Seven events in thirty days, all from `C:\zaku-test\app 3768760`, none from a known-good
+copy — and **the fault offset was the same whether or not `zaku fix` had been
+deployed**. A cause identical with and without the thing blamed for it is not that
+cause. That check stays, because the arrangement is genuinely bad and genuinely
+detectable, but it did not prevent this and the previous entry said it did.
+
+**The real cause, found by hashing against a working copy.** The crack's `exe`,
+`steam_api64.dll` and `voices38.dll` were byte-identical to a known-good installation.
+The game *data* was not:
+
+| file | working copy | the download | |
+|---|---|---|---|
+| `Runtime/chunk0.rpkg` | 20,668,252,289 | 23,151,713,232 | differs, +2.5 GB |
+| `Runtime/chunk1.rpkg` | 35,784,061,267 | 33,558,329,077 | differs, −2.2 GB |
+| `Runtime/packagedefinition.txt` | 35,284 | 35,284 | same |
+
+**A fix is built for one build, and this one was built for a build older than the
+manifest the download package pinned.** Which brings the real defect, below.
+
+### The manifest slot was never fetched, so the fix's own build was never known
+
+A lua.tools fix has **two independent slots** — LuaTools' own `FixesViewModel` gates
+them separately: `CanDownloadManifest => HasManifest && ...` and
+`CanDownloadFix => HasFix && GameInstalled && !IsApplied`. The manifest slot is a lua
+pinning the exact manifests the fix was cut against; LuaTools installs it to
+`<Steam>/config/stplug-in/<appid>.lua` and its fix description says to put it there.
+**It is the download descriptor, not documentation.**
+
+Two luas were on that machine and they disagreed:
+
+| lua | pins |
+|---|---|
+| `Downloads\3768760.lua` — a generated download package | `88787727931606958` |
+| `Steam\config\stplug-in\3768760.lua` — the fix's own slot | `7322178669849310269` |
+
+Confirmed byte-for-byte: manifest `7322178669849310269` lists `chunk0.rpkg` at
+20,668,252,289 and `chunk1.rpkg` at 35,784,061,267 — the working copy exactly, and 73
+files as the working copy has.
+
+**`SLOT_MANIFEST` was defined, handled, tested and mutated, and requested by nothing.**
+`gamefixes.download` has exactly one caller in the repository and it passes
+`SLOT_FIX`. So `zaku` could fetch a crack with no way to know which build it belonged
+to, and `Fix.title` — a Steam build id, `23388781` here, which LuaTools passes into
+its own install job — was *"displayed and never matched on"*.
+
+Three changes, all token-free:
+
+1. **`zaku fixes` labels the build id** and finds the local lua, printing the manifest
+   it pins and the command that fetches that build. `--steam-root` / `ZY_STEAM_ROOT`,
+   never guessed.
+2. **`zaku fixapply --for-lua`** compares the lua's pinned manifests against the
+   folder's `Zakuinfo.txt` and refuses on a mismatch, naming the fetch. **No lua is
+   not a mismatch** — Ryuu publishes archives with no manifest slot.
+3. **`fixrecord` gained `manifests`** (RECORD_VERSION 2), filled from the folder's own
+   record at apply time, so `zaku fixes --applied` reports which build a fix went
+   onto. Older records read with it empty, which means "not known".
+
+Adding that field also surfaced **a second parser of the same shape**: `read()` and
+`_record_from()` each built a `Record`, only one was updated, and `zaku fixes
+--applied` reported "the build it was applied to was not recorded" for a record that
+carried it. There is one parser now.
+
+### The loader's dangling pointer, which sent the diagnosis the wrong way
+
+`zaku-loader.log` showed four launches all reaching `loaded steamclient64.dll -- done`,
+every one logging `SteamAppId=3768760 read from` followed by **nothing**. That reads as
+"read from nowhere" and pointed the diagnosis at the appid, which was correct. It also
+made the two-stacks story look better than it was, which is how the wrong conclusion
+above survived as long as it did.
+
+### A dangling pointer in the loader, and no test that would have found it
+
+`zaku-loader.log` showed four launches all reaching `loaded steamclient64.dll --
+done`, every one logging `SteamAppId=3768760 read from` followed by **nothing**.
+That reads as "read from nowhere" and sent the diagnosis after the appid — which
+was in fact correct.
+
+`zaku_read_appid` took a `const wchar_t **found`, pointed it at `path`, a
+`wchar_t[512]` declared **inside the loop body**, and returned. The caller logged a
+dead stack frame. It had never shown, because on the machine it was written on that
+frame still held the path, so the README's sample output shows a correct-looking
+line — luck, not a passing test, and undefined behaviour that could equally have
+printed a plausible wrong path. The path is copied into caller-owned storage now,
+and the DLL is rebuilt by `loader/build.py` from the source beside it.
+
+**There was no acceptance test, which is why it survived.** There is now one: a
+host process loads the built DLL against a fixture and reads the log back. Against
+the pre-fix source, built from `HEAD`, it scores **2 of 4** and reproduces the empty
+path exactly. Against the fix, **4 of 4** — root `steam_appid.txt`,
+`steam_settings/steam_appid.txt`, no file, and a file holding no digits.
+
+### `Zakuinfo.txt` — which build is in this folder
+
+`C:\Games\app 3768760` is 53 GiB of content that says nothing about what it is.
+A clean `zaku luatools` now writes `Zakuinfo.txt` into the folder it filled, with a
+machine-readable `.zaku/build.json` beside it.
+
+**The depot and manifest ids are the identity and Steam's `buildid` is not.** A
+`buildid` moves whenever a new build ships, whether or not these bytes changed, and
+nothing on this route fetches app info unless `--public` was passed.
+
+**The date is free and exact.** DepotDownloaderMod prints
+`Manifest 88787727931606958 (10/06/2026 13:55:17)` — the manifest's own timestamp —
+and nothing was reading it. For 007 First Light that is the build's date, and it
+costs nothing because the output is already in memory to decide whether the run
+succeeded. It is scraped from the in-memory lines, never from the log file, which
+the next run of the same depot overwrites.
+
+Three things this cost a bug each, all found by the checks rather than by reading:
+
+- **`DepotResult.to_dict()` has no `depot_id` key.** The first version keyed the
+  results by it, so every lookup missed and the record was written with no transfer
+  total and no measured size — while looking entirely correct.
+- **`resolved` is not the fetched list.** It also carries the depots that were named
+  and then skipped, and the record listed four depots for a two-depot fetch.
+- **`Zakuinfo.txt` would have made every re-run a resume.** It is a file at the game
+  root, so `_holds_game_files` counted it as content and the second run after a
+  clean fetch would have re-validated 53 GiB for nothing.
+
+### `zaku verify` checks the folder, not the store
+
+It derived every manifest from current Steam app info, which answers *"is this
+folder still current?"*. For an archival download — the entire reason this tool pins
+manifests — verifying an older build compared it against a manifest it was never
+fetched from and reported the result as though it were about the bytes on disk. It
+reads the record first now and verifies what is there.
+
+**The record is searched for, not derived, and that is not tidiness.** `luatools`
+only reads app info under `--public`, so a normal download lands in
+`<out>/app 3768760` while `verify` derives `<out>/007 First Light`. One level under
+`--out`, matched on the appid recorded *inside* each file rather than on the folder's
+name.
+
+### Three flags that were accepted and did nothing
+
+Asked for a faster download route through Steam. **DepotDownloaderMod is SteamKit2**
+— the same library LuaTools and BetterSteamTools use, the same CDN, the same keys —
+so there was no faster route to switch to, and SteamCMD's `app_update` cannot
+address a depot or a manifest id at all. What was missing was three settings the
+installed build already had:
+
+- `--cellid` and `--lancache` existed in the binary and were declared on `depots`
+  alone. `download_depot` had **no `extra` parameter**, so `luatools` and `get` —
+  the routes that do the most downloading — could not reach either flag even once
+  declared.
+- `zaku batch` declared `--cellid` and `--lancache` and **silently dropped all
+  eleven of its DepotDownloader flags**, which read them from `ctx.args` and had no
+  `Options` field to read into. One `extra` field carrying the resolved list fixes
+  all eleven and cannot drift again.
+- `--cellid` had **no validation**, so `--cellid abc` reached the subprocess.
+
+**And the premise was measured before anything was built.** One 53.36 GiB fetch ran
+at **320–425 Mbps** — 54,456,030,224 bytes in roughly eighteen minutes, from the
+staging timestamps. That is most of what the connection carries; the whole remaining
+headroom is about 2x. `-lancache` is the one transformative setting here and only on
+a *re*-download.
+
+### Verification
+
+zaku_check **889 → 961** (+72). prep_check 57, selftest **477 → 482** (+5). The two
+zaku_check failures remain pre-existing and host-dependent.
+
+`_redability.py` **60 → 72** mutations, **72 of 72 red**, baseline 216. `buildinfo`
+and `buildinfo_check` are on **both** reset lists, and the driver now calls
+**both check modules** — which is the part that was missed first.
+
+**Eleven mutations reported NOT RED with a perfectly correct reset list**, because
+popping a module from `sys.modules` prevents a *stale* one and cannot make an
+*uncalled* one run: the driver called `fixes_check._checks` and nothing else, so the
+new checks never executed and there was nothing for a mutation to fail. A reset list
+prevents staleness; calling the module is a separate half. Both are needed, and the
+symptom of having only one is "nothing fired at all" — indistinguishable, from the
+output, from a check that genuinely cannot fail.
+
+Four more were NOT RED after that, and every one was a real defect in the check
+rather than the code:
+
+- **"no `.part` file is left behind" cannot detect a non-atomic write** — a direct
+  write leaves none either. It now watches `Path.write_text` and asserts a `.part`
+  path was written at all.
+- **The `Already have manifest N for depot D.` guard was the anchor, not the
+  pattern.** With `.match()`, no mutation of the pattern could demonstrate the guard
+  worked, because the line does not begin with "Manifest" at all. `manifest_dates`
+  now `search`es and the parentheses carry the guard — which is also more robust,
+  since the tool indents some of its output by two spaces.
+- **The malformed-record cases "broke" a record by overwriting the JSON while
+  leaving a good text copy beside it**, so `read` correctly returned the copy and
+  four checks failed. The test's fault, not the code's.
+- **Two mutations targeted code that was not the guard** — `--cellid`'s
+  `isdigit`, and an `except` clause whose removal could not raise.
+
+`fakestack.py` learned to print the two lines the real tool prints — the manifest's
+date and the compressed transfer — because a stand-in that omits them cannot
+exercise anything that reads them. The `luatools` end-to-end now asserts the record
+is written by the real command; every unit check of this feature would have passed
+with the call to `buildinfo.write` deleted from `cmd_luatools`.
+
+### Then the cause of that crash was found, and the wrong one retracted
+
+Later the same day, after a byte-for-byte comparison against a known-good copy. The
+entry above about "two Steam API implementations" was wrong; the correction is at the
+head of this section. Three things shipped against the real cause, all token-free:
+
+- `zaku fixes` labels the build id and finds the lua the operator already has
+- `zaku fixapply --for-lua` refuses a fix applied over a build its lua does not name
+- `fixrecord` records which build a fix went onto
+
+zaku_check **961 → 989** (+28), selftest 482, prep_check 57. `_redability.py` **72 →
+79** mutations, **79 of 79 red**, baseline 244.
+
+**Adding the build field surfaced a second parser of the same shape.** `read()` and
+`_record_from()` each built a `Record` from one file, only one was updated, and
+`zaku fixes --applied` reported "the build it was applied to was not recorded" for a
+record that carried it. There is one parser now, and a check asserts `read` and
+`list_all` agree.
+
+Two of this batch's mutations reported NOT RED first, and both were the test's fault:
+
+- **The "no build record is not a mismatch" case cannot fail.** With no pinned
+  manifests, `ours` is empty and an empty set is a subset of everything, so the guard
+  being mutated is not the one actually protecting it. The mutation now discards the
+  folder's build outright, which is the failure that would miss a real mismatch.
+- **The DLC-superset fixture was not a superset.** Its extra depot had no
+  `setManifestid`, so it never entered `plan.depots` and the case exercised nothing.
+  With one, `ours == theirs` fails where `ours <= theirs` passes — which is the
+  distinction the check exists to make.
+
+And one was a check naming the wrong neighbour, the same mistake as earlier in this
+session: a mutation of the record's type check fired the *string-instead-of-list* check
+rather than the v1 check it was aimed at, because for a v1 record both behave
+identically.
+
+---
 
 `PLAN.md` item 1, built in four commits. `zaku fixes` reads the published-fix
 catalogue with no account at all; `zaku fixapply` drops one into a game

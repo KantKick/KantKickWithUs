@@ -332,6 +332,52 @@ def find_stplugin(steam_home: Path, appid: int) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def stplugin_plan(steam_home: Path | str, appid: int) -> dict:
+    """What the client's pinning lua for this app says, or why there is nothing.
+
+    **This is the answer to "which build should I download", and it is a local
+    fact that was sitting unread.** LuaTools installs a fix's `manifest` slot --
+    the lua pinning the exact manifests the fix was cut against -- at
+    `config/stplug-in/<appid>.lua`, which is what its own fix description tells
+    you to do ("put the .lua file in steam/config/st-plugin"). For app 3768760
+    that file pins manifest `7322178669849310269`, while a freshly generated
+    download package pins `88787727931606958`; applying one fix to the other
+    crashed the game with a fault at a fixed offset, and the two luas disagreeing
+    was the entire cause.
+
+    Never raises. Returns a dict either way, so a caller that is printing a
+    listing does not have to guard every lookup:
+
+        {"found": bool, "path": str, "appid": int, "depots": {depot: manifest},
+         "note": str}
+
+    `note` is why there is nothing, in words fit to print. It is a *missing* lua
+    rather than an unreadable one on purpose: an unreadable one is a real finding
+    and is named differently by the caller that cares.
+    """
+    import luatools
+
+    empty = {"found": False, "path": "", "appid": int(appid), "depots": {},
+             "note": ""}
+    root = Path(steam_home).expanduser()
+    path = find_stplugin(root, appid)
+    if path is None:
+        empty["note"] = (f"no lua at {root / 'config' / 'stplug-in' / f'{int(appid)}.lua'}")
+        return empty
+    try:
+        plan = luatools.read_lua(path)
+    except (OSError, ValueError) as exc:
+        empty["path"] = str(path)
+        empty["note"] = f"{path} could not be read: {exc}"
+        return empty
+    empty.update(found=True, path=str(path), appid=plan.appid or int(appid),
+                 depots=dict(plan.depots))
+    if not plan.depots:
+        empty["note"] = (f"{path} pins no manifest -- it names depots but no "
+                         f"build, so it will not say which one to fetch")
+    return empty
+
+
 def _manifest_of(path: Path) -> int:
     import luatools
 

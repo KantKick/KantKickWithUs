@@ -38,17 +38,46 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     check passes against the unmutated module and the mutation is reported as
     "nothing fired at all". That is the worst report this driver can give, because
     it looks exactly like a check that cannot fail.
+    **`fixauth` and `ryuufixes` are on the reset list, and the reason is the
+    one above generalised.** A module that is not popped stays cached, so the
+    mutated source is never read and every check passes against the unmutated
+    one -- reported as "nothing fired at all", which looks exactly like a check
+    that cannot fail.
+
+    **`buildinfo` and `buildinfo_check` are here for the same reason, and
+    `buildinfo_check` is the more important of the two.** A check module that is
+    not popped is not merely stale, it is *absent*: `zaku_check.run` would call
+    the copy already in memory, which was imported before the mutation, and every
+    one of its checks would pass against the unmutated source. The first version
+    of this list left both off and every mutation aimed at the build record would
+    have reported "nothing fired" while looking like a rigorous suite.
     """
     del CHECKS[:]
     for name in ("fixes_check", "gamefixes", "fixrecord", "fixapply", "fixjournal",
-                 "batch", "zakuro_cli", "jobs"):
+                 "batch", "zakuro_cli", "jobs", "fixauth", "ryuufixes",
+                 "buildinfo", "buildinfo_check"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
+    import buildinfo_check  # noqa: PLC0415
 
-    try:
-        fixes_check._checks(_record)
-    except Exception as exc:  # noqa: BLE001 - a crashing mutation is still red
-        CHECKS.append((f"CRASH {type(exc).__name__}: {exc}", False))
+    # **Both check modules are called, and popping them from `sys.modules` is not
+    # the same thing as calling them.** Eleven of the thirteen mutations added
+    # with the build record reported NOT RED with a perfectly correct reset list
+    # -- `buildinfo` and `buildinfo_check` were both popped, so the mutated source
+    # *was* being read, and every check still passed. The cause was one line
+    # above: this driver called `fixes_check._checks` and nothing else, so
+    # `buildinfo_check`'s checks never ran at all and there was nothing for a
+    # mutation of `buildinfo.py` or `fixapply.py` to fail.
+    #
+    # A reset list prevents a *stale* module. It cannot make an *uncalled* one
+    # run. Both halves are needed, and the symptom of getting only one is
+    # "nothing fired at all" -- indistinguishable, from the output alone, from a
+    # check that genuinely cannot fail.
+    for module in (fixes_check, buildinfo_check):
+        try:
+            module._checks(_record)
+        except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+            CHECKS.append((f"CRASH {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
@@ -351,6 +380,594 @@ MUTATIONS = [
         "    applied = [o for o in outcomes if o.fixes_applied]\n    if False:",
         "counts the fix half on its own line",
     ),
+
+    # ---- ryuufixes. Three of these are the parser bugs that were actually
+    # written, found by running it against the saved page. A mutation list is
+    # only worth the ones taken from a real defect; the rest would be theatre.
+    (
+        "ryuufixes: the entry terminator matches `fix-item-right`, which is a "
+        "child of an entry rather than the next entry -- this is the bug that "
+        "made every card read as zero fixes",
+        "ryuufixes.py",
+        "    r'(?=<div class=\"fix-item(?=[\\s\"])|\\Z)', re.I | re.S)",
+        "    r'(?=<div class=\"fix-item(?=-)|\\Z)', re.I | re.S)",
+        "a plain fix links by <a href>",
+    ),
+    # The named substring is the check that answers *this* mutation. An earlier
+    # version pointed at the Forza card's check, which does go red -- but for the
+    # terminator mutation, and the driver then reported NOT RED on a mutation
+    # that was in fact caught. The check it names is the one about the opener.
+    (
+        "ryuufixes: the entry opener matches `fix-item-click`, which is inside "
+        "an entry -- the second half of the same pair of bugs",
+        "ryuufixes.py",
+        "    r'<div class=\"(?P<classes>fix-item(?![-\\w])[^\"]*)\"(?P<attrs>[^>]*)>'",
+        "    r'<div class=\"(?P<classes>fix-item[^\"]*)\"(?P<attrs>[^>]*)>'",
+        "does not match fix-item-click",
+    ),
+    (
+        "ryuufixes: the extra-steps modifier is read off the wrong class token, "
+        "so an entry with steps claims it has none",
+        "ryuufixes.py",
+        "            extra_steps=bool(_EXTRA_MODIFIER.search(classes))))",
+        "            extra_steps=False))",
+        "second class token",
+    ),
+    (
+        "ryuufixes: the link is read only from data-dl-href, so every fix that "
+        "uses a plain <a href> disappears",
+        "ryuufixes.py",
+        "        link = _LINK.search(body)",
+        "        link = None",
+        "a plain <a href> fix is assembled into a URL",
+    ),
+    # **Faithful to what it claims.** An earlier version cut
+    # `_DL_ATTR.search(body)` out of the `or`, on the theory that a
+    # `data-dl-href` on the entry's body was the path being lost. It is not:
+    # for an extra-steps entry the attribute is on the opener's `attrs`, so the
+    # URL still resolved and the check stayed green. What is actually lost by
+    # ignoring the body is an entry whose link sits in its inner markup, which
+    # is the plain `<a href>` case -- so that is what this removes, and the
+    # check it is measured against asks the same question.
+    (
+        "ryuufixes: an entry whose link is in its inner markup loses it",
+        "ryuufixes.py",
+        "        dl = _DL_ATTR.search(attrs) or _DL_ATTR.search(body)\n"
+        "        link = _LINK.search(body)\n        url = \"\"\n"
+        "        if dl:\n            url = dl.group(\"d\")\n"
+        "        elif link:\n            url = link.group(\"a\")",
+        "        dl = _DL_ATTR.search(attrs)\n        url = \"\"\n"
+        "        if dl:\n            url = dl.group(\"d\")",
+        "a plain <a href> fix is assembled into a URL",
+    ),
+    (
+        "ryuufixes: a card whose parsed count disagrees with the page is no "
+        "longer a refusal, so a parse failure reports as an empty catalogue",
+        "ryuufixes.py",
+        "    declared = int(head.group(\"count\"))\n    if len(fixes) != declared:",
+        "    declared = len(fixes)\n    if False:",
+        "a card whose parsed count disagrees",
+    ),
+    # **One condition turns off all three page-shape refusals.** They are mutually
+    # redundant -- measured, not assumed -- so a mutation aimed at any single one
+    # of them is unobservable: the other two still refuse. Three separate
+    # mutations each reported NOT RED and each was right to.
+    #
+    # `ryuufixes.STRICT` exists for exactly this. The redundancy stays in the
+    # code (three independent refusals for "the page is not the page" is a good
+    # trade); the flag is what lets one edit take the whole set down so a check
+    # can be shown red. `PROJECT.md` rule 1 asks for a guard that *can* fail.
+    (
+        "ryuufixes: every page-shape refusal is gone, so an unparseable page "
+        "becomes a silently empty catalogue",
+        "ryuufixes.py",
+        "STRICT = True",
+        "STRICT = False",
+        "a card whose attributes were renamed is a refusal",
+    ),
+    (
+        "ryuufixes: a rar is no longer recognised as one fixapply cannot read",
+        "ryuufixes.py",
+        '        return self.filename.lower().endswith(".rar")',
+        "        return False",
+        "recognised as one fixapply cannot read",
+    ),
+    (
+        "ryuufixes: fetching a rar no longer refuses",
+        "ryuufixes.py",
+        "    if fix.is_rar:",
+        "    if False:",
+        "refuses by name and says why",
+    ),
+    (
+        "ryuufixes: the zip magic check is dropped, so an HTML error page is "
+        "written to disk named .zip",
+        "ryuufixes.py",
+        "    if not body[:4] == ZIP_MAGIC:",
+        "    if False:",
+        "refused rather than written as",
+    ),
+    (
+        "ryuufixes: the truncation check is dropped, so a partial archive is "
+        "written",
+        "ryuufixes.py",
+        "    if declared and declared.isdigit() and len(body) != int(declared):",
+        "    if False:",
+        "shorter than Content-Length",
+    ),
+    (
+        "ryuufixes: --out is guessed from the filesystem again, which is how a "
+        "220 MB archive was written to a file named after the output directory",
+        "ryuufixes.py",
+        "    if dest_is_dir or out.is_dir() or str(dest).endswith((\"/\", \"\\\\\")):",
+        "    if out.is_dir():",
+        "does not exist yet is a directory",
+    ),
+    (
+        "ryuufixes: an unauthenticated request is treated as an outage, so a "
+        "logged-out session sends the operator to retry instead of signing in",
+        "ryuufixes.py",
+        "        if exc.code == 401:\n            raise Unauthenticated(",
+        "        if False:\n            raise Unauthenticated(",
+        "401 is an authentication failure",
+    ),
+    (
+        "ryuufixes: no cookie is no longer refused before the request",
+        "ryuufixes.py",
+        '    if not (cookie or "").strip():',
+        "    if False:",
+        "refused before any request",
+    ),
+
+    # ---- fixauth. The last of these is the one that matters most, and it is
+    # the reason `describe()` returns a dict rather than the session.
+    (
+        "fixauth: describe() hands back the credential, so `zaku auth status` "
+        "prints it",
+        "fixauth.py",
+        '    out = {"service": "ryuu", "path": str(path), "exists": path.is_file(),\n           "present": bool(session.value), "origin": session.origin,\n           "stored": session.stored, "expires": session.expires,\n           "mode": oct(mode) if mode else ""}',
+        '    out = {"service": "ryuu", "path": str(path), "exists": path.is_file(),\n           "present": bool(session.value), "origin": session.origin,\n           "stored": session.stored, "expires": session.expires,\n           "mode": oct(mode) if mode else "", "value": session.value}',
+        "never carry the value",
+    ),
+    (
+        "fixauth: an empty credential is stored over a working one",
+        "fixauth.py",
+        '    if not token:\n        raise ValueError("refusing to store an empty credential: that would "\n                         "overwrite a working one and report success")',
+        "    if False:\n        raise ValueError(\"unreachable\")",
+        "storing an empty credential is refused",
+    ),
+    (
+        "fixauth: logout no longer removes the file",
+        "fixauth.py",
+        "        path.unlink()\n        return True",
+        "        return True",
+        "logout removes it",
+    ),
+    (
+        "fixauth: the cookie header is built with the wrong name",
+        "fixauth.py",
+        '        return {"Cookie": f"{COOKIE_NAME}={self.value}"} if self.value else {}',
+        '        return {"Cookie": f"auth={self.value}"} if self.value else {}',
+        "header it builds is the cookie Ryuu expects",
+    ),
+    (
+        "fixauth: the credential no longer survives the round trip",
+        "fixauth.py",
+        '    token = raw.get("value", "")',
+        '    token = ""',
+        "survives the round trip",
+    ),
+
+    # ---- the two defects that made `zaku luatools` download nothing. Both found
+    # by running it against app 3768760, and both are the *false statement* kind:
+    # the first says a lua holds no key when it holds one, the second says a
+    # 53 GiB download succeeded having fetched nothing.
+    (
+        "luatools: read_lua stops being told the app id, so a depot-first lua "
+        "is parsed with its own depot as the app and its key is dropped",
+        "luatools.py",
+        "    return parse_lua(text, source=str(p), appid=appid)",
+        "    return parse_lua(text, source=str(p))",
+        "told the app id, it keeps the depot's key",
+    ),
+    (
+        "luatools: the numeric filename stops supplying the app id, so a "
+        "depot-first lua named after its app is back to being read as its depot",
+        "luatools.py",
+        "    if not appid and p.stem.isdigit():\n        appid = int(p.stem)\n",
+        "",
+        "the numeric filename supplies it",
+    ),
+    (
+        "empty: the destination check goes away, so a resumed depot that wrote "
+        "nothing this run is called a failure and a finished download is refused",
+        "zakuro_cli.py",
+        "    if _holds_game_files(dest):\n        return None\n",
+        "",
+        "came from a previous run",
+    ),
+    (
+        "empty: the bytes_on_disk test is dropped, so a depot that reported no "
+        "bytes is judged only by what is on disk",
+        "zakuro_cli.py",
+        '    if getattr(result, "bytes_on_disk", 0):\n        return None\n',
+        "",
+        "the guard does not fire on a depot that did write",
+    ),
+    (
+        "resume: the downloader's scratch directory counts as content again, so "
+        "an empty download reports itself as a finished resume",
+        "zakuro_cli.py",
+        '    not_content = {fetch.DOWNLOADER_STATE, buildinfo.INFO_NAME, ".zaku"}',
+        '    not_content = {buildinfo.INFO_NAME, ".zaku"}',
+        "inside the scratch directory is still not game",
+    ),
+    (
+        "resume: any directory counts as content, so an empty Retail folder is a "
+        "finished resume",
+        "zakuro_cli.py",
+        "            if entry.is_dir():\n                stack.append(entry)",
+        "            if entry.is_dir():\n                return True",
+        "that is empty is not a resume",
+    ),
+
+    # ---- the download-tuning flags. Each of these was a flag that looked real
+    # in --help and did nothing, or a parameter that did not exist.
+    (
+        "tuning: download_depot stops forwarding extra, so luatools and get lose "
+        "-cellid and -use-lancache again",
+        "depotdownloader.py",
+        "                      keys_file=keys_file, app_token=app_token,\n"
+        "                      extra=extra)",
+        "                      keys_file=keys_file, app_token=app_token)",
+        "forwards extra to build_argv",
+    ),
+    (
+        "tuning: batch stops passing its flags to the downloader, so the eleven "
+        "it declares are dropped a second time",
+        "batch.py",
+        "        extra=options.extra,\n",
+        "",
+        "batch passes it to the downloader",
+    ),
+    (
+        "tuning: --cellid is passed through unvalidated again, so a typo reaches "
+        "the downloader as -cellid abc",
+        "zakuro_cli.py",
+        "    if not raw.isdigit():",
+        "    if False:",
+        "'abc' is refused by name",
+    ),
+    (
+        "tuning: --max-threads stops winning over --max-downloads, so two "
+        "spellings of one knob silently pick the newer",
+        "zakuro_cli.py",
+        "    return threads or downloads",
+        "    return downloads or threads",
+        "both given resolves to --max-threads",
+    ),
+
+    # ---- the build record
+    (
+        "buildinfo: Zakuinfo.txt counts as content again, so every re-run after "
+        "a clean fetch re-validates 53 GiB",
+        "zakuro_cli.py",
+        "    not_content = {fetch.DOWNLOADER_STATE, buildinfo.INFO_NAME, \".zaku\"}",
+        "    not_content = {fetch.DOWNLOADER_STATE}",
+        "holding only the record is not a resume",
+    ),
+    (
+        "buildinfo: the manifest's own date is no longer read, so the build's "
+        "date is missing from the file that exists to record it",
+        "depotdownloader.py",
+        r'r"^\s*Manifest\s+(\d+)\s*\(([^)]+)\)\s*$", re.IGNORECASE)',
+        r'r"^\s*Manifest\s+(\d+)\s*$", re.IGNORECASE)',
+        "the manifest's own date is read",
+    ),
+    (
+        "buildinfo: the date's parentheses stop being required and the line "
+        "stops being anchored, so the date-less 'Already have manifest N for "
+        "depot D' line is filed as a date and every fetch is recorded under a "
+        "wrong day",
+        "depotdownloader.py",
+        r'r"^\s*Manifest\s+(\d+)\s*\(([^)]+)\)\s*$", re.IGNORECASE)',
+        r'r"Manifest\s+(\d+)\s*\(?([^)]*)\)?", re.IGNORECASE)',
+        "no date, is not mistaken for it",
+    ),
+    (
+        "buildinfo: the record is written non-atomically, so a truncated "
+        "Zakuinfo.txt can name a build that was never fetched",
+        "buildinfo.py",
+        "            scratch.write_text(payload, encoding=\"utf-8\")\n"
+        "            scratch.replace(where)",
+        "            where.write_text(payload, encoding=\"utf-8\")",
+        "writes through a .part beside its target",
+    ),
+    (
+        "buildinfo: an unreadable record raises instead of reading as absent, "
+        "so every command on such a folder crashes",
+        "buildinfo.py",
+        "    except (OSError, ValueError, safepath.Outside):\n        raw = None",
+        "    except AttributeError:\n        raw = None",
+        "never raises",
+    ),
+    (
+        "buildinfo: an empty Zakuinfo.txt reads as a record with no depots, so "
+        "verify concludes the folder has no depots rather than that it does not "
+        "know",
+        "buildinfo.py",
+        "    if not record.depots and not record.appid:\n        return None",
+        "    if False:\n        return None",
+        "empty readable file with no JSON reads as None",
+    ),
+
+    # ---- the two-Streams guard
+    (
+        "conflict: a fix shipping its own Steam API is applied over a game zaku "
+        "fix already patched, which is how 007 First Light crashed on launch",
+        "fixapply.py",
+        '    clash = "" if options.force else _conflict(root, members)',
+        '    clash = ""',
+        "supplying its own Steam API over a game",
+    ),
+    (
+        "conflict: a game-supplied winmm.dll is taken for our proxy, so a clean "
+        "game is refused and the operator learns to pass --force",
+        "fixapply.py",
+        '    for name in ("steamclient64.dll", "steamclient.dll", "coldloader.dll"):',
+        '    for name in ("steamclient64.dll", "steamclient.dll",\n'
+        '                 "coldloader.dll", "winmm.dll", "version.dll"):',
+        "game-supplied winmm.dll is NOT our proxy",
+    ),
+
+    # ---- the build the fix is for. The crash's actual cause, which is why these
+    # exist: a fix applied to a build it was not made for.
+    (
+        "build: the mismatch check stops comparing, so a fix is applied over "
+        "any build again",
+        "fixapply.py",
+        "        if ours <= theirs:",
+        "        if True:",
+        "a fix whose lua pins a different build is refused",
+    ),
+    (
+        "build: the folder's own build is thrown away, so the check compares an "
+        "empty set and no mismatch is ever found",
+        "fixapply.py",
+        "    ours = {manifest for _depot, manifest in pinned}",
+        "    ours = set()",
+        "a fix whose lua pins a different build is refused",
+    ),
+    (
+        "build: a lua naming extra DLC depots is called a disagreement, so a "
+        "fix carrying DLC pins can never be applied",
+        "fixapply.py",
+        "        if ours <= theirs:",
+        "        if ours == theirs:",
+        "extra DLC depots the folder lacks is a",
+    ),
+    (
+        "record: only one of the two record parsers learns the build field, so "
+        "`zaku fixes --applied` says it was not recorded",
+        "fixrecord.py",
+        "        manifests=[m for m in (_as_int(x) for x in manifests) if m],\n",
+        "",
+        "`list_all` sees it too",
+    ),
+    (
+        "record: the build field stops being type-checked, so a record holding "
+        "a string where a list belongs reads as its characters",
+        "fixrecord.py",
+        "    manifests = (data.get(\"manifests\")\n"
+        "                 if isinstance(data.get(\"manifests\"), list) else [])",
+        "    manifests = data.get(\"manifests\") or []",
+        "build field is a string reads as no",
+    ),
+    (
+        "lua: the build id is printed bare again, where it reads like a fix id "
+        "rather than a Steam build",
+        "gamefixes.py",
+        '    build = f"build {fix.title}" if fix.title else "no build id"',
+        '    build = fix.title or "no build id"',
+        "build id is labelled as a build",
+    ),
+    (
+        "lua: a Steam root is accepted without checking it is one, so any "
+        "directory reports 'you have no pinning lua'",
+        "zakuro_cli.py",
+        "    if (root / \"steamapps\").is_dir() or (root / \"config\").is_dir():\n"
+        "        return root\n    return None",
+        "    return root",
+        "is not a Steam install is refused",
+    ),
+
+    # ---- the batch hole: `zaku batch --fix --game-fixes` was reaching the same
+    # crash by a route the guard could not see.
+    (
+        "batch: from_download stops fetching the fix's lua, so a batch applies a "
+        "stale fix to the current build exactly as app 3768760 crashed",
+        "fixapply.py",
+        "    elif fix.has_slot(gamefixes.SLOT_MANIFEST):\n"
+        "        where = Path(lua_dest).expanduser() if lua_dest else target.parent",
+        "    elif False:\n"
+        "        where = Path(lua_dest).expanduser() if lua_dest else target.parent",
+        "the manifest slot is fetched",
+    ),
+    (
+        "batch: the fetched lua is not handed to the apply, so it is downloaded "
+        "and then ignored",
+        "fixapply.py",
+        "    return apply_zip(game_dir, target, fix.id, title=fix.title, appid=appid,\n"
+        "                     for_lua=lua_path)",
+        "    return apply_zip(game_dir, target, fix.id, title=fix.title, appid=appid)",
+        "from_download: the fetched lua reaches the guard",
+    ),
+    (
+        "batch: a fix whose build-pinning lua cannot be fetched is applied "
+        "unchecked anyway, which is the crash this path was added to stop",
+        "fixapply.py",
+        "        except gamefixes.Unreachable as exc:\n"
+        "            out = Outcome(game=str(game_dir), fix_id=fix.id, "
+        "title=fix.title,",
+        "        except gamefixes.Unreachable as exc:\n"
+        "            pass\n"
+        "        if False:\n"
+        "            out = Outcome(game=str(game_dir), fix_id=fix.id, "
+        "title=fix.title,",
+        "from_download: a fix that pins a build whose lua cannot be fetched is "
+        "refused, not applied unchecked",
+    ),
+
+    # ---- `--fetch`: the whole workflow
+    # ---- the manifest sidecar: the fix that made 3768760 installable
+
+    (
+        "sidecar: a lua with no .manifest beside it stops fetching one, so the "
+        "run asks Steam for a manifest request code and dies 401 on a build the "
+        "session does not own",
+        "zakuro_cli.py",
+        "        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root)",
+        "        sidecar = None",
+        "sidecar: a lua with no .manifest beside it fetches one, because asking "
+        "Steam for the build by number needs an entitlement the anonymous "
+        "session does not have",
+    ),
+    (
+        "sidecar: the fetched file is never handed to the downloader, so "
+        "-manifestfile is not passed and the code lookup is back",
+        "zakuro_cli.py",
+        "        if sidecar is not None:\n            manifest_files[depot_id] = sidecar",
+        "        if False:\n            manifest_files[depot_id] = sidecar",
+        "sidecar: and the fetched file is handed to the downloader, so "
+        "-manifestfile is passed and the code lookup is skipped",
+    ),
+    (
+        "route: `zaku luatools` stops fetching the listing, so the command "
+        "--fetch actually calls is back to asking Steam and dying 401",
+        "zakuro_cli.py",
+        "            if not files.get(entry.depot_id) and pkg.lua is not None:",
+        "            if False and pkg.lua is not None:",
+        "route: `zaku luatools` on a bare lua fetches the manifest listing, not "
+        "just `zaku depots --source` -- two code paths resolve one lua, and only "
+        "the one --fetch calls was reaching the download",
+    ),
+    (
+        "sidecar: a .manifest already beside the lua is fetched again anyway, "
+        "which can silently replace the build the user shipped",
+        "zakuro_cli.py",
+        "    beside = lua.parent / cdn.manifest_name(depot_id, manifest_id)\n"
+        "    if beside.is_file():\n        return beside",
+        "    beside = lua.parent / cdn.manifest_name(depot_id, manifest_id)\n"
+        "    if False:\n        return beside",
+        "sidecar: a .manifest already beside the lua is used as it is, with no "
+        "fetch -- a file the user shipped is the one they mean",
+    ),
+    (
+        "sidecar: a mirror answering with a different build is accepted, so a "
+        "build nobody asked for is downloaded",
+        "zakuro_cli.py",
+        "    if info is None or info.depot_id != depot_id or info.manifest_id != manifest_id:",
+        "    if False:",
+        "sidecar: a mirror answering with a different build is refused rather "
+        "than downloaded -- that is a successful fetch of a depot nobody asked "
+        "for",
+    ),
+    (
+        "sidecar: an unreadable answer is accepted",
+        "zakuro_cli.py",
+        "    if info is None or info.depot_id != depot_id or info.manifest_id != manifest_id:",
+        "    if info is not None and False:",
+        "sidecar: an unreadable answer is refused, not downloaded",
+    ),
+    (
+        "sidecar: when no mirror answers the run refuses outright, taking the "
+        "many depots that are anonymous-downloadable with it",
+        "zakuro_cli.py",
+        "        return None\n    # `fetch_manifest` verifies the ids itself",
+        "        raise SystemExit('no manifest available')\n"
+        "    # `fetch_manifest` verifies the ids itself",
+        "sidecar: when no mirror answers the run still proceeds, because some "
+        "depots are anonymous -- but the 401 is named up front",
+    ),
+    (
+        "credential: a bad depot key is counted as a credential refusal, so the "
+        "message tells the operator to look for a token instead of a key",
+        "depotdownloader.py",
+        "        if _REFUSED.search(line) and _CREDENTIAL.search(line):",
+        "        if _REFUSED.search(line):",
+        "credential: a bad depot key is NOT a credential refusal -- it is a key "
+        "problem and a token problem has a different answer",
+    ),
+    (
+        "credential: a zero exit is read as a credential refusal, so a "
+        "successful download is reported as a refused token",
+        "depotdownloader.py",
+        "    if getattr(result, \"code\", 0) == 0:\n        return False\n"
+        "    for line in getattr(result, \"all_lines\", None) or ():",
+        "    for line in getattr(result, \"all_lines\", None) or ():",
+        "credential: an exit code of 0 is never a credential refusal, however "
+        "the log reads -- the log explains, the exit code decides",
+    ),
+
+    (
+        "fetch: with a token and no lua on the machine, the fix's manifest "
+        "slot is not fetched, so the build is a guess again",
+        "zakuro_cli.py",
+        "        gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, lua, token=token)",
+        "        pass",
+        "with a token and no lua on the machine, the fix's manifest slot is "
+        "fetched rather than refused",
+    ),
+    (
+        "fetch: with a token and no --from, the fix's zip is not fetched",
+        "zakuro_cli.py",
+        "    archive = Path(args.from_zip).expanduser() if getattr(args, \"from_zip\", \"\") else None",
+        "    archive = Path(args.from_zip).expanduser() if getattr(args, \"from_zip\", \"\") else None\n"
+        "    if archive is None:\n        archive = out_dir / \"already-here.zip\"",
+        "with a token and no --from, the fix's zip is fetched from the fix slot",
+    ),
+    (
+        "fetch: the lua is skipped, so the build is fetched from whatever the "
+        "package pins rather than the one the fix was made for",
+        "zakuro_cli.py",
+        "    if lua is None and fix.has_slot(gamefixes.SLOT_MANIFEST):",
+        "    if False:",
+        "with no lua on this machine and no token, it refuses",
+    ),
+    (
+        "fetch: the order is inverted, so the fix is applied over whatever "
+        "download happened to be on disk",
+        "zakuro_cli.py",
+        "    if lua is not None and lua.is_file():\n        step(f\"downloading the build it names, via {lua}\")",
+        "    if False:\n        step(f\"downloading the build it names, via {lua}\")",
+        "the order is lua, then the build",
+    ),
+    (
+        "fetch: a rehearsal stops halfway with a failure, because the apply "
+        "refuses a folder a dry run never created",
+        "zakuro_cli.py",
+        "        if dest.is_dir():\n            try:\n                applied = cmd_fixapply(_sub_args(ctx, argv))",
+        "        if True:\n            try:\n                applied = cmd_fixapply(_sub_args(ctx, argv))",
+        "the rehearsal succeeds end to end",
+    ),
+    (
+        "fetch: composing a sub-command leaves the caller's flags swapped, so a "
+        "second run in the same process breaks",
+        "zakuro_cli.py",
+        "        finally:\n            ctx.args = args\n        if code:",
+        "        finally:\n            pass\n        if code:",
+        "the caller's namespace object is the one left behind",
+    ),
+    (
+        "fetch: with no lua and no token it carries on instead of refusing, "
+        "which is the crash it exists to prevent",
+        "zakuro_cli.py",
+        "        if not token:\n            raise SystemExit(\n"
+        "                f\"this fix pins the build it was made for in a lua",
+        "        if False:\n            raise SystemExit(\n"
+        "                f\"this fix pins the build it was made for in a lua",
+        "downloading a fix's manifest needs a lua.tools",
+    ),
 ]
 
 
@@ -371,7 +988,8 @@ def _clear_bytecode() -> None:
     if not cache.is_dir():
         return
     for name in ("fixes_check", "gamefixes", "fixrecord", "fixapply", "fixjournal",
-                 "batch", "zakuro_cli", "jobs", "safepath"):
+                 "batch", "zakuro_cli", "jobs", "safepath", "fixauth", "ryuufixes",
+                 "buildinfo", "buildinfo_check"):
         for stale in cache.glob(f"{name}.*.pyc"):
             stale.unlink(missing_ok=True)
 

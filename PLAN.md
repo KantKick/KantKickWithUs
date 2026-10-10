@@ -109,8 +109,38 @@ worker actually called.)
 | `zaku fixapply "<dir>" --from fix.zip` | the apply. `--from` is **required**, which is what makes it work with no account |
 | `zaku batch --game-fixes` | lookup before the depots, apply after the patch, own counters |
 
-All three token routes were implemented; only the raw-token and DPAPI ones are
-reachable without the operator's Discord code.
+#### The token routes, stated correctly
+
+**Only one of the three exists.** `ZY_FIXES_TOKEN` is implemented
+(`gamefixes.env_token`) and is the only way to reach lua.tools' fix bytes. The
+other two do not exist in the tree.
+
+This said otherwise until 2026-10-09. The correction is recorded because it is
+the `PROJECT.md` rule-2 class — a confident wrong answer — sitting in the
+document that tells the next reader what is done:
+
+| route | status |
+|---|---|
+| `ZY_FIXES_TOKEN` | **implemented**, and the only one that works |
+| `%AppData%\LuaToolsGui\auth.dat` (DPAPI) | **considered and declined** |
+| `/login` Discord code, then Supabase `verify` | **considered and declined** |
+
+Verified before writing this down: there is no DPAPI code, no `ctypes` anywhere
+in the repository, and no redeem path. Both of the missing routes are fully
+specified in LuaTools' own source at commit `9461259`, so this is a decision and
+not a gap in the reading — `AuthService.cs:319-331` for `auth.dat` (a
+`CryptUnprotectData` blob, `CurrentUser` scope, no entropy) and
+`AuthService.cs:123-171` for the code (`POST /api/auth/code/redeem` then
+`POST https://db.lua.tools/auth/v1/verify` with the anon `apikey`).
+
+**Declined at the operator's instruction**, and the reason is the one that
+matters rather than a technical one: reading `%AppData%\LuaToolsGui\auth.dat`
+means reaching into a different application's credential store. DPAPI's
+`CurrentUser` scope means the blob only decrypts for the account that wrote it,
+which makes it technically safe and is **not** the point — it is their file.
+`PROJECT.md` records the same judgement about Steam's `config.vdf`, where nine
+hardcoded candidate paths meant a real install was never found; the principle is
+that this tool acts on what it was pointed at.
 
 #### Where the design was wrong, and what replaced it
 
@@ -162,14 +192,31 @@ apply — so their post-fix side is not compared. Everything comparable is.
 
 #### Still open
 
-- **Ryuu.** `generator.ryuu.lol/fixes` redirects to **Discord**; `/api/fixes`
-  and `/api/fixes/list` both 404. Their web UI is OAuth-gated and the public API
-  is unknown. `provider.py` only knows `/api/download/{appid}` with `X-Auth-Key`.
-  **Needs the real path from the operator before Ryuu can be built.** Nothing in
-  the shipped code pretends otherwise: `README.md` § *Not built* says so.
-- **The `auth.dat` route is untested end to end.** No lua.tools account is signed
-  in on this machine, so only the guest path and the refusal have been exercised
-  live. The Discord code route is implemented and unchecked against a real redeem.
+- **Ryuu — the fix path is now measured, and it is not what this entry said.**
+  `/api/fixes` and `/api/fixes/list` still 404, which is true and is the whole
+  reason the answer is "scrape it". But the rest was wrong in a way that
+  mattered:
+
+  | | |
+  |---|---|
+  | `/fixes` unauthenticated | **302** to `/login?next=/fixes`, which 302s to `discord.com/api/oauth2/authorize` |
+  | `/fixes` with a login cookie | **200**, one page, **512 game cards**, no pagination |
+  | a fix archive, no credential | **401** `{"error":"Login, auth_key, or auth_code required."}` |
+  | the same archive, with the cookie | **200**, 12,228,026 bytes, `application/zip` |
+
+  So the server names **three** accepted routes — `Login`, `auth_key`,
+  `auth_code` — and `provider.py`'s `X-Auth-Key` is the second one, still
+  served. **This entry previously called that route unproven, and a later note
+  here called it dead. Both were wrong**: a bad key and no key both answer 401,
+  so probing cannot separate them, and only the error body distinguishes the
+  cases. `provider.py` was never broken and is not being changed.
+
+  **007 First Light (app 3768760) is the first card on the page** and its fix is
+  `007.first.light-voices38.zip`, badge `Bypass`, **220,728,564 bytes**,
+  measured with a ranged request rather than a guess.
+- **The `auth.dat` route is not untested; it is not built.** See *The token
+  routes, stated correctly* above. The only route exercised live is the guest
+  path and its refusal.
 - **`fixapply` is one-way, deliberately.** No backups, no restore. That is a
   decision and it is argued in `fixapply`'s docstring and the README, but it is
   also the thing most likely to be regretted.
