@@ -1,8 +1,8 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of the last commit: `ad7602c`. 1223 checks green across three suites,
-> 1318 with the other two.
+> Status as of the last commit: `9079ed8`. 1575 checks green across three suites,
+> 1679 with the other three.
 
 ---
 
@@ -396,6 +396,7 @@ against the *requested* depot and manifest id already, which limits the damage t
 | **The appid on a bare folder** | `zaku fix` on a folder cannot know the appid, and Dressmaker ships no `steam_appid.txt`. The warning is correct and names both remedies; `zaku batch --fix` carries it. Under `--all-under` the appid **is** derivable from `appmanifest_<appid>.acf` matched on `installdir`, and we do not ask — C2 forbids auto-reading a Steam install. That was defensible when no Steam install existed. **There is one**: `C:\Steam`, with 11 real `.acf` files including `658620`. So this is now a decision rather than a blocker, and the honest one is to leave the flag alone. |
 | **Seeing what the emulator did** | gbe_fork here does not log, in any of the ways checked: no `steam_log.txt`, no environment variable in either DLL, nothing in `configs.main.ini`. A Unity title's own `-logFile` is the only window for that half, and that is how `Steam initialized as gse orca` was obtained. **Our own loader does log**, to `steam_settings/zaku-loader.log`, which is what the proxy-path acceptance test reads. Worth knowing before designing anything that needs to observe a run: half the answer exists and half does not. |
 | **`cmd_fix` has no rendering guard** | The three restore guards drive `fix.game`, not the print condition, so they hold whatever that condition says. `zaku scan` is guarded at the `_scan_text` seam; `cmd_fix` has no equivalent. |
+| **A flag that is accepted and dropped** | `--slot` and `--login` both were, and both are fixed (`9079ed8`, and the commit after it). Worth recording as a *class*, because nothing in the suite could see either: a check exists for every behaviour a command has, but nothing asserted that a declared flag reaches the code that consumes it. `batch.Options.extra` was the same fault earlier — eleven tuning flags accepted, validated, and discarded. **When a flag is added, the check should be "the value reaches its consumer", not "the flag parses".** |
 | **DLC** | `[app::dlcs]` is written but **has never executed**. DRAMAtical has no DLC. It will get a DLC title eventually and that path is untested. |
 | **Linux** | The Goldberg path is portable — it is file copying. **Steamless unpacking is Windows-only**, and so is the proxy path: its coverage rule is measured against `System32` and `SysWOW64`, so `proxy_ready` refuses on a host that has neither rather than reporting a proxy it cannot check. Both say so. |
 | **`prep.py` as a script** | Still works standalone with `--json`, but `zaku scan` is now the supported route. |

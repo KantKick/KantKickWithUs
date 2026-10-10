@@ -4,14 +4,93 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1563** (`zaku_check` 1024, `prep_check` 57,
-`selftest` 482 — the three the docs name), plus `aes_check` 47 and
-`manifest_check` 48 — **1656** run individually.
+Repo: this directory. Tests: **1575** (`zaku_check` 1036, `prep_check` 57,
+`selftest` 482 — the three the docs name), plus `aes_check` 47,
+`manifest_check` 48 and `buildinfo_check` 147 — **1679** run individually.
 
-The previous revision of that header said `1547` from `1008 + 57 + 482`. That
-figure was correct for the day; `zaku_check` now prints **1022**.
+The previous revision of that header said `1547` from `1008 + 57 + 482`, and
+before that `1563` from `1024 + 57 + 482`. Every one of those figures was
+carried forward rather than read off a run, which is the error this file has now
+made twice. `zaku_check` now prints **1036**.
 
-`zaku_check` runs `buildinfo_check` at the end, which is 133 of those 1022.
+`zaku_check` runs `buildinfo_check` at the end, which is 147 of those 1036.
+
+---
+
+## 2026-10-10 — two flags that were heard and ignored
+
+Both were found by reading the source after the previous session ended, not by a
+failing check. Neither had a check at all, which is the point: nothing in the
+suite could have told us.
+
+### `zaku fixes --fetch` could never authenticate
+
+`--fetch` composes `zaku luatools` to download the build a fix was cut against.
+It built that inner argv by hand:
+
+```python
+argv = ["luatools", str(lua), "--out", str(out_dir), "--app", str(appid)]
+```
+
+and `cmd_luatools` decides whether to log in by reading `ctx.args.login`. **The
+argv never set it, and the `fixes` parser had no way to set it** — it took no
+auth flags and `set_defaults(auth=False)`. So every composed download ran
+anonymous, and a depot needing an app access token failed with the same 401 as
+one needing no login at all. Diagnosed from the symptom in the previous session
+and left unfixed, which is how a known cause survives a session boundary.
+
+The credentials were never the problem: `Credentials.read()` already finds
+`~/.steam/credentials` and `ZC_STEAM_USER`, so `ctx.creds` was populated and
+sitting there unused.
+
+**Fixed by forwarding `--login`, and only `--login`.** The password is
+deliberately *not* forwarded — `ctx.creds` already carries it and `_sub_args`
+leaves `ctx` alone, so nothing needs to cross, and an argv is the sort of thing
+that ends up in a log line or a process table. There is a check that reads the
+argv that was really built and asserts the credential value is absent from it.
+
+### `--slot` was read and never used
+
+`zaku fixes --ryuu --slot` parsed the value into `wanted_slot` and never looked
+at it again. The flag's own help text promised it honoured `'fix'` and said so
+for `'manifest'`. Neither happened: every value, including a typo, fetched
+everything.
+
+The help text was closer to the truth than the code, so it is now what the code
+does. Ryuu publishes archives and no lua pinning a build, so `'fix'` is the only
+fetchable slot and `'manifest'` is refused with that reason rather than quietly
+fetching the other one. A value that is neither is refused naming both. The
+valid names come from `gamefixes.SLOTS` rather than a list written again at the
+call site.
+
+### A check that could not fail, and the third time it has been built
+
+The first version of the parser check asserted that `--login` parses. **It does
+not fail when the auth group is removed**, because `--login` is declared directly
+on the subparser and keeps working — the mutation took away `--steam-user` and
+`--steam-pass`, which is what `main()` actually reads. That check went NOT RED
+against the exact fault it was written for.
+
+The second version asserted `hasattr(parsed, "steam_user")` and *did* go red —
+but for the wrong reason, which was worse. It passed `--steam-pass <sentinel>`
+on the command line, so when the group was gone argparse rejected the unknown
+flag, `parse_args` called `sys.exit`, and the whole check batch died. The driver
+reported "nothing fired at all", which is what a genuinely unfalsifiable check
+looks like. **A check that takes its batch down with it is worse than no check**,
+because the crash is indistinguishable from the thing it was meant to detect.
+
+The third version searches for the sentinel by *value* rather than relying on a
+flag existing, and seeds `ctx.creds` directly. All five mutations now go red,
+each naming the check that fired.
+
+Checks: 12 new, 135 → 147. Mutations: 5 new, 98 → 103, all red.
+
+### The counts in these documents were wrong again
+
+`PROJECT.md` said `zaku_check` prints 869 and 1403 across the three suites. The
+run says **1036** and **1575**. Same cause as the previous two corrections in
+this header: a total carried forward rather than read off a run. Now written from
+a run, with the per-suite numbers beside the total so it can be checked.
 
 ---
 

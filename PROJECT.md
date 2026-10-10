@@ -107,10 +107,10 @@ zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 869
+python zaku_check.py                         # 1036
 python prep_check.py                         # 57
-python selftest.py                           # 477
-python _redability.py                        # 54 mutations, each shown red
+python selftest.py                           # 482
+python _redability.py                        # 103 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -125,15 +125,22 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1403 checks across those three suites, 1498 with `aes_check` and
-`manifest_check` added** — no Steam login, no child process against a real
-download. Run them after every commit.
+**1575 checks across those three suites, 1679 with `aes_check`,
+`manifest_check` and `buildinfo_check` added** — no Steam login, no child
+process against a real download. Run them after every commit.
 
 Those numbers were wrong in the last revision of this file, in a way worth
 recording: they were presented as 685 + 61 + 477, and `prep_check` prints **57**,
 not 61. The total had been carried forward from an earlier run instead of read
 off one. A total is only meaningful next to what it totals, and it is only worth
 writing down if someone read it off the run that day.
+
+**They were wrong a second time, in the same way, on 2026-10-10.** This file said
+`869` for `zaku_check` and `1403` across the three; the run said `1024` and
+`1563` before this commit, and `1036` and `1575` after it. Same cause: a total
+carried forward rather than read off a run. It is now written from a run, and the
+per-suite numbers sit directly beside it so the total can be checked rather than
+trusted.
 
 Two of the `zaku_check` failures are host-dependent rather than broken — they want
 `C:\Games\A Date with Death\ADatewithDeath.exe`, which is not on this machine —

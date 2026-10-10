@@ -33,6 +33,7 @@ import buildinfo                              # noqa: E402
 import depotdownloader as dd                 # noqa: E402
 import manifest as manifest_mod               # noqa: E402
 import fixapply                               # noqa: E402
+import steamcmd                               # noqa: E402
 import zakuro_cli as cli                      # noqa: E402
 
 
@@ -1403,6 +1404,198 @@ def _fetch_checks(record: Callable[[str, bool, str], None]) -> None:
 
 
 
+def _flag_actually_honoured_checks(
+        record: Callable[[str, bool, str], None]) -> None:
+    """Two flags that were accepted and did nothing.
+
+    Both were found by reading the source after a session ended, not by a failing
+    check -- there was no check, which is the point. `--login` could not be passed
+    to `zaku fixes` at all and the flag it would have set was never forwarded into
+    the `luatools` call that does the download, so every `--fetch` ran anonymous
+    and a depot needing an app token failed with a 401 no flag could change.
+    `--slot` was read into a local and never used again.
+
+    **Both are the same failure, and it is the one `PROJECT.md` rule 2 is about:**
+    the operator has evidence the tool heard them, and nothing happened. A flag
+    that is accepted and dropped is worse than one that is missing.
+    """
+    import gamefixes as gf
+    import contextlib
+    import io
+
+    # ---- `--login` reaches the inner `luatools` argv.
+    # The composed download is the real seam: `cmd_luatools` reads
+    # `ctx.args.login`, and `_sub_args` builds a fresh namespace from the argv
+    # this function assembles. Capturing what that namespace holds is the only
+    # way to see whether the flag got there.
+    def login_reaches_inner(extra: list[str]) -> tuple[bool | None, str]:
+        seen: dict[str, object] = {}
+        real = cli.cmd_luatools
+
+        def fake(ctx):
+            seen["login"] = bool(getattr(ctx.args, "login", False))
+            return 0
+
+        cli.cmd_luatools = fake
+        try:
+            with tempfile.TemporaryDirectory(prefix="zaku-login-") as tmp:
+                root = Path(tmp)
+                lua = root / "3768760.lua"
+                lua.write_text(_FIX_LUA)
+                archive = root / "fix.zip"
+                _crack_zip(archive)
+                args = cli.build_parser().parse_args(
+                    ["fixes", "3768760", "--fetch", "--dry-run",
+                     "--for-lua", str(lua), "--from", str(archive),
+                     "--out", str(root / "out")] + extra)
+                ctx = cli.Context(args=args, creds=None, queue=None)
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+                    try:
+                        cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                                           gf.fixes("3768760"), root / "out")
+                    except SystemExit:
+                        # The rehearsal refusing on something later is not what
+                        # this measures; what it measures is what the download
+                        # step was handed, which happened before that.
+                        pass
+            return seen.get("login"), buf.getvalue()
+        finally:
+            cli.cmd_luatools = real
+
+    got, _ = login_reaches_inner(["--login"])
+    record("login: --fetch --login is forwarded to the download it composes, so "
+           "a depot needing an app token is reachable",
+           got is True, f"inner cmd_luatools saw login={got!r}")
+
+    got, _ = login_reaches_inner([])
+    record("login: and without --login the download is still anonymous, which is "
+           "the default that needs no Steam Guard",
+           got is False, f"inner cmd_luatools saw login={got!r}")
+
+    # The password must not be forwarded. `_sub_args` re-parses an argv, and an
+    # argv is the sort of thing that ends up in a log line or a process table.
+    # `ctx.creds` already holds the credential and is left alone by `_sub_args`,
+    # so nothing needs to cross here. **Read off the argv that was really built**,
+    # by standing in for `_sub_args` -- a source-text search for the flag name
+    # would pass against a forwarding written any other way, and would also pass
+    # if the name appeared only in a comment.
+    def inner_argv(extra: list[str], creds=None) -> list[str]:
+        built: list[str] = []
+        real_sub, real_lt = cli._sub_args, cli.cmd_luatools
+
+        def spy_sub(ctx, argv):
+            built.extend(argv)
+            return real_sub(ctx, argv)
+
+        cli._sub_args, cli.cmd_luatools = spy_sub, lambda ctx: 0
+        try:
+            with tempfile.TemporaryDirectory(prefix="zaku-argv-") as tmp:
+                root = Path(tmp)
+                lua = root / "3768760.lua"
+                lua.write_text(_FIX_LUA)
+                archive = root / "fix.zip"
+                _crack_zip(archive)
+                args = cli.build_parser().parse_args(
+                    ["fixes", "3768760", "--fetch", "--dry-run",
+                     "--for-lua", str(lua), "--from", str(archive),
+                     "--out", str(root / "out")] + extra)
+                ctx = cli.Context(args=args, creds=creds, queue=None)
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+                    try:
+                        cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                                           gf.fixes("3768760"), root / "out")
+                    except SystemExit:
+                        pass
+            return list(built)
+        finally:
+            cli._sub_args, cli.cmd_luatools = real_sub, real_lt
+
+    # The password is passed as a *value* rather than relying on the flag being
+    # accepted. **Passing `--steam-pass` on the command line here made this whole
+    # check batch abort** when the auth group was removed -- argparse rejected the
+    # unknown flag, `parse_args` called `sys.exit`, and the driver reported
+    # "nothing fired at all" rather than the failure. A check that cannot run is
+    # not a check, and one that takes the whole batch down with it is worse. So
+    # the sentinel is searched for by value, which needs no flag to exist.
+    sentinel = "hunter2-not-a-real-password"
+    argv = inner_argv(["--login"])
+    record("login: the credential is not forwarded into the inner argv, because "
+           "ctx.creds already carries it and an argv is visible to the machine",
+           sentinel not in argv and "--steam-pass" not in argv,
+           f"argv was {argv}")
+    record("login: --login is in the argv the download is actually driven from",
+           "--login" in argv, f"argv was {argv}")
+
+    # And the positive case: a credential genuinely supplied must reach
+    # `ctx.creds` and still not cross into the composed argv. `ctx.creds` is built
+    # by `main()`, which this harness does not call, so it is seeded directly --
+    # the assertion is about the argv, and the argv is what was built.
+    creds = steamcmd.Credentials("operator", sentinel, "command line")
+    argv = inner_argv(["--login"], creds=creds)
+    record("login: a credential supplied on the command line is carried on "
+           "ctx.creds and not spliced into the composed argv",
+           sentinel not in argv, f"argv was {argv}")
+
+    # ---- the parser has to be able to express it in the first place.
+    # **`--steam-user` is the load-bearing half, not `--login`.** `--login` is
+    # declared directly on this subparser, so removing `parents=[auth]` leaves it
+    # parsing fine -- a check asserting only that `--login` is accepted went NOT
+    # RED against that exact mutation, which is what the first version of this
+    # did. The auth *group* is what was missing, and what its absence breaks is
+    # the credential flags: `main()` reads `args.steam_user` when `auth` is set,
+    # so without the group there is no way to name an account at all.
+    parser = cli.build_parser()
+    parsed = parser.parse_args(["fixes", "3768760", "--fetch", "--login"])
+    record("login: `zaku fixes` can be given --login at all",
+           bool(parsed.login), f"login={getattr(parsed, 'login', None)!r}")
+    record("login: and it carries the auth group's credential flags, which it did "
+           "not before -- `main()` reads args.steam_user whenever auth is set, so "
+           "without the group there is no way to name an account",
+           hasattr(parsed, "steam_user") and hasattr(parsed, "steam_pass"),
+           f"steam_user present={hasattr(parsed, 'steam_user')} "
+           f"steam_pass present={hasattr(parsed, 'steam_pass')}")
+
+    # ---- `--slot`.
+    def slot_refuses(value: str) -> tuple[str, str]:
+        args = parser.parse_args(["fixes", "3768760", "--ryuu", "--slot", value])
+        ctx = cli.Context(args=args, creds=None, queue=None)
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+            try:
+                cli._ryuu_for_appid(ctx, False)
+                return "accepted", ""
+            except SystemExit as exc:
+                return "refused", str(exc)
+
+    state, said = slot_refuses("manifest")
+    record("slot: `--slot manifest` on Ryuu is refused with the reason, not "
+           "silently fetching the archive instead",
+           state == "refused" and "manifest" in said,
+           f"{state}: {said[:120]}")
+    record("slot: and the refusal says Ryuu publishes no manifest, rather than "
+           "leaving the operator to work out why",
+           "publishes no" in said, said[:160])
+
+    state, said = slot_refuses("bogus")
+    record("slot: a slot that does not exist is refused, and names the two that do",
+           state == "refused" and gf.SLOT_FIX in said and gf.SLOT_MANIFEST in said,
+           f"{state}: {said[:120]}")
+
+    # `--slot fix` is the only fetchable one, so it must be accepted rather than
+    # refused -- a check that only ever asserts refusals would pass against an
+    # implementation that rejected everything.
+    parsed = parser.parse_args(["fixes", "3768760", "--ryuu", "--slot", "fix"])
+    record("slot: `--slot fix` parses and is kept, since that is the slot Ryuu "
+           "actually publishes",
+           parsed.slot == "fix", f"slot={parsed.slot!r}")
+    record("slot: and `--slot` omitted parses as empty rather than as a default "
+           "that silently filters something out",
+           parser.parse_args(["fixes", "3768760", "--ryuu"]).slot == "",
+           "omitted --slot is not empty")
+
+
 def _checks(record: Callable[[str, bool, str], None]) -> None:
     _tuning_flags(record)
     _cellid_checks(record)
@@ -1416,6 +1609,7 @@ def _checks(record: Callable[[str, bool, str], None]) -> None:
     _credential_checks(record)
     _from_download_checks(record)
     _fetch_token_checks(record)
+    _flag_actually_honoured_checks(record)
     _fetch_checks(record)
 
 

@@ -2551,6 +2551,21 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
     if lua is not None and lua.is_file():
         step(f"downloading the build it names, via {lua}")
         argv = ["luatools", str(lua), "--out", str(out_dir), "--app", str(appid)]
+        # **Forwarded, and this block used to forward nothing.** `cmd_luatools`
+        # reads `ctx.args.login` and `ctx.depotdownloader_exe`, neither of which
+        # this hand-built argv could set -- so `--fetch` ran its download
+        # anonymously no matter what the operator asked for, and a depot needing
+        # an app token failed with the same 401 as one needing no login at all.
+        # The credentials themselves are not forwarded and must not be: they
+        # already live on `ctx.creds`, which `_sub_args` leaves alone, so the
+        # password never passes through an argv and never reaches a log.
+        if getattr(args, "login", False):
+            argv.append("--login")
+        for flag, name in (("--config-vdf", "config_vdf"),
+                           ("--depotdownloader", "depotdownloader")):
+            value = (getattr(args, name, "") or "").strip()
+            if value:
+                argv += [flag, value]
         if getattr(args, "dry_run", False):
             argv.append("--dry-run")
         try:
@@ -2895,6 +2910,26 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
     destination = Path(out).expanduser() if out else Path.cwd()
     dry_run = bool(getattr(ctx.args, "dry_run", False))
     wanted_slot = (getattr(ctx.args, "slot", "") or "").strip().lower()
+
+    # **Read, checked, and used -- this was read and never used, so `--slot` did
+    # nothing at all.** A flag the tool accepts, validates and drops is worse than
+    # a flag that is missing: the operator has evidence it was heard. Ryuu's page
+    # publishes exactly one downloadable thing per game, the archive, which is
+    # the `fix` slot; there is no `manifest` slot to ask for, because Ryuu's
+    # fixes do not pin a build. So `fix` and no-slot are the same fetch, and
+    # `manifest` is refused with the reason rather than silently doing the other
+    # thing.
+    if wanted_slot and wanted_slot not in gamefixes.SLOTS:
+        raise SystemExit(
+            f"--slot {wanted_slot!r} is not a slot. It is "
+            f"{' or '.join(repr(s) for s in gamefixes.SLOTS)}.")
+    if wanted_slot == gamefixes.SLOT_MANIFEST:
+        raise SystemExit(
+            "Ryuu publishes no `manifest` slot. Its fixes are archives with no "
+            "lua pinning a build, so there is no manifest to fetch -- which also "
+            "means the build a Ryuu fix was made for is unknown, and `fixapply` "
+            "will say so rather than guess. Use `--slot fix`, or nothing, to "
+            "fetch the archive.")
 
     session = fixauth.load()
     if not session.value:
@@ -3903,8 +3938,19 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="the Steam install to act on")
     p.set_defaults(func=cmd_entitlement, auth=False)
 
-    p = sub.add_parser("fixes", help="what fixes exist for a title or a tag "
-                                     "(read-only, needs no account)")
+    # `parents=[auth]` so `--login` reaches the `luatools` call inside `--fetch`,
+    # and `--steam-user`/`--steam-pass` exist here as they do on `luatools`.
+    # **This was missing and it is why `--fetch` could never authenticate.** The
+    # parser declared no auth flags and `set_defaults(auth=False)`, so `main()`
+    # built anonymous credentials -- and `Credentials.read()` still finds
+    # `~/.steam/credentials` and `ZC_STEAM_USER`, so `ctx.creds` was already
+    # correct and the credentials were sitting there unused. `cmd_luatools` reads
+    # `ctx.args.login`, which this parser had no way to set, so every composed
+    # download ran anonymous and failed with the same 401 no flag could change.
+    # Diagnosed from the symptom and left unfixed for a session.
+    p = sub.add_parser("fixes", parents=[auth],
+                       help="what fixes exist for a title or a tag "
+                            "(read-only, needs no account)")
     p.add_argument("game", nargs="?", default="",
                    help="an app id or a game name; or, with --applied, a game "
                         "directory to read applied fixes out of")
@@ -3924,9 +3970,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="where --ryuu writes the archive (default: this "
                         "directory). Only used with --ryuu")
     p.add_argument("--slot", default="", metavar="NAME",
-                   help="only this slot: 'fix' or 'manifest'. Ryuu publishes "
-                        "archives, so --ryuu currently honours 'fix' and says "
-                        "so for 'manifest'")
+                   help="with --ryuu, only this slot: 'fix' or 'manifest'. "
+                        "Ryuu publishes archives and no lua pinning a "
+                        "build, so only 'fix' is fetchable and 'manifest' "
+                        "is refused with the reason rather than quietly "
+                        "fetching the other one")
     p.add_argument("--dry-run", action="store_true",
                    help="with --ryuu, say which archive would be fetched and "
                         "where; with --fetch, rehearse the whole workflow -- "
@@ -3948,12 +3996,20 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "then apply it, in that order. Takes the fix's lua from "
                         "--for-lua, from config/stplug-in/, or from the service; "
                         "and the zip from --from or the service")
+    p.add_argument("--login", action="store_true",
+                   help="with --fetch, download as the logged-in account instead "
+                        "of anonymously. For a depot whose manifest file is not "
+                        "enough on its own -- which is an app access token, not "
+                        "an entitlement. Credentials come from --steam-user/"
+                        "--steam-pass, ZC_STEAM_USER/ZC_STEAM_PASS, or "
+                        "~/.steam/credentials; a flag is visible to every process "
+                        "on the box, so prefer the file or the environment")
     p.add_argument("--for-lua", dest="for_lua", default="", metavar="LUA",
                    help="the fix's own lua, pinning the build it was made for. "
                         "Used by --fetch and by `zaku fixapply`")
     p.add_argument("--from", dest="from_zip", default="", metavar="ZIP",
                    help="a fix archive you already have, for --fetch")
-    p.set_defaults(func=cmd_fixes, auth=False)
+    p.set_defaults(func=cmd_fixes, auth=True)
 
     p = sub.add_parser("auth", help="the credentials the fix sources need: "
                                     "status, store one, remove one")

@@ -968,6 +968,75 @@ MUTATIONS = [
         "                f\"this fix pins the build it was made for in a lua",
         "downloading a fix's manifest needs a lua.tools",
     ),
+
+    # ---- flags that were accepted and did nothing
+    # Both were found by reading the source after a session ended, and neither
+    # had a check at all -- which is why they survived. The mutations below are
+    # what makes the new checks trustworthy: each re-introduces the exact fault
+    # and the named check has to go red.
+
+    (
+        "login: --login is not forwarded into the luatools call that does the "
+        "download, so --fetch runs anonymous and a depot needing an app token "
+        "fails with a 401 no flag can change",
+        "zakuro_cli.py",
+        "        if getattr(args, \"login\", False):\n            argv.append(\"--login\")",
+        "        if False:\n            argv.append(\"--login\")",
+        "login: --fetch --login is forwarded to the download it composes, so a "
+        "depot needing an app token is reachable",
+    ),
+    (
+        "login: the forwarding sends the credential into the inner argv too, "
+        "where a log line or a process table would show it",
+        "zakuro_cli.py",
+        "        for flag, name in ((\"--config-vdf\", \"config_vdf\"),\n"
+        "                           (\"--depotdownloader\", \"depotdownloader\")):\n"
+        "            value = (getattr(args, name, \"\") or \"\").strip()\n"
+        "            if value:\n                argv += [flag, value]",
+        "        for flag, name, value in ((\"--config-vdf\", \"config_vdf\",\n"
+        "                                   (getattr(args, \"config_vdf\", \"\") or \"\")),\n"
+        "                                  (\"--depotdownloader\", \"depotdownloader\",\n"
+        "                                   (getattr(args, \"depotdownloader\", \"\") or \"\")),\n"
+        "                                  (\"--steam-pass\", \"steam_pass\",\n"
+        "                                   getattr(ctx.creds, \"password\", \"\"))):\n"
+        "            value = (value or \"\").strip()\n"
+        "            if value:\n                argv += [flag, value]",
+        "login: a credential supplied on the command line is carried on ctx.creds "
+        "and not spliced into the composed argv",
+    ),
+    (
+        "login: `zaku fixes` stops carrying the auth group, so it has no "
+        "--steam-user/--steam-pass and `main()` reads an attribute that is not "
+        "there -- the flag --login parses either way, which is why the first "
+        "version of this check went blind against it",
+        "zakuro_cli.py",
+        "p = sub.add_parser(\"fixes\", parents=[auth],",
+        "p = sub.add_parser(\"fixes\", parents=[],",
+        "login: and it carries the auth group's credential flags, which it did "
+        "not before -- `main()` reads args.steam_user whenever auth is set, so "
+        "without the group there is no way to name an account",
+    ),
+    (
+        "slot: --slot manifest is accepted and quietly fetches the archive "
+        "instead, which is a flag heard and ignored",
+        "zakuro_cli.py",
+        "    if wanted_slot == gamefixes.SLOT_MANIFEST:\n        raise SystemExit(\n"
+        "            \"Ryuu publishes no `manifest` slot.",
+        "    if False:\n        raise SystemExit(\n"
+        "            \"Ryuu publishes no `manifest` slot.",
+        "slot: `--slot manifest` on Ryuu is refused with the reason, not silently "
+        "fetching the archive instead",
+    ),
+    (
+        "slot: a slot name that does not exist is accepted, so a typo is "
+        "silently treated as no filter at all",
+        "zakuro_cli.py",
+        "    if wanted_slot and wanted_slot not in gamefixes.SLOTS:\n"
+        "        raise SystemExit(\n            f\"--slot {wanted_slot!r} is not a slot.",
+        "    if False:\n        raise SystemExit(\n"
+        "            f\"--slot {wanted_slot!r} is not a slot.",
+        "slot: a slot that does not exist is refused, and names the two that do",
+    ),
 ]
 
 

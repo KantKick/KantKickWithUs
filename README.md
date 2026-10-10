@@ -1584,12 +1584,27 @@ folder's own record at apply time.
 zaku fixes 3768760 --fetch --steam-root "C:\Steam" --out DIR
 zaku fixes 3768760 --fetch --out DIR --from fix.zip      # zip you already have
 zaku fixes 3768760 --fetch --out DIR --dry-run            # the plan, nothing moved
+zaku fixes 3768760 --fetch --login --out DIR              # as the account, not anonymous
 ```
 
 The three commands above are what `--fetch` runs, **in that order**: take the fix's
 manifest-slot lua, download *that* build, then apply the fix's zip. The order is the
 content of the command — it is LuaTools' own order, and doing it the other way round is
 how the crash above happens.
+
+**`--login` is forwarded to the download.** The composed `zaku luatools` call is
+built by hand, so a flag has to be passed into it explicitly; `--login` was not, and
+`fixes` had no way to set it, so every `--fetch` ran anonymous and a depot needing an
+app access token failed with the same 401 as one needing no login at all. Only the
+flag crosses — the credential itself stays on `ctx.creds` and is never spliced into
+the composed argv, because an argv is visible to every process on the box. Read it
+from `~/.steam/credentials` or `ZC_STEAM_USER`/`ZC_STEAM_PASS` rather than the flag
+for the same reason.
+
+Note that `-manifestfile` skips Steam's *manifest request code* lookup but not the
+**app access token**, which some depots require and which comes from `addtoken` in the
+lua. That is the case `--login` is for, and a refusal naming a token after a manifest
+file was supplied is about the token rather than about ownership.
 
 Every input can come from disk or from the service, and only the service needs a token:
 
@@ -1750,7 +1765,15 @@ zaku auth logout                        # removes it
 
 zaku fixes 3768760 --ryuu --dry-run     # what would be fetched, and where
 zaku fixes 3768760 --ryuu --out DIR     # fetch it, verified, then print the fixapply line
+zaku fixes 3768760 --ryuu --slot fix    # the only slot Ryuu publishes; 'manifest' is refused
 ```
+
+**`--slot` is honoured, and `manifest` is refused with the reason.** Ryuu's fixes are
+archives with no lua pinning a build, so there is no manifest to fetch — and that is
+also why `fixapply` will tell you the build a Ryuu fix was made for is unknown rather
+than guess it. A `--slot` value that is neither name is refused naming both. This flag
+parsed and did nothing for its whole life; it is one of the two flags this repo's
+"accepted and ignored" class, and both are recorded in `CHANGELOG.md` 2026-10-10.
 
 **007 First Light, end to end, measured:**
 
@@ -1959,7 +1982,7 @@ Exit codes are distinct, because a script needs to tell them apart: `0` all fine
 python selftest.py
 ```
 
-477 checks, no network, no Steam login.
+482 checks, no network, no Steam login.
 
 Everything that only calls a function is faked at the `urlopen` boundary. The
 **drivers** cannot be tested that way â€” they build an argv, start a child
@@ -2158,7 +2181,7 @@ parallel.py         resumable ranged HTTP fetch (ported; see its docstring)
 jobs.py             job model, thread-local log binding, the queue
 log.py              output, three levels, thread-local sink
 fakestack.py        stand-in steamcmd and DepotDownloader, for the tests
-selftest.py         477 offline checks
+selftest.py         482 offline checks
 testserver.py       a local HTTP host in both of its moods
 
 --- the appid path (zaku get) ---
@@ -2223,18 +2246,24 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 ### Tests
 
 ```
-python selftest.py       # 477 checks, the original suite
-python zaku_check.py     # 685 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python selftest.py       # 482 checks, the original suite
+python zaku_check.py     # 1036 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python prep_check.py     #  61 checks, mostly synthetic PEs
+python prep_check.py     #  57 checks, mostly synthetic PEs
+python _redability.py    # 103 mutations, each shown to turn a check red
 ```
 
-**1223 checks across the three suites above; 1318 with `aes_check` and
-`manifest_check`.** Both numbers are in these docs deliberately, because a total is
-only meaningful next to what it totals — 628 + 61 + 477 was quoted as "1261" for a
-while, which is the five-suite figure, with no indication that a different set was
-being counted.
+**1575 checks across the three main suites above; 1679 with `aes_check`,
+`manifest_check` and `buildinfo_check`.** `zaku_check` runs `buildinfo_check` at
+the end, so its 147 are 147 of the 1036.
+
+Both numbers are in these docs deliberately, because a total is only meaningful
+next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which
+is the five-suite figure, with no indication that a different set was being
+counted. The totals have since been wrong twice more for the other reason, a
+figure carried forward rather than read off a run; the per-suite numbers sit
+beside them so the total can be checked instead of trusted.
 
 The suites are offline: no Steam login, no child process against a real download.
 `zaku_check.py` does read the vendored binaries under `vendor/` — it asserts the

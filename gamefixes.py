@@ -71,6 +71,10 @@ USER_AGENT = "zaku/1 (+https://localhost)"
 SLOT_MANIFEST = "manifest"
 SLOT_FIX = "fix"
 
+# A tuple rather than a hand-written list at each call site, so a refusal that has
+# to name the valid values cannot fall out of step with the constants above it.
+SLOTS = (SLOT_MANIFEST, SLOT_FIX)
+
 # Hardcoded here for the same reason their `AppConfig.cs` hardcodes it: the web
 # app enforces the cap inline and no API field exposes it. `--json` reports it so
 # a caller can tell "25 left" from "the limit moved".
