@@ -1,8 +1,14 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of the last commit: `9079ed8`. 1575 checks green across three suites,
-> 1679 with the other three.
+> Status as of 2026-10-11: **1611** checks green across three suites
+> (`zaku_check` 1072, `prep_check` 57, `selftest` 482), **1659** with
+> `manifest_check` 48. The old `1679` counted `aes_check` and `buildinfo_check`
+> twice — `zaku_check.run()` calls both itself, so those 194 were already inside
+> the 1072. See the header in `CHANGELOG.md`.
+>
+> This header used to name a commit hash, `9079ed8`, which was two commits stale
+> by the time anyone read it. A date cannot go stale that way.
 
 ---
 
@@ -75,7 +81,7 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 
 ## Next changes, in priority order
 
-### 1. Per-game fixes from lua.tools — **done; Ryuu still blocked on the operator**
+### 1. Per-game fixes from lua.tools — done, **and Ryuu is no longer blocked**
 
 > Built 2026-10-09 in four commits. `gamefixes.py` → `fixrecord.py` →
 > `fixapply.py` + `fixes_check.py` → the CLI and batch wiring.
@@ -193,6 +199,12 @@ apply — so their post-fix side is not compared. Everything comparable is.
 #### Still open
 
 - **Ryuu — the fix path is now measured, and it is not what this entry said.**
+  **The blocker is gone as of 2026-10-09**: the credential was stored
+  (`zaku auth status` → stored 2026-10-09 14:38, `~/.local/share/zaku/ryuu-session`)
+  and the 007 First Light archive was fetched end to end on 2026-10-10 —
+  220,728,564 bytes, sha256 `4fb638bfec01a668`, nine members. This heading used to
+  read *"Ryuu still blocked on the operator"*, which is no longer true and would
+  have sent the next reader back to a conversation that has already happened.
   `/api/fixes` and `/api/fixes/list` still 404, which is true and is the whole
   reason the answer is "scrape it". But the rest was wrong in a way that
   mattered:
@@ -401,7 +413,7 @@ against the *requested* depot and manifest id already, which limits the damage t
 | **Linux** | The Goldberg path is portable — it is file copying. **Steamless unpacking is Windows-only**, and so is the proxy path: its coverage rule is measured against `System32` and `SysWOW64`, so `proxy_ready` refuses on a host that has neither rather than reporting a proxy it cannot check. Both say so. |
 | **`prep.py` as a script** | Still works standalone with `--json`, but `zaku scan` is now the supported route. |
 | **Stage three: repack** | **Done, in the only form that made sense.** Not "repack the depot contents" — `zaku crack` packages the *patch*, from the journal, so a crack is shareable without the 3.65 GB it applies to. Verified: 41 files, 1,346,557 bytes, reproduces the patch byte for byte. |
-| **Platform tags** | `plan.PLATFORM_TAGS` holds SFF's **bracketed** forms (`[win]`, `[macos]`); a lua.tools package tags its depots `(windows)`, `(macos)`. Neither matches, so `os_matches` returns *"no oslist and no platform tag; kept"* and `--os windows` fetched 1.22 GiB of macOS content. **Correct, not a bug** — the conservative direction. Worth extending, in its own commit, because a tag that matches too eagerly drops content. |
+| **Platform tags** | **Fixed 2026-10-11.** This entry used to read *"`PLATFORM_TAGS` holds SFF's bracketed forms; a lua.tools package tags its depots `(windows)`, `(macos)`. Neither matches, so `os_matches` returns 'kept' and `--os windows` fetched 1.22 GiB of macOS content. Correct, not a bug."* The diagnosis was right and the conclusion was wrong on both halves. It was **not** correct — it downloaded the wrong platform and reported nothing wrong — and those two parenthesised forms would have fixed **5 of 309** depot names. Measured across all 42 packages in `C:\Steam\config\stplug-in`, the real vocabulary is prose and underscores: `data_windows`, `DEV_WINDOWS`, `Disco Elysium English Win64`, `NEEDY GIRL OVERDOSE Win`/`Mac`, `Higurashi Watanagashi OSX Depot`, `Linux - Launch Overrides`. **Seven packages** carry a base plus one depot per platform (1034940, 1451940, 410890, 472870, 526490, 577480, 632470) and all four of each were being kept; `214490` alone was pulling 16 macOS and Linux depots. Now matched as **whole tokens**, in a separate table consulted only after the bracketed one, so the conservative direction is unchanged: all 111 names carrying no platform word are still kept under every target, verified by replaying all 309. |
 
 ---
 

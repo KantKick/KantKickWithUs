@@ -591,6 +591,44 @@ the derived path, then one level under `--out`, matched on **the appid recorded
 inside each file** rather than on the folder's name. An explicit
 `--depot-ids`/`--skip-depot` still wins. No record means the old behaviour.
 
+### Choosing a platform: `--os`, and how a depot name is read
+
+A title usually ships one depot per platform, and the question is which of them to
+fetch. `oslist` is the primary signal and is often absent — Steam stopped
+declaring it years ago — so a depot that says nothing is **kept**, with a visible
+reason, because guessing wrong in either direction is expensive.
+
+When there is no `oslist`, the **depot name** decides, from two vocabularies
+consulted in order:
+
+| vocabulary | form | source |
+|---|---|---|
+| `PLATFORM_TAGS` | bracketed — `[win]`, `[win64]`, `[mac osx]`, `[steamos]` | SFF's fallback names |
+| `BARE_PLATFORM_TOKENS` | whole words — `win`, `windows`, `win64`, `mac`, `macos`, `macosx`, `osx`, `linux` | the 42 lua.tools packages in `C:\Steam\config\stplug-in` |
+
+**The second table exists because the first matched none of them.** It had only
+bracketed forms; lua.tools tags its depots `(windows)`, `(macos)` and, far more
+often, plain prose — `data_windows`, `DEV_WINDOWS`, `Disco Elysium English Win64`,
+`NEEDY GIRL OVERDOSE Win`/`Mac`, `Higurashi Watanagashi OSX Depot`, `Linux - App`.
+Across 309 depot names, 198 carry a platform word and the bracketed table saw
+**none** of them. `--os windows` therefore fetched the macOS depot too — 1.22 GiB
+of it, measured.
+
+Two things about the second table that are not obvious:
+
+- **Whole tokens, never substrings.** `mac` inside `Mac - App` is a platform;
+  `mac` inside `Machina` is not evidence of anything. Splitting on every
+  non-alphanumeric is also what makes `data_windows_lang_en` a Windows depot while
+  `data_lang_en`, in the same package, stays a language depot and is kept.
+- **The bracketed table is asked first**, so a bracketed name keeps the reason it
+  has always reported and every pre-existing answer is byte-identical. The bare
+  table is only reached when the bracketed one found nothing.
+
+**The conservative direction is the point and it is checked.** A tag that matches
+too eagerly drops content, so the guarantee is that all 111 corpus names carrying
+no platform word at all are still kept, under every target — verified by replaying
+every real name in the corpus, not by a curated list.
+
 ### Downloading faster: `--cellid`, `--lancache`, `--max-downloads`
 
 DepotDownloaderMod **is** a SteamKit2 client — the same library LuaTools and
@@ -2247,16 +2285,18 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1036 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1072 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
+python buildinfo_check.py# 147 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 103 mutations, each shown to turn a check red
+python _redability.py    # 109 mutations, each shown to turn a check red
 ```
 
-**1575 checks across the three main suites above; 1679 with `aes_check`,
-`manifest_check` and `buildinfo_check`.** `zaku_check` runs `buildinfo_check` at
-the end, so its 147 are 147 of the 1036.
+**1611 checks across the three main suites above; 1659 with `manifest_check`.**
+`zaku_check` calls `aes_check.run()` and `buildinfo_check._checks()` itself, so
+that 47 and that 147 are **already inside the 1072** — adding them again is what
+made the previous `1679` wrong. Only `manifest_check` is genuinely additional.
 
 Both numbers are in these docs deliberately, because a total is only meaningful
 next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which

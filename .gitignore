@@ -48,3 +48,10 @@ keys*.txt
 # emulator so `--restore` can put it back. Recoverable from the depot, so never
 # source -- and 9 MB of Valve's DLL per title adds up.
 *.zaku.bak
+
+# Patch and fix archives. `zaku crack` writes one, and `zaku fixes --ryuu --out`
+# downloads one, and both land wherever the command was pointed -- which is a
+# working directory more often than not. Nothing here is source: this repository
+# tracks no zip at all, and a `git add -A` in a directory that happens to hold a
+# 220 MB third-party fix is the exact way one gets committed by accident.
+*.zip

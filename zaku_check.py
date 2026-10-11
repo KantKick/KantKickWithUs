@@ -462,6 +462,164 @@ def _content_depot(n: int = 900) -> int:
     return n + plan_mod.appinfo_mod.FIRST_APP_DEPOT
 
 
+def _platform_checks(record) -> None:
+    """`plan.os_matches`, on its own, so a mutation driver can call it directly.
+
+    Split out of `run()` for `_redability.py`, and the reason is the one that
+    file's own comments give twice: **a reset list prevents a stale module, it
+    cannot make an uncalled one run.** The driver calls `fixes_check._checks` and
+    `buildinfo_check._checks`, so platform mutations aimed at `plan.py` reported
+    NOT RED with "nothing fired at all" -- indistinguishable, from the output
+    alone, from a check that genuinely cannot fail. Giving this seam a name is
+    the second half of the fix.
+
+    `_record` is passed in rather than imported so the caller decides where the
+    results land, exactly as the other check modules do it.
+    """
+    _record = record
+    matched, why = plan_mod.os_matches("windows,linux", "Game", "windows")
+    _record("os: a matching oslist passes", matched)
+    _record("os: and says why", "windows" in why)
+    skipped, why = plan_mod.os_matches("macos", "Game [mac osx]", "windows")
+    _record("os: a non-matching oslist is skipped", not skipped)
+    kept, why = plan_mod.os_matches("", "Game [win64]", "windows")
+    _record("os: with no oslist a name tag decides", kept and "win64" in why)
+    kept, why = plan_mod.os_matches("", "Game", "windows")
+    _record("os: with neither, the depot is kept", kept)
+    _record("os: and the reason says nothing was known", "no oslist" in why)
+    skipped, why = plan_mod.os_matches("", "Game [linux]", "windows")
+    _record("os: another platform's tag is skipped", not skipped)
+    kept, why = plan_mod.os_matches("windows", "Game [linux]", "windows")
+    _record("os: an oslist outranks a name tag", kept)
+
+    # --- os: the lua.tools vocabulary, which PLATFORM_TAGS matched none of
+    #
+    # Names copied verbatim out of the packages in C:\Steam\config\stplug-in.
+    # PROJECT.md rule 3: the shape of the input comes from the real packages and
+    # not from the matcher, because a fixture spelled to match the parser is a
+    # liability precisely when it is easy. Before the bare-token table every one
+    # of these answered "kept", which is the 1.22 GiB of macOS content recorded
+    # in PLAN.md.
+    real_names = [
+        # 472870 -- Higurashi Ch.3, the base-plus-three-platforms shape
+        ("Higurashi When They Cry Hou - Ch.3 Tatarigoroshi", True),
+        ("Higurashi When They Cry - Ch.3 Tatarigoroshi Windows Content", True),
+        ("Higurashi When They Cry - Ch.3 Tatarigoroshi OSX Depot", False),
+        ("Higurashi When They Cry - Ch.3 Tatarigoroshi Linux Depot", False),
+        # 632470 -- Disco Elysium. Win64 and macOSX are the interesting ones.
+        ("Disco Elysium", True),
+        ("Disco Elysium English Win64", True),
+        ("Disco Elysium macOSX", False),
+        ("VC 2013 Redist (Shared from App 228980)", True),
+        # 1451940 -- NEEDY GIRL OVERDOSE. Bare "Win" and bare "Mac".
+        ("NEEDY GIRL OVERDOSE", True),
+        ("NEEDY GIRL OVERDOSE Win", True),
+        ("NEEDY GIRL OVERDOSE Mac", False),
+        # 214490 -- Alien: Isolation, the widest in the corpus
+        ("Alien: Isolation", True),
+        ("exe_ayz", True),
+        ("Mac - App", False),
+        ("Linux - Launch Overrides", False),
+        ("Alien Isolation - Corporate Lockdown  - Mac - DLC 1", False),
+        ("Alien Isolation - Corporate Lockdown  - Linux - DLC 1", False),
+        ("Alien Isolation - Corporate Lockdown  - A:I DLC 1 (282512) Depot", True),
+        ("Alien Isolation - Last Survivor - Mac - Pre DLC 1", False),
+        # 406550 / 639490 -- Umineko
+        ("Umineko Win Depot", True),
+        ("Umineko When They Cry - Question Arcs Linux", False),
+        ("Umineko When They Cry - Answer Arcs Depot Linux", False),
+        # underscore forms, and the language depot beside them that is not one
+        ("data_windows_lang_en", True),
+        ("binaries_windows", True),
+        ("DEV_WINDOWS", True),
+        ("data_lang_en", True),
+        ("data_common", True),
+        # parenthesised, which is the form PLAN.md named
+        ("(windows)", True),
+        ("(macos)", False),
+    ]
+
+    for depot_name, wanted in real_names:
+        got, why = plan_mod.os_matches("", depot_name, "windows")
+        _record(f"os: real depot name {depot_name[:44]!r} -> "
+                f"{'kept' if wanted else 'skipped'} for windows",
+                got is wanted, why)
+
+    # **The invariant the whole change risks.** A tag that matches too eagerly
+    # drops content, and PLAN.md says so in the entry this replaces. So: every
+    # real depot name that carries no platform word at all must still be kept,
+    # under every target. This is what goes red if a token is ever widened into
+    # a substring, which is the obvious way to break it.
+    every_token = {t for values in plan_mod.BARE_PLATFORM_TOKENS.values()
+                   for t in values}
+    unsafe = [name for name, _ in real_names
+              if not plan_mod._tokens(name) & every_token
+              and any(not plan_mod.os_matches("", name, target)[0]
+                      for target in plan_mod.PLATFORM_TAGS)]
+    _record("os: no untagged real depot name is dropped, under any target",
+            not unsafe, "; ".join(unsafe[:3]))
+
+    # A name carrying words for two platforms is kept for both, not assigned to
+    # whichever vocabulary is consulted first. Shared content is the case the
+    # "another platform and not ours" rule exists to protect.
+    _record("os: a name naming two platforms is kept for the target",
+            plan_mod.os_matches("", "Game Windows Linux Content", "windows")[0])
+    _record("os: and skipped for a third it does not name",
+            not plan_mod.os_matches("", "Game Windows Linux Content", "macos")[0])
+
+    # **The reason names the tag that was matched, not the platform it belongs
+    # to.** Refactoring the two vocabularies into one `_verdict` helper made the
+    # bracketed skip report `named linux` where it had always reported
+    # `named [linux]`, and no check noticed: the old one asserted only that the
+    # depot was skipped. A reason is the output of this function, and
+    # PROJECT.md rule 2 is about confident wrong answers -- a plan line that says
+    # `named linux` when it matched `[linux]` is a small one, and it is the kind
+    # that gets read as correct.
+    _record("os: a bracketed tag is reported as itself",
+            plan_mod.os_matches("", "Game [linux]", "windows")[1]
+            == "named [linux]; not windows",
+            plan_mod.os_matches("", "Game [linux]", "windows")[1])
+
+    # `mac` is a whole token, not a prefix. A word that merely begins with those
+    # three letters is not evidence of a platform, so the depot is kept *and the
+    # reason says nothing was known* -- which is what goes red if anyone widens
+    # this back to substring matching.
+    _record("os: mac only matches the whole word, not a prefix",
+            "no oslist" in plan_mod.os_matches("", "Machina", "macos")[1],
+            plan_mod.os_matches("", "Machina", "macos")[1])
+
+    # The embedded fixture above is a slice, so it can only guard the names it
+    # happens to contain. The whole corpus is here on this host, so replay all of
+    # it: 309 depot names across 42 packages, of which 111 carry no platform
+    # word at all. Every one of those 111 must be kept under every target. The
+    # fixture cannot then go stale silently, and the invariant is checked
+    # against the data rather than against a list someone curated.
+    stplug_in = Path(r"C:\Steam\config\stplug-in")
+    if stplug_in.is_dir():
+        live, dropped, untagged = 0, [], 0
+        for lua in sorted(stplug_in.glob("*.lua")):
+            for line in lua.read_text(encoding="utf-8",
+                                      errors="replace").splitlines():
+                hit = re.match(r"^addappid\([^)]*\)\s*--\s*(.+?)\s*$", line)
+                if not hit:
+                    continue
+                live += 1
+                name = hit.group(1)
+                tagged = bool(plan_mod._tokens(name) & every_token)
+                if not tagged:
+                    untagged += 1
+                for target in plan_mod.PLATFORM_TAGS:
+                    if not plan_mod.os_matches("", name, target)[0] and not tagged:
+                        dropped.append(f"{lua.name}: {name} [{target}]")
+        _record(f"os: all {live} real depot names replay, {untagged} of them "
+                f"carrying no platform word",
+                live > 200 and untagged > 50, f"{live} names, {untagged} untagged")
+        _record("os: and none of the untagged ones is dropped for any target",
+                not dropped, "; ".join(dropped[:3]))
+    else:
+        _record("os: live corpus replay [needs C:\\Steam\\config\\stplug-in]", False)
+
+
 def run() -> list[tuple[str, bool]]:
     """Every check. Returns `(name, passed)`."""
     del CHECKS[:]
@@ -798,21 +956,7 @@ def run() -> list[tuple[str, bool]]:
             plan_mod.build_plan(sidecar_wins, use_config_vdf=False,
                                 use_keydb=False).depot(658621).manifest_id == 999)
 
-    # --- plan: platform selection
-    matched, why = plan_mod.os_matches("windows,linux", "Game", "windows")
-    _record("os: a matching oslist passes", matched)
-    _record("os: and says why", "windows" in why)
-    skipped, why = plan_mod.os_matches("macos", "Game [mac osx]", "windows")
-    _record("os: a non-matching oslist is skipped", not skipped)
-    kept, why = plan_mod.os_matches("", "Game [win64]", "windows")
-    _record("os: with no oslist a name tag decides", kept and "win64" in why)
-    kept, why = plan_mod.os_matches("", "Game", "windows")
-    _record("os: with neither, the depot is kept", kept)
-    _record("os: and the reason says nothing was known", "no oslist" in why)
-    skipped, why = plan_mod.os_matches("", "Game [linux]", "windows")
-    _record("os: another platform's tag is skipped", not skipped)
-    kept, why = plan_mod.os_matches("windows", "Game [linux]", "windows")
-    _record("os: an oslist outranks a name tag", kept)
+    _platform_checks(_record)
 
     _record("plan: a runtime depot is skipped",
             plan_mod.classify(1, "", "Shared") == plan_mod.RUNTIME)

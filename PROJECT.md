@@ -107,10 +107,10 @@ zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 1036
+python zaku_check.py                         # 1072
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 103 mutations, each shown red
+python _redability.py                        # 109 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -125,9 +125,16 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1575 checks across those three suites, 1679 with `aes_check`,
-`manifest_check` and `buildinfo_check` added** — no Steam login, no child
-process against a real download. Run them after every commit.
+**1611 checks across those three suites, 1659 with `manifest_check` added** — no
+Steam login, no child process against a real download. Run them after every commit.
+
+That last figure is smaller than the `1679` this file used to print, and the reason
+is worth having in writing because the old number was not wrong by arithmetic — it
+was wrong by counting something twice. **`zaku_check` runs `aes_check` (47) and
+`buildinfo_check` (147) inside itself**, so those are already inside the 1072 and
+adding them again double-counts. `manifest_check` (48) is the only one of the three
+that is genuinely additional. Every figure here was read off the run that produced
+it.
 
 Those numbers were wrong in the last revision of this file, in a way worth
 recording: they were presented as 685 + 61 + 477, and `prep_check` prints **57**,
@@ -137,7 +144,7 @@ writing down if someone read it off the run that day.
 
 **They were wrong a second time, in the same way, on 2026-10-10.** This file said
 `869` for `zaku_check` and `1403` across the three; the run said `1024` and
-`1563` before this commit, and `1036` and `1575` after it. Same cause: a total
+`1563` before that commit, and `1036` and `1575` after it. Same cause: a total
 carried forward rather than read off a run. It is now written from a run, and the
 per-suite numbers sit directly beside it so the total can be checked rather than
 trusted.

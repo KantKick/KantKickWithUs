@@ -55,10 +55,18 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     del CHECKS[:]
     for name in ("fixes_check", "gamefixes", "fixrecord", "fixapply", "fixjournal",
                  "batch", "zakuro_cli", "jobs", "fixauth", "ryuufixes",
-                 "buildinfo", "buildinfo_check"):
+                 "buildinfo", "buildinfo_check",
+                 # `zaku_check` and `plan` join the list for the platform
+                 # mutations. `plan` is the mutated file, so it has to be popped
+                 # for the new source to be read; `zaku_check` carries the
+                 # `_platform_checks` seam they are measured through. Without
+                 # both, a `plan.py` mutation passes against the module already
+                 # in memory and reports "nothing fired at all".
+                 "plan", "zaku_check"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
+    import zaku_check  # noqa: PLC0415
 
     # **Both check modules are called, and popping them from `sys.modules` is not
     # the same thing as calling them.** Eleven of the thirteen mutations added
@@ -73,16 +81,78 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     # run. Both halves are needed, and the symptom of getting only one is
     # "nothing fired at all" -- indistinguishable, from the output alone, from a
     # check that genuinely cannot fail.
+    #
+    # **`zaku_check._platform_checks` is called here for the same reason.**
+    # Five mutations aimed at `plan.os_matches` reported NOT RED with nothing
+    # fired, because this driver runs `fixes_check` and `buildinfo_check` and
+    # nothing else -- `zaku_check.run()` holds the other 1071 checks and was
+    # never entered. The seam exists so one function can be called without
+    # dragging in a suite that wants a checkout and a Steam install.
     for module in (fixes_check, buildinfo_check):
         try:
             module._checks(_record)
         except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
             CHECKS.append((f"CRASH {type(exc).__name__}: {exc}", False))
+    try:
+        zaku_check._platform_checks(_record)
+    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+        CHECKS.append((f"CRASH platform {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    (
+        "os: the bare-token tier finds nothing, so every lua.tools depot name "
+        "goes back to being kept -- this is the fault the bare table was added for",
+        "plan.py",
+        "    words = _tokens(name)",
+        "    words = set()",
+        "real depot name",
+    ),
+    (
+        "os: bare tokens matched as substrings, so any word merely beginning "
+        "with `mac` claims a macOS depot",
+        "plan.py",
+        "    ours = [t for t in BARE_PLATFORM_TOKENS[target] if t in words]",
+        "    ours = [t for t in BARE_PLATFORM_TOKENS[target] if t in lowered]",
+        "mac only matches the whole word",
+    ),
+    (
+        "os: a depot with no evidence at all is dropped rather than kept, which "
+        "is the over-eager direction PLAN.md warns about",
+        "plan.py",
+        '    return True, "no oslist and no platform tag; kept"',
+        '    return False, "no oslist and no platform tag; kept"',
+        "no untagged real depot name is dropped",
+    ),
+    (
+        "os: another platform's bare token keeps the depot instead of skipping "
+        "it, so --os windows downloads the macOS half",
+        "plan.py",
+        '    if theirs:\n        return False, f"named {theirs[0][1]}; not {target}"',
+        '    if theirs:\n        return True, f"named {theirs[0][1]}; not {target}"',
+        "real depot name",
+    ),
+    (
+        "os: a depot naming two platforms is dropped for one of them, which is "
+        "the shared-content case the rule exists to protect",
+        "plan.py",
+        "    if ours and theirs:\n"
+        '        return True, f"named {ours[0]} and {theirs[0][1]}; kept for {target}"',
+        "    if ours and theirs:\n"
+        '        return False, f"named {ours[0]} and {theirs[0][1]}; not {target}"',
+        "a name naming two platforms is kept",
+    ),
+    (
+        "os: a skip names the bare platform instead of the tag that was actually "
+        "matched, so the reason reads 'named linux' where it used to say "
+        "'named [linux]'",
+        "plan.py",
+        '        return False, f"named {theirs[0][1]}; not {target}"',
+        '        return False, f"named {theirs[0][0]}; not {target}"',
+        "a bracketed tag is reported as itself",
+    ),
     (
         "fixrecord: the prefix is no longer stripped off the EXPECTED digest, so "
         "a `sha256:`-prefixed hash stops matching",

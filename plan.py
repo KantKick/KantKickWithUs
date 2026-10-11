@@ -80,6 +80,27 @@ PLATFORM_TAGS = {
     "macos": ("[mac osx]", "[macosx]", "[macos]", "[mac]"),
 }
 
+# Bare, unbracketed platform words, matched as **whole tokens** rather than as
+# substrings. `PLATFORM_TAGS` above can afford substring matching because the
+# brackets delimit the tag; a bare word cannot, and the difference is the whole
+# point of the separate table. `mac` inside `Mac - App` is a platform; `mac`
+# inside a word that merely starts with those three letters is not evidence of
+# anything, and treating it as such would drop content.
+#
+# Taken from the depot names in all 42 lua.tools packages under
+# `C:\Steam\config\stplug-in\`, because `PLATFORM_TAGS` alone matched **none** of
+# them. Seven of those packages carry a base plus a Windows, a macOS and a Linux
+# depot -- 1034940, 1451940, 410890, 472870, 526490, 577480, 632470 -- and before
+# this table `--os windows` kept all four of every one of them.
+#
+# Tokenizing on non-alphanumerics is what makes `data_windows_lang_en` a Windows
+# depot while `data_lang_en` stays a language depot: `_` splits like a space does.
+BARE_PLATFORM_TOKENS = {
+    "windows": ("win", "win32", "win64", "windows"),
+    "linux": ("linux", "linux64", "steamos"),
+    "macos": ("mac", "mac64", "macos", "macosx", "osx"),
+}
+
 # Depots below this are Steam's own runtime and shared config, never game content
 # and never a manifest worth fetching. `appinfo.FIRST_APP_DEPOT`.
 RUNTIME_DEPOTS = frozenset({1, 2, 3, 4, 5, 6})
@@ -255,12 +276,46 @@ def human_size(count: int) -> str:
 
 # ---------------------------------------------------------------- platform
 
+def _tokens(name: str) -> set[str]:
+    """The whole words in a depot name, lowercased. `OSX Depot` -> {osx, depot}."""
+    return set(re.findall(r"[a-z0-9]+", (name or "").lower()))
+
+
+def _verdict(ours: list[str], theirs: list[tuple[str, str]],
+             target: str) -> tuple[bool | None, str]:
+    """`(keep, why)` from the tags found, or `(None, "")` when nothing matched.
+
+    `None` rather than a default of "keep" so the caller can tell "no evidence"
+    apart from "evidence said keep" and go looking in the next vocabulary. That
+    distinction is the whole reason the bare-token table is consulted second
+    rather than merged into the first.
+
+    `ours` is the tag itself; `theirs` is `(platform, tag)` because the skip has
+    to name both -- "named [linux]; not windows" says which depot and which
+    target, and naming only the platform would not.
+    """
+    if ours and theirs:
+        return True, f"named {ours[0]} and {theirs[0][1]}; kept for {target}"
+    if ours:
+        return True, f"named {ours[0]}"
+    if theirs:
+        return False, f"named {theirs[0][1]}; not {target}"
+    return None, ""
+
+
 def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
     """Does this depot hold content for `target`? `(answer, why)`.
 
     Three tiers, and the order is the content of the function. `oslist` when it
     says something, a name tag when it does not, and "keep it" when there is
     neither -- with the reason reported in each case so a plan shows its work.
+
+    The name tier consults two vocabularies in order: the bracketed forms SFF
+    uses, then the bare tokens lua.tools uses. The first is asked first so a
+    bracketed name keeps the reason it always reported, and the second is only
+    reached when the first found nothing -- which is what keeps every existing
+    answer byte-identical while giving the 42 real packages a vocabulary that
+    actually matches them.
     """
     if target not in PLATFORM_TAGS:
         return True, f"unknown target {target!r}; not filtering"
@@ -278,15 +333,20 @@ def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
     # looks like.
     lowered = (name or "").lower()
     ours = [t for t in PLATFORM_TAGS[target] if t in lowered]
-    theirs = [os_name for os_name, values in PLATFORM_TAGS.items()
-              if os_name != target and any(v in lowered for v in values)]
-    if ours and not theirs:
-        return True, f"named {ours[0]}"
-    if theirs and not ours:
-        tag = next(t for t in PLATFORM_TAGS[theirs[0]] if t in lowered)
-        return False, f"named {tag}; not {target}"
-    if ours and theirs:
-        return True, f"named {ours[0]} and {theirs[0]}; kept for {target}"
+    theirs = [(os_name, tag) for os_name, values in PLATFORM_TAGS.items()
+              if os_name != target for tag in values if tag in lowered]
+    keep, why = _verdict(ours, theirs, target)
+    if keep is not None:
+        return keep, why
+
+    words = _tokens(name)
+    ours = [t for t in BARE_PLATFORM_TOKENS[target] if t in words]
+    theirs = [(os_name, tok) for os_name, values
+              in BARE_PLATFORM_TOKENS.items()
+              if os_name != target for tok in values if tok in words]
+    keep, why = _verdict(ours, theirs, target)
+    if keep is not None:
+        return keep, why
 
     return True, "no oslist and no platform tag; kept"
 

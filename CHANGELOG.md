@@ -4,16 +4,134 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1575** (`zaku_check` 1036, `prep_check` 57,
-`selftest` 482 — the three the docs name), plus `aes_check` 47,
-`manifest_check` 48 and `buildinfo_check` 147 — **1679** run individually.
+Repo: this directory. Tests: **1611** (`zaku_check` 1072, `prep_check` 57,
+`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1659**
+run individually.
 
 The previous revision of that header said `1547` from `1008 + 57 + 482`, and
 before that `1563` from `1024 + 57 + 482`. Every one of those figures was
 carried forward rather than read off a run, which is the error this file has now
-made twice. `zaku_check` now prints **1036**.
+made twice. `zaku_check` now prints **1072**.
 
-`zaku_check` runs `buildinfo_check` at the end, which is 147 of those 1036.
+**And the previous revision's `1679` was wrong in a new way: it counted two
+suites twice.** It added `aes_check` 47 and `buildinfo_check` 147 to a total that
+already contained them — `zaku_check.run()` calls `aes_check.run()` and
+`buildinfo_check._checks(_record)` itself, so those 194 are *inside* the 1036 and
+were being added on top. `manifest_check` 48 is the only one of the three that is
+genuinely additional. This is the first correction here that is not a carried
+forward total: it needed the arithmetic to be wrong, not just stale.
+
+---
+
+## 2026-10-11 — `os_matches` matched none of the real depot names
+
+`plan.PLATFORM_TAGS` held SFF's **bracketed** tags (`[win]`, `[macos]`), and
+`os_matches` fell through to *"no oslist and no platform tag; kept"* for
+everything else. A lua.tools package tags its depots `(windows)`, `(macos)` — so
+every depot in every package was kept, and `--os windows` fetched the macOS half.
+`PLAN.md` recorded this as measured at 1.22 GiB, in a table row marked *Correct,
+not a bug — the conservative direction*. The conservative direction was correct;
+leaving the matcher unable to see a single real tag was not, and it had been
+sitting there the whole time.
+
+### What the real corpus actually says
+
+`PLAN.md` named two parenthesised forms, and had them come from the packages
+they would have fixed 5 of 309 depot names. Measured across all 42 packages in
+`C:\Steam\config\stplug-in`, the vocabulary is mostly prose and underscores:
+
+```
+(windows)            5      data_windows        binaries_windows    DEV_WINDOWS
+Disco Elysium English Win64  NEEDY GIRL OVERDOSE Win   Mac - App
+Higurashi Watanagashi OSX Depot   Linux - Launch Overrides   Depot Linux
+```
+
+**Seven packages carry a base depot plus a Windows, a macOS and a Linux one** —
+1034940, 1451940, 410890, 472870, 526490, 577480, 632470 — and before this
+change all four of every one of them were kept. `214490` (Alien: Isolation) is
+the widest: 16 macOS and Linux depots that `--os windows` was downloading.
+309 names, 198 tagged, **111 carrying no platform word at all**.
+
+### Whole tokens, not substrings
+
+`PLATFORM_TAGS` can afford substring matching because the brackets delimit the
+tag. A bare word cannot, so the bare vocabulary is a **separate table** consulted
+only after the bracketed one finds nothing, and matched against tokens from
+`re.findall(r"[a-z0-9]+", name)`. Tokenizing on non-alphanumerics is what makes
+`data_windows_lang_en` a Windows depot while `data_lang_en` — sitting right beside
+it in the same package — stays a language depot and is kept.
+
+Asking the bracketed tier first is what keeps every existing answer byte-identical
+and keeps its reason string unchanged, so all six pre-existing `os_matches` checks
+still pass with the same wording.
+
+### The direction that was never in doubt
+
+`PLAN.md` warned that a tag matching too eagerly drops content, and that is the
+one risk in a change like this, so it is the thing the guards are about. Every
+real depot name carrying no platform word must still be kept, under every target.
+Checked two ways: against a fixture copied verbatim out of the packages
+(PROJECT.md rule 3 — the shape comes from the data, not from the matcher), and by
+replaying all 309 live names. **Zero untagged names are dropped, under any
+target.** Every base, content, language and redist depot keeps.
+
+### Five mutations, and the first one was aimed at nothing
+
+`os_matches` got five mutations and `run_fixes_checks` grew a seam, because the
+first four went NOT RED with *nothing fired at all*.
+
+That is the `_redability` driver running `fixes_check._checks` and
+`buildinfo_check._checks` and nothing else: `zaku_check.run()` holds the other
+1072 checks and was never entered, so a `plan.py` mutation passed against a module
+that was never re-read. Its own comments give the rule twice over — *a reset list
+prevents a stale module; it cannot make an uncalled one run* — and the fix is the
+second half: `zaku_check._platform_checks` is now a named seam called by both
+`run()` and the driver, with `plan` and `zaku_check` on the reset list.
+
+The fifth is the one worth recording. It emptied `"windows"` in the bare table,
+which was supposed to be "the vocabulary is gone" and was not: linux and macos
+still had entries, `OSX Depot` still matched the macos side, and the skip it was
+supposed to break still happened. The check it fired on was a different one, by
+accident. Emptying the tier properly means defeating the *lookup*, so the mutation
+replaces `words = _tokens(name)` with `words = set()`. A mutation that does not
+do what its label says is worse than a blind one, because the label is what the
+commit message repeats.
+
+### A reason string got quieter and no check noticed
+
+Folding the two vocabularies into one `_verdict` helper changed the bracketed
+skip from `named [linux]; not windows` to `named linux; not windows`. The existing
+check asserted only that the depot was *skipped*, not what it said, so the suite
+stayed green and the message got less specific.
+
+A reason is the output of this function — `PLAN.md` is explicit that a plan has to
+show its work — and this one is what a human reads to decide whether a depot was
+skipped for the right reason. There is now a check pinning the exact string, and a
+sixth mutation that swaps the tag for the platform name so the check is shown red
+against it rather than assumed.
+
+### The BOM incident, reproduced by the person who wrote it down
+
+Four numbers had to move across four documents, and they were moved with
+`Set-Content -Encoding UTF8` in PowerShell 5.1 — **which writes a BOM**. That is
+the exact failure `PROJECT.md` records for 2026-10-08, where a bad PowerShell edit
+cost a day and the text was only recoverable out of opencode's own database
+because nothing tracked it.
+
+The files were already tracked this time, so `git diff` would have caught it, but
+`git diff` also looked fine because a BOM is invisible in a line diff. It was
+caught by reading the first three bytes of each file rather than by reading the
+diff, which is the only reason it was caught at all before committing. **Do the
+byte-level check on any file PowerShell has rewritten, whatever git says.**
+
+Checks: 44 new, all of them `os:`. The driver runs `fixes_check` 144,
+`buildinfo_check` 147 and the new `zaku_check._platform_checks` 44, so its
+baseline is 335 where it was 291. Mutations: 6 new, 103 → 109, all red.
+
+(That `fixes_check` figure is **144**, not the 147 the 2026-10-10 entry below
+claims for `135 → 147`. Measured from the run, like every other number here; the
+historical entry is left as written rather than retrofitted, but it should not be
+relied on.)
 
 ---
 
