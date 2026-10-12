@@ -43,12 +43,13 @@ import stat
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import appinfo as appinfo_mod
 import cdn
 import depotdownloader as dd
 import entitlement
+import jobs as jobs_mod
 import keys as keys_mod
 import log
 import plan as plan_mod
@@ -293,9 +294,20 @@ def _stopped(cancel) -> bool:
     callable. Normalising once here is cheaper than remembering which is which at
     each call site -- and the mismatch is invisible until the first depot, which is
     after the key has been resolved and the destination created.
+
+    A job bound on this thread counts as a stop even when `cancel` is None. The UI
+    submits through `JobManager`, which keeps its stop flag on the job rather than
+    in the `cancel` argument, so a fetch driven from a queued job would otherwise
+    run its full download past a cancel the job had already accepted.
     """
-    if cancel is None:
-        return False
+    if cancel is not None and _call_cancel(cancel):
+        return True
+    job = jobs_mod.current()
+    return job.stop_requested() if job is not None else False
+
+
+def _call_cancel(cancel) -> bool:
+    """Read one stop source that may be an Event or a plain callable."""
     if hasattr(cancel, "is_set"):
         return bool(cancel.is_set())
     try:
@@ -304,10 +316,36 @@ def _stopped(cancel) -> bool:
         return False
 
 
+def _job():
+    """The job bound to this thread, or None.
+
+    Read rather than passed down. `run_one` is reached from three callers: `zaku
+    get` in the foreground, `zaku plan`, and a queued job. Threading a `Job`
+    argument through all three to serve the last one is how a second caller ends up
+    with a fetch that reports nothing. `jobs.current` is the thread-local the queue
+    already binds, so the console path resolves to None and changes nothing.
+    """
+    return jobs_mod.current()
+
+
+def _phase(job, name: str) -> None:
+    """Move a bound job to `name`. A no-op with no job."""
+    if job is not None:
+        job.set_phase(name)
+
+
+def _progress(job, done: int, total: int) -> None:
+    """Report bytes against a total. A no-op with no job."""
+    if job is not None:
+        job.set_progress(int(done), int(total))
+
+
 def run_one(appid: int, options: Options, *, emit=None,
             cancel=None) -> Outcome:
     """One app, start to finish. Never raises; the outcome carries the reason."""
     outcome = Outcome(appid=appid)
+    job = _job()
+    _phase(job, "fetching the package")
     package = fetch_package(appid, options)
 
     # App info is optional, and silently falling back is worse than trying.
@@ -329,6 +367,7 @@ def run_one(appid: int, options: Options, *, emit=None,
         log.note(f"no app info for {appid} ({exc}); planning from the package "
                  "alone, so platform filtering is guesswork")
 
+    _phase(job, "building the plan")
     plan = build(package, options, app_info)
     outcome.name = plan.name
     outcome.dest = str(_destination(Path(options.out), plan))
@@ -346,6 +385,8 @@ def run_one(appid: int, options: Options, *, emit=None,
 
     if options.dry_run:
         outcome.ok = True
+        _phase(job, "would download")
+        _progress(job, 0, plan.total_size)
         # Appended, not assigned: a dry run is a rehearsal, so it reports what a
         # real run would do -- including the concurrency the real run would use.
         outcome.note = "; ".join(x for x in
@@ -365,6 +406,7 @@ def run_one(appid: int, options: Options, *, emit=None,
     # Step 3, before the CDN is touched.
     blocked = [d.depot_id for d in plan.blocked]
     if blocked:
+        _phase(job, "asking Steam for depot keys")
         log.warn(f"{len(blocked)} depot(s) have a manifest but no usable key: "
                  + ", ".join(str(d) for d in blocked))
         why = _try_entitlement(package, options)
@@ -377,6 +419,7 @@ def run_one(appid: int, options: Options, *, emit=None,
     outcome.depots_blocked = [d.depot_id for d in plan.blocked]
     outcome.depots_suspect = [d.depot_id for d in plan.suspect]
 
+    _phase(job, "resolving depot keys")
     resolution = keys_mod.resolve(
         plan=package.parsed(),
         keys_file=options.keys_file or (str(package.keys_file) if package.keys_file else ""),
@@ -416,6 +459,16 @@ def run_one(appid: int, options: Options, *, emit=None,
                                     allow_suspect=options.allow_suspect)]
     if wanted:
         keys_file = _write_keys(Path(options.out), plan, resolution, options, package)
+
+    # The denominator is set before the first depot so the bar is measured against
+    # something from the first frame rather than sitting at zero and then jumping.
+    # `report` hands back the whole destination's size, which accumulates across
+    # depots because they all write into the same `target`, so one counter serves
+    # the whole run instead of resetting per depot.
+    total = plan.total_size
+    _phase(job, f"downloading {len(wanted)} depot(s)")
+    _progress(job, 0, total)
+    report = (lambda size: _progress(job, size, total or size)) if job else None
 
     for row in plan.depots:
         if row.skipped:
@@ -461,9 +514,10 @@ def run_one(appid: int, options: Options, *, emit=None,
                             "role": row.role, "key_origin": origin,
                             "manifest_source": manifest_source})
 
+        _phase(job, f"depot {row.depot_id} ({row.role})")
         result = _run_depot(row, plan, target, manifest_file, keys_file,
                             resolution.keys.get(row.depot_id) or "", options,
-                            cancel, Path(options.out))
+                            cancel, Path(options.out), report)
 
         outcome.files += result.get("files", 0)
         outcome.bytes_on_disk += result.get("bytes", 0)
@@ -494,6 +548,10 @@ def run_one(appid: int, options: Options, *, emit=None,
                 outcome.error = why
             break
 
+    if job is not None:
+        _phase(job, "done")
+        final = outcome.bytes_on_disk or job.done
+        _progress(job, final, total or final)
     outcome.ok = (not outcome.depots_failed and not outcome.depots_blocked
                   and bool(outcome.depots_ok))
     # Counted over the failures that were not cancellations, for the reason above.
@@ -883,10 +941,11 @@ def _tool_name(options: Options) -> str:
 
 def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
                manifest_file: Path, keys_file: Path | None, key_hex: str,
-               options: Options, cancel, out_root: Path) -> dict[str, Any]:
+               options: Options, cancel, out_root: Path,
+               on_bytes=None) -> dict[str, Any]:
     """One depot through DepotDownloaderMod. Returns a report dict, never raises.
 
-    The report is one dict rather than the driver's own dataclass because it goes
+    The return is one dict rather than the driver's own dataclass because it goes
     straight into the run log, and a dataclass would have to be converted at the
     one place where a serialization bug would be invisible.
 
@@ -894,6 +953,15 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
     be one wrong one: it is where the manifest cache lives, so the census reads
     the build this run already fetched, and it is where the downloader's own log
     goes. That log used to be written into the game's directory.
+
+    `on_bytes` is the caller's byte-progress hook, forwarded to the downloader so a
+    bound job watches the transfer rather than sitting still until the depot ends.
+    It receives the destination's size, which accumulates across depots because
+    they share a target directory. Named `on_bytes` rather than `report` because
+    the local return value below is the report and a same-named parameter would be
+    shadowed by it: the downloader would then have been handed the dict and every
+    progress tick would have raised `TypeError: 'dict' object is not callable`,
+    which is exactly what happened the first time.
 
     **The depot key never reaches this function as an argument.** It goes in the
     keys file and the child reads it from there, so the key is not in this
@@ -907,6 +975,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
                               "seconds": 0.0, "why": "", "refused": "",
                               "code": 0, "cancelled": False, "argv": [],
                               "log": ""}
+
     started = time.time()
     try:
         # Resolved here so `--username` actually reaches the child. Left to
@@ -934,6 +1003,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
             # `-cellid` and `-use-lancache` had no route here until
             # `download_depot` grew `extra`. See `Options.extra`.
             extra=options.extra,
+            report=on_bytes,
             log_to=str(_depot_log(out_root, row.depot_id)),
         )
     except dd.DepotDownloaderMissing as exc:

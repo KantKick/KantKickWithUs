@@ -63,13 +63,20 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                  "batch", "zakuro_cli", "jobs", "fixauth", "ryuufixes",
                  "luatoolsauth",
                  "buildinfo", "buildinfo_check",
-                 # `zaku_check` and `plan` join the list for the platform
-                 # mutations. `plan` is the mutated file, so it has to be popped
-                 # for the new source to be read; `zaku_check` carries the
-                 # `_platform_checks` seam they are measured through. Without
-                 # both, a `plan.py` mutation passes against the module already
-                 # in memory and reports "nothing fired at all".
-                 "plan", "zaku_check"):
+                  # `zaku_check` and `plan` join the list for the platform
+                  # mutations. `plan` is the mutated file, so it has to be popped
+                  # for the new source to be read; `zaku_check` carries the
+                  # `_platform_checks` seam they are measured through. Without
+                  # both, a `plan.py` mutation passes against the module already
+                  # in memory and reports "nothing fired at all".
+                  #
+                  # `fetch` and `cdn` join it for the job-binding mutations. `fetch`
+                  # is the mutated file, and `zaku_check._fetch_job_checks` is the
+                  # seam they are measured through -- a mutation of `fetch.py` that
+                  # is not popped would be read against the copy already imported,
+                  # and one that is popped but not *called* is the "nothing fired at
+                  # all" case documented above.
+                  "plan", "zaku_check", "fetch", "cdn"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -104,6 +111,12 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
         zaku_check._platform_checks(_record)
     except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
         CHECKS.append((f"CRASH platform {type(exc).__name__}: {exc}", False))
+    # `_fetch_job_checks` for the `fetch.py` job-binding mutations, on the same
+    # reasoning as the seam above: popped is not the same as called.
+    try:
+        zaku_check._fetch_job_checks(_record)
+    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+        CHECKS.append((f"CRASH fetchjobs {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
@@ -686,6 +699,54 @@ MUTATIONS = [
         "            if entry.is_dir():\n                stack.append(entry)",
         "            if entry.is_dir():\n                return True",
         "that is empty is not a resume",
+    ),
+
+    # ---- A1: a fetch under a queued job. The UI's only control is the stop
+    # button, and each of these mutations turns it back into a dead control.
+    (
+        "job: the bound job's cancel is ignored, so a UI stop does nothing",
+        "fetch.py",
+        "    job = jobs_mod.current()\n"
+        "    return job.stop_requested() if job is not None else False",
+        "    return False",
+        "a bound job's cancel is a stop even with no Event",
+    ),
+    (
+        "job: the phases stop being announced, so a UI shows a run that never moves",
+        "fetch.py",
+        '    _phase(job, "building the plan")\n',
+        "",
+        "a bound job is told which phase it is in",
+    ),
+    (
+        "job: the phase stays on 'downloading' forever, so a finished run looks live",
+        "fetch.py",
+        '    if job is not None:\n        _phase(job, "done")',
+        "    if job is not None:\n        _phase(job, \"downloading\")",
+        "it lands on done rather than staying on a phase",
+    ),
+    (
+        "job: the byte callback is not forwarded, so a UI bar sits at nothing for a "
+        "3 GB download",
+        "fetch.py",
+        "            report=on_bytes,\n",
+        "",
+        "forwards the progress callback to the downloader",
+    ),
+    (
+        "job: _run_depot hands the downloader its own report dict as the progress "
+        "callback, so every tick raises and the depot fails",
+        "fetch.py",
+        "            report=on_bytes,\n",
+        "            report=report,\n",
+        "forwards the progress callback to the downloader",
+    ),
+    (
+        "job: the denominator is never set, so the bar reads against nothing",
+        "fetch.py",
+        "    _progress(job, 0, total)\n",
+        "",
+        "is given the plan's total before any bytes move",
     ),
 
     # ---- the download-tuning flags. Each of these was a flag that looked real

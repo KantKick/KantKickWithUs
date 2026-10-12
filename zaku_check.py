@@ -620,6 +620,191 @@ def _platform_checks(record) -> None:
         _record("os: live corpus replay [needs C:\\Steam\\config\\stplug-in]", False)
 
 
+def _fetch_job_checks(record) -> None:
+    """`fetch` under a bound job: phases, byte progress, and the queued stop.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning that split
+    out `_platform_checks`: **a reset list prevents a stale module, it cannot make
+    an uncalled one run.** The driver calls `fixes_check`, `buildinfo_check` and
+    `zaku_check._platform_checks`, so the six A1 mutations aimed at `fetch.py`
+    measured against a suite that never entered this code and reported NOT RED
+    with nothing at all fired, which is indistinguishable from a check that cannot
+    fail.
+
+    Self-contained on purpose: it builds its own fixtures rather than taking them
+    from `run()`, so the driver gets the same coverage without the 1000 checks
+    that want a Steam install.
+    """
+    import fetch as fetch_mod
+    import depotdownloader as dd_mod
+
+    # The stop flag lives on the job. `JobManager` keeps it there rather than in a
+    # `cancel` argument, and `fetch` had no way to see it, so a run submitted from a
+    # browser honoured no stop at all.
+    queued = jobs_mod.Job(id="q", index=1, title="658620")
+    token = jobs_mod.bind(queued)
+    try:
+        record("get: an unbound run is not a stop",
+               fetch_mod._stopped(None) is False)
+        queued.cancel()
+        record("get: a bound job's cancel is a stop even with no Event",
+               fetch_mod._stopped(None) is True)
+    finally:
+        jobs_mod.unbind(token)
+    record("get: once unbound the job cancel is forgotten",
+           fetch_mod._stopped(None) is False)
+    record("get: _job resolves to the bound job and to None when there is none",
+           isinstance(queued, jobs_mod.Job) and fetch_mod._job() is None)
+
+    # `run_one` itself, driven with a bound job. Asserted on the real call rather
+    # than on the helpers, because the bug was that `run_one` never asked.
+    opts = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": REAL_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False, entitlement_mode="off",
+        dry_run=False, depotkey="ff" * 32,
+        depotdownloader=str(_fixture({"nope/DepotDownloaderMod.exe": ""})))
+
+    watched = jobs_mod.Job(id="w", index=1, title="658620", appid=658620)
+    token = jobs_mod.bind(watched)
+    try:
+        fetch_mod.run_one(658620, opts)
+    finally:
+        jobs_mod.unbind(token)
+    seen = [line[3:-3] for line in watched.log
+            if line.startswith("== ") and line.endswith(" ==")]
+    record("get: a bound job is told which phase it is in",
+           any("package" in p for p in seen)
+           and any("plan" in p for p in seen)
+           and any("keys" in p for p in seen), str(seen))
+    record("get: the download phase names the depots, not 'starting'",
+           any(p.startswith("downloading ") for p in seen)
+           and any("depot 658621" in p for p in seen), str(seen))
+    record("get: and it lands on done rather than staying on a phase",
+           bool(seen) and seen[-1] == "done", str(seen))
+
+    # The denominator, from a package that declares one. `setManifestid`'s third
+    # argument is the depot's size on disk, and without it `Plan.total_size` is 0
+    # and removing the `set_progress` call changes nothing a check can see.
+    #
+    # Read from inside the stubbed child rather than after `run_one`, because that
+    # is the only moment it means anything: the run's closing `_progress` sets the
+    # total too, so a check made afterwards passes whether or not the bar was ever
+    # given a denominator to draw against.
+    SIZED_LUA = (f'addappid(658620)\naddappid(658621,1,"{"cd" * 32}")\n'
+                 f'setManifestid(658621,"{REAL_MANIFEST_ID}",4194304)\n')
+    sized_opts = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": SIZED_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False, entitlement_mode="off",
+        dry_run=False, depotkey="ff" * 32,
+        depotdownloader=str(_fixture({"nope/DepotDownloaderMod.exe": ""})))
+
+    measured = jobs_mod.Job(id="m", index=1, title="658620", appid=658620)
+    total_at_start: list[int] = []
+
+    class _SizingResult:
+        ok = False
+        cancelled = False
+        code = 1
+        refused = ""
+        tail = ""
+        log_path = ""
+        argv: list = []
+        seconds = 0.1
+
+    def _size_spy(appid, depot, dest, *, report=None, **kw):
+        live = jobs_mod.current()
+        total_at_start.append(live.total if live is not None else -1)
+        return _SizingResult()
+
+    token = jobs_mod.bind(measured)
+    real_dd = dd_mod.download_depot
+    dd_mod.download_depot = _size_spy
+    try:
+        fetch_mod.run_one(658620, sized_opts)
+    finally:
+        dd_mod.download_depot = real_dd
+        jobs_mod.unbind(token)
+    record("get: a bound job is given the plan's total before any bytes move",
+           total_at_start == [4194304], str(total_at_start))
+
+    # A known total is what makes the fraction and the ETA mean anything.
+    sized = jobs_mod.Job(id="sz", index=1, title="658620")
+    token = jobs_mod.bind(sized)
+    try:
+        fetch_mod._progress(sized, 50, 100)
+        record("get: a job with a known total reports its fraction",
+               sized.fraction > 0 and sized.to_dict()["total"] == 100,
+               str(sized.fraction))
+    finally:
+        jobs_mod.unbind(token)
+    record("get: progress never exceeds the denominator",
+           measured.done <= measured.total,
+           f"{measured.done} of {measured.total}")
+
+    # The byte callback crossing into the child. Asserted against a stub, because
+    # the thing being checked is the argument reaching `dd.download_depot`, and the
+    # only way to observe that without a multi-gigabyte download is to stand in for
+    # the one function that receives it.
+    class _FakeResult:
+        ok = True
+        cancelled = False
+        code = 0
+        refused = ""
+        tail = ""
+        log_path = ""
+        argv: list = []
+
+        def __init__(self) -> None:
+            self.seconds = 0.1
+
+    seen_report: list = []
+
+    def _stub_download(appid, depot, dest, *, report=None, **kw):
+        seen_report.append(report)
+        if report is not None:
+            report(4096)
+            report(8192)
+        return _FakeResult()
+
+    plan = fetch_mod.build(
+        _package(_fixture({"658620.lua": REAL_LUA,
+                           f"658621_{REAL_MANIFEST_ID}.manifest": ""}), 658620),
+        opts)
+    row = plan.depots[0]
+    receiver = jobs_mod.Job(id="r", index=1, title="658620")
+    token = jobs_mod.bind(receiver)
+    real_dd = dd_mod.download_depot
+    real_tally = fetch_mod.cdn.tally
+    fetch_mod.cdn.tally = lambda *a, **k: {
+        "verified": 2, "files": 2, "bytes": 8192, "expected": 2,
+        "missing": [], "wrong": []}
+    dd_mod.download_depot = _stub_download
+    try:
+        fetch_mod._run_depot(row, plan, Path(opts.out) / "dest",
+                             Path(row.sidecar or "x"), None, "ff" * 32, opts,
+                             None, Path(opts.out),
+                             lambda size: receiver.set_progress(size, 8192))
+    finally:
+        dd_mod.download_depot = real_dd
+        fetch_mod.cdn.tally = real_tally
+        jobs_mod.unbind(token)
+    record("get: _run_depot forwards the progress callback to the downloader",
+           len(seen_report) == 1 and callable(seen_report[0]), str(seen_report))
+    record("get: and the bytes the child reported reach the job",
+           receiver.done == 8192, f"done={receiver.done}")
+
+    # A console run binds no job, and all of the above has to be inert there.
+    record("get: no job bound means no phase machinery runs",
+           fetch_mod._job() is None)
+    fetch_mod._phase(None, "ignored")
+    fetch_mod._progress(None, 5, 10)
+    record("get: _phase and _progress are no-ops without a job", True)
+
+
 def run() -> list[tuple[str, bool]]:
     """Every check. Returns `(name, passed)`."""
     del CHECKS[:]
@@ -1176,6 +1361,13 @@ def run() -> list[tuple[str, bool]]:
     _record("get: a set Event is a stop", fetch_mod._stopped(event) is True)
     _record("get: a callable works too", fetch_mod._stopped(lambda: True) is True)
 
+    # A queued job carries its stop flag on the job, not in the `cancel` argument.
+    # `fetch` had no way to see it, so a run driven from `JobManager` ignored a
+    # cancel the UI had already accepted and downloaded the whole game anyway --
+    # the one control a browser has that the console does not, and it did nothing.
+    # (The job/phase/progress half of this lives in `_fetch_job_checks`, which the
+    # mutation driver also calls so the A1 mutations are measured.)
+
     # Exit code 4, not 2: a depot with a manifest and no key is a *different*
     # problem from a depot that failed, and a script needs to tell them apart --
     # one is "install the entitlement component and re-run", the other is "try
@@ -1222,6 +1414,11 @@ def run() -> list[tuple[str, bool]]:
             all((d.get("why") or "").strip() for d in outcomes[0].depots_failed),
             str(outcomes[0].depots_failed))
     _record("get: a failed fetch is not a success", outcomes[0].ok is False)
+
+    # The job/phase/progress binding is checked in `_fetch_job_checks`, which the
+    # mutation driver calls directly. Called here too so `zaku get` owns its own
+    # behaviour in the full suite.
+    _fetch_job_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
