@@ -620,6 +620,166 @@ def _platform_checks(record) -> None:
         _record("os: live corpus replay [needs C:\\Steam\\config\\stplug-in]", False)
 
 
+def _wait_for_phase(job, ready) -> bool:
+    """Wait for a job's phase to satisfy `ready`, bounded.
+
+    A queued job runs on its own thread, so a check that reads `phase` the instant
+    after submitting is reading it before the worker started. Polling rather than
+    sleeping a fixed amount, because the fix either unpacks or does not and the
+    interesting case finishes in milliseconds.
+    """
+    import time as _time
+    deadline = _time.time() + 30
+    while _time.time() < deadline:
+        if ready():
+            return True
+        _time.sleep(0.05)
+    return ready()
+
+
+def _wait_for_state(job, want: str) -> bool:
+    return _wait_for_phase(job, lambda: job.state == want)
+
+
+def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
+    """`fix.submit_many`: the queue a UI drives, and the phases a job reports.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning that split
+    out `_platform_checks` and `_fetch_job_checks`: a reset list prevents a stale
+    module, it cannot make an uncalled one run. The four A2 mutations aimed at
+    `fix.py` would otherwise measure against a suite that never entered this code.
+
+    Builds its own game directory when `clean_dir` is not passed, so the driver
+    can call it with nothing and `run()` can hand over the fixture it already has.
+    """
+    if clean_dir is None:
+        import tempfile
+        root = Path(tempfile.mkdtemp(prefix="zaku-fixjobs-"))
+        clean_dir = root / "cleangame"
+        clean_dir.mkdir(parents=True)
+        _client_pe(clean_dir / "game.exe", "kernel32.dll")
+        second_dir = root / "secondgame"
+        second_dir.mkdir(parents=True)
+        _client_pe(second_dir / "game.exe", "kernel32.dll")
+    else:
+        second_dir = clean_dir.parent / "secondgame"
+        second_dir.mkdir(exist_ok=True)
+        _client_pe(second_dir / "game.exe", "kernel32.dll")
+    if quiet is None:
+        quiet = (lambda *_a, **_k: None)
+
+    # Every directory gets a job, not just the first. A UI asking for two games
+    # and being handed one row would show a finished queue while one game was
+    # still being patched, or was never started at all.
+    two, two_manager = fix_mod.submit_many([clean_dir, second_dir], emit=quiet)
+    record("fix: submit_many queues every directory, not just the first",
+           [j.title for j in two] == [str(clean_dir), str(second_dir)],
+           str([j.title for j in two]))
+    two_manager.wait(60)
+
+    # A caller that already owns a queue keeps it. Building a private one instead
+    # means a cancel aimed at the caller's manager hits a queue nobody is watching,
+    # which is the same dead stop button as not cancelling at all.
+    mine = jobs_mod.JobManager(max_running=1)
+    borrowed, handed_back = fix_mod.submit_many([clean_dir], emit=quiet,
+                                                manager=mine)
+    record("fix: a caller that supplies the queue gets that queue back",
+           handed_back is mine,
+           f"{type(handed_back).__name__} is not the one passed in")
+    record("fix: and the job lands in the caller's queue",
+           mine.get(borrowed[0].id) is borrowed[0])
+    mine.wait(30)
+
+    qjobs, qmanager = fix_mod.submit_many([clean_dir], emit=quiet)
+    record("fix: submit_many hands back one job per directory",
+           len(qjobs) == 1 and qjobs[0].title == str(clean_dir),
+           str([j.title for j in qjobs]))
+    record("fix: and the manager, so the caller owns the queue",
+           isinstance(qmanager, jobs_mod.JobManager))
+    record("fix: a queued fix reports its phases to the job",
+           _wait_for_phase(qjobs[0], lambda: "detecting" in qjobs[0].phase
+                           or qjobs[0].state in (jobs_mod.DONE, jobs_mod.FAILED))
+           and any("detecting" in line for line in qjobs[0].log),
+           str([line for line in qjobs[0].log if line.startswith("== ")]))
+    qmanager.wait(30)
+    record("fix: the job carries the outcome back for the report",
+           isinstance(qjobs[0].payload.get("fix"), dict)
+           and qjobs[0].state == jobs_mod.DONE,
+           f"{qjobs[0].state} {qjobs[0].payload.get('fix', {}).get('state')}")
+
+    # Cancellation is the browser's only lever on a multi-minute patch, so it has
+    # to reach the job rather than being dropped between the caller and the queue.
+    #
+    # The slot is held first on purpose. A clean game finishes in milliseconds, so
+    # cancelling straight after submitting is a race the check loses about half the
+    # time -- and a check that passes or fails on scheduling is worse than no check.
+    # Holding the only slot keeps the job queued, which is the state a browser's
+    # stop button is aimed at.
+    import threading as _threading
+    holding = jobs_mod.JobManager(max_running=1)
+    started = _threading.Event()
+    release = _threading.Event()
+
+    def _hold(_job):
+        started.set()
+        while not release.is_set():
+            release.wait(0.05)
+        return "released"
+
+    blocker = holding.submit(1, "blocker", _hold)
+    _wait_for_phase(None, started.is_set)
+    cjobs, cmanager = fix_mod.submit_many([clean_dir], emit=quiet,
+                                          manager=holding)
+    record("fix: a submitted job can be stopped before it starts",
+           cmanager.cancel(cjobs[0].id) is True
+           and _wait_for_state(cjobs[0], jobs_mod.CANCELLED))
+    record("fix: and a stopped job is not silently reported as done",
+           cjobs[0].state != jobs_mod.DONE, cjobs[0].state)
+    release.set()
+    holding.wait(30)
+
+    # A stop has to be an outcome a caller can tell apart from a failure, in the
+    # same way `fetch.Outcome.cancelled` is. A stopped fix is half-done: the
+    # SteamStub is gone and the emulator is not deployed.
+    record("fix: a stop is its own state, not a failure",
+           fix_mod.CANCELLED_STATE != fix_mod.FAILED_STATE
+           and fix_mod.CANCELLED_STATE_EXIT != fix_mod.FAILED)
+    record("fix: and it gets its own exit code, matching a Ctrl-C",
+           fix_mod.CANCELLED_STATE_EXIT == 130)
+
+    # Cancellation reaches `game` between executables. Checked by binding a
+    # cancelled job around a real run, because the alternative is asserting on the
+    # source, which cannot tell whether the branch is ever reached.
+    stopped = fix_mod.Outcome(game="x", state=fix_mod.CANCELLED_STATE, ok=False)
+    record("fix: a batch of stopped games exits as stopped, not as failed",
+           fix_mod.summarise([stopped]) == fix_mod.CANCELLED_STATE_EXIT,
+           str(fix_mod.summarise([stopped])))
+    broke = fix_mod.Outcome(game="y", state=fix_mod.FAILED_STATE, ok=False)
+    record("fix: but a failure alongside a stop is still a failure",
+           fix_mod.summarise([stopped, broke]) == fix_mod.FAILED,
+           str(fix_mod.summarise([stopped, broke])))
+    good = fix_mod.Outcome(game="z", state=fix_mod.PATCHED, ok=True)
+    record("fix: and a stop does not downgrade the games that succeeded",
+           fix_mod.summarise([good, stopped]) == fix_mod.CANCELLED_STATE_EXIT,
+           str(fix_mod.summarise([good, stopped])))
+
+    # The in-`game` stop, between executables. A cancelled job that runs a real
+    # game must come back `cancelled` rather than completing: this is the branch
+    # that stops the loop before the next executable, and dropping it means a
+    # cancelled patch still unpacks every executable and reports success.
+    half = jobs_mod.Job(id="half", index=1, title="cancelled-mid-fix")
+    half.cancel()
+    token = jobs_mod.bind(half)
+    try:
+        cut = fix_mod.game(clean_dir, emit=quiet)
+    finally:
+        jobs_mod.unbind(token)
+    record("fix: the stop check is never consulted, so a cancelled run still "
+           "completes",
+           cut.state == fix_mod.CANCELLED_STATE,
+           f"{cut.state} {cut.reason}")
+
+
 def _fetch_job_checks(record) -> None:
     """`fetch` under a bound job: phases, byte progress, and the queued stop.
 
@@ -3361,6 +3521,10 @@ def run() -> list[tuple[str, bool]]:
     _record("fix: many() returns one outcome per directory, in order",
             [o.game for o in fix_mod.many([clean_dir, wants_dir], emit=quiet)]
             == [str(clean_dir), str(wants_dir)])
+
+    # --- the queue a UI drives, and the phases it reports.
+    _fix_queue_checks(_record, clean_dir, quiet)
+
     # Asserts the claim rather than the flag: `not ok` was true before only
     # because the run refused, and now it is dry. What must keep meaning is that
     # nothing was written.

@@ -41,6 +41,7 @@ from typing import Any
 import engines
 import fixjournal
 import goldberg
+import jobs as jobs_mod
 import log
 import prep
 import steamless_unpack
@@ -50,6 +51,10 @@ import steamless_unpack
 OK = 0
 FAILED = 2
 NOTHING_TO_DO = 3
+# 130, matching `fetch.STOPPED` and the shell's own code for SIGINT. The console
+# already produces it for Ctrl-C through the CLI, so a queued stop and a Ctrl-C
+# must not look like different events to a script.
+CANCELLED_STATE_EXIT = 130
 
 # The states an Outcome can end in. `nothing` is a success: the game does not
 # need this tool. Keeping it distinct from `ok` is what lets a caller tell
@@ -58,6 +63,12 @@ PATCHED = "patched"
 NOTHING = "nothing"
 DRY_RUN = "would"
 FAILED_STATE = "failed"
+# Its own state, not `FAILED_STATE`, for the same reason `fetch.Outcome` carries
+# `cancelled`: a run the operator stopped is not a run that broke, and a summariser
+# reading strings cannot tell them apart. It also has to survive the JSON round
+# trip through `submit_many`, where a prose "; stopped" appended to `reason` would
+# be the only record.
+CANCELLED_STATE = "cancelled"
 
 # Concurrency ceiling for `many`. Two, matching `batch`, because the expensive
 # case -- Steamless -- starts a .NET process per executable rather than moving
@@ -198,6 +209,26 @@ def join_and(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _phase(name: str) -> None:
+    """Move the bound job to `name`. A no-op on a console run.
+
+    Same thread-local `fetch.run_one` reads, so a queued fix and a queued
+    download report their stages the same way and a UI renders one row shape.
+    Without it a `zaku fix` job sat on whatever phase the queue gave it for the
+    whole Steamless unpack, which on a large game is a .NET process per
+    executable and the longest silent stretch in the tool.
+    """
+    job = jobs_mod.current()
+    if job is not None:
+        job.set_phase(name)
+
+
+def _stop_requested() -> bool:
+    """Has the bound job been asked to stop? A console run cannot have been."""
+    job = jobs_mod.current()
+    return job.stop_requested() if job is not None else False
+
+
 def game(directory: Path | str, options: Options | None = None,
          *, emit=log.note) -> Outcome:
     """Detect, then act. Never raises for anything a game can do to us.
@@ -233,6 +264,7 @@ def game(directory: Path | str, options: Options | None = None,
     if not root.is_dir():
         return finish(FAILED_STATE, False, reason=f"{root} is not a directory")
 
+    _phase("checking for another patcher")
     # Another patcher's work, before anything is deployed.
     #
     # Not after the scan, because the scan is not what decides this: the question
@@ -264,6 +296,7 @@ def game(directory: Path | str, options: Options | None = None,
         say(f"! continuing over another patcher's work as asked: "
             + ", ".join(path for _, path in out.foreign[:4]))
 
+    _phase("detecting what needs fixing")
     report = prep.scan(root)
     out.detected = report.verdict
     say(report.describe())
@@ -274,6 +307,7 @@ def game(directory: Path | str, options: Options | None = None,
     # make `--restore` unreachable for a game that had been patched, which is the
     # only situation in which anybody runs it.
     if opts.restore:
+        _phase("restoring")
         result = goldberg.restore(root, emit=emit)
         say(result.message)
         return finish(PATCHED if result else FAILED_STATE, bool(result),
@@ -345,6 +379,7 @@ def game(directory: Path | str, options: Options | None = None,
         return finish(DRY_RUN, True, detail=join_and(_verbs(report, opts)))
 
     if opts.check_engines:
+        _phase("checking the engines")
         for line in engines.describe():
             say("  " + line)
 
@@ -363,6 +398,19 @@ def game(directory: Path | str, options: Options | None = None,
     for entry in report.exes:
         if not entry.readable:
             continue
+        # Stopped between executables rather than inside one. `unpack` is a
+        # subprocess this cannot interrupt, and a half-unpacked game is worse
+        # than an untouched one: the SteamStub is gone and the emulator is not
+        # deployed, which is the state `--restore` exists to undo. A stop is
+        # reported, not raised, because `game` never raises for anything a game
+        # does to it.
+        if _stop_requested():
+            say("stopped before the next executable; this game is left half-done, "
+                "so `zaku fix --restore` is the way back")
+            return finish(CANCELLED_STATE, False,
+                          detail=join_and(out.unpacked),
+                          reason="stopped between executables")
+        _phase(f"unpacking {entry.path.name}")
         result = steamless_unpack.unpack(entry.path,
                                         engine=opts.engine_dir, emit=emit)
         if result.declined:
@@ -385,6 +433,7 @@ def game(directory: Path | str, options: Options | None = None,
     if out.unpacked:
         # Re-detect: the answer can only change now, because a SteamStub hid the
         # imports this question is about.
+        _phase("re-detecting")
         say("re-detecting")
         report = prep.scan(root)
         out.detected = report.verdict
@@ -436,6 +485,7 @@ def game(directory: Path | str, options: Options | None = None,
                 f"A Mono game using Steamworks.NET loads it by name out of "
                 f"Game_Data/Plugins/, which is not a PE import, so the executable "
                 f"looks clean. Deploying to it.")
+        _phase("applying gbe_fork")
         say("applying gbe_fork")
         result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
                                 emit=emit)
@@ -474,6 +524,7 @@ def game(directory: Path | str, options: Options | None = None,
                 f"a proxy can be loaded through. Deploying that instead.")
             out.notes.append(f"no steam_api DLL to replace, so the proxy path was "
                              f"used ({proxy_name}) rather than the DLL swap")
+            _phase("deploying the proxy")
             result = goldberg.apply_proxy(root, gbe=opts.gbe_dir,
                                           appid=opts.appid, emit=emit)
             say(result.message)
@@ -655,9 +706,62 @@ def summarise(outcomes: list[Outcome]) -> int:
         return NOTHING_TO_DO
     if all(o.ok for o in outcomes):
         return OK
+    # A stop is reported as a stop only when nothing actually broke, for the same
+    # reason `fetch.summarise` does it: in a batch, "these are done" and "re-run
+    # these" have to be different answers, and a game that failed to patch is not
+    # done however the operator stopped. So a genuine failure still reports FAILED
+    # even alongside a stop.
+    if (all(o.state == CANCELLED_STATE or o.ok for o in outcomes)
+            and any(o.state == CANCELLED_STATE for o in outcomes)):
+        return CANCELLED_STATE_EXIT
     if any(o.ok for o in outcomes):
         return FAILED
     return FAILED
+
+
+def _work_one(options, emit):
+    """The queue body for one game: run `game`, park its outcome on the job.
+
+    Shared by `submit_many` (which the UI drives) and `many` (which the console
+    drives). A failed `game` still leaves its outcome in `job.payload`, so the
+    reason survives into the report; the `SystemExit` is only so the job is marked
+    failed rather than done.
+    """
+    def work(job: "jobs_mod.Job") -> str:
+        outcome = game(Path(job.title), options, emit=emit)
+        job.payload["fix"] = outcome.to_dict()
+        job.payload["name"] = Path(job.title).name
+        if not outcome.ok:
+            raise SystemExit(outcome.reason or outcome.detail or "failed")
+        return outcome.detail or "done"
+    return work
+
+
+def submit_many(directories: list[Path | str], options: Options | None = None, *,
+                emit=log.note, max_running: int = 0,
+                manager=None) -> tuple[list[jobs_mod.Job], jobs_mod.JobManager]:
+    """Queue one job per directory and return without waiting.
+
+    Returns `(jobs, manager)` so a caller can watch or cancel them. This is the
+    seam a browser needs: `many` blocks until every game is done, which a UI can
+    drive but cannot watch, because it never hands back the `Job` objects whose
+    phase, log and cancel flag are the only progress the tool exposes.
+
+    `manager` may be supplied so a caller that already owns a queue keeps one
+    queue; a fresh `JobManager` is created when it is not. Sequential for a single
+    directory is *not* special-cased here: a single game still gets a job, so a UI
+    renders the same row for one game as for fifty.
+    """
+    dirs = [Path(d) for d in directories]
+    if not dirs:
+        return [], manager or jobs_mod.JobManager(max_running=1)
+    limit = max(1, max_running or DEFAULT_PARALLEL)
+    if manager is None:
+        manager = jobs_mod.JobManager(max_running=limit)
+    work = _work_one(options, emit)
+    submitted = [manager.submit(index, str(directory), work)
+                 for index, directory in enumerate(dirs, 1)]
+    return submitted, manager
 
 
 def many(directories: list[Path | str], options: Options | None = None, *,
@@ -670,6 +774,10 @@ def many(directories: list[Path | str], options: Options | None = None, *,
     `batch.run` already drives for downloads, and `batch.Display` already renders
     a live table from any `Job` -- neither mentions an app id anywhere, so both
     transfer as they are rather than being rebuilt for the patch half.
+
+    Blocks until every game is done and returns one outcome each, in order. The
+    UI drives `submit_many` instead, which returns the jobs it can watch and
+    cancel; this is that call plus the console's live table.
 
     Two threads touching two different game directories share nothing: the
     engines are read-only, and each game writes only inside itself. The reason
@@ -689,29 +797,12 @@ def many(directories: list[Path | str], options: Options | None = None, *,
         return [game(d, options, emit=emit) for d in dirs]
 
     import batch as batch_mod
-    import jobs as jobs_mod
 
-    manager = jobs_mod.JobManager(max_running=limit)
+    submitted, manager = submit_many(dirs, options, emit=emit,
+                                     max_running=limit)
     display = batch_mod.Display(tty=bool(getattr(stream, "isatty", lambda: False)()),
                                 stream=stream)
-
-    def work(job: "jobs_mod.Job") -> str:
-        outcome = game(Path(job.title), options, emit=emit)
-        job.payload["fix"] = outcome.to_dict()
-        job.payload["name"] = Path(job.title).name
-        if not outcome.ok:
-            raise SystemExit(outcome.reason or outcome.detail or "failed")
-        return outcome.detail or "done"
-
-    submitted: list[jobs_mod.Job] = []
     try:
-        for index, directory in enumerate(dirs, 1):
-            job = manager.submit(index, str(directory), work)
-            submitted.append(job)
-            while len(manager.active()) >= limit:
-                display.update(submitted)
-                time.sleep(REDRAW_INTERVAL)
-            display.update(submitted)
         while manager.active():
             display.update(submitted)
             time.sleep(REDRAW_INTERVAL)

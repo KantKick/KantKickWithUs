@@ -76,7 +76,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                   # is not popped would be read against the copy already imported,
                   # and one that is popped but not *called* is the "nothing fired at
                   # all" case documented above.
-                  "plan", "zaku_check", "fetch", "cdn"):
+                  "plan", "zaku_check", "fetch", "cdn", "fix"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -117,6 +117,11 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
         zaku_check._fetch_job_checks(_record)
     except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
         CHECKS.append((f"CRASH fetchjobs {type(exc).__name__}: {exc}", False))
+    # `_fix_queue_checks` for the `fix.py` queue mutations, on the same reasoning.
+    try:
+        zaku_check._fix_queue_checks(_record)
+    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+        CHECKS.append((f"CRASH fixjobs {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
@@ -747,6 +752,75 @@ MUTATIONS = [
         "    _progress(job, 0, total)\n",
         "",
         "is given the plan's total before any bytes move",
+    ),
+
+    # ---- A2: the queue a UI drives. A browser can start a patch but cannot stop
+    # one, and a job that never reports a phase is a job the UI shows as idle.
+    (
+        "fix: the phases are never announced, so a queued patch shows no progress",
+        "fix.py",
+        '    _phase("detecting what needs fixing")\n',
+        "",
+        "a queued fix reports its phases to the job",
+    ),
+    (
+        "fix: submit_many hands back its own jobs but the caller's queue is "
+        "replaced, so a cancel aimed at it hits nothing",
+        "fix.py",
+        "    if manager is None:\n        manager = jobs_mod.JobManager(max_running=limit)",
+        "    manager = jobs_mod.JobManager(max_running=limit)",
+        "a caller that supplies the queue gets that queue back",
+    ),
+    (
+        "fix: the outcome is no longer parked on the job, so a UI's report reads "
+        "a stopped run instead of its result",
+        "fix.py",
+        '        job.payload["fix"] = outcome.to_dict()\n',
+        "",
+        "the job carries the outcome back for the report",
+    ),
+    (
+        "fix: a single directory is no longer queued, so a one-game UI request has "
+        "no job to watch",
+        "fix.py",
+        "    submitted = [manager.submit(index, str(directory), work)\n"
+        "                 for index, directory in enumerate(dirs, 1)]",
+        "    submitted = ([manager.submit(1, str(dirs[0]), work)]\n"
+        "                 if len(dirs) == 1 else [])",
+        "submit_many queues every directory, not just the first",
+    ),
+    (
+        "fix: a stop is reported as an ordinary failure, so a script cannot tell "
+        "a stopped patch from a broken one",
+        "fix.py",
+        'CANCELLED_STATE_EXIT = 130',
+        'CANCELLED_STATE_EXIT = FAILED',
+        "it gets its own exit code, matching a Ctrl-C",
+    ),
+    (
+        "fix: a failure alongside a stop downgrades to a stop, so 're-run these' "
+        "and 'these are done' answer the same thing",
+        "fix.py",
+        "    if (all(o.state == CANCELLED_STATE or o.ok for o in outcomes)\n"
+        "            and any(o.state == CANCELLED_STATE for o in outcomes)):\n"
+        "        return CANCELLED_STATE_EXIT",
+        "    if any(o.state == CANCELLED_STATE for o in outcomes):\n"
+        "        return CANCELLED_STATE_EXIT",
+        "a failure alongside a stop is still a failure",
+    ),
+    (
+        "fix: the stop check is never consulted, so a cancelled job runs every "
+        "executable to the end",
+        "fix.py",
+        "        if _stop_requested():\n"
+        "            say(\"stopped before the next executable; this game is left "
+        "half-done, \"\n"
+        "                \"so `zaku fix --restore` is the way back\")\n"
+        "            return finish(CANCELLED_STATE, False,\n"
+        "                          detail=join_and(out.unpacked),\n"
+        "                          reason=\"stopped between executables\")\n",
+        "",
+        "the stop check is never consulted",
     ),
 
     # ---- the download-tuning flags. Each of these was a flag that looked real
