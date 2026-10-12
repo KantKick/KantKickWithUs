@@ -4,9 +4,73 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1646** (`zaku_check` 1107, `prep_check` 57,
-`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1694**
-run individually. Mutations 125/125 red, baseline 370.
+Repo: this directory. Tests: **1726** across the suites the docs name
+(`zaku_check` 1187, `prep_check` 57, `selftest` 482), **2100** with
+`manifest_check` 48, `fixes_check` 144 and `buildinfo_check` 182, counted once
+each. Mutations 161/161 red.
+
+---
+
+## 2026-10-12, later - everything the browser needs was missing
+
+Five commits in one sitting, and the theme is that **every seam the UI depends on
+was mute**. Not wrong, not crashing: silent, which is the harder class to find,
+because every test that already existed passed.
+
+`7932326` **fetch reported nothing under a job.** `fetch` imported no jobs module.
+A browser submitting through `JobManager` got a job that sat on "starting" from the
+first package lookup to the last depot: no phase, no byte count, no rate, no ETA.
+And the stop button did nothing at all, because `JobManager` keeps its cancel flag
+on the job rather than in a `cancel` argument, and `_stopped` only ever read the
+argument. A queued fetch ran a multi-gigabyte download to the end, past a cancel
+the job had already accepted.
+
+> **What went wrong:** the console path worked, so every check passed. A check that
+> only exercises the path that already worked is not a check of the feature, it is
+> a check of the absence of a regression.
+
+The bug inside it is worth its own line because it is the kind that hides.
+`_run_depot` already built a local `report` dict for its return value, so a
+parameter named `report` was shadowed by it and the downloader was handed the dict.
+Every progress tick raised `TypeError: 'dict' object is not callable` and the depot
+was recorded as failed. The parameter is now `on_bytes`, and the docstring says
+why.
+
+`9080757` **`fix.many` threw the queue away.** It built a private `JobManager`,
+ran every game on it, and returned outcomes only. A browser could start a patch
+and not watch it and not stop it, because the phase, the log and the cancel flag
+all live on the job and none of them left the function. `submit_many` returns
+`(jobs, manager)`, and a caller that already owns a queue passes it in and gets
+that one back. A stop is now `CANCELLED_STATE` and exit 130, matching
+`fetch.STOPPED` and the shell's own code for SIGINT.
+
+`fdf03e0` **refusals were prose.** `guard_destination` raised a bare `SystemExit`
+carrying a sentence, so a UI had to match on wording to tell one refusal from
+another. `Refusal(SystemExit)` carries `code`, `dest` and `library`, and nothing
+about the existing contract moves.
+
+`8e3f5cd` **settings were read out of whatever directory you happened to be in.**
+`load_config` looked at `./config.json` and nothing else, so the same install read
+a different file depending on how it was launched. Now searched: `--config`, then
+`ZAKURO_CONFIG`, then the platform home, then `./config.json` last. `zaku config`
+prints the path, and `--init` writes a starting point and refuses to replace one.
+
+> **The harness was wrong here, and it is the part worth keeping.** Two of the
+> config mutations measured as blind. The cause was not the mutation: each seam in
+> `run_fixes_checks` was wrapped in `except Exception`, and this codebase signals
+> refusals with `SystemExit`. A seam reaching one aborted the run, the subprocess
+> printed nothing, and the driver reported *"nothing fired at all"*, which is
+> indistinguishable from a check that cannot fail. The wrappers catch
+> `BaseException` now. This file has twice reported a rigorous suite while testing
+> nothing, and this was the third time wearing the same coat.
+
+`25c8386` **the build history was only inside its own folder.** `Zakuinfo.txt`
+answers "what build is this folder" correctly, and a folder can be moved, renamed,
+copied or deleted, taking its record with it. `library.py` is the cross-folder
+answer: append-only JSONL, latest-per-app on read, under `~/.local/share/zaku/`.
+It refuses to record key values, a build id that was never asked for
+(`build_source: none`, not a zero read as one), and a folder that is gone when
+nobody looked (`exists: null`, not `false`).
 
 ---
 

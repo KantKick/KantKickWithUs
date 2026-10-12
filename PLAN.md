@@ -1,12 +1,12 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-12: **1646** checks green across three suites
-> (`zaku_check` 1107, `prep_check` 57, `selftest` 482), **1694** with
-> `manifest_check` 48. Mutations 125/125 red, baseline 370. The old `1679` counted
-> `aes_check` and `buildinfo_check` twice — `zaku_check.run()` calls both
-> itself, so those 194 were already inside the total. See the header in
-> `CHANGELOG.md`.
+> Status as of 2026-10-12: **1900** checks green across the three suites the docs
+> name (`zaku_check` 1187, `prep_check` 57, `selftest` 482), **2148** with
+> `manifest_check` 48, `fixes_check` 144 and `buildinfo_check` 182. Mutations
+> 161/161 red. The old `1679` counted `aes_check` and `buildinfo_check` twice:
+> `zaku_check.run()` calls both itself, so those 194 were already inside the total.
+> See the header in `CHANGELOG.md`.
 >
 > This header used to name a commit hash, `9079ed8`, which was two commits stale
 > by the time anyone read it. A date cannot go stale that way.
@@ -83,6 +83,71 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 ---
 
 ## Next changes, in priority order
+
+### 0. Open bugs, carried forward from the 2026-10-12 session
+
+Everything below was found by the work that landed in `7932326`, `9080757`,
+`fdf03e0`, `8e3f5cd` and `25c8386`. Written down so the next person does not have
+to re-derive them from `git log`.
+
+#### 0.1 The two that are real and unfixed
+
+**A timed-out `_redability.py` run leaves the tree dirty.** The driver restores a
+mutated file in a `finally` and then *verifies* the restore, which is the right
+shape, but if the outer process is killed the `finally` never runs and the
+mutation stays applied. It happened here: a run killed at the 120 s tool timeout
+left `record.files = landed` deleted from `fixapply.py`, and the next `zaku_check`
+run reported two `fixapply` failures that had nothing to do with the code under
+test. Caught by `git diff`, not by the suite.
+
+- **Fix:** a mutation marker. The driver writes the file it is about to edit to a
+  sibling `.bak` *before* editing and removes it after a verified restore, so a
+  later run can find and repair an abandoned one instead of silently measuring a
+  broken tree. `PROJECT.md` rule: a test that reports on the wrong tree is worse
+  than no test.
+- **Also worth it:** the full mutation run now exceeds 120 s, so it must be given
+  a longer timeout or a `--only` filter, or it will keep happening.
+
+**`zaku config --init` was exercised by hand before the checks existed.** The
+first run of the new command wrote `C:\Users\Mfree\AppData\Roaming\zaku\config.json`
+during a manual test and it was not cleaned up. That file is gone now, and the
+checks use `ZAKURO_CONFIG_HOME` throughout, but the residue is a reminder that a
+command whose default target is the user's real config directory should be tested
+against an override *by default*.
+
+#### 0.2 Found, understood, and fixed. Listed because they are the kind that recur
+
+| | |
+|---|---|
+| `_run_depot` shadowed its own `report` parameter with the local report **dict**, so the downloader received a dict where it expected a callable and every progress tick raised `TypeError: 'dict' object is not callable`. Renamed the parameter `on_bytes` | `7932326` |
+| `_redability.run_fixes_checks` wrapped each seam in `except Exception`, but this codebase signals refusals with `SystemExit`. A seam reaching one aborted the run and the driver printed nothing, which it reports as *"nothing fired at all"* and that is indistinguishable from a blind check. Now `BaseException` | `8e3f5cd` |
+| `fetch.Options.extra` annotated `Sequence`, which nothing imported. `from __future__ import annotations` hid it until `get_type_hints` was called on the dataclass | `7932326` |
+| `fix.many` built a private `JobManager` and threw the jobs away, so a UI could start a patch and neither watch nor stop it. `fix.submit_many` returns `(jobs, manager)` | `9080757` |
+| `load_config` read `./config.json` and nothing else, so the settings a run used depended on the directory it was started from, which is wrong for any launcher with a working directory nobody chose | `8e3f5cd` |
+| `guard_destination` raised a bare `SystemExit` carrying a sentence, so a UI had to match on prose to tell one refusal from another. `Refusal(SystemExit)` carries `code`, `dest`, `library` | `fdf03e0` |
+
+#### 0.3 Next: the desktop/web UI (phases C and D)
+
+Not started. The prerequisites it needs were the five commits above.
+
+1. **`DESIGN.md`.** Direction is already decided and does not need re-deriving:
+   Catppuccin Mocha (`#11111B`, `#181825`, `#1E1E2E`, `#313244`), text `#CDD6F4` /
+   `#A6ADC8`, accent `#F5C2E7`, dark-only, raw inline Lucide SVG, circular progress
+   ring from `image.png`. `horizon-react.webp` is the secondary reference. It has
+   to be written before the first line of UI, and the three dials
+   (`ENERGY`/`RHYTHM`/`MOTION`) have to be declared in it.
+2. **Port `webapp.py` and `static/index.html` from `uc-archiver`; do not rebuild.**
+   The bearer token, SSE with its polling fallback, queued submission, safe static
+   serving and explicit `SystemExit` handling all transfer as they are. Both live
+   in `C:\Users\Mfree\OneDrive\Documents\zakuro-tool\uc-archiver\`.
+3. **`zaku-ui.cmd` / `.desktop` app-mode entry.** Same HTML as the web path, same
+   backend, one implementation.
+4. **The archiver, which does not exist yet.** `uc_archiver.py` packs a *patch*;
+   this one packs the whole patched folder. 7z default (`C:\Program Files\7-Zip`),
+   ZIP and RAR alternatives (`C:\Program Files\WinRAR`). Output
+   `<Game Name> [ZAKURO].<ext>`, includes `.zaku/`, excludes `.DepotDownloader/`.
+   The game name resolves from the library via `zaku info`, with depot/lua/appid
+   fallbacks that say which source answered.
 
 ### 1. Per-game fixes from lua.tools — done, **and Ryuu is no longer blocked**
 

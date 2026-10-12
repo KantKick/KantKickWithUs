@@ -1967,8 +1967,31 @@ present, so trusting it prints `0 files, 0 B` over a complete 3.4 GB depot.
 
 ## Configuration
 
-`./config.json` is read if it exists; `--config PATH` names another. Command-line
-flags always beat it. See `config.example.json` for the shape.
+Settings are **searched for**, not assumed:
+
+1. `--config PATH`, or `--config=PATH`
+2. `ZAKURO_CONFIG` (a path)
+3. the platform config home, `config.json` inside it
+4. `./config.json`
+
+Command-line flags always beat all of them. `zaku config` prints the path the
+next run would use, and `zaku config --init` writes a commented starting point
+and refuses to replace a file that already exists.
+
+The platform home is `%APPDATA%\zaku` on Windows and `$XDG_CONFIG_HOME/zaku`
+elsewhere, falling back to `~/.config/zaku`; `ZAKURO_CONFIG_HOME` overrides it
+outright. `./config.json` is **last** on purpose. It used to be the only place
+looked, which meant the settings a run used depended on the directory it was
+started from: fine for a shell, wrong for a desktop launcher or a local web
+server, both of which have a working directory nobody chose.
+
+It is not the same directory as `tools.DEFAULT_ROOT`. That one is
+`~/.local/share/zakuro-cli` and holds third-party binaries downloaded at runtime;
+this one holds settings somebody edits. See `config.example.json` for the shape.
+
+The **build history** is somewhere else again, under `~/.local/share/zaku/`
+alongside the depot-key pool and the stored LuaTools session, because it is
+machine state rather than something anybody edits. `zaku library` reads it.
 
 ## Environment
 
@@ -2443,6 +2466,49 @@ when the main path does not need it.
 
 Known gaps, with what has already been established about each — so the next
 person starts from the finding rather than re-deriving it.
+
+### Open bugs, 2026-10-12
+
+Carried from the work in `7932326`, `9080757`, `fdf03e0`, `8e3f5cd`, `25c8386`.
+
+**A killed `_redability.py` run leaves the tree dirty.** The driver restores each
+mutation in a `finally` and verifies the restore, which is the right shape, but a
+process killed mid-run never reaches the `finally`. It happened: a run stopped at
+the 120 s tool timeout left `record.files = landed` deleted from `fixapply.py`,
+and the next `zaku_check` reported two `fixapply` failures unrelated to the code
+under test. Found with `git diff`. The fix is a `.bak` written before each edit
+and removed after a verified restore, so an abandoned mutation can be found and
+repaired rather than silently measured. **The full mutation run now takes longer
+than 120 s**, so it needs a longer timeout or a filter, or this keeps happening.
+
+**`zaku config --init` wrote into the real `%APPDATA%` during a manual test.**
+The file was removed and the checks now use `ZAKURO_CONFIG_HOME` throughout, but a
+command whose default target is the user's real config directory should default to
+an override when tested.
+
+### The desktop/web UI (phases C and D)
+
+Not started. Its prerequisites were the five commits above, which is why they came
+first: `fetch` now reports phases, bytes and a working stop; `fix.submit_many`
+hands the queue to the caller; `guard_destination` refuses with data rather than
+prose; the config file has a real location; and there is a library to list.
+
+1. **`DESIGN.md`**, before any UI. Direction is already decided and does not need
+   re-deriving: Catppuccin Mocha (`#11111B`, `#181825`, `#1E1E2E`, `#313244`),
+   text `#CDD6F4` / `#A6ADC8`, accent `#F5C2E7`, dark-only, raw inline Lucide SVG,
+   circular progress ring. `image.png` is the ring reference and
+   `horizon-react.webp` the secondary one. The `ENERGY`/`RHYTHM`/`MOTION` dials
+   have to be declared in it.
+2. **Port the existing `uc-archiver` web app, do not rebuild it.** The bearer
+   token, SSE with a polling fallback, queued submission, safe static serving and
+   `SystemExit` handling all transfer. Source:
+   `C:\Users\Mfree\OneDrive\Documents\zakuro-tool\uc-archiver\`.
+3. **`zaku-ui.cmd` / `.desktop`**, same HTML and same backend as the web path.
+4. **An archiver, which does not exist here yet.** `uc_archiver.py` packs a patch;
+   this packs the whole patched folder. 7z by default (`C:\Program Files\7-Zip`),
+   ZIP and RAR as alternatives (`C:\Program Files\WinRAR`), named
+   `<Game Name> [ZAKURO].<ext>`, including `.zaku/` and excluding
+   `.DepotDownloader/`.
 
 ### Achievements
 
