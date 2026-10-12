@@ -641,6 +641,69 @@ def _wait_for_state(job, want: str) -> bool:
     return _wait_for_phase(job, lambda: job.state == want)
 
 
+def _guard_refusal_checks(record) -> None:
+    """`guard_destination`'s refusal, as data rather than only as a sentence.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning as the other
+    three seams: a reset list prevents a stale module, it cannot make an uncalled
+    one run. The five A3 mutations aimed at `zakuro_cli.guard_destination` would
+    otherwise measure against a suite that never entered this code.
+
+    Builds its own library fixture, because the refusal is structural -- it looks
+    for a `steamapps` above the destination -- and needs no real game in it.
+    """
+    import tempfile
+    import zakuro_cli
+    # The library and the plain directory are siblings under a *shared parent*, not
+    # one under the other. `plain` inside the library root would find that root's
+    # own `steamapps` on the way up and be refused, which is the guard working
+    # correctly and the fixture being wrong.
+    root = Path(tempfile.mkdtemp(prefix="zaku-guard-"))
+    lib = root / "library"
+    game_in_lib = lib / "steamapps" / "common" / "Some Game"
+    game_in_lib.mkdir(parents=True)
+    plain = root / "plain"
+    plain.mkdir()
+
+    def fields(target: Path, **kw) -> dict:
+        try:
+            zakuro_cli.guard_destination(target, **kw)
+        except zakuro_cli.Refusal as exc:
+            return exc.to_dict()
+        return {}
+
+    fix_fields = fields(game_in_lib, what="fix")
+    record("fix: the refusal is still a SystemExit, so no handler changes",
+           issubclass(zakuro_cli.Refusal, SystemExit))
+    record("fix: and it carries a stable code, not only a sentence",
+           fix_fields.get("code") == "steam_library_fix", str(fix_fields))
+    dl_fields = fields(lib)
+    record("fix: the download refusal has its own code, so the two are distinct",
+           dl_fields.get("code") == "steam_library_download"
+           and dl_fields.get("code") != fix_fields.get("code"),
+           f"fix={fix_fields.get('code')} download={dl_fields.get('code')}")
+    record("fix: the refusal names the destination it refused",
+           fix_fields.get("dest") == str(game_in_lib),
+           str(fix_fields.get("dest")))
+    record("fix: and the library it found, which is a different path",
+           Path(str(fix_fields.get("library"))) == lib
+           and fix_fields.get("library") != fix_fields.get("dest"),
+           str(fix_fields.get("library")))
+    record("fix: and records which operation was refused",
+           fix_fields.get("what") == "fix"
+           and fields(lib).get("what") == "download",
+           str(fix_fields.get("what")))
+    record("fix: the message is carried alongside the code, not replaced by it",
+           "Steam library" in str(fix_fields.get("message"))
+           and fix_fields.get("error") == "refused",
+           str(fix_fields.get("message"))[:80])
+    record("fix: a permitted destination raises nothing and so has no fields",
+           fields(plain, what="fix") == {})
+    record("fix: and the override still short-circuits before any of it",
+           zakuro_cli.guard_destination(game_in_lib, True, what="fix")
+           == game_in_lib)
+
+
 def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
     """`fix.submit_many`: the queue a UI drives, and the phases a job reports.
 
@@ -4400,6 +4463,9 @@ def run() -> list[tuple[str, bool]]:
     # otherwise this is a guard that stops the ordinary case too.
     _record("fix: and a game outside any library is untouched by the guard",
             zakuro_cli.guard_destination(_scan_dir, what="fix") == _scan_dir)
+
+    # --- the refusal has to be readable, not only printable.
+    _guard_refusal_checks(_record)
 
     # **`fix` is the command that has to enforce it, not just the helper.** The
     # helper being correct proves nothing about the entry point: `fix` could stop

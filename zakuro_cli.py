@@ -391,6 +391,38 @@ def _int_list(raw: str) -> list[int]:
     return out
 
 
+class Refusal(SystemExit):
+    """A refusal a caller can read, not only print.
+
+    Subclasses `SystemExit` on purpose. This tool signals everything the user
+    should read with `SystemExit` -- `jobs.Job.set_failure` treats one as *the*
+    message and anything else as a bug, and `main` prints one as a sentence
+    instead of a traceback. A plain `Exception` would change all of that, and a
+    subclass changes none of it while giving a caller something to branch on.
+
+    A UI has to distinguish "you pointed at a Steam library" from every other
+    refusal to show the right advice, and parsing the sentence to find out is the
+    kind of coupling that breaks the first time the wording is improved. So the
+    two facts that decide the advice travel on the exception: which code, and
+    which paths.
+    """
+
+    def __init__(self, message: str, *, code: str = "refused",
+                 dest: str = "", library: str = "", what: str = "download"):
+        super().__init__(message)
+        self.code = code
+        self.dest = str(dest)
+        self.library = str(library)
+        self.what = what
+        self.message = message
+
+    def to_dict(self) -> dict:
+        """The shape a `--json` caller reads. `code` is the stable part."""
+        return {"error": "refused", "code": self.code, "what": self.what,
+                "dest": self.dest, "library": self.library,
+                "message": self.message}
+
+
 def guard_destination(dest: Path, allow: bool = False,
                       *, what: str = "download") -> Path:
     """Refuse to write into a Steam library, unless explicitly told to.
@@ -414,6 +446,10 @@ def guard_destination(dest: Path, allow: bool = False,
     files are all correct and the only symptom is Steam and the disk disagreeing
     weeks later. Someone who types it has decided they want that, and the flag
     says so in `--help` where the next person will read it.
+
+    Raises `Refusal`, which is a `SystemExit`: every existing handler still sees
+    the same exception and the same sentence, and a caller that wants to tell
+    this refusal apart from another reads `code` instead of matching on prose.
     """
     dest = Path(dest).expanduser()
     if allow:
@@ -428,7 +464,7 @@ def guard_destination(dest: Path, allow: bool = False,
             # someone to redirect `--out` when they never passed one, and would
             # leave the actual mistake -- patching a Steam-managed copy -- unnamed.
             if what == "fix":
-                raise SystemExit(
+                raise Refusal(
                     f"{dest} is inside the Steam library at {candidate}, so that is "
                     f"an install Steam manages rather than a folder this tool "
                     f"put there. `zaku fix` edits the game it is pointed at, and "
@@ -438,9 +474,10 @@ def guard_destination(dest: Path, allow: bool = False,
                     f"library and patch the copy -- a download is the usual way. "
                     f"If you know this library is not managed by Steam and you "
                     f"want the game patched in place anyway, pass "
-                    f"--allow-in-steam-library."
-                )
-            raise SystemExit(
+                    f"--allow-in-steam-library.",
+                    code="steam_library_fix", dest=dest, library=candidate,
+                    what=what)
+            raise Refusal(
                 f"{dest} is inside the Steam library at {candidate}. This tool "
                 f"writes downloads, not installs, and putting one there makes "
                 f"Steam's view of the library and the disk disagree. Point --out "
@@ -448,8 +485,9 @@ def guard_destination(dest: Path, allow: bool = False,
                 f"know the existing library is not managed by Steam and you "
                 f"want the game beside it anyway, pass "
                 f"--allow-in-steam-library; nothing is written inside "
-                f"steamapps/ either way."
-            )
+                f"steamapps/ either way.",
+                code="steam_library_download", dest=dest, library=candidate,
+                what=what)
     return dest
 
 
@@ -4427,6 +4465,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         # it prints as a sentence rather than a traceback, and so --json output
         # already written stays valid on stdout.
         message = str(exc).strip()
+        # A `Refusal` carries the machine-readable half too, so `--json` gets the
+        # same answer a UI reads from the exception rather than only the sentence
+        # written for a terminal. Additive: `code`, `dest` and `library` are new
+        # keys and no existing one moves.
+        if isinstance(exc, Refusal) and getattr(args, "json", False):
+            import json as _json
+            _json.dump(exc.to_dict(), sys.stdout, indent=2, default=str)
+            sys.stdout.write("\n")
         if message:
             log.error(message)
         return 1

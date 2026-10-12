@@ -122,6 +122,11 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
         zaku_check._fix_queue_checks(_record)
     except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
         CHECKS.append((f"CRASH fixjobs {type(exc).__name__}: {exc}", False))
+    # `_guard_refusal_checks` for the `guard_destination` mutations.
+    try:
+        zaku_check._guard_refusal_checks(_record)
+    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+        CHECKS.append((f"CRASH guard {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
@@ -821,6 +826,48 @@ MUTATIONS = [
         "                          reason=\"stopped between executables\")\n",
         "",
         "the stop check is never consulted",
+    ),
+    (
+        "refusal: the fix and download refusals share one code, so a UI shows the "
+        "download advice for an in-place patch",
+        "zakuro_cli.py",
+        'code="steam_library_fix", dest=dest, library=candidate,',
+        'code="steam_library_download", dest=dest, library=candidate,',
+        "the download refusal has its own code, so the two are distinct",
+    ),
+    (
+        "refusal: the library is not carried, so a UI cannot say which library was "
+        "found",
+        "zakuro_cli.py",
+        "code=\"steam_library_fix\", dest=dest, library=candidate,",
+        "code=\"steam_library_fix\", dest=dest, library=\"\",",
+        "the library it found, which is a different path",
+    ),
+    (
+        "refusal: the destination is not carried, so a UI cannot name what it "
+        "refused",
+        "zakuro_cli.py",
+        "code=\"steam_library_fix\", dest=dest, library=candidate,",
+        "code=\"steam_library_fix\", dest=\"\", library=candidate,",
+        "the refusal names the destination it refused",
+    ),
+    (
+        "refusal: what was refused is not recorded, so 'fix' and 'download' are "
+        "indistinguishable to a caller",
+        "zakuro_cli.py",
+        "code=\"steam_library_fix\", dest=dest, library=candidate,\n"
+        "                    what=what)",
+        "code=\"steam_library_fix\", dest=dest, library=candidate,\n"
+        "                    what=\"\")",
+        "records which operation was refused",
+    ),
+    (
+        "refusal: the code is dropped from the payload, so a UI is back to parsing "
+        "the sentence",
+        "zakuro_cli.py",
+        'return {"error": "refused", "code": self.code, "what": self.what,',
+        'return {"error": "refused", "what": self.what,',
+        "carries a stable code, not only a sentence",
     ),
 
     # ---- the download-tuning flags. Each of these was a flag that looked real
