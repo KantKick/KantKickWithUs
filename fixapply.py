@@ -544,7 +544,42 @@ def apply(game_dir: Path | str, options: Options) -> Outcome:
         out.ok = True
         out.detail = (f"wrote {len(out.written)} file(s) into {root.name}: "
                       f"{out.added} added, {out.modified} replaced")
+
+    # The machine's history, not the folder's. The folder already has the fix
+    # record above, which is what `--restore` and `zaku fix` read; this is the
+    # cross-folder answer to "what have I done to this game", and it is what a UI
+    # lists. A no-op for a folder this tool never fetched, which is the ordinary
+    # case for a game somebody copied in by hand.
+    _note_history(root, out, options.fix_id, options.appid)
     return _finish(out, started)
+
+
+def _note_history(root: Path, out: Outcome, fix_id: str, appid: int) -> None:
+    """Append this fix to the machine's build history, if the app is in it.
+
+    Imported inside the function because `library` and `fixapply` would otherwise
+    be imported for each other. Never fatal: a history that cannot be appended
+    must not turn an applied fix into a failed one, and the folder's own record
+    has already been written either way.
+
+    A no-op for a folder this tool never fetched, which is the ordinary case for
+    a game somebody copied in by hand: the history records fetches, and inventing
+    one for a fetch that did not happen would make the file a list of folders
+    rather than a list of what this machine downloaded.
+    """
+    try:
+        import library
+        resolved = int(appid or 0)
+        if not resolved:
+            import goldberg
+            resolved = int(goldberg.appid_of(root) or 0)
+        if not resolved:
+            return
+        library.note_fix(resolved, fix_id=fix_id, state=out.state,
+                         detail=out.detail)
+    except Exception as exc:                             # noqa: BLE001
+        log.warn(f"could not note the fix in the build history: "
+                 f"{type(exc).__name__}: {exc}")
 
 
 def _finish(out: Outcome, started: float) -> Outcome:

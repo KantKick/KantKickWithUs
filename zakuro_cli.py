@@ -82,6 +82,7 @@ import gamedirs                           # noqa: E402
 import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
 import keys as keys_mod                   # noqa: E402
+import library                            # noqa: E402
 import log                                # noqa: E402
 import luatools                           # noqa: E402
 import manifest as manifest_mod           # noqa: E402
@@ -1749,6 +1750,18 @@ def _write_build_info(ctx: Context, *, appid: int, dest: Path, info, plan,
     log.note(f"wrote {written.name}: {appid}, "
              f"{len(entries)} depot(s), manifest "
              f"{', '.join(str(e.manifest_id) for e in entries[:4])}")
+
+    # The folder-local record is the identity of the build; this is the history of
+    # the machine that fetched it. Separate because the folder can be moved,
+    # copied or deleted, and a history that lives only inside its own subject is
+    # not one. Never fatal, and never above the line that writes the folder's own
+    # record: a home directory that cannot be written to must not turn a
+    # successful download into a failed command.
+    try:
+        library.append(library.Entry.from_buildinfo(record))
+    except Exception as exc:                             # noqa: BLE001
+        log.warn(f"could not append to the build history: {type(exc).__name__}: "
+                 f"{exc}. The download and its own record are unaffected.")
 
 
 def cmd_luatools(ctx: Context) -> int:
@@ -3809,6 +3822,75 @@ CONFIG_EXAMPLE = '''{
 '''
 
 
+def cmd_library(ctx: Context) -> int:
+    """What this machine has fetched, and what became of it.
+
+    Three views, because they answer different questions. The default is one line
+    per app, which is "what do I have". `--app` is every fetch of one game, which
+    is the only way to see that a depot was a different size before. `--paths`
+    resolves each folder and says whether it is still there, which is the question
+    that actually bites: the history is a record of downloads, not a promise that
+    the downloads still exist.
+    """
+    entries = library.latest()
+    if getattr(ctx.args, "app", ""):
+        wanted = int(ctx.args.app)
+        rows = library.history(wanted)
+        if not rows:
+            log.warn(f"nothing recorded for app {wanted}")
+            return 1
+        if getattr(ctx.args, "json", False):
+            ctx.emit([e.to_dict() for e in rows])
+            return 0
+        for entry in rows:
+            print(_library_line(entry))
+            for depot in entry.depots:
+                print(f"        depot {depot.get('depot')} manifest "
+                      f"{depot.get('manifest')} {human(int(depot.get('size_on_disk') or 0))}")
+            if entry.fix:
+                print(f"        fix: {entry.fix.get('state') or ''} "
+                      f"{entry.fix.get('detail') or ''}".rstrip())
+        return 0
+
+    if getattr(ctx.args, "paths", False):
+        rows = []
+        for appid, entry in sorted(entries.items()):
+            exists = bool(entry.dest) and Path(entry.dest).is_dir()
+            rows.append({**entry.to_dict(), "exists": exists,
+                         "on_disk": (steamcmd.dir_size(entry.dest)
+                                    if exists else 0)})
+            if not getattr(ctx.args, "json", False):
+                print(f"{'ok  ' if exists else 'gone'}  {_library_line(entry)}")
+        if getattr(ctx.args, "json", False):
+            ctx.emit(rows)
+        return 0
+
+    if getattr(ctx.args, "json", False):
+        ctx.emit([e.to_dict() for e in entries.values()])
+        return 0
+    if not entries:
+        log.note(f"nothing recorded yet; the history is {library.path()}")
+        return 0
+    for appid, entry in sorted(entries.items()):
+        print(_library_line(entry))
+    return 0
+
+
+def _library_line(entry: library.Entry) -> str:
+    parts = [f"{entry.appid:>9}  {entry.name or '(unnamed)'}"]
+    bits = [f"fetched {entry.fetched_at or '?'}"]
+    if entry.buildid:
+        bits.append(f"build {entry.buildid} ({entry.build_source})")
+    else:
+        # Said rather than omitted: a zero build id is the normal case on the
+        # `luatools` route, and a reader who cannot tell "no build id" from "not
+        # looked" will assume the worse one.
+        bits.append("build id not recorded")
+    if entry.size_on_disk:
+        bits.append(human(entry.size_on_disk))
+    return parts[0] + "  " + ", ".join(bits)
+
+
 def cmd_config(ctx: Context) -> int:
     """Say where the configuration is, and optionally create it.
 
@@ -4393,6 +4475,17 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-steamcmd", action="store_true")
     p.add_argument("--no-depotdownloader", action="store_true")
     p.set_defaults(func=cmd_tools, auth=False)
+
+    p = sub.add_parser("library", help="what this machine has fetched")
+    p.add_argument("--app", default="", metavar="APPID",
+                   help="every fetch of one app, oldest first, rather than the "
+                        "latest one")
+    p.add_argument("--paths", action="store_true",
+                   help="resolve each recorded folder and say whether it is "
+                        "still there")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable on stdout; everything else on stderr")
+    p.set_defaults(func=cmd_library, auth=False, out="")
 
     p = sub.add_parser("config", help="where this tool reads its settings from")
     p.add_argument("--init", action="store_true",

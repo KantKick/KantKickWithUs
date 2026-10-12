@@ -76,7 +76,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                   # is not popped would be read against the copy already imported,
                   # and one that is popped but not *called* is the "nothing fired at
                   # all" case documented above.
-                  "plan", "zaku_check", "fetch", "cdn", "fix"):
+                  "plan", "zaku_check", "fetch", "cdn", "fix", "library"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -120,7 +120,8 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._fetch_job_checks, "fetchjobs"),
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
-                        (zaku_check._config_home_checks, "confighome")):
+                        (zaku_check._config_home_checks, "confighome"),
+                        (zaku_check._library_checks, "library")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -964,6 +965,98 @@ MUTATIONS = [
         "                             f\"having it replaced\")\n",
         "",
         "--init will not replace a file somebody chose",
+    ),
+    (
+        "library: a re-fetch overwrites the previous line, so the build this "
+        "machine had before is gone",
+        "library.py",
+        "def append(entry: Entry) -> Path:",
+        "def append(entry: Entry) -> Path:\n"
+        "    # MUTATION: rewrite rather than append\n"
+        "    _t = path()\n"
+        "    _lines = [l for l in _t.read_text(encoding='utf-8').splitlines()\n"
+        "              if l.strip()] if _t.exists() else []\n"
+        "    _lines = [l for l in _lines\n"
+        "               if not l.strip().startswith('{')\n"
+        "               or json.loads(l).get('appid') != entry.appid]\n"
+        "    _lines.append(json.dumps(entry.to_dict(), default=str, sort_keys=True))\n"
+        "    _t.parent.mkdir(parents=True, exist_ok=True)\n"
+        "    _t.write_text('\\n'.join(_lines) + '\\n', encoding='utf-8')\n"
+        "    return _t",
+        "a re-fetch appends rather than replacing",
+    ),
+    (
+        "library: the build source is dropped, so a zero build id is "
+        "indistinguishable from one that was never asked for",
+        "library.py",
+        '            build_source="appinfo" if int(record.buildid or 0) else "none",',
+        '            build_source="",',
+        "no build id is 'none', not a zero read as one",
+    ),
+    (
+        "library: a truncated line aborts the read, so one interrupted append "
+        "hides the entire history",
+        "library.py",
+        "        except (json.JSONDecodeError, ValueError):\n            continue",
+        "        except (json.JSONDecodeError, ValueError):\n"
+        "            return out",
+        "a truncated line costs that line, not the history",
+    ),
+    (
+        "library: a fix note rewrites the fetch line instead of appending, so "
+        "fetching the app loses the record that it was fetched before patching",
+        "library.py",
+        "        \"applied_at\": str(applied_at or buildinfo.now()),\n"
+        "    }\n    return append(merged)",
+        "        \"applied_at\": str(applied_at or buildinfo.now()),\n"
+        "    }\n    merged.fix = {}\n    return append(merged)",
+        "and it carries what was done",
+    ),
+    (
+        "library: a fix is recorded for an app this machine never fetched, so "
+        "the history becomes a list of folders instead of downloads",
+        "library.py",
+        "    known = entries.get(int(appid))\n    if known is None:\n        return path()",
+        "    known = entries.get(int(appid))\n    if known is None:\n"
+        "        return append(Entry(appid=int(appid)))",
+        "noting a fix for an app never fetched here records nothing",
+    ),
+    (
+        "library: key origins are written as raw values rather than counts, so "
+        "the history becomes a key store",
+        "library.py",
+        "            key_origins={str(k): int(v)\n"
+        "                         for k, v in (raw.get(\"key_origins\") or {}).items()},",
+        "            key_origins=dict(raw.get(\"key_origins\") or {}),",
+        "a key pasted into key origins does not survive as a key",
+    ),
+    (
+        "library: the depot and manifest ids are not carried, so the history "
+        "cannot say which build a folder holds",
+        "library.py",
+        "            depots=[dict(d) for d in (raw.get(\"depots\") or [])\n"
+        "                    if isinstance(d, dict)],",
+        "            depots=[],",
+        "the depot and manifest ids travel with it",
+    ),
+    (
+        "library: an unchecked folder is recorded as missing, so 'not looked' and "
+        "'gone' become the same answer",
+        "library.py",
+        "        \"exists\": exists,",
+        "        \"exists\": bool(exists),",
+        "nobody having looked is not recorded as missing",
+    ),
+    (
+        "library: a missing history is an error rather than an empty answer, so "
+        "a machine that has fetched nothing cannot be asked what it has",
+        "library.py",
+        "    try:\n        text = path().read_text(encoding=\"utf-8\")\n"
+        "    except OSError:\n        return []",
+        "    if not path().exists():\n"
+        "        raise FileNotFoundError(path())\n"
+        "    text = path().read_text(encoding=\"utf-8\")",
+        "an empty history reads as no entries, not an error",
     ),
 
     # ---- the download-tuning flags. Each of these was a flag that looked real

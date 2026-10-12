@@ -641,6 +641,179 @@ def _wait_for_state(job, want: str) -> bool:
     return _wait_for_phase(job, lambda: job.state == want)
 
 
+def _library_checks(record) -> None:
+    """The append-only build history: what it records, and what it refuses to.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning as the other
+    seams. The B mutations aim at `library.py`, and this is the only code that
+    runs them.
+    """
+    import os
+    import tempfile
+    import buildinfo
+    import library
+
+    root = Path(tempfile.mkdtemp(prefix="zaku-lib-"))
+    real = os.environ.get("ZAKURO_LIBRARY_DIR")
+    os.environ["ZAKURO_LIBRARY_DIR"] = str(root)
+    try:
+        record("library: the file is library.jsonl in the data directory",
+               library.path() == root / "library.jsonl", str(library.path()))
+        record("library: and it does not exist until something is appended",
+               not library.path().exists())
+        # Contained: a reader that cannot answer for a machine that has fetched
+        # nothing must be a clean empty answer, not a crash. Asserting on the
+        # result rather than letting it escape is the whole point of the check.
+        try:
+            empty = (library.read_all(), library.latest())
+            empty_ok = empty == ([], {})
+        except BaseException as exc:                       # noqa: BLE001
+            empty_ok = False
+            record("library: an empty history must not raise",
+                   False, f"{type(exc).__name__}: {exc}")
+        record("library: an empty history reads as no entries, not an error",
+               empty_ok)
+
+        first = library.Entry.from_buildinfo(buildinfo.Record(
+            appid=2215260, name="Scott Pilgrim", branch="public",
+            buildid=10135169, fetched_at="2026-10-12T01:52:23+00:00",
+            dest=str(root / "game"), size_on_disk=1858089482,
+            transferred=1427742464, key_origins={"lua": 2},
+            tool_version="0.1.0",
+            depots=[buildinfo.DepotEntry(depot_id=1716751,
+                                         manifest_id=8165522866240271784,
+                                         size_on_disk=237889792)]))
+        library.append(first)
+        record("library: one append is one line on disk",
+               len(library.path().read_text(encoding="utf-8").splitlines()) == 1)
+        record("library: and it reads back as what went in",
+               library.latest()[2215260].name == "Scott Pilgrim"
+               and library.latest()[2215260].buildid == 10135169)
+        first_depots = library.latest()[2215260].depots
+        record("library: the depot and manifest ids travel with it",
+               bool(first_depots)
+               and first_depots[0]["manifest"] == 8165522866240271784,
+               str(first_depots)[:60])
+        record("library: key origins are counts, never key values",
+               library.latest()[2215260].key_origins == {"lua": 2}
+               and "cd" * 32 not in library.path().read_text(encoding="utf-8"))
+
+        # A second fetch of the same app. This is why the file appends: the
+        # question "have I had the version where that depot was smaller" is only
+        # answerable if the earlier line is still there.
+        second = library.Entry.from_buildinfo(buildinfo.Record(
+            appid=2215260, name="Scott Pilgrim", buildid=0,
+            fetched_at="2026-10-13T01:52:23+00:00", dest=str(root / "game2"),
+            size_on_disk=10))
+        library.append(second)
+        record("library: a re-fetch appends rather than replacing",
+               len(library.history(2215260)) == 2)
+        record("library: and the latest is the one that answers for the app",
+               library.latest()[2215260].dest == str(root / "game2"))
+        record("library: the earlier build id is still readable",
+               library.history(2215260)[0].buildid == 10135169)
+        record("library: no build id is 'none', not a zero read as one",
+               library.latest()[2215260].build_source == "none"
+               and library.latest()[2215260].buildid == 0)
+        record("library: and a known one says where it came from",
+               library.history(2215260)[0].build_source == "appinfo")
+
+        library.note_fix(2215260, fix_id="fix-1", state="applied",
+                         detail="5 files")
+        record("library: a fix is its own line, so the fetch is not rewritten",
+               len(library.history(2215260)) == 3
+               and library.history(2215260)[1].fix == {})
+        record("library: and it carries what was done",
+               library.latest()[2215260].fix.get("fix_id") == "fix-1"
+               and library.latest()[2215260].fix.get("state") == "applied")
+        record("library: noting a fix for an app never fetched here records "
+               "nothing",
+               library.note_fix(999999, fix_id="x", state="applied") is not None
+               and library.history(999999) == [])
+        record("library: same for a status note",
+               library.note_status(999999, exists=True) is not None
+               and library.history(999999) == [])
+
+        library.note_status(2215260, exists=False, state="gone")
+        record("library: a status note says the folder is gone rather than "
+               "guessing",
+               library.latest()[2215260].status.get("exists") is False)
+        # The one that matters for a UI listing: nobody looked. `note_status` is
+        # the writer, so it has to be driven rather than the dataclass poked at
+        # directly -- a `bool()` in the writer is invisible to a check that never
+        # calls it.
+        library.note_status(2215260, exists=None, state="not checked")
+        record("library: and nobody having looked is not recorded as missing",
+               library.latest()[2215260].status.get("exists", "absent") is None,
+               str(library.latest()[2215260].status))
+        record("library: an unchecked folder is not recorded as missing",
+               library.Entry.from_dict({}).status.get("exists", "absent")
+               == "absent")
+        unchecked = library.Entry(appid=2215260,
+                                 status={"exists": None, "state": "",
+                                         "note": "", "at": "x"})
+        record("library: and unchecked round-trips as unchecked, not as missing",
+               library.Entry.from_dict(unchecked.to_dict())
+               .status.get("exists") is None,
+               str(library.Entry.from_dict(unchecked.to_dict()).status))
+
+        # Round trip through the wire shape, because a field that is written and
+        # not read back is a field nobody can rely on. Before the damaged-file test
+        # below, so the ordering assumptions the later checks make still hold.
+        back = library.Entry.from_dict(library.latest()[2215260].to_dict())
+        record("library: an entry survives its own JSON round trip",
+               back.appid == 2215260
+               and back.fix.get("fix_id") == "fix-1"
+               and "exists" in back.status
+               and back.key_origins is not None,
+               f"{back.appid} {back.fix.get('fix_id')} {back.status}")
+
+        # The failure this file is shaped around: a line that was not finished.
+        # The reader must lose that line, not the file -- so the truncated line
+        # goes in the **middle**, where stopping there costs the entries written
+        # after it. Appended last it would prove nothing: a reader that stops at
+        # the last line has lost nothing.
+        #
+        # In a second file, so it cannot reorder the history the checks above read.
+        damaged = Path(tempfile.mkdtemp(prefix="zaku-lib2-"))
+        os.environ["ZAKURO_LIBRARY_DIR"] = str(damaged)
+        library.append(first)
+        library.append(second)
+        library.append(library.Entry.from_dict(
+            {**library.latest()[2215260].to_dict(),
+             "dest": str(root / "game3")}))
+        lines = library.path().read_text(encoding="utf-8").splitlines()
+        lines.insert(1, '{"appid": 777, "name": "truncat')
+        library.path().write_text("\n".join(lines) + "\n", encoding="utf-8")
+        readable = library.read_all()
+        record("library: a truncated line costs that line, not the history",
+               len(readable) == 3 and 777 not in library.latest(),
+               f"{len(readable)} readable")
+        record("library: the entries written after it are still there",
+               library.latest()[2215260].dest == str(root / "game3"),
+               str(library.latest()[2215260].dest))
+        os.environ["ZAKURO_LIBRARY_DIR"] = str(root)
+
+        # Key origins are counts. A reader that cannot tell a count from a value
+        # is a reader that will eventually write a key here. A forged value is
+        # *rejected* on read -- the int() raises rather than the key being stored --
+        # so the assertion is that it does not come back as a string.
+        forged = {**library.latest()[2215260].to_dict(),
+                  "key_origins": {"lua": "cd" * 32}}
+        try:
+            survived = isinstance(
+                library.Entry.from_dict(forged).key_origins.get("lua"), str)
+        except (ValueError, TypeError):
+            survived = False
+        record("library: a key pasted into key origins does not survive as a key",
+               not survived)
+    finally:
+        if real is None:
+            os.environ.pop("ZAKURO_LIBRARY_DIR", None)
+        else:
+            os.environ["ZAKURO_LIBRARY_DIR"] = real
+
+
 def _config_home_checks(record) -> None:
     """Where the config lives: platform home, env override, and search order.
 
@@ -4624,6 +4797,7 @@ def run() -> list[tuple[str, bool]]:
     # --- the refusal has to be readable, not only printable.
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
+    _library_checks(_record)
 
     # **`fix` is the command that has to enforce it, not just the helper.** The
     # helper being correct proves nothing about the entry point: `fix` could stop

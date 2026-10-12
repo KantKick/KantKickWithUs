@@ -47,6 +47,11 @@ zaku fixes <appid> --ryuu --out D  # scrape Ryuu for this title and fetch its fi
 zaku fixes 3768760 --fetch         # build + fix straight from lua.tools, with no local files
 zaku fixes 3768760 --fetch --dry-run   # the same, rehearsed -- fetches nothing
 zaku fixes 3768760 --fetch         # the fix's build, then the fix. One command
+zaku library                       # what this machine has fetched, and what became of it
+zaku library --app 2215260         # every fetch of one game, oldest first
+zaku library --paths               # is each recorded folder still there?
+zaku config                        # where the settings file is, and whether it exists
+zaku config --init                 # write a commented starting point
 ```
 
 ## `zaku get` â€” app id to files on disk
@@ -2003,6 +2008,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZAKU_LOADER_DIR` | `vendor/loader` | where our own `coldloader` pair is looked for; the only engine in this table whose source is in this repository |
 | `ZAKURO_CONFIG_HOME` | `%APPDATA%\zaku` on Windows, `$XDG_CONFIG_HOME/zaku` elsewhere | where the settings file lives. Overrides the platform location outright, which is what makes a portable install or a second checkout on one machine able to keep its own settings |
 | `ZAKURO_CONFIG` | | one config file by path, beating `ZAKURO_CONFIG_HOME` but losing to an explicit `--config`. Read-only: it never makes a file, so pointing it at something that is not there is a plain "defaults" rather than a surprise |
+| `ZAKURO_LIBRARY_DIR` | `~/.local/share/zaku` | where the append-only build history lives. Same directory as the depot-key pool and the stored LuaTools session, because it is the same kind of thing: machine state rather than something anybody edits |
 
 The config file is searched for rather than assumed: an explicit `--config`, then
 `ZAKURO_CONFIG`, then the platform home, and only then `./config.json`.
