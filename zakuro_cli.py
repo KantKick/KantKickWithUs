@@ -3658,6 +3658,59 @@ def _install_signal_handlers(ctx: Context) -> None:
 
 # ------------------------------------------------------------------- parsing
 
+def config_home_for(nt: bool, override: str, appdata: str,
+                     xdg: str) -> Path:
+    """The pure decision behind `config_home`, so both platforms are reachable.
+
+    Windows has no `XDG_CONFIG_HOME` and Linux has no meaningful `%APPDATA%`, so
+    the two lookups cannot be one expression. Split out as a pure function so a
+    test can ask "what would this be on the other platform" and get an answer,
+    rather than only ever measuring the host. A branch that can only be checked on
+    the one OS it runs on is a branch nobody checks.
+    """
+    override = (override or "").strip()
+    if override:
+        return Path(override).expanduser()
+    if nt:
+        base = (appdata or "").strip()
+        return Path(base).expanduser() / "zaku" if base else (
+            Path.home() / "AppData" / "Roaming" / "zaku")
+    base = (xdg or "").strip()
+    return Path(base).expanduser() / "zaku" if base else (
+        Path.home() / ".config" / "zaku")
+
+
+def config_home() -> Path:
+    """Where this tool's own configuration belongs, per platform.
+
+    `%APPDATA%\\zaku` on Windows, `$XDG_CONFIG_HOME/zaku` (falling back to
+    `~/.config/zaku`) elsewhere, overridable with `ZAKURO_CONFIG_HOME`. The
+    decision itself is `config_home_for`.
+
+    **This is not `tools.DEFAULT_ROOT` and must not be folded into it.** That one
+    is `~/.local/share/zakuro-cli` and holds third-party binaries downloaded at
+    runtime: versioned by what is installed, not chosen by the user, and the
+    wrong place to look for a file somebody edits. This one holds settings, so it
+    goes where the platform says settings go, and a user looking for it finds it
+    where every other application put theirs.
+
+    A Windows box that also has `XDG_CONFIG_HOME` set (WSL, Git Bash) must not be
+    sent to a POSIX path, which is why the platform is an argument and not a
+    lookup.
+    """
+    return config_home_for(
+        os.name == "nt",
+        os.environ.get("ZAKURO_CONFIG_HOME", ""),
+        os.environ.get("APPDATA", ""),
+        os.environ.get("XDG_CONFIG_HOME", ""),
+    )
+
+
+def config_file() -> Path:
+    """The config file this run would read, whether or not it exists."""
+    return config_home() / "config.json"
+
+
 def load_config(argv: Sequence[str]) -> dict[str, Any]:
     """Defaults out of a JSON config file, if one was named.
 
@@ -3676,6 +3729,15 @@ def load_config(argv: Sequence[str]) -> dict[str, Any]:
     A malformed file is a hard error rather than a warning. Silently falling back
     to defaults would mean a typo in `root` sends fifty gigabytes to the wrong
     place, and the run would look fine until the disk filled.
+
+    **Searched, not defaulted to the cwd.** `./config.json` alone meant the config
+    depended on the directory a command happened to be run from, which is fine for
+    a shell and wrong for everything else: a desktop launcher and a browser
+    server both have a working directory nobody chose, so the same install read a
+    different file depending on how it was started. The order is an explicit
+    `--config`, then `ZAKURO_CONFIG`, then the platform config home, and only
+    then `./config.json` -- last, so an existing checkout keeps working and the
+    per-directory behaviour becomes the fallback rather than the rule.
     """
     path = ""
     for i, token in enumerate(argv):
@@ -3684,8 +3746,16 @@ def load_config(argv: Sequence[str]) -> dict[str, Any]:
         elif token.startswith("--config="):
             path = token.split("=", 1)[1]
     if not path:
-        default = Path.cwd() / "config.json"
-        path = str(default) if default.is_file() else ""
+        named = os.environ.get("ZAKURO_CONFIG", "").strip()
+        if named:
+            path = named
+    if not path:
+        platform_default = config_file()
+        if platform_default.is_file():
+            path = str(platform_default)
+    if not path:
+        cwd_default = Path.cwd() / "config.json"
+        path = str(cwd_default) if cwd_default.is_file() else ""
     if not path:
         return {}
 
@@ -3724,6 +3794,47 @@ def load_config(argv: Sequence[str]) -> dict[str, Any]:
     return out
 
 
+CONFIG_EXAMPLE = '''{
+  "_comment": [
+    "Defaults for every zaku command. Command-line flags always win.",
+    "Credentials do not belong here: they come from ZC_STEAM_USER/ZC_STEAM_PASS",
+    "or ~/.steam/credentials, never from a file somebody might commit."
+  ],
+  "root": "C:/Games",
+  "steam": { "home": "", "steamcmd": "" },
+  "depotdownloader": { "path": "" },
+  "library": { "path": "" },
+  "defaults": { "branch": "public", "max_threads": 0, "max_running": 2 }
+}
+'''
+
+
+def cmd_config(ctx: Context) -> int:
+    """Say where the configuration is, and optionally create it.
+
+    Two jobs. `zaku config` on its own answers "why did it not read my settings",
+    which is the question every hardcoded-path tool eventually gets asked and
+    answers badly. `--init` writes a commented starting point, and refuses to
+    overwrite anything, because a config file is settings somebody chose and
+    clobbering it loses work nothing else would recover.
+    """
+    target = config_file()
+    if getattr(ctx.args, "init", False):
+        if target.exists():
+            raise SystemExit(f"{target} already exists; edit it rather than "
+                             f"having it replaced")
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(CONFIG_EXAMPLE, encoding="utf-8")
+        except OSError as exc:
+            raise SystemExit(f"could not write {target}: {exc}") from exc
+        log.note(f"wrote {target}")
+    log.say(str(target))
+    ctx.emit({"path": str(target), "exists": target.is_file(),
+              "home": str(config_home())})
+    return 0
+
+
 def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentParser:
     """The whole command surface.
 
@@ -3749,8 +3860,10 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     )
     parser.add_argument("--version", action="version", version=f"zaku {VERSION}")
     parser.add_argument("--config", default="",
-                        help="JSON file of defaults (default: ./config.json if "
-                             "it exists). Command-line flags always win.")
+                        help="JSON file of defaults. Searched for when not given: "
+                             "ZAKURO_CONFIG, then the platform config home "
+                             "(see `zaku config`), then ./config.json. "
+                             "Command-line flags always win.")
     made.append(parser)
 
     def shared(*args, **kwargs) -> argparse.ArgumentParser:
@@ -4280,6 +4393,14 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-steamcmd", action="store_true")
     p.add_argument("--no-depotdownloader", action="store_true")
     p.set_defaults(func=cmd_tools, auth=False)
+
+    p = sub.add_parser("config", help="where this tool reads its settings from")
+    p.add_argument("--init", action="store_true",
+                   help="write a commented starting point, refusing to "
+                        "overwrite an existing file")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable on stdout; everything else on stderr")
+    p.set_defaults(func=cmd_config, auth=False, out="")
 
     p = sub.add_parser("scan", help="report what a game needs, and change nothing")
     p.add_argument("game", nargs="*", help="one or more game directories")

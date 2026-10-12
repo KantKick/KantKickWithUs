@@ -641,6 +641,163 @@ def _wait_for_state(job, want: str) -> bool:
     return _wait_for_phase(job, lambda: job.state == want)
 
 
+def _config_home_checks(record) -> None:
+    """Where the config lives: platform home, env override, and search order.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning as the other
+    seams. The A4 mutations aim at `config_home` and `load_config`, and this is
+    the only code that runs them.
+    """
+    import os
+    import tempfile
+    import zakuro_cli
+    import steamcmd
+
+    home = Path(tempfile.mkdtemp(prefix="zaku-cfg-"))
+    real_home = os.environ.get("ZAKURO_CONFIG_HOME")
+    real_cfg = os.environ.get("ZAKURO_CONFIG")
+    try:
+        os.environ.pop("ZAKURO_CONFIG_HOME", None)
+        os.environ.pop("ZAKURO_CONFIG", None)
+
+        # Both platform branches, through the pure decision, so neither is only
+        # checkable on the OS it happens to run on. A branch measured only by the
+        # host is a branch nobody measures.
+        record("config: ZAKURO_CONFIG_HOME wins outright, on either platform",
+               zakuro_cli.config_home_for(True, str(home), "", "") == home
+               and zakuro_cli.config_home_for(False, str(home), "", "") == home,
+               str(home))
+        record("config: on Windows it is under %APPDATA%, named zaku",
+               zakuro_cli.config_home_for(True, "", "/appdata", "/xdg")
+               == Path("/appdata/zaku"),
+               str(zakuro_cli.config_home_for(True, "", "/appdata", "/xdg")))
+        record("config: and Windows ignores XDG_CONFIG_HOME, so Git Bash does not "
+               "redirect it",
+               zakuro_cli.config_home_for(True, "", "/appdata", "/xdg")
+               != Path("/xdg/zaku"))
+        record("config: elsewhere it is under $XDG_CONFIG_HOME/zaku",
+               zakuro_cli.config_home_for(False, "", "/appdata", "/xdg")
+               == Path("/xdg/zaku"),
+               str(zakuro_cli.config_home_for(False, "", "/appdata", "/xdg")))
+        record("config: no XDG_CONFIG_HOME falls back to ~/.config/zaku rather "
+               "than raising",
+               zakuro_cli.config_home_for(False, "", "", "")
+               == Path.home() / ".config" / "zaku",
+               str(zakuro_cli.config_home_for(False, "", "", "")))
+        record("config: and it is named zaku under whatever base",
+               zakuro_cli.config_home_for(False, "", "", "/xdg").name == "zaku"
+               and zakuro_cli.config_home_for(True, "", "/appdata", "").name
+               == "zaku")
+
+        # The file it would read has to exist for any of this to apply, which is
+        # what makes the platform home beat the cwd.
+        os.environ["ZAKURO_CONFIG_HOME"] = str(home)
+        (home / "config.json").write_text('{"root": "D:/from-platform"}',
+                                         encoding="utf-8")
+        record("config: the platform file supplies defaults",
+               zakuro_cli.load_config([]).get("out") == "D:/from-platform",
+               str(zakuro_cli.load_config([]).get("out")))
+
+        # ZAKURO_CONFIG beats the platform home, and --config beats both.
+        other = home / "other.json"
+        other.write_text('{"root": "E:/from-env"}', encoding="utf-8")
+        os.environ["ZAKURO_CONFIG"] = str(other)
+        record("config: ZAKURO_CONFIG beats the platform home",
+               zakuro_cli.load_config([]).get("out") == "E:/from-env",
+               str(zakuro_cli.load_config([]).get("out")))
+        third = home / "third.json"
+        third.write_text('{"root": "F:/from-flag"}', encoding="utf-8")
+        record("config: and an explicit --config beats the environment",
+               zakuro_cli.load_config(["--config", str(third)])
+               .get("out") == "F:/from-flag",
+               str(zakuro_cli.load_config(["--config", str(third)]).get("out")))
+        record("config: --config= is read as well as --config",
+               zakuro_cli.load_config([f"--config={third}"])
+               .get("out") == "F:/from-flag")
+        os.environ.pop("ZAKURO_CONFIG", None)
+
+        # `./config.json` is the *last* candidate. Proven by putting one in the
+        # working directory and showing the platform file still wins, rather than
+        # by reading the source: there is no config.json in this checkout, so a
+        # source-shaped check would pass on a machine that has one and on a machine
+        # that does not, and mean different things in each.
+        elsewhere = Path(tempfile.mkdtemp(prefix="zaku-cwd-"))
+        (elsewhere / "config.json").write_text('{"root": "G:/from-cwd"}',
+                                               encoding="utf-8")
+        empty = Path(tempfile.mkdtemp(prefix="zaku-empty-"))
+        real_cwd = os.getcwd()
+        try:
+            os.chdir(elsewhere)
+            record("config: the platform file beats ./config.json",
+                   zakuro_cli.load_config([]).get("out") == "D:/from-platform",
+                   str(zakuro_cli.load_config([]).get("out")))
+            os.environ["ZAKURO_CONFIG_HOME"] = str(empty)
+            record("config: and ./config.json is still found when it is the only "
+                   "one there",
+                   zakuro_cli.load_config([]).get("out") == "G:/from-cwd",
+                   str(zakuro_cli.load_config([]).get("out")))
+            # And with neither, there are no defaults and no error: an empty
+            # config and no config are the same answer.
+            os.chdir(empty)
+            record("config: with no file anywhere it is defaults, not an error",
+                   zakuro_cli.load_config([]) == {},
+                   str(zakuro_cli.load_config([])))
+        finally:
+            os.chdir(real_cwd)
+
+        # `--init`, in a home of its own so it cannot disturb the files above.
+        # Driven through `cmd_config` rather than asserted on its source: a check
+        # that reads the source cannot tell whether the guard is ever reached.
+        init_home = Path(tempfile.mkdtemp(prefix="zaku-init-"))
+        os.environ["ZAKURO_CONFIG_HOME"] = str(init_home)
+        args = zakuro_cli.build_parser().parse_args(["config", "--init"])
+        ctx = zakuro_cli.Context(
+            args=args, creds=steamcmd.Credentials(),
+            queue=jobs_mod.JobManager(1))
+        try:
+            zakuro_cli.cmd_config(ctx)
+            first_ok = True
+        except BaseException as exc:                       # noqa: BLE001
+            first_ok = False
+            record("config: --init raised on an empty home",
+                   False, f"{type(exc).__name__}: {exc}")
+        record("config: --init writes the file it says it wrote",
+               first_ok and (init_home / "config.json").is_file())
+        record("config: and what it writes is a loadable object",
+               isinstance(json.loads((init_home / "config.json")
+                                     .read_text(encoding="utf-8")), dict))
+        record("config: and it is a file the next run would read",
+               zakuro_cli.load_config([]).get("out") is not None,
+               str(zakuro_cli.load_config([]).get("out")))
+        record("config: the file is named config.json inside the home",
+               zakuro_cli.config_file() == init_home / "config.json",
+               str(zakuro_cli.config_file()))
+        # The second `--init` is the refusal, so it is *expected* to raise, and a
+        # `SystemExit` is what this codebase raises to say something. Contained
+        # here so a guard that stops guarding cannot abort the whole run: an
+        # escaping `SystemExit` kills the caller's process, and from the outside
+        # that is indistinguishable from a suite that measured nothing.
+        try:
+            zakuro_cli.cmd_config(ctx)
+            second = False
+        except SystemExit as exc:
+            second = ("already exists; edit it rather than having it replaced"
+                      in str(exc))
+        except BaseException as exc:                       # noqa: BLE001
+            second = False
+            record("config: --init raised something other than its refusal",
+                   False, f"{type(exc).__name__}: {exc}")
+        record("config: --init will not replace a file somebody chose",
+               second)
+    finally:
+        for name, value in (("ZAKURO_CONFIG_HOME", real_home),
+                            ("ZAKURO_CONFIG", real_cfg)):
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 def _guard_refusal_checks(record) -> None:
     """`guard_destination`'s refusal, as data rather than only as a sentence.
 
@@ -4466,6 +4623,7 @@ def run() -> list[tuple[str, bool]]:
 
     # --- the refusal has to be readable, not only printable.
     _guard_refusal_checks(_record)
+    _config_home_checks(_record)
 
     # **`fix` is the command that has to enforce it, not just the helper.** The
     # helper being correct proves nothing about the entry point: `fix` could stop

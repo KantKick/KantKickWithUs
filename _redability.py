@@ -105,28 +105,26 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     for module in (fixes_check, buildinfo_check):
         try:
             module._checks(_record)
-        except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
+        except BaseException as exc:                       # noqa: BLE001
             CHECKS.append((f"CRASH {type(exc).__name__}: {exc}", False))
-    try:
-        zaku_check._platform_checks(_record)
-    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
-        CHECKS.append((f"CRASH platform {type(exc).__name__}: {exc}", False))
-    # `_fetch_job_checks` for the `fetch.py` job-binding mutations, on the same
-    # reasoning as the seam above: popped is not the same as called.
-    try:
-        zaku_check._fetch_job_checks(_record)
-    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
-        CHECKS.append((f"CRASH fetchjobs {type(exc).__name__}: {exc}", False))
-    # `_fix_queue_checks` for the `fix.py` queue mutations, on the same reasoning.
-    try:
-        zaku_check._fix_queue_checks(_record)
-    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
-        CHECKS.append((f"CRASH fixjobs {type(exc).__name__}: {exc}", False))
-    # `_guard_refusal_checks` for the `guard_destination` mutations.
-    try:
-        zaku_check._guard_refusal_checks(_record)
-    except Exception as exc:  # noqa: BLE001 - a crashing mutation is red
-        CHECKS.append((f"CRASH guard {type(exc).__name__}: {exc}", False))
+    # **`BaseException`, not `Exception`, from here down.** This codebase signals
+    # everything the user should read with `SystemExit`, so a seam that reaches one
+    # unhandled aborts `run_fixes_checks` outright -- the subprocess prints nothing,
+    # the driver reports "nothing fired at all", and that is indistinguishable from a
+    # check that cannot fail. It is not a theory: the four `zakuro_cli` config
+    # mutations all reported "nothing fired at all" for exactly this reason, because
+    # `cmd_config`'s "refuses to overwrite" guard raises `SystemExit` and the
+    # wrapper let it through. A crashing mutation is red, and the loudest possible
+    # red is fine; silently losing the other 130 checks is not.
+    for seam, label in ((zaku_check._platform_checks, "platform"),
+                        (zaku_check._fetch_job_checks, "fetchjobs"),
+                        (zaku_check._fix_queue_checks, "fixjobs"),
+                        (zaku_check._guard_refusal_checks, "guard"),
+                        (zaku_check._config_home_checks, "confighome")):
+        try:
+            seam(_record)
+        except BaseException as exc:                       # noqa: BLE001
+            CHECKS.append((f"CRASH {label} {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
 
 
@@ -868,6 +866,104 @@ MUTATIONS = [
         'return {"error": "refused", "code": self.code, "what": self.what,',
         'return {"error": "refused", "what": self.what,',
         "carries a stable code, not only a sentence",
+    ),
+    (
+        "config: the override is ignored, so a test or a portable install cannot "
+        "move the config",
+        "zakuro_cli.py",
+        '    override = (override or "").strip()\n'
+        '    if override:\n        return Path(override).expanduser()\n',
+        "",
+        "ZAKURO_CONFIG_HOME wins outright, on either platform",
+    ),
+    (
+        "config: Windows is sent to a POSIX path, so a Git Bash user gets "
+        "~/.config/zaku",
+        "zakuro_cli.py",
+        "    if nt:\n        base = (appdata or \"\").strip()",
+        "    if not nt:\n        base = (appdata or \"\").strip()",
+        "on Windows it is under %APPDATA%, named zaku",
+    ),
+    (
+        "config: Windows honours XDG_CONFIG_HOME, so Git Bash redirects the config "
+        "to a POSIX path",
+        "zakuro_cli.py",
+        "    if nt:\n        base = (appdata or \"\").strip()\n"
+        "        return Path(base).expanduser() / \"zaku\" if base else (\n"
+        "            Path.home() / \"AppData\" / \"Roaming\" / \"zaku\")",
+        "    if nt:\n        base = (xdg or appdata or \"\").strip()\n"
+        "        return Path(base).expanduser() / \"zaku\" if base else (\n"
+        "            Path.home() / \"AppData\" / \"Roaming\" / \"zaku\")",
+        "Windows ignores XDG_CONFIG_HOME",
+    ),
+    (
+        "config: no XDG_CONFIG_HOME raises instead of falling back, so a bare "
+        "Linux login cannot start",
+        "zakuro_cli.py",
+        "    base = (xdg or \"\").strip()\n"
+        "    return Path(base).expanduser() / \"zaku\" if base else (\n"
+        "        Path.home() / \".config\" / \"zaku\")",
+        "    base = (xdg or \"\").strip()\n"
+        "    return Path(base).expanduser() / \"zaku\"",
+        "no XDG_CONFIG_HOME falls back to ~/.config/zaku",
+    ),
+    (
+        "config: the platform file is consulted only after ./config.json, so a "
+        "run from a checkout still reads the wrong one",
+        "zakuro_cli.py",
+        "        platform_default = config_file()\n"
+        "        if platform_default.is_file():\n"
+        "            path = str(platform_default)\n"
+        "    if not path:\n"
+        "        cwd_default = Path.cwd() / \"config.json\"\n"
+        "        path = str(cwd_default) if cwd_default.is_file() else \"\"",
+        "        cwd_default = Path.cwd() / \"config.json\"\n"
+        "        path = str(cwd_default) if cwd_default.is_file() else \"\"\n"
+        "    if not path:\n"
+        "        platform_default = config_file()\n"
+        "        if platform_default.is_file():\n"
+        "            path = str(platform_default)",
+        "the platform file beats ./config.json",
+    ),
+    (
+        "config: ./config.json stops being found at all, so a checkout that "
+        "configured itself the old way goes back to defaults",
+        "zakuro_cli.py",
+        "        cwd_default = Path.cwd() / \"config.json\"\n"
+        "        path = str(cwd_default) if cwd_default.is_file() else \"\"",
+        "        path = \"\"",
+        "./config.json is still found when it is the only one there",
+    ),
+    (
+        "config: ZAKURO_CONFIG is dropped, so a second install cannot point at a "
+        "config file without --config",
+        "zakuro_cli.py",
+        "        named = os.environ.get(\"ZAKURO_CONFIG\", \"\").strip()\n"
+        "        if named:\n            path = named\n",
+        "        named = \"\"\n        if named:\n            path = named\n",
+        "ZAKURO_CONFIG beats the platform home",
+    ),
+    (
+        "config: an explicit --config is ignored, so the flag prints in --help and "
+        "does nothing",
+        "zakuro_cli.py",
+        "        if token == \"--config\" and i + 1 < len(argv):\n"
+        "            path = argv[i + 1]\n"
+        "        elif token.startswith(\"--config=\"):\n"
+        "            path = token.split(\"=\", 1)[1]",
+        "        if token.startswith(\"--config=\"):\n"
+        "            path = token.split(\"=\", 1)[1]",
+        "an explicit --config beats the environment",
+    ),
+    (
+        "config: --init overwrites an existing file, so a user's settings are lost "
+        "to a typo",
+        "zakuro_cli.py",
+        "        if target.exists():\n"
+        "            raise SystemExit(f\"{target} already exists; edit it rather than \"\n"
+        "                             f\"having it replaced\")\n",
+        "",
+        "--init will not replace a file somebody chose",
     ),
 
     # ---- the download-tuning flags. Each of these was a flag that looked real

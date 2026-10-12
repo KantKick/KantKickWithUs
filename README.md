@@ -2001,6 +2001,17 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |
 | `ZY_CONNECTIONS` | unset | concurrent downloads one download asks for |
 | `ZAKU_LOADER_DIR` | `vendor/loader` | where our own `coldloader` pair is looked for; the only engine in this table whose source is in this repository |
+| `ZAKURO_CONFIG_HOME` | `%APPDATA%\zaku` on Windows, `$XDG_CONFIG_HOME/zaku` elsewhere | where the settings file lives. Overrides the platform location outright, which is what makes a portable install or a second checkout on one machine able to keep its own settings |
+| `ZAKURO_CONFIG` | | one config file by path, beating `ZAKURO_CONFIG_HOME` but losing to an explicit `--config`. Read-only: it never makes a file, so pointing it at something that is not there is a plain "defaults" rather than a surprise |
+
+The config file is searched for rather than assumed: an explicit `--config`, then
+`ZAKURO_CONFIG`, then the platform home, and only then `./config.json`.
+`./config.json` is **last** on purpose. It used to be the only place looked, which
+meant the settings a run used depended on the directory it was started from --
+fine for a shell, and wrong for a desktop launcher or a local web server, both of
+which have a working directory nobody chose. `zaku config` prints the path the
+next run would use, and `zaku config --init` writes a commented starting point and
+refuses to replace a file that already exists.
 
 `ZY_CONNECTIONS` unset means **"not asked"**, so DepotDownloaderMod's own default
 stands; it is not read as 4. "Not asked" has to be distinguishable from "asked for
