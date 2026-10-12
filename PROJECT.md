@@ -101,16 +101,18 @@ zaku fixes "<game dir>" --applied             # what is applied here. No network
 zaku fixapply "<game dir>" --from fix.zip     # drop one in. One-way, recorded
 zaku auth status                              # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>               # store a Ryuu login cookie, once
+zaku auth luatools --code ABC123              # store a lua.tools session; renews itself
 zaku fixes <appid> --ryuu --out DIR           # scrape Ryuu for this title, fetch its fix
+zaku fixes 3768760 --fetch                    # build + fix straight from lua.tools
 
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 1072
+python zaku_check.py                         # 1099
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 109 mutations, each shown red
+python _redability.py                        # 120 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -125,7 +127,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1611 checks across those three suites, 1659 with `manifest_check` added** — no
+**1638 checks across those three suites, 1686 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
 That last figure is smaller than the `1679` this file used to print, and the reason

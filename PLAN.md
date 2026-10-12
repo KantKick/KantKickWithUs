@@ -1,11 +1,12 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-11: **1611** checks green across three suites
-> (`zaku_check` 1072, `prep_check` 57, `selftest` 482), **1659** with
-> `manifest_check` 48. The old `1679` counted `aes_check` and `buildinfo_check`
-> twice — `zaku_check.run()` calls both itself, so those 194 were already inside
-> the 1072. See the header in `CHANGELOG.md`.
+> Status as of 2026-10-11: **1638** checks green across three suites
+> (`zaku_check` 1099, `prep_check` 57, `selftest` 482), **1686** with
+> `manifest_check` 48. Mutations 120/120 red. The old `1679` counted
+> `aes_check` and `buildinfo_check` twice — `zaku_check.run()` calls both
+> itself, so those 194 were already inside the total. See the header in
+> `CHANGELOG.md`.
 >
 > This header used to name a commit hash, `9079ed8`, which was two commits stale
 > by the time anyone read it. A date cannot go stale that way.
@@ -117,36 +118,35 @@ worker actually called.)
 
 #### The token routes, stated correctly
 
-**Only one of the three exists.** `ZY_FIXES_TOKEN` is implemented
-(`gamefixes.env_token`) and is the only way to reach lua.tools' fix bytes. The
-other two do not exist in the tree.
-
-This said otherwise until 2026-10-09. The correction is recorded because it is
-the `PROJECT.md` rule-2 class — a confident wrong answer — sitting in the
-document that tells the next reader what is done:
+**Three exist. Two of them work.** `zaku auth luatools --code <CODE>` is
+implemented and is the only one that gets a token on its own.
 
 | route | status |
 |---|---|
-| `ZY_FIXES_TOKEN` | **implemented**, and the only one that works |
+| `/login` code → `redeem` → Supabase `verify` | **implemented**, `luatoolsauth.py` |
+| `ZY_FIXES_TOKEN` in the environment | **implemented**, and still wins over the store so CI works |
 | `%AppData%\LuaToolsGui\auth.dat` (DPAPI) | **considered and declined** |
-| `/login` Discord code, then Supabase `verify` | **considered and declined** |
 
-Verified before writing this down: there is no DPAPI code, no `ctypes` anywhere
-in the repository, and no redeem path. Both of the missing routes are fully
-specified in LuaTools' own source at commit `9461259`, so this is a decision and
-not a gap in the reading — `AuthService.cs:319-331` for `auth.dat` (a
-`CryptUnprotectData` blob, `CurrentUser` scope, no entropy) and
-`AuthService.cs:123-171` for the code (`POST /api/auth/code/redeem` then
-`POST https://db.lua.tools/auth/v1/verify` with the anon `apikey`).
+`auth.dat` stays declined at the operator's instruction, and the reason is the
+one that matters rather than a technical one: reading
+`%AppData%\LuaToolsGui\auth.dat` means reaching into a different application's
+credential store. DPAPI's `CurrentUser` scope means the blob only decrypts for
+the account that wrote it, which makes it technically safe and is **not** the
+point — it is their file. `PROJECT.md` records the same judgement about Steam's
+`config.vdf`, where nine hardcoded candidate paths meant a real install was
+never found.
 
-**Declined at the operator's instruction**, and the reason is the one that
-matters rather than a technical one: reading `%AppData%\LuaToolsGui\auth.dat`
-means reaching into a different application's credential store. DPAPI's
-`CurrentUser` scope means the blob only decrypts for the account that wrote it,
-which makes it technically safe and is **not** the point — it is their file.
-`PROJECT.md` records the same judgement about Steam's `config.vdf`, where nine
-hardcoded candidate paths meant a real install was never found; the principle is
-that this tool acts on what it was pointed at.
+**The measured fact the refresh token is for.** A session from the live service
+carried `expires_in` **3599**. A token exported to the environment is therefore
+dead in an hour, and the only way to get another is to run `/login` and redeem a
+fresh code. Holding the refresh token is what makes one login enough.
+
+**What it did not change, deliberately.** `gamefixes.env_token()` is still an
+environment read and nothing else. The store is consulted by
+`fixauth.lua_token()`, which the two call sites already had a parameter for. A
+store read inside `gamefixes` would make a signed-in machine behave differently
+from a guest one, which is the shape `PROJECT.md` rule 2 is about — and it is
+not hypothetical: five checks broke against it the moment it landed.
 
 #### Where the design was wrong, and what replaced it
 
@@ -227,11 +227,22 @@ apply — so their post-fix side is not compared. Everything comparable is.
   `007.first.light-voices38.zip`, badge `Bypass`, **220,728,564 bytes**,
   measured with a ranged request rather than a guess.
 - **The `auth.dat` route is not untested; it is not built.** See *The token
-  routes, stated correctly* above. The only route exercised live is the guest
-  path and its refusal.
+  routes, stated correctly* above. The routes exercised live are the guest path,
+  its refusal, and since 2026-10-11 the `/login` code exchange.
 - **`fixapply` is one-way, deliberately.** No backups, no restore. That is a
   decision and it is argued in `fixapply`'s docstring and the README, but it is
-  also the thing most likely to be regretted.
+  also the thing most likely to be regretted. Note what the voices38 fix does,
+  measured on app 3768760: it **renames** Valve's `steam_api64.dll` to
+  `steam_api64.v38` (byte-identical to the manifest's SHA-1) and drops its own
+  in its place, so that half is a rename to undo rather than a re-download.
+- **A `--dry-run` that spends the quota was fixed here, and the fix is the
+  argument for running things.** `--fetch --dry-run` fetched both fix slots —
+  217 MB and two of 25/day — on a run whose own help says it writes nothing,
+  because the gate lived in the *third* step. Worse, two checks pinned it: they
+  proved "the manifest slot is fetched" by running a rehearsal, which was only
+  possible through the defect. **A check that can only pass through a bug stops
+  guarding the moment the bug is fixed.** PLAN.md's standing advice to run the
+  tool rather than read it is not about finding new defects; it is about this.
 
 ### 2. Achievements — *not ready, and the design below is wrong*
 

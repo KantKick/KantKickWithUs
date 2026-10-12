@@ -1119,7 +1119,10 @@ def _apply_game_fixes(game_dir: Path, fix_options, available: list) -> tuple[str
     """
     done: list[tuple[str, str]] = []
     skipped: list[str] = []
-    token = gamefixes.env_token()
+    # `fixauth.lua_token` rather than `gamefixes.env_token`, for the reason on
+    # `_fetch_one_fix`: a stored session renews itself, and resolving it here
+    # keeps the lookup out of `gamefixes`.
+    token = fixauth.lua_token()
     for item in available:
         if not getattr(item, "has_fix", False):
             skipped.append(f"{item.title or item.id[:8]} (no fix slot)")
@@ -2495,9 +2498,20 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
     if not found:
         raise SystemExit(f"no fix is published for {target.name or appid}")
     fix = _pick_fix(found)
-    token = gamefixes.env_token()
+    # **`fixauth.lua_token`, not `gamefixes.env_token`** -- environment first,
+    # then the stored session, renewed on the way past if it is about to
+    # expire. Resolved here, once, and passed down as the parameter every
+    # `download` already takes, which is what keeps `gamefixes` reading the
+    # environment and nothing else: a store lookup inside it would make a
+    # signed-in machine behave differently from a guest one, and its checks
+    # assert guest behaviour.
+    token = fixauth.lua_token()
     out_dir = Path(out_dir).expanduser()
     args = ctx.args
+    # Read once here and consulted at each fetch, rather than only being passed
+    # down to `cmd_luatools` where the gate used to live. A rehearsal that stops
+    # at the *last* step has already done the first two.
+    dry_run = bool(getattr(args, "dry_run", False))
 
     # ---- 1. the lua ----
     lua = Path(args.for_lua).expanduser() if getattr(args, "for_lua", "") else None
@@ -2518,9 +2532,30 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
                 f"machine has neither that lua nor a lua.tools token. Point at "
                 f"it with --for-lua, or set {gamefixes.ENV_TOKEN} to fetch it. "
                 f"Applying the fix without it is what crashed app 3768760.")
-        step("fetching the lua pinning the build")
-        lua = out_dir / fixapply.manifest_slot_name(fix)
-        gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, lua, token=token)
+        if dry_run:
+            # **A rehearsal must not spend the quota.** `--dry-run` is documented
+            # as "which lua, which build, which zip -- and stop", and every part
+            # of that is answerable from the catalogue: the lua and the zip are
+            # named by `fix`, and the build is whatever the lua pins. None of it
+            # requires the bytes.
+            #
+            # This used to fetch both anyway -- 217 MB and two of the server's
+            # 25/day, on a run advertised as writing nothing. The gate lived in
+            # `cmd_luatools`, which is the *third* step, so everything ahead of it
+            # had already happened by the time the rehearsal stopped.
+            named = out_dir / fixapply.manifest_slot_name(fix)
+            step(f"would fetch the lua pinning the build: {named} "
+                 f"(1 of {gamefixes.DAILY_LIMIT} today)")
+            log.note(f"    its name comes from the catalogue: "
+                     f"{fix.manifest_filename}. The build it pins is inside it, "
+                     f"so a rehearsal cannot say which build that is without "
+                     f"fetching it -- point at one with --for-lua, or accept "
+                     f"that the real run is where the build gets named.")
+            lua = named
+        else:
+            step("fetching the lua pinning the build")
+            lua = out_dir / fixapply.manifest_slot_name(fix)
+            gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, lua, token=token)
     if lua is None:
         log.warn(f"this fix ships no lua, so the build it wants is unknown. It "
                  f"will be applied to whatever is there -- which is what Ryuu's "
@@ -2543,9 +2578,13 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
                 f"fetching the fix's own zip needs a lua.tools token, and none "
                 f"is set. Either set {gamefixes.ENV_TOKEN}, or point at a zip "
                 f"you already have with --from.")
-        step("fetching the fix")
         archive = out_dir / fix.filename(gamefixes.SLOT_FIX)
-        gamefixes.download(fix.id, gamefixes.SLOT_FIX, archive, token=token)
+        if dry_run:
+            step(f"would fetch the fix: {archive} "
+                 f"(1 of {gamefixes.DAILY_LIMIT} today)")
+        else:
+            step("fetching the fix")
+            gamefixes.download(fix.id, gamefixes.SLOT_FIX, archive, token=token)
 
     # ---- 3. the build, from the lua ----
     if lua is not None and lua.is_file():
@@ -2879,23 +2918,62 @@ def cmd_auth(ctx: Context) -> int:
             log.note("  the value is not printed. `zaku auth logout` removes it.")
         return 0 if session.value else 2
 
-    if action == "logout":
-        removed = fixauth.logout()
-        info = fixauth.describe()
+    if action == "luatools":
+        code = (getattr(ctx.args, "code", "") or "").strip()
+        if not code:
+            print("the login code goes after --code", file=sys.stderr)
+            print("  run `/login` in the LuaTools Discord bot; it answers with a "
+                  "6-character code that is valid for five minutes",
+                  file=sys.stderr)
+            print("  then: zaku auth luatools --code ABC123", file=sys.stderr)
+            print("  browsing needs none of this: `zaku fixes` works as a guest",
+                  file=sys.stderr)
+            return 2
+        import luatoolsauth as _lta
+        try:
+            session = _lta.sign_in(code)
+            path = fixauth.store_lua(session)
+        except _lta.LoginFailed as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        except (OSError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
         if as_json:
-            print(json.dumps({"removed": removed, **info}, indent=1))
+            print(json.dumps({"stored": True, **fixauth.describe_lua()}, indent=1))
+        else:
+            log.note(f"signed in{(' as ' + session.email) if session.email else ''}")
+            log.note(f"  at {path}")
+            log.note("  the value is never printed, and this session renews "
+                     "itself. `zaku auth logout --service luatools` removes it.")
+        return 0
+
+    if action == "logout":
+        wanted = (getattr(ctx.args, "service", "") or "").strip()
+        removed = fixauth.logout()
+        removed_lua = False
+        if wanted in ("", "luatools"):
+            removed_lua = fixauth.drop_lua()
+        if as_json:
+            print(json.dumps({"removed": removed, "luatools_removed": removed_lua,
+                              **fixauth.describe(),
+                              "luatools": fixauth.describe_lua()}, indent=1))
         elif removed:
-            log.note(f"removed {info['path']}")
+            log.note(f"removed {fixauth.session_path()}")
         else:
             log.note("no stored credential to remove")
+        if removed_lua:
+            log.note(f"removed {fixauth.lua_session_path()}")
         return 0
 
     info = fixauth.describe()
     if as_json:
-        print(json.dumps(info, indent=1))
+        print(json.dumps({**info, "luatools": fixauth.describe_lua()}, indent=1))
     else:
         print(fixauth.describe_text())
-    return 1 if not info["present"] else 0
+        print("")
+        print(fixauth.describe_lua_text())
+    return 1 if not (info["present"] or fixauth.describe_lua()["present"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -4014,10 +4092,19 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p = sub.add_parser("auth", help="the credentials the fix sources need: "
                                     "status, store one, remove one")
     p.add_argument("action", nargs="?", default="status",
-                   choices=["status", "ryuu", "logout"])
+                   choices=["status", "ryuu", "luatools", "logout"])
     p.add_argument("--cookie", default="", metavar="VALUE",
                    help="the session cookie to store, for `zaku auth ryuu`. "
                         "Never echoed back")
+    p.add_argument("--code", default="", metavar="CODE",
+                   help="the 6-character code `/login` gives you, for "
+                        "`zaku auth luatools`. Single-use and valid for five "
+                        "minutes; exchanging it stores a session that renews "
+                        "itself. Never echoed back")
+    p.add_argument("--service", default="", metavar="NAME",
+                   choices=["", "luatools"],
+                   help="with `logout`, remove only this service's credential. "
+                        "Omitted removes both")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_auth, auth=False)
 

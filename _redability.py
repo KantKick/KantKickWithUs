@@ -53,8 +53,15 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     have reported "nothing fired" while looking like a rigorous suite.
     """
     del CHECKS[:]
+    # `luatoolsauth` joins the list for the token route, and it joins for the
+    # reason the rest of this list exists: a module that is not popped stays
+    # cached, so a mutation aimed at it is measured against the *unmutated*
+    # source and every check passes. The symptom is "nothing fired at all",
+    # which is indistinguishable from a blind check -- which is how this file
+    # has twice reported a rigorous suite while testing nothing.
     for name in ("fixes_check", "gamefixes", "fixrecord", "fixapply", "fixjournal",
                  "batch", "zakuro_cli", "jobs", "fixauth", "ryuufixes",
+                 "luatoolsauth",
                  "buildinfo", "buildinfo_check",
                  # `zaku_check` and `plan` join the list for the platform
                  # mutations. `plan` is the mutated file, so it has to be popped
@@ -1029,15 +1036,21 @@ MUTATIONS = [
         "the caller's namespace object is the one left behind",
     ),
     (
-        "fetch: with no lua and no token it carries on instead of refusing, "
-        "which is the crash it exists to prevent",
-        "zakuro_cli.py",
-        "        if not token:\n            raise SystemExit(\n"
-        "                f\"this fix pins the build it was made for in a lua",
-        "        if False:\n            raise SystemExit(\n"
-        "                f\"this fix pins the build it was made for in a lua",
-        "downloading a fix's manifest needs a lua.tools",
-    ),
+"fetch: with no lua and no token it carries on instead of refusing, "
+   "which is the crash it exists to prevent",
+   "zakuro_cli.py",
+   "        if not token:\n            raise SystemExit(\n"
+   "                f\"this fix pins the build it was made for in a lua",
+   "        if False:\n            raise SystemExit(\n"
+   "                f\"this fix pins the build it was made for in a lua",
+   # **The `expect` moved when the token resolver did.** This used to fire on
+   # `gamefixes`' own refusal, because `gamefixes.env_token` was what produced
+   # the empty token. The resolver now lives in `fixauth`, so the refusal is
+   # `_fetch_one_fix`'s own and a neighbouring check in the same batch answers
+   # first. A mutation that fires against the wrong check is not passing, and a
+   # driver that reports it as passing is worse than one that reports a failure.
+   "fetch: with no token and no lua, it refuses rather than guessing the build",
+   ),
 
     # ---- flags that were accepted and did nothing
     # Both were found by reading the source after a session ended, and neither
@@ -1106,6 +1119,101 @@ MUTATIONS = [
         "    if False:\n        raise SystemExit(\n"
         "            f\"--slot {wanted_slot!r} is not a slot.",
         "slot: a slot that does not exist is refused, and names the two that do",
+    ),
+
+    # ---- the lua.tools token route, 2026-10-11. The first of these is the one
+    # the whole refusal sentence hangs on: the message used to tell the operator
+    # to run `/login` in the Discord bot, which is advice the tool could not let
+    # them act on. Now it can, and this is what keeps it that way.
+    (
+        "luatoolsauth: an expired code and an unknown code are reported the same "
+        "way, so the operator is sent to the wrong place every time",
+        "luatoolsauth.py",
+        '    if status == 410:\n        raise LoginFailed(\n            "that code has expired.',
+        '    if False:\n        raise LoginFailed(\n            "that code has expired.',
+        "luatoolsauth: an expired code says so",
+    ),
+    (
+        "luatoolsauth: the code is sent as pasted, so a lower-case or spaced one "
+        "burns a redemption that cannot be retried for five minutes",
+        "luatoolsauth.py",
+        '    text = (code or "").strip().upper().replace(" ", "")',
+        '    text = (code or "").strip()',
+        "luatoolsauth: the code is trimmed, uppercased",
+    ),
+    (
+        "luatoolsauth: the magic-link verify stops declaring its type, and "
+        "Supabase does not recognise the call -- a route that 200s into nonsense",
+        "luatoolsauth.py",
+        '{"type": "magiclink", "token_hash": magic}',
+        '{"token_hash": magic}',
+        "luatoolsauth: the magic-link verify carries `type: magiclink`",
+    ),
+    (
+        "luatoolsauth: expires_in is read as an epoch instead of seconds-from-now, "
+        "so every session claims to be valid for fifty years",
+        "luatoolsauth.py",
+        "    if payload.get(\"expires_in\"):\n        try:\n            expires_at = time.time() + float(payload[\"expires_in\"])",
+        "    if payload.get(\"expires_in\"):\n        try:\n            expires_at = float(payload[\"expires_in\"])",
+        "luatoolsauth: `expires_in` is seconds from now",
+    ),
+    (
+        "luatoolsauth: to_dict carries the access token, which puts a live "
+        "credential in every --json the operator runs",
+        "luatoolsauth.py",
+        '        return {"present": bool(self.access), "expires_at": self.expires_at,',
+        '        return {"present": bool(self.access), "access": self.access,\n                "expires_at": self.expires_at,',
+        "luatoolsauth: to_dict() carries neither secret",
+    ),
+    (
+        "luatoolsauth: a renewal that returns no refresh token silently drops "
+        "the old one, so the session works exactly once",
+        "luatoolsauth.py",
+        "    return renewed if renewed.refresh else Session(\n        access=renewed.access, refresh=session.refresh,",
+        "    return Session(\n        access=renewed.access, refresh=renewed.refresh,",
+        "luatoolsauth: and keeps the old refresh token",
+    ),
+    (
+        "fixauth: the stored session outranks ZY_FIXES_TOKEN, so a variable the "
+        "operator exported by hand is silently ignored",
+        "fixauth.py",
+        "    from_env = os.environ.get(LUA_ENV_TOKEN, \"\").strip()\n    if from_env:\n        return from_env",
+        "    from_env = os.environ.get(LUA_ENV_TOKEN, \"\").strip()",
+        "fixauth: ZY_FIXES_TOKEN in the environment outranks the stored session",
+    ),
+    (
+        "fixauth: an expired session with nothing to renew it is returned as a "
+        "bearer anyway, so the service answers 401 and the refusal blames the "
+        "token rather than the missing refresh",
+        "fixauth.py",
+        '        log.warn(f"{lua_session_path(directory)} holds a lua.tools session with "\n                 f"no refresh token, and it has expired. Browsing still works; "\n                 f"downloading a fix needs a new one -- run `zaku auth luatools "\n                 f"--code` again.")\n        return ""',
+        '        return session.access',
+        "fixauth: an expired session with no refresh token is guest",
+    ),
+    (
+        "fixauth: describe_lua hands the access token back, so `zaku auth status` "
+        "prints a live credential",
+        "fixauth.py",
+        '    out = {"service": "luatools", "path": str(path), "exists": path.is_file(),\n           "present": bool(session.access), "refreshable": bool(session.refresh),',
+        '    out = {"service": "luatools", "path": str(path), "exists": path.is_file(),\n           "access": session.access,\n           "present": bool(session.access), "refreshable": bool(session.refresh),',
+        "fixauth: describe_lua() and its text never carry the access or",
+    ),
+    (
+        "gamefixes: env_token grows the store lookup that was kept out of it on "
+        "purpose, so a signed-in machine stops behaving like a guest and every "
+        "guest check keeps passing",
+        "gamefixes.py",
+        '    return os.environ.get("ZY_FIXES_TOKEN", "").strip()',
+        '    import fixauth as _fa\n    return os.environ.get("ZY_FIXES_TOKEN", "") or _fa.lua_token()',
+        "gamefixes: with a populated store on disk, env_token() is still",
+    ),
+    (
+        "dry run: the rehearsal stops gating the fix slots again, so it spends "
+        "217 MB and two of the daily cap on a run that promises to write nothing",
+        "zakuro_cli.py",
+        '        if dry_run:\n            # **A rehearsal must not spend the quota.**',
+        '        if False:\n            # **A rehearsal must not spend the quota.**',
+        "dry run: `--fetch --dry-run` fetches nothing",
     ),
 ]
 

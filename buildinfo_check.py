@@ -908,8 +908,38 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
     """
     import gamefixes as gf
     import contextlib
+    import fixauth
     import io
+    import os
+    import tempfile as _tf
+    from pathlib import Path as _Path
 
+    # **Every one of these rehearsals is a guest, and now that has to be
+    # arranged rather than assumed.** `_fetch_one_fix` resolves its token
+    # through `fixauth.lua_token`, which reads a file as well as the
+    # environment. On a machine where the operator has signed in -- which is
+    # every machine this work is done on -- that file exists, so a check written
+    # as "with no token, it refuses" silently stops testing the branch it names
+    # and starts testing the signed-in one. Five checks failed exactly that way
+    # the first time this ran, which is the concrete shape of the risk that
+    # putting the store inside `gamefixes` would have made permanent.
+    #
+    # So the store is pinned to an empty directory for the length of this
+    # function and restored after. Guest behaviour becomes something these
+    # checks *arrange*, not something they happen to be running as.
+    saved_dir = fixauth.DEFAULT_DIR
+    saved_env = os.environ.pop(gf.ENV_TOKEN, None)
+    with _tf.TemporaryDirectory(prefix="zaku-nocred-") as _empty:
+        fixauth.DEFAULT_DIR = _Path(_empty)
+        try:
+            _token_checks_body(record, gf, cli, contextlib, fixauth, io)
+        finally:
+            fixauth.DEFAULT_DIR = saved_dir
+            if saved_env is not None:
+                os.environ[gf.ENV_TOKEN] = saved_env
+
+
+def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
     with tempfile.TemporaryDirectory(prefix="zaku-token-") as tmp:
         root = Path(tmp)
 
@@ -930,17 +960,28 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
                         zf.writestr("Retail/voices38.dll", b"MZ")
                 return Path(dest)
 
-            real_dl, real_tok, real_lt = gf.download, gf.env_token, cli.cmd_luatools
+            real_dl = gf.download
+            real_tok = fixauth.lua_token
+            real_lt, real_fp = cli.cmd_luatools, cli.cmd_fixapply
             gf.download = fake_download
-            gf.env_token = lambda: "a-token"
+            fixauth.lua_token = lambda: "a-token"
+            cli.cmd_fixapply = lambda ctx: 0
             if stub_luatools:
                 # The download step is a separate command with its own coverage;
                 # stubbing it here is about reaching the zip fetch, not about it.
                 cli.cmd_luatools = lambda ctx: 0
             try:
+                # **No `--dry-run`, and that is the fix rather than a detail.**
+                # This harness used to prove "the manifest slot is fetched" *by
+                # running a rehearsal* -- which was only possible because a
+                # rehearsal fetched both slots anyway. The check was pinning the
+                # defect rather than the intent, and it would have gone on
+                # passing forever if the dry run had been fixed without anyone
+                # noticing why it had been green. A check that can only pass
+                # through a bug is a check that will stop guarding the moment the
+                # bug is fixed, so it is now driven the way the real command runs.
                 args = cli.build_parser().parse_args(
-                    ["fixes", "3768760", "--fetch", "--dry-run",
-                     "--out", str(here)] + extra)
+                    ["fixes", "3768760", "--fetch", "--out", str(here)] + extra)
                 ctx = cli.Context(args=args, creds=None, queue=None)
                 with contextlib.redirect_stderr(io.StringIO()):
                     got["code"] = cli._fetch_one_fix(
@@ -948,8 +989,8 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
             except SystemExit as exc:
                 got["exit"] = str(exc)
             finally:
-                gf.download, gf.env_token, cli.cmd_luatools = \
-                    real_dl, real_tok, real_lt
+                gf.download, fixauth.lua_token = real_dl, real_tok
+                cli.cmd_luatools, cli.cmd_fixapply = real_lt, real_fp
             got["asked"] = asked
             return got
 
@@ -968,8 +1009,8 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
                got.get("asked") == [gf.SLOT_FIX] and "exit" not in got, str(got))
 
         # --- and with neither input and no token, it still refuses
-        real_tok = gf.env_token
-        gf.env_token = lambda: ""
+        real_tok = fixauth.lua_token
+        fixauth.lua_token = lambda: ""
         try:
             here = root / "notoken"
             args = cli.build_parser().parse_args(
@@ -982,7 +1023,7 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
         except SystemExit as exc:
             spoke = str(exc)
         finally:
-            gf.env_token = real_tok
+            fixauth.lua_token = real_tok
         record("fetch: with no token and no lua, it refuses rather than "
                "guessing the build",
                "neither that lua nor a lua.tools token" in spoke, spoke[:90])
@@ -1288,13 +1329,37 @@ def _fetch_checks(record: Callable[[str, bool, str], None]) -> None:
     and `cmd_fixapply` -- with `--dry-run` on, so the plan is exercised end to end
     without a token spent or 53 GiB moved. The number that matters is the one the
     rehearsal prints: which manifest it resolved.
+
+    **The credential store is pinned to an empty directory for the whole
+    function**, for the reason `_fetch_token_checks` states: these rehearsals
+    assert guest refusals, and a stored lua.tools session on the operator's own
+    machine would make them test the signed-in branch instead. "Guest" here is
+    arranged, not assumed.
     """
     import argparse
     import gamefixes as gf
     import contextlib
+    import fixauth
     import io
     import itertools
+    import os
+    import tempfile as _tf
+    from pathlib import Path as _Path
 
+    _saved_dir = fixauth.DEFAULT_DIR
+    _saved_env = os.environ.pop(gf.ENV_TOKEN, None)
+    with _tf.TemporaryDirectory(prefix="zaku-nocred-") as _empty:
+        fixauth.DEFAULT_DIR = _Path(_empty)
+        try:
+            _fetch_checks_body(record, gf, cli, contextlib, fixauth, io,
+                               itertools)
+        finally:
+            fixauth.DEFAULT_DIR = _saved_dir
+            if _saved_env is not None:
+                os.environ[gf.ENV_TOKEN] = _saved_env
+
+
+def _fetch_checks_body(record, gf, cli, contextlib, fixauth, io, itertools) -> None:
     with tempfile.TemporaryDirectory(prefix="zaku-fetch-") as tmp:
         root = Path(tmp)
         out = root / "out"
@@ -1596,6 +1661,318 @@ def _flag_actually_honoured_checks(
            "omitted --slot is not empty")
 
 
+def _luatools_auth_checks(record: Callable[[str, bool, str], None]) -> None:
+    """Signing in to lua.tools, and what that token is allowed to change.
+
+    Two halves, and the second is the one that matters more than it looks.
+
+    The first is the code -> session route, read out of `AuthService.cs`. The
+    three refusals are checked separately because **they are three different
+    problems**: a code whose five minutes ran out, a code already spent, and a
+    service that is down all answer with a single "login failed" and send the
+    operator to the wrong place every time.
+
+    The second is that getting a token changed *nothing else*. `gamefixes` reads
+    the environment and nothing else, and its checks assert guest behaviour --
+    so a store lookup inside it would mean a signed-in machine and a signed-out
+    one behave differently, which is the shape this repo treats as its worst
+    failure: a suite that is only green while signed out.
+    """
+    import contextlib
+    import gamefixes as gf
+    import io
+    import json
+    import luatoolsauth as lta
+    import os
+    import tempfile
+    import time
+    from pathlib import Path
+
+    real_post = lta._post
+
+    def answering(status: int, body: bytes, seen: list | None = None):
+        def fake(url, payload, *, apikey=False):
+            if seen is not None:
+                seen.append((url, payload, apikey))
+            return status, body
+        return fake
+
+    def refused(code: str, status: int, body: bytes = b"") -> str:
+        lta._post = answering(status, body)
+        try:
+            lta.sign_in(code)
+            return ""
+        except lta.LoginFailed as exc:
+            return str(exc)
+        finally:
+            lta._post = real_post
+
+    said = refused("ABC123", 410)
+    record("luatoolsauth: an expired code says so, because five minutes is the "
+           "whole life of one and 'login failed' sends the operator nowhere",
+           "expired" in said, said[:140])
+    said = refused("ABC123", 404)
+    record("luatoolsauth: a code the service does not know is reported as "
+           "invalid, and says it is single-use -- a redeemed code answers here "
+           "too and looks identical otherwise",
+           "single-use" in said, said[:140])
+    said = refused("ABC123", 500)
+    record("luatoolsauth: a server fault is reported as one rather than as a "
+           "refusal of the operator's code",
+           "HTTP 500" in said and "expired" not in said, said[:140])
+
+# A code is a key. Lower case is the same key, and spending a redemption on
+    # a typo is the one mistake here that cannot be retried for five minutes.
+    seen: list = []
+    lta._post = answering(200, b'{"token":"MAGIC"}', seen)
+    try:
+        lta.redeem_code("abc")
+        record("luatoolsauth: a malformed code is refused before any request",
+               False, "it was sent anyway")
+    except lta.LoginFailed as exc:
+        record("luatoolsauth: a malformed code is refused before any request",
+               "6 characters" in str(exc), str(exc)[:140])
+    record("luatoolsauth: and nothing was sent while refusing it", not seen,
+           f"{len(seen)} request(s)")
+
+    lta._post = answering(200, b'{"token":"MAGIC"}', seen)
+    try:
+        token = lta.redeem_code("ab c123")
+        sent = seen[-1][1].get("code") if seen else None
+    except lta.LoginFailed as exc:
+        # **Caught rather than allowed to escape, and that is the point.** With
+        # the normalisation removed this code is seven characters, so the
+        # length guard refuses it before the request -- a correct refusal, for a
+        # different reason. Letting that propagate would crash the whole batch
+        # and report "nothing fired", which is the signature of a blind check
+        # and has twice been mistaken for one here. A check answers with a
+        # verdict, including "no", never with an exception.
+        token, sent = "", f"refused: {exc}"
+    finally:
+        lta._post = real_post
+    record("luatoolsauth: the code is trimmed, uppercased and stripped of the "
+           "space a paste carries, because it is a key",
+           token == "MAGIC" and sent == "ABC123",
+           f"sent {sent!r}")
+
+    # ---- the second post, which is not optional and not interchangeable
+    seen = []
+    lta._post = answering(200, json.dumps({
+        "access_token": "ACCESS", "refresh_token": "REFRESH",
+        "expires_in": 3599,
+        "user": {"email": "someone@example.invalid",
+                 "user_metadata": {"custom_claims": {"global_name": "narlmao"}}}}).encode(),
+        seen)
+    try:
+        session = lta.verify_magic_token("MAGIC")
+    finally:
+        lta._post = real_post
+    url, payload, apikey = seen[-1]
+    record("luatoolsauth: the magic-link verify carries `type: magiclink`, "
+           "without which Supabase does not recognise the call",
+           payload.get("type") == "magiclink", str(payload)[:120])
+    record("luatoolsauth: and the anon key, which identifies the project and is "
+           "not a credential", apikey, f"apikey sent={apikey}")
+    record("luatoolsauth: the session carries both tokens, because the refresh "
+           "one is the only thing that makes a login last",
+           session.access == "ACCESS" and session.refresh == "REFRESH",
+           f"access={bool(session.access)} refresh={bool(session.refresh)}")
+    record("luatoolsauth: `expires_in` is seconds from now and is not mistaken "
+           "for an epoch -- that is a number fifty years out",
+           3500 < session.expires_at - time.time() < 3700,
+           f"{int(session.expires_at - time.time())}s")
+    record("luatoolsauth: a session with no expiry recorded is treated as "
+           "expired, because sending a token that might not work and blaming "
+           "the token is worse than one wasted refresh",
+           lta.Session(access="A").expired())
+    record("luatoolsauth: to_dict() carries neither secret",
+           "ACCESS" not in json.dumps(session.to_dict())
+           and "REFRESH" not in json.dumps(session.to_dict()))
+
+    seen = []
+    lta._post = answering(200, json.dumps({"access_token": "NEW"}).encode(), seen)
+    try:
+        renewed = lta.refresh(session)
+    finally:
+        lta._post = real_post
+    record("luatoolsauth: a renewal posts grant_type=refresh_token",
+           "grant_type=refresh_token" in seen[-1][0], seen[-1][0][:120])
+    record("luatoolsauth: and keeps the old refresh token when the response "
+           "carries none, because a renewal that silently dropped it would "
+           "work exactly once",
+           renewed.refresh == "REFRESH", f"refresh={renewed.refresh!r}")
+
+    # ---- what getting a token must NOT change.
+    import fixauth
+
+    with tempfile.TemporaryDirectory(prefix="zaku-luatoken-") as tmp:
+        record("fixauth: with nothing stored, lua_token() is guest",
+               fixauth.lua_token(tmp) == "", "not empty")
+
+        good = lta.Session(access="THE-ACCESS", refresh="THE-REFRESH",
+                           expires_at=time.time() + 3600,
+                           email="someone@example.invalid")
+        fixauth.store_lua(good, tmp)
+        record("fixauth: a stored, unexpired session yields its access token",
+               fixauth.lua_token(tmp) == "THE-ACCESS", "not the access token")
+
+        blob = (json.dumps(fixauth.describe_lua(tmp))
+                + fixauth.describe_lua_text(tmp))
+        record("fixauth: describe_lua() and its text never carry the access or "
+               "the refresh token -- a credential in --json is one in a shell "
+               "history",
+               "THE-ACCESS" not in blob and "THE-REFRESH" not in blob, "leaked")
+
+        # The environment still wins. Somebody exporting a variable by hand
+        # should not be overruled by a file they may not know exists.
+        saved = os.environ.get(fixauth.LUA_ENV_TOKEN)
+        os.environ[fixauth.LUA_ENV_TOKEN] = "FROM-ENVIRONMENT"
+        try:
+            record("fixauth: ZY_FIXES_TOKEN in the environment outranks the "
+                   "stored session, so CI and one-off runs still work",
+                   fixauth.lua_token(tmp) == "FROM-ENVIRONMENT", "store won")
+        finally:
+            if saved is None:
+                os.environ.pop(fixauth.LUA_ENV_TOKEN, None)
+            else:
+                os.environ[fixauth.LUA_ENV_TOKEN] = saved
+
+        # An expired session with nothing to renew it is guest, not a dead
+        # bearer. The service would answer 401 and the refusal would say "your
+        # token expired", which is not why.
+        stale = lta.Session(access="STALE", refresh="", expires_at=0.0)
+        fixauth.store_lua(stale, tmp)
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            got = fixauth.lua_token(tmp)
+        record("fixauth: an expired session with no refresh token is guest "
+               "rather than a dead bearer",
+               got == "", f"returned {got!r}")
+        record("fixauth: and it says why, naming the command that fixes it",
+               "zaku auth luatools" in buf.getvalue(), buf.getvalue()[:160])
+
+        # A renewal that fails degrades the same way, and says what actually
+        # happened -- which is different from the token having expired.
+        real_refresh = lta.refresh
+
+        def refuse_refresh(_session):
+            raise lta.LoginFailed("revoked")
+
+        lta.refresh = refuse_refresh
+        buf = io.StringIO()
+        try:
+            fixauth.store_lua(lta.Session(access="STALE", refresh="R",
+                                          expires_at=0.0), tmp)
+            with contextlib.redirect_stderr(buf):
+                got = fixauth.lua_token(tmp)
+        finally:
+            lta.refresh = real_refresh
+        record("fixauth: a renewal the service refuses is guest too", got == "",
+               f"returned {got!r}")
+        record("fixauth: and the warning carries the service's reason rather "
+               "than blaming the token, which is the difference between a "
+               "message that can be acted on and one that sends the operator "
+               "to the wrong place",
+               "revoked" in buf.getvalue(), buf.getvalue()[:160])
+
+        try:
+            fixauth.store_lua(lta.Session(access=""), tmp)
+            refused_empty = False
+        except ValueError:
+            refused_empty = True
+        record("fixauth: storing a session with no access token is refused, "
+               "rather than overwriting a working one",
+               refused_empty)
+
+    # **The check that keeps the store out of `gamefixes`.** Asserted by
+    # *behaviour*, not by reading the source: with a populated store on disk and
+    # nothing in the environment, `env_token()` must still answer guest. That
+    # is the invariant the whole design rests on -- if `gamefixes` ever grows a
+    # store read, a signed-in machine starts behaving differently from a signed
+    # out one, and every check above it keeps passing while doing so.
+    with tempfile.TemporaryDirectory(prefix="zaku-pure-") as tmp:
+        fixauth.store_lua(lta.Session(access="THE-ACCESS", refresh="R",
+                                      expires_at=time.time() + 3600), tmp)
+        saved = os.environ.get(fixauth.LUA_ENV_TOKEN)
+        os.environ.pop(fixauth.LUA_ENV_TOKEN, None)
+        real_dir = fixauth.DEFAULT_DIR
+        try:
+            fixauth.DEFAULT_DIR = Path(tmp)
+            pure = gf.env_token() == "" and gf.is_guest()
+        finally:
+            fixauth.DEFAULT_DIR = real_dir
+            if saved is not None:
+                os.environ[fixauth.LUA_ENV_TOKEN] = saved
+        record("gamefixes: with a populated store on disk, env_token() is still "
+               "an environment read and nothing else -- so guest behaviour "
+               "cannot be changed by a file this tool wrote",
+               pure, "a stored session reached gamefixes")
+
+
+def _dry_run_spends_nothing_checks(
+        record: Callable[[str, bool, str], None]) -> None:
+    """`--fetch --dry-run` must not fetch, and this is where it did not.
+
+    **This one was measured, not reasoned about.** A rehearsal on 2026-10-11
+    fetched both fix slots anyway -- 217 MB and two of the service's 25/day --
+    while its own help promised "rehearse the whole workflow ... and stop".
+
+    The gate existed, and it was in the wrong place: `cmd_luatools` is the
+    *third* step, so the lua and the zip had already been downloaded by the time
+    the rehearsal stopped. Every artefact the rehearsal needs to name comes from
+    the catalogue instead, so the whole thing is answerable without the bytes.
+    """
+    import contextlib
+    import gamefixes as gf
+    import io
+    import os
+    import tempfile
+    from pathlib import Path
+
+    real_download = gf.download
+    fetched: list[tuple[str, str]] = []
+
+    def spy(fix_id, slot, dest, *, token=""):
+        fetched.append((fix_id, slot))
+        return Path(dest)
+
+    gf.download = spy
+    saved = os.environ.get("ZY_FIXES_TOKEN")
+    os.environ["ZY_FIXES_TOKEN"] = "a-token-for-the-rehearsal"
+    try:
+        with tempfile.TemporaryDirectory(prefix="zaku-dryrun-") as tmp:
+            root = Path(tmp)
+            args = cli.build_parser().parse_args(
+                ["fixes", "3768760", "--fetch", "--dry-run",
+                 "--out", str(root / "out")])
+            ctx = cli.Context(args=args, creds=None, queue=None)
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+                try:
+                    cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                                       gf.fixes("3768760"), root / "out")
+                except SystemExit:
+                    pass
+            spoken = buf.getvalue()
+    finally:
+        gf.download = real_download
+        if saved is None:
+            os.environ.pop("ZY_FIXES_TOKEN", None)
+        else:
+            os.environ["ZY_FIXES_TOKEN"] = saved
+
+    record("dry run: `--fetch --dry-run` fetches nothing, and the defect it was "
+           "written for spent 217 MB and two of the daily cap doing exactly "
+           "that",
+           not fetched, f"fetched {fetched}")
+    record("dry run: it still names both artefacts, because a rehearsal that "
+           "stopped before saying what it would do would be useless",
+           "3768760.lua" in spoken and "3768760.zip" in spoken, spoken[-200:])
+    record("dry run: and it says what the names cost, so the operator is "
+           "choosing rather than being surprised",
+           spoken.count(str(gf.DAILY_LIMIT)) >= 2, spoken[-200:])
+
+
 def _checks(record: Callable[[str, bool, str], None]) -> None:
     _tuning_flags(record)
     _cellid_checks(record)
@@ -1610,6 +1987,8 @@ def _checks(record: Callable[[str, bool, str], None]) -> None:
     _from_download_checks(record)
     _fetch_token_checks(record)
     _flag_actually_honoured_checks(record)
+    _luatools_auth_checks(record)
+    _dry_run_spends_nothing_checks(record)
     _fetch_checks(record)
 
 

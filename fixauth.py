@@ -60,6 +60,33 @@ SESSION_FILE = "ryuu-session"
 # paraphrasing stops being useful.
 RYUU_BASE = "https://generator.ryuu.lol"
 
+# ------------------------------------------------------------------ lua.tools
+#
+# **Added alongside the Ryuu half rather than folded into it, and that is the
+# whole design decision.** The functions below are a second set rather than a
+# `service=` parameter on the first, because `_redability.py` holds five exact
+# multi-line mutations against the Ryuu bodies. Generalising them would have
+# moved the text those mutations replace, and a mutation that no longer matches
+# is a guard that stopped guarding while still reporting green -- the exact
+# failure this file's last entry is about. Two small sets of functions cost
+# nothing; a silently dead mutation costs the thing the mutation is for.
+#
+# **And it keeps `gamefixes` pure.** `gamefixes.env_token()` reads the
+# environment and nothing else -- no filesystem, no clock. That module's checks
+# assert guest behaviour, and a store read inside it would mean a signed-in
+# machine and a signed-out one behaved differently, which is the one shape this
+# repo treats as its worst failure: a green suite that is only green while
+# signed out. So the store is consulted by `lua_token()` below, at the one place
+# the CLI already resolves a token and passes it down as a parameter.
+
+LUA_SESSION_FILE = "luatools-session.json"
+
+# Same name `gamefixes.ENV_TOKEN` uses, spelled out here for the same reason
+# `gamefixes.env_token` spells it out: the environment guard in `zaku_check`
+# finds reads by matching a string literal, and a read hidden behind an
+# imported constant is a variable the README table stops having to account for.
+LUA_ENV_TOKEN = "ZY_FIXES_TOKEN"
+
 # The cookie name observed on `generator.ryuu.lol` after a Discord login. Two
 # cookies are set by that login: this one, and a Flask `{"_permanent":true}`
 # session on the parent `.ryuu.lol` domain. Measured, the parent one
@@ -223,3 +250,209 @@ def describe_text(directory: Path | str = "") -> str:
         lines.append(f"  !! {info['warning']}")
     lines.append("  the value is never printed. `zaku auth logout` removes it.")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- lua.tools
+#
+# A session, not a credential string, because unlike Ryuu's cookie this one
+# expires and is renewable. `luatoolsauth.Session` already carries the shape;
+# the record on disk is this dict, and nothing ever hands `access` or `refresh`
+# to a caller that could print them.
+
+def lua_session_path(directory: Path | str = "") -> Path:
+    """Where a lua.tools session lives. Beside the Ryuu cookie, same directory."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / LUA_SESSION_FILE
+
+
+def store_lua(session: Any, directory: Path | str = "") -> Path:
+    """Persist a `luatoolsauth.Session`. Returns the path it was written to.
+
+    Refuses a session with no access token for the reason `store()` refuses an
+    empty cookie, and the wording is deliberately the same shape: writing an
+    empty credential over a working one destroys it and reports success.
+    """
+    import luatoolsauth as lta
+
+    if not isinstance(session, lta.Session):
+        raise ValueError(f"expected a luatoolsauth.Session, got "
+                         f"{type(session).__name__}")
+    if not session.access:
+        raise ValueError("refusing to store an empty lua.tools credential: that "
+                         "would overwrite a working one and report success")
+    path = lua_session_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "access": session.access,
+        "refresh": session.refresh,
+        "expires_at": float(session.expires_at),
+        "email": session.email,
+        "display_name": session.display_name,
+        "stored": time.time(),
+    }, indent=1), encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_lua(directory: Path | str = "") -> Any:
+    """The stored lua.tools session, or an empty one.
+
+    Never raises, for the reason `load()` does: a credential that cannot be
+    read is a reason to continue as a guest, not to traceback out of a
+    read-only command. A file from an older shape degrades to "no session"
+    rather than to a crash.
+    """
+    import luatoolsauth as lta
+
+    path = lua_session_path(directory)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return lta.Session()
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        log.warn(f"{path} could not be read ({exc}); continuing with no "
+                 f"session. Delete it to clear the state.")
+        return lta.Session()
+    if not isinstance(raw, dict):
+        log.warn(f"{path} is not the object this wrote; treating it as absent")
+        return lta.Session()
+    try:
+        expires = float(raw.get("expires_at", 0) or 0)
+    except (TypeError, ValueError):
+        expires = 0.0
+    return lta.Session(
+        access=str(raw.get("access", "") or "").strip(),
+        refresh=str(raw.get("refresh", "") or "").strip(),
+        expires_at=expires,
+        email=str(raw.get("email", "") or ""),
+        display_name=str(raw.get("display_name", "") or ""),
+    )
+
+
+def drop_lua(directory: Path | str = "") -> bool:
+    """Delete the stored lua.tools session. False when there was none."""
+    try:
+        lua_session_path(directory).unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{lua_session_path(directory)} could not be removed: "
+                      f"{exc}") from exc
+
+
+def describe_lua(directory: Path | str = "") -> dict[str, Any]:
+    """What `zaku auth status` prints about lua.tools. **No value, ever.**
+
+    `mode` is here for the same reason it is on the Ryuu half: a `0600` that
+    did not take is the one way this store is weaker than it claims and the
+    operator cannot otherwise see it.
+    """
+    path = lua_session_path(directory)
+    session = load_lua(directory)
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    out = {"service": "luatools", "path": str(path), "exists": path.is_file(),
+           "present": bool(session.access), "refreshable": bool(session.refresh),
+           "email": session.email, "display_name": session.display_name,
+           "expires_at": session.expires_at,
+           "expires_in": max(0, int(session.expires_at - time.time()))
+           if session.expires_at else 0,
+           "mode": oct(mode) if mode else ""}
+    if session.access and mode and os.name != "nt" and mode & 0o077:
+        out["warning"] = (f"{path} is readable by others (mode {oct(mode)}); "
+                          f"a credential should be 0600")
+    return out
+
+
+def describe_lua_text(directory: Path | str = "") -> str:
+    """`describe_lua()` as sentences, with no value in them."""
+    info = describe_lua(directory)
+    if not info["present"]:
+        return "\n".join([
+            "luatools: no session stored.",
+            f"  expected at {info['path']}",
+            "  run `/login` in the LuaTools Discord bot, then `zaku auth "
+            "luatools --code <CODE>`",
+            "  browsing needs none: `zaku fixes` works as a guest",
+        ])
+    lines = ["luatools: signed in" +
+             (f" as {info['email']}" if info["email"] else "") + "."]
+    if info["display_name"]:
+        lines.append(f"  account   {info['display_name']}")
+    lines.append(f"  at        {info['path']}")
+    if info["expires_at"]:
+        when = time.strftime("%Y-%m-%d %H:%M",
+                             time.localtime(info["expires_at"]))
+        lines.append(f"  token     expires {when}"
+                     + ("  (renews itself)" if info["refreshable"]
+                        else "  (** no refresh token stored -- sign in again "
+                             "when this expires **)"))
+    lines.append("  the value is never printed. `zaku auth logout --service "
+                 "luatools` removes it.")
+    if info.get("warning"):
+        lines.append(f"  !! {info['warning']}")
+    return "\n".join(lines)
+
+
+def lua_token(directory: Path | str = "") -> str:
+    """The lua.tools bearer to use now, or `""` for guest.
+
+    Three sources, in this order, and the order is the decision:
+
+    1. **`ZY_FIXES_TOKEN` in the environment.** Still wins, because somebody
+       may want it for CI or a one-off, and a variable a person exports by
+       hand should not be silently ignored in favour of a file they may not
+       know exists.
+    2. **The stored session.**
+    3. **Guest** -- `""`, which every caller already treats as "browse, and
+       refuse to download".
+
+    **The renewal lives here rather than in `gamefixes`, and that is what keeps
+    `gamefixes` pure.** Its `env_token()` stays an environment read and nothing
+    else, so its guest-first checks cannot be made untrue by a file on disk.
+
+    A session that cannot be renewed degrades to guest **with a warning naming
+    the reason**, rather than sending a dead bearer and letting the service's
+    401 be reported as "your token expired" when the truth is that the refresh
+    failed. That distinction is the difference between a message that can be
+    acted on and one that sends the operator to the wrong place.
+    """
+    import luatoolsauth as lta
+
+    from_env = os.environ.get(LUA_ENV_TOKEN, "").strip()
+    if from_env:
+        return from_env
+
+    session = load_lua(directory)
+    if not session.access:
+        return ""
+    if not session.expired():
+        return session.access
+
+    if not session.refresh:
+        log.warn(f"{lua_session_path(directory)} holds a lua.tools session with "
+                 f"no refresh token, and it has expired. Browsing still works; "
+                 f"downloading a fix needs a new one -- run `zaku auth luatools "
+                 f"--code` again.")
+        return ""
+
+    try:
+        renewed = lta.refresh(session)
+    except lta.LoginFailed as exc:
+        log.warn(f"the stored lua.tools session could not be renewed ({exc}). "
+                 f"Browsing still works; downloading a fix needs a new one -- "
+                 f"run `zaku auth luatools --code` again.")
+        return ""
+    try:
+        store_lua(renewed, directory)
+    except (OSError, ValueError) as exc:
+        # Not fatal: the token in hand is good for an hour regardless, and
+        # refusing to use it because it could not be written down would be the
+        # more surprising outcome.
+        log.warn(f"the renewed lua.tools session could not be stored ({exc}); "
+                 f"it will work until it expires and then need signing in again")
+    return renewed.access

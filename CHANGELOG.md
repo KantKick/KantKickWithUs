@@ -4,9 +4,106 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1611** (`zaku_check` 1072, `prep_check` 57,
-`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1659**
-run individually.
+Repo: this directory. Tests: **1638** (`zaku_check` 1099, `prep_check` 57,
+`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1686**
+run individually. Mutations 120/120 red, baseline 362.
+
+---
+
+## 2026-10-11 — `zaku auth luatools`: a fix from lua.tools, with no hand-picked archive
+
+`zaku fixes --fetch` needed three things the operator did not have: a lua.tools
+token, a manifest-slot lua, and the fix archive. The last two it could fetch. The
+first it could not get, so the whole route was only reachable with `--from` and
+`--for-lua` pointed at files already on disk — which is how app 3768760 was
+finished on the morning of the 11th, by hand.
+
+### The route, from the source rather than from notes
+
+`AuthService.cs` @ `9461259`, `SignInWithCodeAsync`. Two posts, neither skippable:
+
+    POST https://lua.tools/api/auth/code/redeem   {"code":"ABC123"}
+      -> {"token":"<magiclink token_hash>"}     410 expired, 404/400 invalid
+    POST https://db.lua.tools/auth/v1/verify     apikey: <anon>
+      {"type":"magiclink","token_hash":"<token>"}
+      -> {access_token, refresh_token, expires_in}
+
+The anon key is a public client value — `AppConfig.cs` says so itself, and notes
+it ships in the lua.tools web bundle. It identifies the project; it is not a
+credential.
+
+**Measured, not assumed:** the session that came back carried `expires_in` 3599.
+So `ZY_FIXES_TOKEN` pasted into the environment is dead in an hour, and the only
+way to get another is to run `/login` again. That is the whole reason for
+`luatoolsauth.py` existing rather than a `--token` flag: **the refresh token is
+what makes one login enough.**
+
+### `gamefixes` was not touched, and that is the design
+
+The obvious implementation is to make `gamefixes.env_token()` fall back to the
+stored session. It was designed that way, and it is wrong for a reason worth
+writing down: `gamefixes` is guest-first and its checks assert guest behaviour,
+so a file read inside it means **a signed-in machine and a signed-out one behave
+differently** — the one shape this repo treats as its worst failure, a suite
+that is only green while signed out.
+
+The token was already resolved once per run and passed down as a parameter
+(`zakuro_cli.py:2498`, `fixapply.from_download(token=…)`), so the store lookup
+belongs in `fixauth.lua_token()` and the two call sites. `gamefixes.env_token()`
+stays an environment read and nothing else, and there is a check that says so
+**behaviourally** — with a populated store on disk, `env_token()` must still
+answer guest.
+
+### The hazard was real, and it happened anyway — in the tests
+
+Five checks broke the moment `lua_token()` reached the CLI, and not because the
+code was wrong. They asserted guest refusals, and this machine now has a stored
+session, so they silently began testing the signed-in branch. Guest behaviour is
+now *arranged* in both harnesses (`fixauth.DEFAULT_DIR` pinned to an empty
+directory for the length of the check) rather than being something they happen
+to be running as.
+
+### The defect a rehearsal found by being run
+
+`--fetch --dry-run` **fetched both fix slots anyway** — 217 MB and two of the
+service's 25/day — while its own help promised "rehearse the whole workflow …
+and stop". The gate existed; it was in `cmd_luatools`, which is the *third*
+step, so the lua and the zip were already down by the time the rehearsal
+stopped. Every name it needs comes from the catalogue, so the whole thing is
+answerable without the bytes.
+
+**And the suite was pinning the bug.** Two checks proved "the manifest slot is
+fetched" *by running a rehearsal* — which was only possible because a rehearsal
+fetched. A check that can only pass through a bug stops guarding the moment the
+bug is fixed, so that harness now runs the way the real command runs, with no
+`--dry-run`, and `cmd_fixapply` stubbed alongside `cmd_luatools`.
+
+### Ten mutations, all shown red
+
+Including the three that matter most:
+
+- `gamefixes.env_token` grows the store lookup that was kept out of it — the
+  purity invariant, falsified.
+- the rehearsal stops gating the fix slots — the 217 MB defect, re-armed.
+- an expired session with nothing to renew it is returned as a bearer anyway, so
+  the service answers 401 and the refusal blames the token rather than the
+  missing refresh.
+
+One of the ten was NOT RED twice before it was: it **crashed** instead of
+failing, because removing the code normalisation makes the fixture seven
+characters and the length guard refuses it first. That is the batch-crash
+signature — "nothing fired at all" is indistinguishable from a blind check, and
+this file has twice mistaken it for one. The check now catches the refusal and
+reports a verdict, including "no". The other was an `expect` string still
+pointing at the old location after the token resolver moved.
+
+### Checks
+
+zaku_check 1099 (2 pre-existing, want a game this machine does not have),
+prep_check 57, selftest 482, manifest_check 48. Mutations 120/120 red, baseline
+362. Every figure read off the run that produced it.
+
+---
 
 The previous revision of that header said `1547` from `1008 + 57 + 482`, and
 before that `1563` from `1024 + 57 + 482`. Every one of those figures was

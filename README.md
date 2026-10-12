@@ -42,7 +42,10 @@ zaku fixes 2161700                 # what fixes exist for this title. No account
 zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
 zaku auth status                   # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
+zaku auth luatools --code ABC123   # store a lua.tools session from `/login`; renews itself
 zaku fixes <appid> --ryuu --out D  # scrape Ryuu for this title and fetch its fix
+zaku fixes 3768760 --fetch         # build + fix straight from lua.tools, with no local files
+zaku fixes 3768760 --fetch --dry-run   # the same, rehearsed -- fetches nothing
 zaku fixes 3768760 --fetch         # the fix's build, then the fix. One command
 ```
 
@@ -1861,6 +1864,14 @@ means lifting a session token out of somebody else's credential store. What
 here can confirm it works. It is documented as unverified rather than removed.
 `auth_code` is named by the server and implemented nowhere.
 
+**LuaTools' own credential file.** `%AppData%\LuaToolsGui\auth.dat` is
+DPAPI-encrypted to the current user and holds the same session this tool can get
+from a login code. Reading it was specified, and declined: it is another
+application's credential store, and the fact that DPAPI would only decrypt it
+for the account that wrote it makes it *technically* safe, which is not the
+point. It is their file. `zaku auth luatools --code` gets the same token from a
+code the operator is handed.
+
 **A rar reader.** The no-dependencies promise outranks 23 fixes. `7z` and `unrar`
 are installed on this machine, but nothing here shells out to one; the refusal
 names the file and the reason instead.
@@ -1970,7 +1981,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
 | `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key`. **Unverified**: Ryuu's own 401 names three accepted routes (`Login`, `auth_key`, `auth_code`) and a bad key and no key answer identically, so nothing here can confirm this header still works. `zaku auth ryuu` stores a login cookie instead, and that route is proven live |
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
-| `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest |
+| `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest. Measured: this expires in an hour (the live service issued `expires_in` 3599), so `zaku auth luatools --code` stores a session that renews itself instead — and this variable still wins over the store when both are present |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
 | `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
 | `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |
@@ -2285,17 +2296,17 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1072 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1099 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python buildinfo_check.py# 147 checks over the build record
+python buildinfo_check.py# 174 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 109 mutations, each shown to turn a check red
+python _redability.py    # 120 mutations, each shown to turn a check red
 ```
 
-**1611 checks across the three main suites above; 1659 with `manifest_check`.**
+**1638 checks across the three main suites above; 1686 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()` and `buildinfo_check._checks()` itself, so
-that 47 and that 147 are **already inside the 1072** — adding them again is what
+that 47 and that 174 are **already inside the 1099** — adding them again is what
 made the previous `1679` wrong. Only `manifest_check` is genuinely additional.
 
 Both numbers are in these docs deliberately, because a total is only meaningful

@@ -520,9 +520,10 @@ def download(fix_id: str, slot: str, dest: Path | str,
     if not bearer:
         raise Unreachable(
             f"downloading a fix's {slot} needs a lua.tools access token, and "
-            f"this run is a guest -- none is configured. Set "
-            f"{ENV_TOKEN}=... , or run `/login` in the LuaTools Discord bot and "
-            f"redeem the 6-character code. Browsing needs no token: `zaku "
+            f"this run is a guest -- none is configured. Run `/login` in the "
+            f"LuaTools Discord bot, then `zaku auth luatools --code <CODE>`; "
+            f"the session that stores renews itself. Setting "
+            f"{ENV_TOKEN} directly also works. Browsing needs no token: `zaku "
             f"fixes` works as a guest. Downloads are capped at {DAILY_LIMIT} "
             f"per day server-side.")
 
