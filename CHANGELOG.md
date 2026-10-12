@@ -4,9 +4,100 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1638** (`zaku_check` 1099, `prep_check` 57,
-`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1686**
-run individually. Mutations 120/120 red, baseline 362.
+Repo: this directory. Tests: **1646** (`zaku_check` 1107, `prep_check` 57,
+`selftest` 482 — the three the docs name), plus `manifest_check` 48 — **1694**
+run individually. Mutations 125/125 red, baseline 370.
+
+---
+
+## 2026-10-12 — a sidecar from another game rode along in the download
+
+`zaku luatools 1574820.lua` queued **007 First Light's 53.36 GiB** into an Until
+Then download, and quoted `estimated_bytes: 7,192,224,328` for it.
+
+```
+depot 3768761 manifest 88787727931606958 (from the .manifest file)
+manifest_files -> downloader:  3768761 -> …\Downloads\3768761_88787727931606958.manifest
+estimated bytes: 7,192,224,328          ← 6.70 GiB, for a run that would move 60
+```
+
+`_read_package_dir` adopts **every** `.manifest` in a directory, and `_sidecars`
+then merges them **over** the lua's own pins. The guard `_sidecars` already had
+is the wrong invariant: it checks a sidecar's *contents match its name*, and
+`3768761_88787727931606958.manifest` genuinely is depot 3768761 manifest
+88787727931606958. It is a valid sidecar for a different game.
+
+**This is `46e3dd5` again** — *"naming `4019220.lua` in a folder that also held
+`1481080.lua` downloaded app 1481080"* — except the fix was only ever applied to
+**luas**, never to **sidecars**, and the operator's `Downloads` folder holds
+twelve packages in one directory.
+
+The fix: a sidecar must be for a depot the lua pins. `None` when there is no lua,
+which is not the same as an empty set — a manifest-only package has nothing to
+pin against and refusing it would break the one shape that works without one.
+The stray is **dropped with a warning naming the file**, not refused, because a
+stray in a folder of packages should not stop a download that is otherwise
+exactly what was asked for.
+
+### The estimate was wrong in the same place, one layer down
+
+`plan.sizes` comes from the lua's *optional* third argument to `setManifestid`,
+so a depot the lua pins without sizing it came out as **0** — while still being
+downloaded at its full weight. The `or` fallback only fired when the lua total was
+zero *overall*. `_free_space_check` passed on a number wrong by 53 GiB, which is
+worse than no check because it reads as one.
+
+Now every depot contributes, and one whose size cannot be read is **named** as
+unaccounted for rather than counted as zero, so the figure is a stated floor.
+
+### Three of the seven mutations were blind, and all three were mine
+
+| mutation | why it fired nothing |
+|---|---|
+| the message loses what was wrong | it shortened a trailing sentence the check never read — **a mutation that does not do what its label says** |
+| a missing lua becomes an empty pin set | the check passed `None` by hand, so the *call site* was never measured |
+| a depot the lua cannot size is quoted as zero | **the check re-implemented the sizing loop instead of calling it** |
+
+The third is the one that matters. It is `PROJECT.md` rule 1 verbatim: a check
+that exercises its own copy of the logic is a check of its own arithmetic, and a
+mutation aimed at the real code finds "nothing fired at all" — which is
+indistinguishable from a blind check, and which this repo has twice mistaken for a
+rigorous suite. The loop is now `_estimate_total()`, a function, precisely so the
+check can call the real thing.
+
+### And then the whole chain, on a title it does not own
+
+```
+zaku fixes 2215260 --fetch --out C:\zaku-test\scott
+```
+
+One command. No `--for-lua`, no `--steam-root`, no `--from`, no environment
+variable. **81 seconds**, 1.73 GiB.
+
+| | |
+|---|---|
+| token | the stored `luatools` session, read and used |
+| lua | fetched from lua.tools — pins depot 1716751 and 2215261 |
+| manifests | both fetched anonymously from the mirror; **1716751's filenames are encrypted** and decrypted with the lua's key |
+| download | 1.73 GiB on disk, 1.33 GiB over the wire, **anonymous, no ownership** |
+| fix | applied, **5/5 files verified by SHA-256 against the record** |
+| record | `manifests: [8165522866240271784, 8728998230970056898]` — exactly what `Zakuinfo.txt` holds |
+| **the game** | **launches**: `Scott Pilgrim Vs The World`, 693 MB working set, 8.66 s CPU after 12 s |
+
+That is the seam proved. Every link had been proven separately and the join had
+not been run; now it has, on a title this account does not own.
+
+**A shape worth recording.** `zaku scan` on the patched tree says *"an api
+emulator, loaded by name"* — `steam_api64.dll` is sitting in the root and nothing
+imports it. The fix does **not** replace it: its five files are `dbdata.dll`,
+`Scott.exe`, `uplay_r2_loader64.dll`, `uplay_r2.ini`, `voices38.dll`. So the
+crack neutralises Steamworks by patching the executable, and a `zaku fix` over
+the top would be redundant at best. Not acted on — that is a judgement about
+whether to *refuse*, and it is recorded rather than assumed.
+
+Checks: zaku_check 1107 (2 pre-existing, want a game this machine does not have),
+prep_check 57, selftest 482, manifest_check 48. Mutations 125/125 red, baseline
+370. Every figure read off the run that produced it.
 
 ---
 

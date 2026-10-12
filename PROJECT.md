@@ -109,10 +109,10 @@ zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 1099
+python zaku_check.py                         # 1107
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 120 mutations, each shown red
+python _redability.py                        # 125 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -127,7 +127,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1638 checks across those three suites, 1686 with `manifest_check` added** — no
+**1646 checks across those three suites, 1694 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
 That last figure is smaller than the `1679` this file used to print, and the reason

@@ -151,6 +151,20 @@ bytes move. See `CHANGELOG.md` `46e3dd5`.
 The practical advice is unchanged and still worth giving: **keep one package per
 directory.**
 
+**And that advice is now enforced for sidecars, which is where it was being
+broken.** `zaku luatools 1574820.lua` once queued depot 3768761 — 007 First
+Light's, **53.36 GiB** — into an Until Then download, because a sidecar for
+another game was sitting beside the lua and was adopted wholesale. It passed
+every guard: it really *is* depot 3768761 manifest 88787727931606958, it is a
+perfectly valid sidecar, just for a different title.
+
+    depot 3768761 manifest 88787727931606958 (from the .manifest file)
+    estimated bytes: 7,192,224,328          <- 6.70 GiB, for a run that would move 60
+
+A sidecar now has to be for a depot **the lua pins**, or it is dropped with a
+warning naming the file. One package per directory is still the good advice —
+this just stops the failure being silent when you don't follow it.
+
 
 ### `zaku entitlement` â€” when no key is published anywhere
 
@@ -2296,17 +2310,17 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1099 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1107 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python buildinfo_check.py# 174 checks over the build record
+python buildinfo_check.py# 182 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 120 mutations, each shown to turn a check red
+python _redability.py    # 125 mutations, each shown to turn a check red
 ```
 
-**1638 checks across the three main suites above; 1686 with `manifest_check`.**
+**1646 checks across the three main suites above; 1694 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()` and `buildinfo_check._checks()` itself, so
-that 47 and that 174 are **already inside the 1099** — adding them again is what
+that 47 and that 182 are **already inside the 1107** — adding them again is what
 made the previous `1679` wrong. Only `manifest_check` is genuinely additional.
 
 Both numbers are in these docs deliberately, because a total is only meaningful

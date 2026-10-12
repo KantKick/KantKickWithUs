@@ -1973,6 +1973,180 @@ def _dry_run_spends_nothing_checks(
            spoken.count(str(gf.DAILY_LIMIT)) >= 2, spoken[-200:])
 
 
+def _stray_sidecar_checks(record: Callable[[str, bool, str], None]) -> None:
+    """A `.manifest` beside a lua for a depot the lua does not pin.
+
+    **Found by running the tool on the operator's own Downloads folder**, which
+    holds twelve lua.tools packages in one directory. `zaku luatools
+    1574820.lua` queued depot 3768761 -- 007 First Light's, 53.36 GiB -- into an
+    Until Then download, and quoted `estimated_bytes` of 6.70 GiB for a run that
+    would have moved 60.
+
+    The fixture is the two *real* committed manifests and a lua written from the
+    real format, per PROJECT.md rule 3: the sidecars are `real_658621.manifest`
+    and `real_4019221.manifest`, and a stray is a real manifest beside a lua that
+    pins a different depot. Nothing here is spelled to match the matcher -- the
+    depots are two the manifests actually carry.
+
+    The sibling defect is checked here too because it is the same mistake one
+    layer down: a depot the lua cannot size contributed **0** to the estimate
+    and its full weight to the transfer, so `_free_space_check` passed on a
+    number wrong by 53 GiB.
+    """
+    import contextlib
+    import io
+    import shutil
+
+    SHARED = Path(__file__).resolve().parent / "real_658621.manifest"   # depot 658621
+    OWNED = Path(__file__).resolve().parent / "real_4019221.manifest"  # depot 4019221
+    for src in (SHARED, OWNED):
+        if not src.is_file():
+            record("sidecar: the real manifest fixtures this needs are present",
+                   False, f"{src.name} is missing")
+            return
+
+    # A lua that pins 658621 and nothing else -- so 4019221 beside it is the
+    # stray, and the shape is the one the Downloads folder actually has.
+    LUA = ('addappid(658620, 1, "%s") -- Portal 2\n'
+           'addappid(658621, 1, "%s") -- Portal 2 (shared)\n'
+           'setManifestid(658621, "2378265908064537538")\n'
+           % ("11" * 32, "22" * 32))
+
+    with tempfile.TemporaryDirectory(prefix="zaku-stray-") as tmp:
+        root = Path(tmp)
+        lua = root / "658620.lua"
+        lua.write_text(LUA, encoding="utf-8")
+        # **The bytes are the real committed manifests; the names follow the
+        # tool's convention.** They are committed as `real_4019221.manifest`,
+        # which is deliberately *not* `<depot>_<manifest>.manifest`, so copying
+        # them under their committed names makes both of them strays -- which is
+        # a different check entirely, and one that passes for the wrong reason.
+        # Only the file name is ours; the depot and manifest ids inside are the
+        # ones the files really carry.
+        STRAY = "4019221_4927832881993919989.manifest"
+        OWN = "658621_2378265908064537538.manifest"
+        shutil.copy(OWNED, root / STRAY)            # depot 4019221, not pinned
+
+        pkg = cli._read_package_dir(root, appid=658620)
+        record("sidecar: a stray manifest beside a lua is read as a candidate at "
+               "all -- the defect is in using it, not in seeing it",
+               set(pkg.manifests) == {4019221}, str(sorted(pkg.manifests)))
+
+        plan = cli.luatools.read_lua(lua, appid=658620)
+        files, resolved, problems = cli._sidecars(pkg, set(plan.depots))
+
+        record("sidecar: a manifest for a depot the lua does not pin is dropped, "
+               "so 007 First Light's 53 GiB cannot ride along in someone else's "
+               "download",
+               4019221 not in files and not any(r.depot_id == 4019221
+                                                for r in resolved),
+               f"files={sorted(files)}")
+        said = " ".join(problems)
+        record("sidecar: and the warning names the file and says why, rather than "
+               "dropping it silently -- a silent skip is a depot the operator "
+               "believes ran",
+               STRAY in said and "not a depot this lua pins" in said, said[:180])
+
+        # **The direction that must not move.** A sidecar for a depot the lua
+        # *does* pin is the whole reason the file exists, and a fix that dropped
+        # those too would be safe-looking and quietly broken.
+        shutil.copy(SHARED, root / OWN)             # depot 658621, pinned
+        pkg2 = cli._read_package_dir(root, appid=658620)
+        plan2 = cli.luatools.read_lua(lua, appid=658620)
+        files2, resolved2, _ = cli._sidecars(pkg2, set(plan2.depots))
+        record("sidecar: the lua's own sidecar is still used, because that file is "
+               "the reason it is there",
+               658621 in files2
+               and any(r.depot_id == 658621 and r.manifest_id == 2378265908064537538
+                       for r in resolved2),
+               f"files={sorted(files2)}")
+
+        # **`None` is not an empty set**, and this drives the *real* call site
+        # rather than passing `None` by hand. A package with no lua has nothing
+        # to pin against and the manifests genuinely are the only description of
+        # the build; filtering those against an empty set would refuse the one
+        # shape that works without a lua -- and passing `None` explicitly here
+        # would have left the call site itself unmeasured, which is the same
+        # blind-check shape one level down.
+        nopkg = root / "manifest-only"
+        nopkg.mkdir()
+        shutil.copy(SHARED, nopkg / OWN)
+        said_spoken: list[str] = []
+        args = cli.build_parser().parse_args(
+            # `--app` because a `.manifest` carries no app id, and the command
+            # correctly refuses to guess one -- which is a different refusal from
+            # the one this check is about, and was the first version's failure.
+            ["luatools", str(nopkg), "--app", "658620", "--dry-run",
+             "--out", str(root / "out")])
+        ctx = cli.Context(args=args, creds=None, queue=None)
+        buf = io.StringIO()
+        failure = ""
+        with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
+            try:
+                cli.cmd_luatools(ctx)
+            except SystemExit as exc:
+                failure = str(exc.code)
+            except Exception as exc:                 # noqa: BLE001
+                failure = f"{type(exc).__name__}: {exc}"
+        spoken = buf.getvalue()
+        record("sidecar: a package with no lua keeps every sidecar, because there "
+               "is nothing to pin against and refusing would break that shape",
+               not failure and "658621" in spoken
+               and "not a depot this lua pins" not in spoken,
+               f"{failure} {spoken[-200:]}")
+
+        # ---- the estimate, which is the same mistake one layer down.
+        #
+        # `plan.sizes` comes from the lua's *optional third argument*
+        # (`setManifestid(depot, manifest, size)`), so a lua that pins a depot
+        # without giving its size leaves that depot worth nothing in the total.
+        # Before the fix that depot was still downloaded, at its full size -- so
+        # the estimate was a floor reported as if it were a figure, and
+        # `_free_space_check` passed on it.
+        #
+        # **The real function is called**, not a copy of its loop. The first
+        # version of this check re-implemented the arithmetic, so a mutation aimed
+        # at `_estimate_total` fired nothing at all and the driver called it
+        # blind -- a check of its own maths, proving nothing about the code under
+        # test, which is the failure `PROJECT.md` rule 1 is named for.
+        no_size_lua = root / "sizeless.lua"
+        no_size_lua.write_text(
+            'addappid(658620, 1, "%s")\n'
+            'addappid(658621, 1, "%s")\n'
+            'setManifestid(658621, "2378265908064537538")\n' % ("11" * 32, "22" * 32),
+            encoding="utf-8")
+        sized = cli.luatools.read_lua(no_size_lua, appid=658620)
+        record("sidecar: the fixture really does pin a depot the lua gives no "
+               "size for, or this check proves nothing",
+               not sized.sizes.get(658621) and 658621 in sized.depots,
+               f"sizes={sized.sizes} depots={sorted(sized.depots)}")
+
+        pkg3 = cli._read_package_dir(root, appid=658620)
+        _f, resolved3, _ = cli._sidecars(pkg3, set(sized.depots))
+        rows = [appinfo_mod.Depot(depot_id=d.depot_id,
+                                  manifest_id=d.manifest_id,
+                                  branch=appinfo_mod.DEFAULT_BRANCH, name="")
+                for d in resolved3]
+        total, unsized = cli._estimate_total(sized, rows, {658621: root / OWN})
+        record("sidecar: the estimate reads a pinned depot's size out of its "
+               "manifest when the lua does not carry one, so a depot that would "
+               "be downloaded at 3.18 GiB is not quoted as zero",
+               total > 3 * 2 ** 30 and not unsized,
+               f"total={total} unsized={unsized}")
+
+        # And the floor is **stated**, not invented: a depot with neither a lua
+        # size nor a readable manifest has to be named, because a confident 0 is
+        # the exact answer that made the free-space check useless.
+        floor_words: list[str] = []
+        total2, unsized2 = cli._estimate_total(sized, rows, {},
+                                                log_say=floor_words.append)
+        record("sidecar: a depot whose size cannot be read at all is reported, so "
+               "the figure is a stated floor rather than a confident wrong one",
+               unsized2 == ["658621"] and total2 == 0 and floor_words
+               and "floor" in floor_words[0],
+               f"total={total2} unsized={unsized2} said={floor_words}")
+
+
 def _checks(record: Callable[[str, bool, str], None]) -> None:
     _tuning_flags(record)
     _cellid_checks(record)
@@ -1989,6 +2163,7 @@ def _checks(record: Callable[[str, bool, str], None]) -> None:
     _flag_actually_honoured_checks(record)
     _luatools_auth_checks(record)
     _dry_run_spends_nothing_checks(record)
+    _stray_sidecar_checks(record)
     _fetch_checks(record)
 
 

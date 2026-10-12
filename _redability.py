@@ -1215,6 +1215,51 @@ MUTATIONS = [
         '        if False:\n            # **A rehearsal must not spend the quota.**',
         "dry run: `--fetch --dry-run` fetches nothing",
     ),
+
+    # ---- the stray sidecar, 2026-10-11. Found by running the tool on a folder
+    # of twelve downloaded packages: 007 First Light's 53.36 GiB was queued into
+    # an Until Then download, with an estimate of 6.70 GiB.
+    (
+        "sidecar: the pinned-depot filter is gone, so any manifest beside a lua "
+        "is adopted and a different game's build rides along in the download",
+        "zakuro_cli.py",
+        "        if pinned is not None and depot_id not in pinned:",
+        "        if False:",
+        "sidecar: a manifest for a depot the lua does not pin is dropped",
+    ),
+    (
+        "sidecar: the filter treats a missing lua as an empty pin set, so a "
+        "manifest-only package is refused -- the one shape that works without a "
+        "lua",
+        "zakuro_cli.py",
+        "            pkg, set(plan.depots) if plan else None)",
+        "            pkg, set(plan.depots) if plan else set())",
+        "sidecar: a package with no lua keeps every sidecar",
+    ),
+    (
+        "sidecar: the stray is dropped with a message that no longer says what was "
+        "wrong, so the operator sees a skip they cannot act on",
+        "zakuro_cli.py",
+        "                f\"depot {depot_id}: {path.name} is not a depot this lua pins, so \"\n                f\"it belongs to another package and is not used here. A lua and \"\n                f\"its sidecars want their own directory -- one package per folder.\")",
+        "                f\"skipped.\")",
+        "sidecar: and the warning names the file and says why",
+    ),
+    (
+        "sidecar: a depot the lua pins without a size is quoted as zero again, "
+        "so the free-space check passes on a number the transfer will not match",
+        "zakuro_cli.py",
+        "        known = plan.sizes.get(depot.depot_id, 0) if plan else 0\n        if known:\n            total += known\n            continue\n        header = manifest_mod.read(files[depot.depot_id]) \\\n            if depot.depot_id in files else None",
+        "        known = plan.sizes.get(depot.depot_id, 0) if plan else 0\n        total += known\n        header = None",
+        "sidecar: the estimate reads a pinned depot's size out of its manifest",
+    ),
+    (
+        "sidecar: an unsizeable depot stops being reported as a floor, so the "
+        "estimate goes back to being a confident figure it cannot support",
+        "zakuro_cli.py",
+        "    if unsized and log_say:",
+        "    if False:",
+        "sidecar: a depot whose size cannot be read at all is reported",
+    ),
 ]
 
 

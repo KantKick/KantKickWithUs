@@ -1,9 +1,9 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-11: **1638** checks green across three suites
-> (`zaku_check` 1099, `prep_check` 57, `selftest` 482), **1686** with
-> `manifest_check` 48. Mutations 120/120 red. The old `1679` counted
+> Status as of 2026-10-12: **1646** checks green across three suites
+> (`zaku_check` 1107, `prep_check` 57, `selftest` 482), **1694** with
+> `manifest_check` 48. Mutations 125/125 red, baseline 370. The old `1679` counted
 > `aes_check` and `buildinfo_check` twice — `zaku_check.run()` calls both
 > itself, so those 194 were already inside the total. See the header in
 > `CHANGELOG.md`.
@@ -35,6 +35,8 @@ not sketched.
 | Several games at once, queued | done | both real titles in one concurrent run |
 | Download **and** patch in one queue | done | `zaku batch --fix`, carrying the package's appid across |
 | Library-drivable contract for a UI | done | `fetch` and `fix` mirror each other |
+| **A game and its fix in one command, from a title id** | done | app 2215260. **81 s, 1.73 GiB, anonymous, no ownership**, 5/5 applied files hash-verified, **the game launches** |
+| **Fetch a fix's own lua and zip from lua.tools** | done | `zaku auth luatools --code`, then `--fetch` with no `--for-lua`, `--steam-root` or `--from` |
 
 ### Verified round-trips
 
@@ -243,6 +245,41 @@ apply — so their post-fix side is not compared. Everything comparable is.
   possible through the defect. **A check that can only pass through a bug stops
   guarding the moment the bug is fixed.** PLAN.md's standing advice to run the
   tool rather than read it is not about finding new defects; it is about this.
+
+### A fix with no manifest slot never downloads the build at all
+
+Measured across the catalogue, 2026-10-12. **Most published fixes are
+manifest-less.** Checked: Terraria (105600), Papers Please (239030), Stardew
+Valley (413150) and Outer Wilds (753640) all publish `has_manifest=False`, and
+every title sampled under `Online Fix` did the same. Of 1834 games with a fix,
+the `voices38-crack` set (31) and a handful of `Generic`/`Ubisoft` ones carry
+both slots.
+
+For those, `zaku fixes <appid> --fetch` currently:
+
+1. warns `this fix ships no lua, so the build it wants is unknown`
+2. fetches the **fix** slot, spending 1 of 25/day
+3. **skips the build download entirely** — there is no lua to pin a build, so
+   step 3 of the workflow is guarded on a lua that does not exist
+4. and then applies to a folder that was never created, which refuses
+
+So the one-command route works for a minority of the catalogue, and fails in a
+way that costs quota first. **Decided: document, do not build.** The obvious
+improvement — generate a lua pinning the current public build when the fix has
+none, download that, and report the result honestly as *not build-verified* —
+would cover most of the catalogue and is strictly better than applying to
+whatever is there. It also changes what `--fetch` means for the majority of
+titles, which is a decision rather than a patch, and it is not the operator's
+call to make silently.
+
+- **`--os` does not reach `zaku luatools`, and `--fetch` inherits that.** The
+  flag defaults to `"windows"` on `getplan` and to `""` on `luatools` and
+  `depots`, so `zaku fixes --fetch` — which composes `luatools` — has **no
+  platform filter at all** and fetched Until Then's `[(linux, 64-bit)]` depot
+  alongside the windows one. Not fixed: `--fetch` does not even declare the
+  flag, so this is a flag that would have to be added rather than one that is
+  dropped. Recorded because the README says `--os windows` is the default
+  without qualifying which commands.
 
 ### 2. Achievements — *not ready, and the design below is wrong*
 

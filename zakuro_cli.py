@@ -1552,7 +1552,9 @@ def _read_package_dir(root: Path, appid: int = 0) -> Package:
     return pkg
 
 
-def _sidecars(pkg: Package) -> tuple[dict[int, Path], list[Resolved], list[str]]:
+def _sidecars(pkg: Package,
+              pinned: set[int] | None = None
+              ) -> tuple[dict[int, Path], list[Resolved], list[str]]:
     """The usable `.manifest` files, the depots they verify, and what did not.
 
     **A sidecar is only used when its contents agree with its name.** The name is
@@ -1562,6 +1564,31 @@ def _sidecars(pkg: Package) -> tuple[dict[int, Path], list[Resolved], list[str]]
     a mismatched sidecar is not a failure -- DepotDownloader is handed the
     manifest id separately and uses that -- it is a download of a build nobody
     asked for, reported as a success.
+
+    **And a sidecar for a depot the lua does not pin is not used at all.** That is
+    the second, quieter half of the same trap `46e3dd5` recorded for luas: a
+    directory holding `4019220.lua` and `1481080.lua` used to download app
+    1481080, and the answer was to keep one package per directory. Sidecars were
+    never guarded, and a folder of downloaded packages is exactly where they
+    accumulate.
+
+    Measured, 2026-10-11, against `C:\\Users\\Mfree\\Downloads`, which holds twelve
+    packages in one directory. `3768761_88787727931606958.manifest` sat beside
+    `1574820.lua`, and `zaku luatools` queued **007 First Light's 53.36 GiB** into
+    an Until Then download, for an app the lua never mentions:
+
+        depot 3768761 manifest 88787727931606958 (from the .manifest file)
+        estimated bytes: 7,192,224,328
+
+    It passed every guard above, because it *is* depot 3768761 manifest
+    88787727931606958 -- a perfectly valid sidecar for a different game. The
+    name-matches-contents invariant cannot catch that, and neither can a warning:
+    the run reported the size as 6.70 GiB and would have moved 60.
+
+    `pinned` is the lua's depot set, and `None` means **there is no lua to pin
+    against** -- a manifest-only package, which is a legitimate way to be handed
+    a build. Filtering is skipped there rather than refusing it, because refusing
+    would break the one shape where the manifests genuinely are the only source.
     """
     files: dict[int, Path] = {}
     resolved: list[Resolved] = []
@@ -1578,6 +1605,19 @@ def _sidecars(pkg: Package) -> tuple[dict[int, Path], list[Resolved], list[str]]
                 f"depot {depot_id}: {path.name} says it is depot "
                 f"{info.depot_id} manifest {info.manifest_id}, so it does not "
                 f"match its name and is not used")
+            continue
+        if pinned is not None and depot_id not in pinned:
+            # **Dropped, not refused.** The warning names the file and the reason
+            # so the operator can see it, and the run continues: a stray file in a
+            # folder of packages should not stop a download that is otherwise
+            # exactly what was asked for. Refusing the whole package would be
+            # louder and would also refuse a correct download, which is the wrong
+            # direction for a tool whose stated bias is to keep content rather
+            # than drop it.
+            problems.append(
+                f"depot {depot_id}: {path.name} is not a depot this lua pins, so "
+                f"it belongs to another package and is not used here. A lua and "
+                f"its sidecars want their own directory -- one package per folder.")
             continue
         files[depot_id] = path
         resolved.append(Resolved(depot_id, info.manifest_id, "from the .manifest file",
@@ -1742,7 +1782,13 @@ def cmd_luatools(ctx: Context) -> int:
             log.warn("no lua in the package; the manifests will have to speak "
                      "for themselves")
 
-        files, from_sidecar, problems = _sidecars(pkg)
+        # **The lua's own depots are what a sidecar has to earn its place in.**
+        # `None` when there is no lua, and that is not the same as an empty set:
+        # a manifest-only package has nothing to pin against, and filtering it
+        # against an empty set would refuse the one shape where the manifests
+        # genuinely are the only description of the build.
+        files, from_sidecar, problems = _sidecars(
+            pkg, set(plan.depots) if plan else None)
         for problem in problems:
             log.warn(problem)
 
@@ -1874,9 +1920,13 @@ def cmd_luatools(ctx: Context) -> int:
                                     name=plan.names.get(r.depot_id, "")
                                     if plan else "")
                   for r in resolved if r.fetchable]
-        total = sum(plan.sizes.get(d.depot_id, 0) for d in depots if plan) \
-            or sum(m.size_on_disk for m in
-                   (manifest_mod.read(p) for p in files.values()) if m)
+        # **Every depot in `depots` has to contribute.** See `_estimate_total`,
+        # which is a function rather than an inline loop precisely so that a
+        # check can call the real one: a check that re-implements this is a
+        # check of its own arithmetic, and a mutation aimed here would report
+        # "nothing fired at all" -- indistinguishable from a blind check.
+        total, _unsized = _estimate_total(plan, depots, files,
+                                          log_say=log.warn)
 
         ctx.emit({"plan": {
             "appid": appid,
@@ -2653,6 +2703,54 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
         return cmd_fixapply(_sub_args(ctx, argv))
     finally:
         ctx.args = args
+
+
+def _estimate_total(plan, depots, files: dict[int, Path],
+                    log_say=None) -> tuple[int, list[str]]:
+    """How big this download is, and which depots the figure does not cover.
+
+    **Every depot in `depots` has to contribute, and the lua only sizes the ones
+    it knows about.** `plan.sizes` comes from the lua's *optional* third argument
+    to `setManifestid`, so a lua that pins a depot without giving its size leaves
+    that depot worth nothing in the total -- while it is still downloaded at its
+    full weight. The old form was
+
+        sum(plan.sizes.get(d.depot_id, 0) for d in depots if plan) or ...
+
+    where such a depot came out as **0**, and the `or` fallback only fired when
+    the lua total was zero *overall*. So a run could quote 6.70 GiB and move 60
+    -- and `_free_space_check` passes happily on a number that wrong, which is
+    worse than no check because it reads as one.
+
+    Returns `(total, unsized)`. **A depot whose size cannot be read is a floor,
+    not a ceiling**: the caller is handed the list so it can say the figure is a
+    floor rather than invent a number, because an invented number would put the
+    same wrong answer back into the free-space check.
+
+    A separate function rather than inline, because the check has to be able to
+    call the real thing: a check that re-implements this loop is a check of its
+    own arithmetic, and a mutation aimed here would find nothing fired -- which
+    is indistinguishable from a blind check.
+    """
+    total = 0
+    unsized: list[str] = []
+    for depot in depots:
+        known = plan.sizes.get(depot.depot_id, 0) if plan else 0
+        if known:
+            total += known
+            continue
+        header = manifest_mod.read(files[depot.depot_id]) \
+            if depot.depot_id in files else None
+        if header and header.size_on_disk:
+            total += header.size_on_disk
+        else:
+            unsized.append(str(depot.depot_id))
+    if unsized and log_say:
+        log_say(f"{len(unsized)} depot(s) have no readable manifest file, so "
+                f"their size is not in this estimate: "
+                f"{', '.join(unsized[:10])}. What is quoted is therefore a "
+                f"floor, and the free-space check can only be as good as it is.")
+    return total, unsized
 
 
 def cmd_fixes(ctx: Context) -> int:
