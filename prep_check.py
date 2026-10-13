@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 import prep
+import zaku_scratch
 
 CHECKS: list[tuple[str, bool]] = []
 
@@ -497,7 +498,8 @@ def run(tmp: Path | None = None) -> list[tuple[str, bool]]:
 
 
 if __name__ == "__main__":
-    results = run()
+    with zaku_scratch.scratch():
+        results = run()
     failed = [n for n, ok in results if not ok]
     for name, ok in results:
         if not ok:

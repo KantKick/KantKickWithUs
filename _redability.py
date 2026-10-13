@@ -17,6 +17,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import zaku_scratch  # noqa: E402
+
 CHECKS: list[tuple[str, bool]] = []
 
 
@@ -1660,15 +1662,29 @@ def _clear_bytecode() -> None:
 def main() -> int:
     if "--emit" in sys.argv:
         # The child half: print the names that failed, one per line, on stdout.
+        # It runs the same checks the parent does, so it leaks the same way, and
+        # it is spawned once per mutation -- 125 of them. The scratch wrap is
+        # here rather than only around the parent because `tempfile.tempdir` is
+        # a Python global and does not cross a process boundary; the environment
+        # variables `zaku_scratch` also sets do, so the child builds its fixtures
+        # inside the parent's directory and is cleaned up by the parent's exit.
         sys.dont_write_bytecode = True
-        for name, ok in run_fixes_checks():
-            if not ok:
-                print(name)
+        with zaku_scratch.scratch():
+            failed = [name for name, ok in run_fixes_checks() if not ok]
+        for name in failed:
+            print(name)
         return 0
 
     _clear_bytecode()
-    baseline = [n for n, ok in run_fixes_checks() if not ok]
-    print(f"baseline: {len(run_fixes_checks()) - len(baseline)} passed, "
+    # `run_fixes_checks()` was called twice here as well -- once for the failures
+    # and again, in the f-string, only to get a count for the denominator. It
+    # runs every fixes check, so the printed total was costing a whole extra pass
+    # per run, and with it another 74 `zaku-fixes-*` and 30 `zaku-fix-*`
+    # directories into %TEMP%.
+    with zaku_scratch.scratch():
+        results = run_fixes_checks()
+        baseline = [n for n, ok in results if not ok]
+    print(f"baseline: {len(results) - len(baseline)} passed, "
           f"{len(baseline)} failed")
     if baseline:
         for name in baseline:

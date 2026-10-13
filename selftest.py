@@ -51,6 +51,7 @@ import steamcmd                       # noqa: E402
 import tools as tools_mod             # noqa: E402
 import vdf                            # noqa: E402
 import zakuro_cli as cli              # noqa: E402
+import zaku_scratch                     # noqa: E402
 from testserver import Server         # noqa: E402
 
 
@@ -3064,7 +3065,8 @@ def _run_main(argv, capture: bool = False):
 if __name__ == "__main__":
     checks = Checks()
     started = time.time()
-    run(checks)
+    with zaku_scratch.scratch():
+        run(checks)
     print(f"\n{checks.passed} passed, {checks.failed} failed "
           f"in {time.time() - started:.1f}s")
     sys.exit(1 if checks.failed else 0)

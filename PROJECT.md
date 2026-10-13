@@ -43,7 +43,7 @@ spacebunny/
 ├── convos.py          read previous opencode conversations out of its SQLite db
 ├── map1.txt           (pre-existing, unrelated)
 ├── tut.txt            (pre-existing, unrelated)
-└── zaku/              the tool, and these three docs. 47 flat Python modules, one git repo
+└── zaku/              the tool, and these three docs. 52 flat Python modules, one git repo
     ├── PROJECT.md     this file — orientation
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
@@ -56,6 +56,7 @@ spacebunny/
     ├── ryuufixes.py   Ryuu's per-game fixes: scraped, because there is no API
     ├── fixes_check.py the checks for those five
     ├── _redability.py reverts each fix in turn to prove its check can go red
+    ├── zaku_scratch.py one temporary directory per run, removed at the end
     ├── loader/        coldloader.c + build.py — our one engine, built from source
     ├── vendor/        steamless/ + gbe_fork/ + coldloader_proxy/ + loader/, committed
     └── *.py           every module; see `README.md` § Layout
@@ -109,10 +110,10 @@ zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
 
-python zaku_check.py                         # 1107
+python zaku_check.py                         # 1189
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 125 mutations, each shown red
+python _redability.py                        # 161 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -127,8 +128,22 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1646 checks across those three suites, 1694 with `manifest_check` added** — no
+**1728 checks across those three suites, 1776 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
+
+**This was wrong a third time, in the same way, on 2026-10-13.** The line said
+`1646`/`1694`, `zaku_check` `1107` and `_redability` `125`. The runs said 1728 and
+1776, `zaku_check` 1189, and 161 mutations. And `CHANGELOG.md`'s own header was
+carrying **2100**, which was not a total at all: it added `fixes_check` and
+`buildinfo_check` on top of a `zaku_check` that already runs both, so it counted
+them twice — the identical mistake the paragraph below warns about, made once
+more, by a file written after that paragraph. `fixes_check` was also still
+recorded at 144 against an actual 450.
+
+**`zaku_check` runs `aes_check` (47), `buildinfo_check` (182) and `fixes_check`
+(450) inside itself** — `zaku_check.py:1366`, `:5466`, `:5458`. `manifest_check`
+(48) is the only one of the four that is genuinely additional. Every figure here
+was read off the run that produced it, on 2026-10-13.
 
 That last figure is smaller than the `1679` this file used to print, and the reason
 is worth having in writing because the old number was not wrong by arithmetic — it

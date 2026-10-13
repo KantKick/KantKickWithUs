@@ -46,6 +46,7 @@ import manifest as manifest_mod
 import plan as plan_mod
 import prep_check
 import provider as provider_mod
+import zaku_scratch
 
 CHECKS: list[tuple[str, bool]] = []
 
@@ -4262,6 +4263,46 @@ def run() -> list[tuple[str, bool]]:
             "PROJECT.md is absent" if not _project_text else
             "still claims the workspace root")
 
+    # --- zaku_scratch: the runner does not write into %TEMP% -----------------
+    #
+    # A check that cannot fail is worse than no check, so each of these names a
+    # way `scratch()` can be broken and asserts the broken thing is visible.
+    # They are behavioural on purpose: an earlier guard in this file compared
+    # source offsets and went stale the moment a comment moved.
+    #
+    # What is being protected is measured, not asserted. One `python
+    # zaku_check.py` before this existed left 587 directories holding 219 MB in
+    # %TEMP%, and `fixes_check.py` alone left 58,998 over the suite's life.
+    import subprocess
+    import sys
+
+    # Built the only way that counts: make a fixture, leave the context, look at
+    # the filesystem. A guard that read `scratch()`'s source and matched a string
+    # would pass against a body that had been emptied.
+    with zaku_scratch.scratch() as _root:
+        _inside = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
+        _nested = _inside.is_relative_to(_root)
+    _record("scratch: a fixture built inside it lands inside it, and is gone "
+            "after the run ends",
+            _nested and not _inside.exists() and not _root.exists(),
+            f"nested={_nested} fixture_left={_inside.exists()} "
+            f"root_left={_root.exists()}")
+
+    # The property that is easy to get wrong and was: `tempfile.tempdir` is a
+    # Python global and a subprocess does not inherit it, so a wrap that set only
+    # that would leave all 125 of `_redability`'s child processes leaking exactly
+    # as before. The environment variables are what make one scratch cover them.
+    with zaku_scratch.scratch() as _root:
+        _seen = subprocess.run(
+            [sys.executable, "-c",
+             "import tempfile; print(tempfile.gettempdir())"],
+            capture_output=True, text=True, timeout=60)
+    _child = _seen.stdout.strip()
+    _record("scratch: and a child process inherits it, which is what covers "
+            "_redability's 125 spawned mutations",
+            _child == str(_root),
+            f"child sees {_child!r}, parent had {str(_root)!r}")
+
     # --- safepath: where a write is allowed, and how that is decided ----------
     #
     # Every other write in this tool goes through this check, and the check exists
@@ -5428,9 +5469,17 @@ def run() -> list[tuple[str, bool]]:
 
 
 if __name__ == "__main__":
-    failures = [n for n, p in run() if not p]
-    for name, passed in run():
+    # `run()` used to be called twice -- once to collect the failures and again
+    # to print them. It runs the whole suite, so that was every check executed
+    # two times: double the runtime, and double the 587 fixture directories this
+    # run leaks into %TEMP% if the scratch wrap is not installed. One call, one
+    # result, both answers read off it.
+    with zaku_scratch.scratch():
+        results = run()
+
+    failures = [name for name, passed in results if not passed]
+    for name, passed in results:
         if not passed:
             print(f"  FAIL {name}")
-    print(f"{len(CHECKS) - len(failures)} passed, {len(failures)} failed")
+    print(f"{len(results) - len(failures)} passed, {len(failures)} failed")
     raise SystemExit(1 if failures else 0)

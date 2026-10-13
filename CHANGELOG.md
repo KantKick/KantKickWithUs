@@ -4,10 +4,82 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1726** across the suites the docs name
-(`zaku_check` 1187, `prep_check` 57, `selftest` 482), **2100** with
-`manifest_check` 48, `fixes_check` 144 and `buildinfo_check` 182, counted once
-each. Mutations 161/161 red.
+Repo: this directory. Tests: **1728** across the three suites the docs name
+(`zaku_check` 1189, `prep_check` 57, `selftest` 482), **1776** with
+`manifest_check` 48, which is the only one of the four that is not already
+inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
+`aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:5458`, `:5466`,
+`:1366` -- so the **2100** this line used to carry was counting three of them
+twice, the same double-count `PROJECT.md` records having already made once. That
+figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red.
+
+---
+
+## 2026-10-13 - 402,878 directories in %TEMP%, and the tool that made them
+
+The leak was found by looking for something else. `%TEMP%` held **251.5 GB** and
+402,878 top-level entries, and the largest single contributor was not a check
+suite at all: **101 `opencode-convos-*` directories holding 203.1 GB**, one per
+run of `convos.py` at the workspace root. `convos.py` copies opencode's 1.8 GB
+database aside so it never locks the live one, and then never removed the copy.
+Two GB, every invocation, forever.
+
+The rest was 402,100 directories and 48 GB from `tempfile.mkdtemp` in the check
+suites. One `python zaku_check.py` leaves **587 directories holding 219 MB**
+behind it -- measured by running it once, not estimated -- and `fixes_check.py`
+alone had accumulated **58,998** over the suite's life.
+
+### The distinction was in plain sight for weeks
+
+The sites that use `with tempfile.TemporaryDirectory(...)` cleaned up, and the
+count of those directories in `%TEMP%` never exceeded **42**. The `mkdtemp`
+sites ran to **six figures**. `zaku-empty-` appeared 219 times from one function
+and 1 time from another in the same file, differing only in that one wrapped the
+call and the other did not. The repo has 7 `rmtree` calls in total and not one
+of them sat on a `mkdtemp` path.
+
+### `zaku_scratch.py` redirects the process rather than editing twenty call sites
+
+One `scratch()` context manager points `tempfile` at a single directory for the
+length of a run. That covers every existing `mkdtemp` and every one written
+later without anyone having to remember.
+
+**The environment variables are load-bearing.** `tempfile.tempdir` is a Python
+global and does not cross a process boundary, so a wrap that set only that
+would leave `_redability.py`'s **161** child processes leaking exactly as
+before. `TMPDIR`/`TEMP`/`TMP` are what `gettempdir()` actually reads, so all
+three are set and the children build inside the parent's directory.
+
+> **Shown red**, not asserted. Removing the `rmtree` from `scratch()` turns the
+> first guard red with `fixture_left=True root_left=True`. Setting only
+> `tempfile.tempdir` turns the second red with `child sees
+> '...\\Local\\Temp', parent had '...\\zaku-scratch-...'`. The second is the one
+> worth having: it is the failure that looks like a pass, because the parent's
+> own fixtures are all cleaned up correctly.
+
+### `rmtree` alone was not enough
+
+`acf.write` leaves every `.acf` at `0o444`, which Windows implements as the
+read-only *attribute*. `rmtree` cannot unlink a read-only file, `ignore_errors`
+swallows it, and the directory survives the run. One `zaku_check.py` was still
+leaking exactly one scratch directory holding `appmanifest_658620.acf`, for this
+reason and no other. `_unlock` clears the attribute first.
+
+### Two suites ran themselves twice
+
+`zaku_check.py` called `run()` once to collect failures and again to print them;
+`_redability.py` called `run_fixes_checks()` once for the failures and again in
+an f-string, only to get a count for the denominator. Both ran the entire suite
+twice per invocation, and with the leak that was double the directories.
+`zaku_check.py` went from 75.8s to a single pass.
+
+### A separate bug, found while measuring it
+
+`convos.py` printed session ids sliced to 26 characters. opencode's are **30**.
+Every id that tool listed was therefore unusable -- pasted back as
+`convos.py <id>` it answered "no session", which is the one answer that tool
+exists to contradict. Fixed to print them whole; the header is 32 so a future
+id grows into the padding instead of being cut again.
 
 ---
 

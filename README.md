@@ -2314,10 +2314,14 @@ verify_depot.py     audit a downloaded directory against a package's manifests,
 prep.py             what a downloaded game folder needs before it will run:
                     SteamStub detection, Steamworks-API and steamclient imports,
                     and PE import/export parsing
-prep_check.py       61 checks over prep, mostly against synthetic PEs, because
+prep_check.py       57 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
 probe_flag0.py      the flag test: needs a provider key, no download
+zaku_scratch.py     one temporary directory per run, removed at the end. Every
+                    check suite builds fixtures under this; without it a single
+                    `zaku_check.py` left 587 directories and 219 MB in %TEMP%,
+                    and %TEMP% had reached 402,878 top-level entries
 
 --- the crack (zaku fix) ---
 
