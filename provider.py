@@ -39,6 +39,7 @@ import io
 import json
 import os
 import re
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -101,7 +102,27 @@ class Package:
     # C:\Users\Mfree\Downloads; used 1481080.lua" came to be written down at the
     # exact moment it was the only thing that mattered, and then read by nobody.
     warnings: list[str] = field(default_factory=list)
+    # Set **only** where the tool unpacked a downloaded body into a directory it
+    # made itself. A `Local` provider pointed at a directory the operator owns
+    # leaves it None, and that distinction is the whole safety property here:
+    # `release` deletes what the tool made and nothing anyone else did.
+    #
+    # It is not cleaned up when the provider returns, because `manifests` holds
+    # paths *into* it and the caller has not read them yet. A `finally` around
+    # the unpack is the same bug with a smaller blast radius -- the sidecars are
+    # gone and the download silently plans against manifests that are not there.
     workdir: Path | None = None
+
+    def release(self) -> None:
+        """Remove the directory this package was unpacked into, if we made one.
+
+        Idempotent, and deliberately does nothing when `workdir` is None. Call it
+        once the consumer is finished reading `manifests` and `lua`.
+        """
+        if self.workdir is None:
+            return
+        shutil.rmtree(self.workdir, ignore_errors=True)
+        self.workdir = None
 
     def lua_text(self) -> str:
         if self.lua is None:
@@ -244,7 +265,13 @@ def _collect(root: Path, prefer: Path | None = None) -> Package:
     finished successfully. A guess dressed as a choice, on the one input the
     operator did not leave open.
     """
-    package = Package(workdir=root, source=str(root))
+    # `workdir` is deliberately *not* set here. `_collect` cannot tell a
+    # directory this tool unpacked a download into from one the operator pointed
+    # at, and setting it for both made `Package.release` a candidate for
+    # deleting somebody's own package folder -- which the check
+    # "a directory the operator owns is never marked for removal" now pins.
+    # The three providers that make the directory set it themselves.
+    package = Package(source=str(root))
 
     found = sorted(root.glob("*.lua"))
     package.lua = prefer if prefer is not None else (found[0] if found else None)
@@ -323,6 +350,16 @@ def _unpack_zip(body: bytes, root: Path) -> tuple[Path, Path] | None:
     return lua, root
 
 
+def _discard(root: Path) -> None:
+    """Remove a temporary package directory that no `Package` ever owned.
+
+    The refusal paths in the providers. The success paths do not use this: they
+    hand the directory to `Package.workdir`, because whoever asked for the
+    package still has to read the sidecars out of it.
+    """
+    shutil.rmtree(root, ignore_errors=True)
+
+
 # ------------------------------------------------------------------- ryuu
 
 class Ryuu:
@@ -381,17 +418,19 @@ class Ryuu:
 
         root = Path(tempfile.mkdtemp(prefix="zaku-ryuu-"))
         if body[:2] == b"PK":
-            unpacked = _unpack_zip(body, root)
-            if unpacked is None:
+            if _unpack_zip(body, root) is None:
+                _discard(root)
                 return None
         else:
             text = body.decode("utf-8", "replace")
             if "addappid" not in text:
                 log.warn(f"ryuu answer held no lua: {_snippet(body)}")
+                _discard(root)
                 return None
             (root / f"{int(appid)}.lua").write_text(text, encoding="utf-8")
 
         package = _collect(root)
+        package.workdir = root
         package.appid = int(appid)
         package.source = "ryuu"
         package.name = _store_name(int(appid))
@@ -476,9 +515,11 @@ class Hubcap:
 
         root = Path(tempfile.mkdtemp(prefix="zaku-hubcap-"))
         if _unpack_zip(body, root) is None:
+            _discard(root)
             return None
 
         package = _collect(root)
+        package.workdir = root
         package.appid = int(appid)
         package.source = "hubcap"
         package.name = _store_name(int(appid))
@@ -524,12 +565,17 @@ class Local:
                         name = member.filename.replace("\\", "/")
                         if name.startswith("/") or "/../" in name or ".." in name.split("/"):
                             log.warn(f"refusing {name}: it writes outside the destination")
+                            _discard(root)
                             return None
                     archive.extractall(root)
             except (zipfile.BadZipFile, OSError) as exc:
                 log.warn(f"could not unpack {source}: {exc}")
+                _discard(root)
                 return None
             package = _collect(root)
+            # The archive is the operator's; the directory it was unpacked into is
+# ours. Only the second is ever removed.
+            package.workdir = root
         elif source.is_dir():
             package = _collect(source)
         elif source.suffix.lower() == ".lua":

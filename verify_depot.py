@@ -29,8 +29,6 @@ is the one that matters.
 from __future__ import annotations
 
 import argparse
-import shutil
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -139,35 +137,36 @@ def from_package(dest: Path, spec: str, appid: int) -> list[Result]:
     package = provider_mod.Local(str(source)).fetch(appid)
     if package is None:
         return [Result(depot=0, manifest=0, why=f"{source} is not a usable package")]
+    try:
+        results: list[Result] = []
+        for note in package.notes:
+            print(f"note: {note}")
 
-    results: list[Result] = []
-    for note in package.notes:
-        print(f"note: {note}")
+        sidecars = package.depot_manifests()
+        if not sidecars:
+            return [Result(depot=0, manifest=0,
+                           why=f"{source} ships no .manifest sidecar to check against")]
 
-    sidecars = package.depot_manifests()
-    if not sidecars:
-        return [Result(depot=0, manifest=0,
-                       why=f"{source} ships no .manifest sidecar to check against")]
+        keys = {depot: entry.key for depot, entry in package.parsed().keys.items()}
+        for depot, manifest_id in sorted(sidecars.items()):
+            path = package.manifests[depot]
+            try:
+                raw = path.read_bytes()
+            except OSError as exc:
+                results.append(Result(depot=depot, manifest=manifest_id,
+                                      why=f"could not read {path.name}: {exc}"))
+                continue
+            results.append(check_depot(dest, depot, manifest_id, raw,
+                                       keys.get(depot, ""), path.name))
 
-    keys = {depot: entry.key for depot, entry in package.parsed().keys.items()}
-    for depot, manifest_id in sorted(sidecars.items()):
-        path = package.manifests[depot]
-        try:
-            raw = path.read_bytes()
-        except OSError as exc:
-            results.append(Result(depot=depot, manifest=manifest_id,
-                                  why=f"could not read {path.name}: {exc}"))
-            continue
-        results.append(check_depot(dest, depot, manifest_id, raw,
-                                   keys.get(depot, ""), path.name))
-
-    # `Local` unpacks a `.zip` into a tempdir it does not clean up, so the audit
-    # does it here. Only for a zip: when the operator pointed at a directory,
-    # that directory is theirs and deleting it would be destroying their data.
-    if source.is_file() and zipfile.is_zipfile(source) and package.workdir:
-        shutil.rmtree(package.workdir, ignore_errors=True)
-
-    return results
+        return results
+    finally:
+        # Only ever a directory the tool made. `Local` leaves `workdir` None
+        # when the operator pointed at their own directory, so `release` does
+        # nothing there -- deleting that would be destroying their data. A
+        # `finally` rather than a line before the return, because the two
+        # refusals above leak exactly as much as the success path did.
+        package.release()
 
 
 def from_fixture(dest: Path) -> list[Result]:

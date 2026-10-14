@@ -40,8 +40,10 @@ import json
 import os
 import shutil
 import stat
+import threading
 import time
 from dataclasses import dataclass, field
+from functools import wraps
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -328,6 +330,42 @@ def _job():
     return jobs_mod.current()
 
 
+# A package downloaded from Ryuu or Hubcap, or a local `.zip`, is unpacked into a
+# directory this tool made. `Package.release` is what removes it, and the caller
+# has to call it: `package.manifests` holds paths *into* that directory, so
+# cleaning up as the provider returns deletes the sidecars the download is about
+# to plan against. That is why this is a release at the *end* of the run and not
+# a `finally` around the unpack.
+#
+# Thread-local rather than threaded through, for the same reason as `_job` above:
+# `run_one` is reached from three callers and a fifth positional argument is how a
+# second caller ends up with a fetch that leaks. `functools.wraps` because two
+# checks read `run_one`'s source and `inspect.getsource` follows `__wrapped__`,
+# so the decorator is invisible to them and the body they are matching on does
+# not move.
+_held = threading.local()
+
+
+def _hold(package: provider_mod.Package) -> None:
+    """Hand a package to the enclosing `run_one` to release when it finishes."""
+    stack = getattr(_held, "packages", None)
+    if stack is None:
+        stack = _held.packages = []
+    stack.append(package)
+
+
+def _releases_package(fn):
+    @wraps(fn)
+    def wrapper(appid, options, *, emit=None, cancel=None):
+        try:
+            return fn(appid, options, emit=emit, cancel=cancel)
+        finally:
+            stack = getattr(_held, "packages", None)
+            while stack:
+                stack.pop().release()
+    return wrapper
+
+
 def _phase(job, name: str) -> None:
     """Move a bound job to `name`. A no-op with no job."""
     if job is not None:
@@ -340,6 +378,7 @@ def _progress(job, done: int, total: int) -> None:
         job.set_progress(int(done), int(total))
 
 
+@_releases_package
 def run_one(appid: int, options: Options, *, emit=None,
             cancel=None) -> Outcome:
     """One app, start to finish. Never raises; the outcome carries the reason."""
@@ -347,6 +386,7 @@ def run_one(appid: int, options: Options, *, emit=None,
     job = _job()
     _phase(job, "fetching the package")
     package = fetch_package(appid, options)
+    _hold(package)
 
     # App info is optional, and silently falling back is worse than trying.
     # The manifest id and the sidecar already decide the download; app info only

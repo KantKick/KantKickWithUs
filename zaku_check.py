@@ -1509,6 +1509,39 @@ def run() -> list[tuple[str, bool]]:
     _record("provider: unrelated files are ignored",
             _package(stray, 700100).lua is not None)
 
+    # --- the directory a package was unpacked into
+    #
+    # A zip is unpacked somewhere this tool made, and that somewhere used to be
+    # left behind on every fetch: 42 `zaku-ryuu-`, 3 `zaku-hubcap-` and 25
+    # `zaku-local-` directories in %TEMP%, none of them ever removed. Not
+    # cleaned up as the provider returns either, because `manifests` holds paths
+    # into it -- which is the failure a naive `finally` around the unpack would
+    # introduce, silently planning a download against sidecars that are gone.
+    #
+    # Two properties, and the second is the one that matters more than the first.
+    _owned = _fixture({"658620.lua": REAL_LUA})
+    _zip_path = Path(tempfile.mkdtemp(prefix="zaku-fixture-")) / "p.zip"
+    with zipfile.ZipFile(_zip_path, "w") as _zf:
+        _zf.writestr("658620.lua", REAL_LUA)
+    _zipped = provider_mod.Local(str(_zip_path)).fetch(658620)
+    _zip_workdir = _zipped.workdir
+    _record("provider: a zip is unpacked somewhere the tool owns, and says so",
+            _zip_workdir is not None and _zip_workdir.is_dir(),
+            f"workdir={_zip_workdir}")
+    _zipped.release()
+    _record("provider: and release() removes it",
+            _zip_workdir is not None and not _zip_workdir.exists(),
+            f"still there: {_zip_workdir}")
+    _record("provider: release() is idempotent, so a second caller is safe",
+            _zipped.release() is None and _zipped.workdir is None)
+
+    # The safety property, and the reason `workdir` is set at three sites rather
+    # than one. A directory the operator pointed at is theirs. If this ever
+    # reports a workdir, `release` has started deleting data the tool did not
+    # make, and the zaku check suite above would be destroying its own fixtures.
+    _record("provider: a directory the operator owns is never marked for removal",
+            _package(_owned, 658620).workdir is None)
+
     # --- which addappid names the app is not a rule
     #
     # A caller who knows the app id passes it, and every other addappid is then a

@@ -63,13 +63,23 @@ def main() -> int:
     plaintext_tested = 0
     saw_encrypted = 0
 
+    # Every fetch unpacks into a directory the tool made, and this reads the
+    # sidecars out of it, so it cannot be released per iteration -- the reads
+    # happen inside the loop below. Held until the end, which is a one-shot
+    # script: releasing each one as soon as its depot loop finishes would mean
+    # re-indenting the whole body into a `try`, for no gain.
+    held: list = []
+
     for appid in APPIDS:
         try:
             package = provider_mod.Ryuu().fetch(appid)
         except Exception as exc:  # noqa: BLE001 - provider misses are routine
             print(f"\n=== app {appid}: {exc}")
             continue
-        if package is None or package.lua is None:
+        if package is None:
+            continue
+        held.append(package)
+        if package.lua is None:
             continue
 
         parsed = package.parsed()
@@ -116,6 +126,9 @@ def main() -> int:
             print(f"    {note}")
             if n:
                 control_ok += 1
+
+    for package in held:
+        package.release()
 
     print(f"\n{'=' * 62}")
     print(f"filename-encrypted depots found : {saw_encrypted}")
