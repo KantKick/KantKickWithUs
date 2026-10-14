@@ -1,12 +1,16 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-12: **1900** checks green across the three suites the docs
-> name (`zaku_check` 1187, `prep_check` 57, `selftest` 482), **2148** with
-> `manifest_check` 48, `fixes_check` 144 and `buildinfo_check` 182. Mutations
-> 161/161 red. The old `1679` counted `aes_check` and `buildinfo_check` twice:
-> `zaku_check.run()` calls both itself, so those 194 were already inside the total.
-> See the header in `CHANGELOG.md`.
+> Status as of 2026-10-14: **1732** checks green across the three suites the docs
+> name (`zaku_check` 1193, `prep_check` 57, `selftest` 482), **1780** with
+> `manifest_check` 48, which is the only one of those four not already inside
+> `zaku_check`. Mutations 161/161 red.
+>
+> **This header used to carry 1900 and 2148**, which added `fixes_check` (144,
+> actually 450) and `buildinfo_check` (182) on top of a `zaku_check` that already
+> runs both -- the identical double-count `CHANGELOG.md` records having already
+> made once and corrected. A figure that adds suites `zaku_check` already runs is
+> not a total; it is the same mistake wearing a different number.
 >
 > This header used to name a commit hash, `9079ed8`, which was two commits stale
 > by the time anyone read it. A date cannot go stale that way.

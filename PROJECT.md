@@ -40,14 +40,14 @@ app 2161700, 16 files, every one hashed on both sides.
 spacebunny/
 ├── AGENTS.md          operating spec for the assistant
 ├── README.md          pointer, because these docs used to live out here
-├── convos.py          read previous opencode conversations out of its SQLite db
 ├── map1.txt           (pre-existing, unrelated)
 ├── tut.txt            (pre-existing, unrelated)
-└── zaku/              the tool, and these three docs. 52 flat Python modules, one git repo
+└── zaku/              the tool, and these three docs. 53 flat Python modules, one git repo
     ├── PROJECT.md     this file — orientation
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
     ├── README.md      1000+ lines of reference. The real documentation.
+    ├── convos.py      read previous opencode conversations out of its SQLite db
     ├── zakuro_cli.py  the CLI; 23 subcommands, no logic of its own
     ├── gamefixes.py   the lua.tools fix catalogue, guest-safe
     ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
@@ -128,7 +128,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1728 checks across those three suites, 1776 with `manifest_check` added** — no
+**1732 checks across those three suites, 1780 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
 **This was wrong a third time, in the same way, on 2026-10-13.** The line said
@@ -298,21 +298,36 @@ so it wants a checkout, not a bare source tree.
 ## Picking up previous conversations
 
 The full working history is in opencode's SQLite database. It is **not** in the
-repo and **not** in git. **`convos.py` in this directory reads it:**
+repo and **not** in git. **`convos.py` reads it:**
 
 ```bash
-python convos.py                                    # recent sessions, this directory
-python convos.py <session id>                       # full transcript
-python convos.py <session id> --user-turns          # just what was asked
-python convos.py <session id> --tail 40 --width 200  # the end of it
-python convos.py --all-projects --subagents         # widen the search
+cd zaku
+python convos.py --dir ..                             # recent sessions, this workspace
+python convos.py --dir .. <session id>                # full transcript
+python convos.py --dir .. <session id> --user-turns   # just what was asked
+python convos.py --dir .. <session id> --tail 40 --width 200  # the end of it
+python convos.py --dir .. --all-projects --subagents  # widen the search
 ```
 
-It copies the database aside before reading, because the live one is ~1.8 GB with
-an active write-ahead log. **All three files must be copied** — `opencode.db`,
-`opencode.db-wal`, `opencode.db-shm`. Copying only the `.db` silently loses recent
-writes, which is the difference between finding yesterday's session and finding
-it empty.
+**`--dir ..` is not optional here.** This file lives in `zaku/` but the sessions
+worth reading were recorded against the workspace root above it, and the filter
+compares against the directory it was started in. Run without it from `zaku/`
+and it correctly reports no sessions for `zaku/` -- which is exactly the "looks
+like you have no history" answer the tool exists to rule out. Dumping by id
+needs no `--dir`, because it reads the session you name rather than searching.
+
+It was untracked at the workspace root until 2026-10-14, which is worth noting
+for its own sake: the tool that recovers conversation history is the one piece
+of this workspace with no `git checkout` behind it -- the same gap that cost a
+day when a PowerShell edit destroyed the three root docs.
+
+It opens the database **in place, read-only** -- `mode=ro`, no copy, no temp
+directory, nothing written. It used to copy `opencode.db`, its `-wal` and its
+`-shm` into `%TEMP%` first, 2.2 GB on every run; that bought two things the read
+open gives for free: SQLite refuses writes to a `SQLITE_OPEN_READONLY`
+connection, and a WAL reader never blocks the writer. Do the same when you query
+it yourself, and **do not use `immutable=1`** -- it makes SQLite skip the `-wal`
+and serve stale history.
 
 If you would rather query it yourself, the shape is:
 

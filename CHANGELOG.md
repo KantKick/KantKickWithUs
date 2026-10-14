@@ -4,14 +4,87 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1728** across the three suites the docs name
-(`zaku_check` 1189, `prep_check` 57, `selftest` 482), **1776** with
+Repo: this directory. Tests: **1732** across the three suites the docs name
+(`zaku_check` 1193, `prep_check` 57, `selftest` 482), **1780** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:5458`, `:5466`,
 `:1366` -- so the **2100** this line used to carry was counting three of them
 twice, the same double-count `PROJECT.md` records having already made once. That
 figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red.
+
+> `zaku_check` 1189 -> **1193** on 2026-10-14, four new guards for the package
+> directory a download was unpacked into. `PROJECT.md`'s copy of this figure was
+> the one to go stale: it said 1728/1776 and read as current. That is the third
+> time a total in these docs was carried forward instead of read off a run, and
+> the fix is the same each time -- write it from the run, with the per-suite
+> numbers beside it so the total can be checked rather than trusted.
+
+---
+
+## 2026-10-14 - the 2 GB copy, still being made on every run
+
+`2026-10-13` below found 101 abandoned `opencode-convos-*` directories holding
+203.1 GB and fixed the **cleanup**: `convos.py` now removes its copy in a
+`finally`. That was the right fix and it was not the whole one. The copy is
+**2.18 GB on every invocation**, made and deleted again, to read rows the same
+process can read where the file already lies. `%TEMP%` is clean; the disk churn
+was never addressed, because a directory that is created and removed leaves
+nothing behind to measure.
+
+So: **`_connect()` now opens the live database in place, read-only, and the copy
+is gone** — along with `mkdtemp`, `copy2`, `rmtree`, the `FILES` constant and the
+temp directory's share of `main`'s `finally`. Nothing is written on any path.
+
+### The copy was paying for two guarantees that `mode=ro` provides for free
+
+The docstring said why it existed: *"Read-only because the point is to inspect
+history, not to disturb a live database, and because opening the original
+read-write ... risks a lock against the running editor."* Both are properties of
+the **open mode**, not of copying:
+
+- `mode=ro` sets `SQLITE_OPEN_READONLY`, so the refusal to write is enforced by
+  SQLite's pager rather than by this script being careful. A copy was never
+  stronger — it was the same guarantee implemented with 2 GB of disk I/O.
+- The file is in WAL mode, and **a WAL reader never blocks the writer**. The
+  read-only connection takes a shared read mark that opencode already shares
+  with every other reader of this database.
+
+**Reading in place is also strictly more correct.** The `-wal` holds recent
+writes, so a copy taken mid-write can miss them — the old docstring warned about
+this in the case where the `-wal` was *not* copied, and the copy it recommended
+had the same race for free.
+
+### `immutable=1` is the trap in this fix
+
+The conventional way to open a SQLite database read-only is `file:...?immutable=1`,
+and it is **wrong here**: it tells SQLite the file cannot change, which makes it
+ignore the `-wal` and serve stale rows. The symptom is a tool that answers
+confidently with history from before the last few messages. `mode=ro` reads the
+WAL and is the whole fix; `readonly_shm=1` is the retry for the one case it
+cannot cover, a `-shm` present but not openable read/write.
+
+### Verified, not assumed
+
+| check | result |
+|---|---|
+| `python convos.py` wall clock | **0.14 s**, including interpreter start |
+| newest session listed | the session running at that moment — **live WAL content, not stale** |
+| `ses_eecd16c04ffeKDxV1dgVPXPjmu` | **389 messages, 163 with text** — matches the ground truth recorded in `PROJECT.md`, via `--user-turns` |
+| `opencode.db-shm` mtime across runs | **unchanged** — the reader is not writing even the shared-memory index |
+| `opencode-convos-*` in `%TEMP%` after | **0** |
+| first URI forced to fail | falls through to `readonly_shm=1`, still reads 147 sessions |
+| both URIs fail | `SystemExit` naming the path and the SQLite error — **no silent fallback copy** |
+
+That last row is the deliberate change in behaviour. There is no fallback path:
+if the database cannot be read read-only, `convos.py` says so instead of quietly
+making another 2 GB somewhere.
+
+> **What went wrong:** the 2026-10-13 fix was written, and the tool looked
+> repaired -- `%TEMP%` went to zero directories. Nothing measured bytes per run,
+> so the remaining cost of the copy was invisible to the fix that had just been
+> made about that copy. A leak and a churn have the same signature and opposite
+> remedies; the one that leaves nothing behind is the one that needs a timer.
 
 ---
 
