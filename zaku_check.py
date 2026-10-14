@@ -1299,6 +1299,176 @@ def _fetch_job_checks(record) -> None:
            measured.done <= measured.total,
            f"{measured.done} of {measured.total}")
 
+    # ---- the bar, which is a claim about how far along a job is
+    #
+    # Everything above says a fraction exists. None of it says the bar is
+    # *honest*, and it is phase-weighted now rather than a byte ratio, so the
+    # invariants are what need pinning. They are stated in DESIGN.md and they
+    # are the reason the implementation is allowed to hold a failed job short of
+    # full.
+
+    def _at(state, phase="", done=0, total=0):
+        j = jobs_mod.Job(id="p", index=0, title="t")
+        j.state = state
+        j.phase = phase
+        j.done = done
+        j.total = total
+        return j
+
+    record("jobs: only DONE reaches a full bar",
+           _at(jobs_mod.DONE, "done").fraction == 1.0
+           and all(_at(s, "applying gbe_fork", done=100, total=100).fraction < 1.0
+                   for s in (jobs_mod.QUEUED, jobs_mod.RUNNING,
+                             jobs_mod.FAILED, jobs_mod.CANCELLED)),
+           str({s: _at(s, "done", 100, 100).fraction
+                for s in (jobs_mod.QUEUED, jobs_mod.RUNNING, jobs_mod.DONE,
+                          jobs_mod.FAILED, jobs_mod.CANCELLED)}))
+
+    # The number is written out rather than compared against `_NOT_DONE`. A
+    # guard that reads the constant it is guarding cannot fail: moving the
+    # constant moves the guard with it, which is exactly what happened the first
+    # time this was written. _redness.py demonstrates it going red now.
+    record("jobs: a failed or stopped job is held just short of full, "
+           "because a bar that fills is a claim the work finished",
+           all(0.5 < _at(s, phase).fraction <= 0.99
+               for s in (jobs_mod.FAILED, jobs_mod.CANCELLED)
+               for phase in ("applying gbe_fork", "restoring", "done")),
+           str({s: {p: _at(s, p).fraction
+                    for p in ("applying gbe_fork", "restoring", "done")}
+                for s in (jobs_mod.FAILED, jobs_mod.CANCELLED)}))
+
+    # The defect DESIGN.md records: a byte-ratio bar left `applying gbe_fork` and
+    # `unpacking` sitting at 4% for minutes and then jumped, because neither
+    # reports a byte count. A bar that does not move while the work does is the
+    # failure rule 2 is about, so the two phases are pinned to be *past* the
+    # start rather than merely non-zero.
+    record("jobs: a phase that reports no bytes still advances the bar, which is "
+           "what a byte-ratio bar could not do",
+           _at(jobs_mod.RUNNING, "applying gbe_fork").fraction > 0.30
+           and _at(jobs_mod.RUNNING, "unpacking steamless.exe").fraction > 0.15,
+           f"gbe={_at(jobs_mod.RUNNING, 'applying gbe_fork').fraction} "
+           f"unpack={_at(jobs_mod.RUNNING, 'unpacking steamless.exe').fraction}")
+
+    # `fix` announces `unpacking <file>`, so the pattern has to match a name with
+    # something interpolated into the middle. Without this the phase a patch
+    # spends most of its wall-clock in reports as unknown, and the bar falls back
+    # to the floor for the whole unpack.
+    _unpacking = "unpacking steamless.exe"
+    record("jobs: a decorated phase name resolves to its declared phase",
+           jobs_mod._match(_unpacking) == "unpacking *"
+           and jobs_mod._phase_at(_unpacking) == jobs_mod.PHASE_AT["unpacking *"]
+           and jobs_mod._phase_at(_unpacking) > 0.2
+           and jobs_mod._phase_at("a phase nobody declared")
+               == jobs_mod._FALLBACK_AT,
+           f"{_unpacking} -> {jobs_mod._match(_unpacking)} "
+           f"at {jobs_mod._phase_at(_unpacking)}")
+
+    # The other three interpolated names, because a glob that handles one
+    # interpolated middle and not the others would be a table that works by luck.
+    record("jobs: every interpolated phase shape the pipeline emits is matched",
+           all(jobs_mod._match(s) for s in (
+               "downloading 4 depot(s)", "depot 1234 (public)",
+               "4 depot(s) on windows")),
+           str([s for s in ("downloading 4 depot(s)", "depot 1234 (public)",
+                            "4 depot(s) on windows")
+                if not jobs_mod._match(s)]))
+
+    # An undeclared phase must not read as *nothing has happened*, which is what
+    # a zero default would say about a job that is most of the way through. The
+    # lookup itself is asserted as well as the rendered bar, because a `running`
+    # job gets a sliver that would otherwise mask a zero floor entirely -- the
+    # first version of this guard could not fail for exactly that reason.
+    record("jobs: a phase nobody declared is a floor, not a restart",
+           jobs_mod._phase_at("a phase nobody declared") == 0.04
+           and _at(jobs_mod.FAILED, "a phase nobody declared").fraction == 0.04
+           and _at(jobs_mod.RUNNING, "a phase nobody declared").fraction > 0.0,
+           f"at={jobs_mod._phase_at('a phase nobody declared')} "
+           f"failed={_at(jobs_mod.FAILED, 'a phase nobody declared').fraction}")
+
+    # Bytes slide a download across the span its phase occupies rather than
+    # jumping the whole bar, so a large title and a small one both look right.
+    _mid = _at(jobs_mod.RUNNING, "downloading 4 depot(s)", 500, 1000).fraction
+    _all = _at(jobs_mod.RUNNING, "downloading 4 depot(s)", 1000, 1000).fraction
+    record("jobs: bytes move the bar within the download, and completing it is "
+           "not completing the job",
+           0.0 < _mid < _all < 1.0,
+           f"mid={_mid} full={_all}")
+
+    # A real job walks its phases in order and never goes backwards *within a
+    # half*. It does reset when `zaku batch --fix` hands from the download to the
+    # patch -- that is two ladders meeting -- so the property is per ladder, and
+    # the handover is pinned separately below.
+    _download_walk = [_at(jobs_mod.RUNNING, p).fraction for p in (
+        "building the plan", "fetching the package", "resolving depot keys",
+        "asking Steam for depot keys", "would download",
+        "downloading 4 depot(s)", "depot 1234 (public)", "app_update",
+        "4 depot(s) on windows")]
+    _fix_walk = [_at(jobs_mod.RUNNING, p).fraction for p in (
+        "patching", "checking for another patcher", "detecting what needs fixing",
+        "checking the engines", "unpacking steamless.exe", "re-detecting",
+        "applying gbe_fork", "deploying the proxy", "restoring")]
+    record("jobs: a job's bar never goes backwards through its own half",
+           all(b >= a for a, b in zip(_download_walk, _download_walk[1:]))
+           and all(b >= a for a, b in zip(_fix_walk, _fix_walk[1:])),
+           "download " + " -> ".join(str(v) for v in _download_walk)
+           + " | fix " + " -> ".join(str(v) for v in _fix_walk))
+
+    # The two ladders are separate on purpose, so a fix-only job opens near zero
+    # rather than at whatever position the download phases would have left it.
+    # A merged table would put this job at a quarter done having done none of it.
+    record("jobs: a patch-only job starts near the beginning, not partway down "
+           "the download's bar",
+           _at(jobs_mod.RUNNING, "patching").fraction < 0.2
+           and _at(jobs_mod.RUNNING, "detecting what needs fixing").fraction < 0.2,
+           f"patching={_at(jobs_mod.RUNNING, 'patching').fraction} "
+           f"detecting={_at(jobs_mod.RUNNING, 'detecting what needs fixing').fraction}")
+
+    # The table is written by hand, so it drifts from the phases the pipeline
+    # actually announces. Derived from the emitters rather than restated, which
+    # is the point: a list copied into a check would agree with itself forever.
+    # `batch` is in the scan because `zaku batch --fix` announces three phases no
+    # other module emits, including two that interpolate.
+    _emitted: set[str] = set()
+    for _mod in (fetch_mod, fix_mod, batch_mod):
+        _src = Path(_mod.__file__).read_text(encoding="utf-8")
+        for _lit in re.findall(r'(?:set_phase|_phase)\(\s*(?:job,\s*)?f?"([^"]+)"',
+                               _src):
+            _emitted.add(_lit)
+
+    def _render_phase(template: str) -> str:
+        """An f-string literal as the name it produces: `{n}` becomes `x`."""
+        return re.sub(r"\{[^}]*\}", "x", template)
+
+    # An f-string literal is not a phase name; it is a template for one. Sub the
+    # placeholders out so `downloading {len(wanted)} depot(s)` is tested as the
+    # name it produces rather than as the source that produces it.
+    _emitted = {_render_phase(p) for p in _emitted}
+    _undeclared = sorted(
+        p for p in _emitted
+        # `patching` is the handover: mapped to neither ladder on purpose,
+        # because it is the phase that switches between them.
+        if p != jobs_mod.HANDOFF and jobs_mod._match(p) is None)
+    record("jobs: every phase the pipeline announces is on the bar's map",
+           not _undeclared,
+           f"undeclared={_undeclared} of {len(_emitted)} emitted")
+
+    # `to_dict` is what a browser re-reads, and it is compared against the
+    # previous payload to decide whether to write at all. `fix.Outcome` carries
+    # the whole log and `batch` a tail on failure; this is the third serialiser
+    # and it has to carry one too, or a running job shows no output at all.
+    _logged = jobs_mod.Job(id="l", index=0, title="t")
+    for _i in range(jobs_mod.MAX_LOG_LINES + 40):
+        _logged.append(f"line {_i}")
+    # `.get`, not `[...]`: dropping the key raised KeyError and took the whole
+    # suite down with it, which fails every check at once instead of this one.
+    # A guard that can only fail by crashing everything is not a guard.
+    _tail = _logged.to_dict().get("log")
+    record("jobs: to_dict carries the log a live view needs",
+           isinstance(_tail, list)
+           and len(_tail) == jobs_mod.LOG_TAIL_LINES
+           and _tail[-1] == f"line {jobs_mod.MAX_LOG_LINES + 39}",
+           f"{_tail!r:.80}")
+
     # The byte callback crossing into the child. Asserted against a stub, because
     # the thing being checked is the argument reaching `dd.download_depot`, and the
     # only way to observe that without a multi-gigabyte download is to stand in for

@@ -28,6 +28,7 @@ so.
 
 from __future__ import annotations
 
+import fnmatch
 import threading
 import time
 import traceback
@@ -60,6 +61,140 @@ def _env_int(name: str, default: int) -> int:
 # and the downloader itself is filtered (see `depotdownloader.download`, which
 # forwards only meaningful lines), but an unbounded log is still a memory leak.
 MAX_LOG_LINES = 500
+
+# How much of it a serialiser carries. `fix.Outcome` sends the whole thing and
+# `batch` sends a tail only on failure; this is the third serialiser and it is
+# the one a browser polls every 400 ms, so it carries a bounded tail.
+LOG_TAIL_LINES = 80
+
+# The bar, as a position in the job rather than as a byte ratio.
+#
+# **Two ladders, because a job can be either half of the pipeline and the halves
+# do not take the same time.** One merged ladder was tried and it is wrong in a
+# way a check caught: `zaku batch --fix` runs the download and the patch inside
+# *one* job, so a single ladder would have to put the patch phases after the
+# download phases, and a fix-only job would then open at a quarter done having
+# done none of it. The reverse mistake is worse: merging the other way sends the
+# bar from 0.88 back to 0.04 in front of the operator, which is the one thing a
+# progress bar must never do.
+#
+# So each half gets its own 0..1, chosen by which half owns the phase the job is
+# currently in. A `batch` job crosses from the first to the second at `patching`,
+# which is where `batch.py` hands over, so the reset is always accompanied by the
+# phase name changing to say why.
+#
+# The names are the ones the pipeline actually passes to `set_phase`, written
+# with `*` where the emitter interpolates something -- `fix` announces
+# `unpacking <file>` and `batch` announces `depot <id> (<role>)`. A name that is
+# not matched by any of these falls back rather than erroring, but that is the
+# kind of drift that makes a bar quietly wrong, so `zaku_check` derives the
+# emitted set from the call sites and fails on anything undeclared.
+
+_LADDER_DOWNLOAD = (
+    ("building the plan", 0.03),
+    ("fetching the package", 0.06),
+    ("resolving depot keys", 0.10),
+    ("asking Steam for depot keys", 0.12),
+    ("would download", 0.14),
+    # The download itself: the one phase with a byte count, so the only one that
+    # slides. It gets most of the bar because it is most of the time.
+    ("downloading * depot(s)", 0.18),
+    ("depot * (*)", 0.90),
+    ("app_update", 0.94),
+    ("* depot(s) on *", 0.96),
+    # Deliberately at 1.0. The last rung is *meant* to be the end, and
+    # `_NOT_DONE` is what stops a job that fails while announcing it from
+    # claiming completion. With the table topping out below the ceiling instead
+    # the clamp never bound and was dead code -- a guard that could not be shown
+    # red, which is the thing this repository deletes rather than keeps.
+    ("done", 1.0),
+)
+
+_LADDER_FIX = (
+    ("checking for another patcher", 0.04),
+    ("detecting what needs fixing", 0.12),
+    ("checking the engines", 0.20),
+    # Unpacking a packed executable is minutes of work and reports no bytes at
+    # all, so it is given a wide span of its own rather than a point.
+    ("unpacking *", 0.30),
+    ("re-detecting", 0.62),
+    ("applying gbe_fork", 0.72),
+    ("deploying the proxy", 0.90),
+    ("restoring", 0.92),
+)
+
+# The handover, and the end. `patching` is where `batch` gives up its own phases
+# and calls into `fix`, so it belongs to neither ladder and is what switches.
+# It is exported because a check has to be able to say "this one is mapped to
+# nothing on purpose", which is a different claim from "this one was forgotten".
+HANDOFF = "patching"
+
+# Where each declared phase puts the job, and how much of its ladder's bar the
+# phase may slide across. A span of 0 means the phase is a point rather than a
+# range: the bar moves when the phase changes and nowhere inside it.
+PHASE_AT: dict[str, float] = {}
+PHASE_SPAN: dict[str, float] = {}
+PHASE_LADDER: dict[str, str] = {}
+for _ladder_name, _table in (("download", _LADDER_DOWNLOAD),
+                             ("fix", _LADDER_FIX)):
+    for _index, (_name, _at) in enumerate(_table):
+        PHASE_AT[_name] = _at
+        PHASE_LADDER[_name] = _ladder_name
+        _next = _table[_index + 1][1] if _index + 1 < len(_table) else 1.0
+        PHASE_SPAN[_name] = max(0.0, _next - _at)
+
+# Where a phase nobody declared sits: the floor, which reads as "not far yet"
+# rather than as "nothing has happened". Never 0 for a running job.
+_FALLBACK_AT = 0.04
+
+# The ceiling for everything that is not `DONE`. A bar that reaches 1.0 is a
+    # claim that the work finished, and only one state can make that claim -- so
+    # the last rung of each ladder sits at 1.0 and this clamps it back for every
+    # state that has not earned it.
+_NOT_DONE = 0.99
+
+# Most specific first, so `unpacking steamless.exe` cannot be claimed by a
+# shorter pattern and an exact name is never shadowed by a wildcard.
+_BY_SPECIFICITY = sorted(PHASE_AT, key=lambda n: (n.count("*"), -len(n)))
+
+
+def _match(phase: str) -> str | None:
+    """The declared pattern a phase name belongs to, or None.
+
+    Exact first, then glob. `fnmatch` rather than a hand-rolled prefix test
+    because four of the emitted names interpolate a number into the *middle* of
+    the string -- `depot 1234 (public)` -- and a prefix rule cannot express that.
+    """
+    if phase in PHASE_AT:
+        return phase
+    for pattern in _BY_SPECIFICITY:
+        if "*" in pattern and fnmatch.fnmatchcase(phase, pattern):
+            return pattern
+    return None
+
+
+def _phase_at(phase: str) -> float:
+    """Where a phase name sits on its own ladder, 0..1."""
+    pattern = _match(phase)
+    return PHASE_AT[pattern] if pattern else _FALLBACK_AT
+
+
+def _phase_span(phase: str) -> float:
+    """How much of the bar a phase may slide across. 0.0 for an unknown one."""
+    pattern = _match(phase)
+    return PHASE_SPAN[pattern] if pattern else 0.0
+
+
+def _ladder_of(phase: str) -> str | None:
+    """Which half of the pipeline a phase belongs to.
+
+    The handover answers `fix`, not `download`: it is the phase that *is* the
+    patch, and a job announcing it has already left the download half behind.
+    """
+    if phase == HANDOFF:
+        return "fix"
+    pattern = _match(phase)
+    return PHASE_LADDER[pattern] if pattern else None
 
 
 class JobCancelled(Exception):
@@ -110,27 +245,55 @@ class Job:
     def fraction(self) -> float:
         """How far along, 0..1, for the bar.
 
-        Bytes alone would sit at nothing through app info and depot discovery and
-        then jump, so the phases before the download get a small share each. The
-        weights are guesses about what is slow, and being wrong only makes the
-        bar slightly wrong -- it never makes it stuck.
+        **Phase-weighted, and it was not always.** This was `0.08 +
+        0.84 * (done / total)`: eight percent for everything before the
+        download and eighty-four for the download, which is a two-phase guess
+        written for a download and applied to a fourteen-phase pipeline. The
+        consequence was that most of a patch sat at 4% and then jumped, because
+        `applying gbe_fork` and `unpacking steamless.exe` report no byte count
+        at all and `done` never moves through either.
 
-        A failed job is held just short of full. One that died at 17% is not
-        done, and a bar that says otherwise costs somebody an afternoon -- but
-        stopping just short of 1.0 is the clearest signal there is that this one
-        will not finish.
+        So the bar advances when the **phase** changes, and bytes drive it only
+        inside a phase that has some. Two tables, because the two paths are
+        genuinely different: `PHASE_AT` is where a named phase puts the job, and
+        the download phases -- the ones with a byte count -- additionally slide
+        across the span their phase occupies.
+
+        The invariants are unchanged, and they are the part that matters:
+
+        - `DONE` is 1.0, and **nothing else ever reaches it**. A bar that fills
+          is a claim that the work finished.
+        - `FAILED` and `CANCELLED` stop just short of 1.0. One that died at 17%
+          is not done, and a bar that says otherwise costs somebody an
+          afternoon.
+        - An unknown phase is not zero-progress. It is the *last known* place,
+          so a phase nobody declared cannot make a job appear to restart.
+
+        The weights are guesses about what is slow. Being wrong makes the bar
+        slightly wrong; it never makes it stuck, and that is the property worth
+        protecting, not the numbers.
         """
         if self.state == DONE:
             return 1.0
-        if self.state == CANCELLED:
-            return min(0.99, self.done / self.total) if self.total else 0.0
-        if self.total and self.done:
-            reach = min(0.92, 0.08 + 0.84 * (self.done / self.total))
-        else:
-            reach = {"queued": 0.0, "running": 0.04}.get(self.state, 0.0)
-        if self.state == FAILED:
-            reach = min(0.99, reach)
-        return reach
+
+        if self.total and self.done and _ladder_of(self.phase) == "download":
+            # Inside the one phase that has a byte count: slide across that
+            # phase's own span, so a large title and a small one both look right
+            # and the phases around it still get their declared share.
+            low = _phase_at(self.phase)
+            span = _phase_span(self.phase)
+            share = min(1.0, max(0.0, self.done / self.total))
+            return round(min(_NOT_DONE, low + span * share), 4)
+
+        base = _phase_at(self.phase)
+        if self.state == CANCELLED or self.state == FAILED:
+            return round(min(_NOT_DONE, base), 4)
+
+        # Queued, or running a phase nobody declared. `running` gets a sliver so
+        # a job that has started is visibly distinct from one that has not.
+        if base == 0.0 and self.state == RUNNING:
+            base = 0.04
+        return round(min(_NOT_DONE, base), 4)
 
     # -- control -------------------------------------------------------
 
@@ -221,6 +384,12 @@ class Job:
                 "seconds": round(self.seconds, 1),
                 "error": self.error,
                 "result": self.result,
+                # A tail, not the whole log: this is what a browser re-reads
+                # every few hundred milliseconds, and it is compared against the
+                # previous one to decide whether to write at all. `fix.Outcome`
+                # carries the full log and `batch` carries a tail on failure, so
+                # this is the third serialiser agreeing rather than the first.
+                "log": list(self.log[-LOG_TAIL_LINES:]),
                 "cancellable": self.state in (QUEUED, RUNNING),
             }
 
