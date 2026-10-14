@@ -298,8 +298,17 @@ def refresh(session: Session) -> Session:
     renewed = _session_from(_json(body))
     if not renewed.access:
         raise LoginFailed("the renewal returned no access token")
-    # Their client keeps whatever the response gave it. Holding the old refresh
-    # token when a new one arrived would work until it did not.
+    # A renewal that carries no refresh token keeps the one already held.
+    # Supabase issues a new one when the project rotates them and omits it when
+    # it does not, and there is no fixture here that settles which this project
+    # does -- `%AppData%\LuaToolsGui` is declined by policy, not unread.
+    #
+    # So this keeps the old token on purpose, because the two mistakes are not
+    # the same size: keeping it costs at most one wasted attempt, and that
+    # attempt already fails with a message telling the operator to sign in
+    # again. Discarding it stores a session that can never be renewed, so the
+    # *next* refresh fails immediately and unconditionally. A confident rewrite
+    # that trades a rare wasted call for a certain lockout is the wrong trade.
     return renewed if renewed.refresh else Session(
         access=renewed.access, refresh=session.refresh,
         expires_at=renewed.expires_at, email=renewed.email,
