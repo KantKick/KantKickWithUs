@@ -48,7 +48,7 @@ spacebunny/
     ├── CHANGELOG.md   per-commit record, including the bugs found
     ├── README.md      1000+ lines of reference. The real documentation.
     ├── convos.py      read previous opencode conversations out of its SQLite db
-    ├── zakuro_cli.py  the CLI; 23 subcommands, no logic of its own
+    ├── zakuro_cli.py  the CLI; 25 subcommands, no logic of its own
     ├── gamefixes.py   the lua.tools fix catalogue, guest-safe
     ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
     ├── fixapply.py    drop a fix's files in, contained and recorded

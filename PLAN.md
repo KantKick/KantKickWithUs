@@ -134,12 +134,31 @@ against an override *by default*.
 
 Not started. The prerequisites it needs were the five commits above.
 
-1. **`DESIGN.md`.** Direction is already decided and does not need re-deriving:
-   Catppuccin Mocha (`#11111B`, `#181825`, `#1E1E2E`, `#313244`), text `#CDD6F4` /
-   `#A6ADC8`, accent `#F5C2E7`, dark-only, raw inline Lucide SVG, circular progress
-   ring from `image.png`. `horizon-react.webp` is the secondary reference. It has
-   to be written before the first line of UI, and the three dials
-   (`ENERGY`/`RHYTHM`/`MOTION`) have to be declared in it.
+1. **`DESIGN.md`. — written 2026-10-14.** The palette, the layout, the job card,
+   the three dials and what each one is allowed to read, and the five things the
+   interface must never do. Read that, not the paragraph below.
+
+   > This item used to say the circular progress ring comes from `image.png`
+   > and that `horizon-react.webp` is the secondary reference. **That was
+   > backwards, and it was never measured.** `image.png` is a screenshot of the
+   > todo panel -- dark ground, monospace, checkboxes, no circle in it anywhere
+   > -- and the dashboard is plainly the one carrying the interface. The
+   > dashboard is primary; the todo panel is the secondary reference, and what is
+   > taken from it is vocabulary rather than layout. `DESIGN.md` opens by
+   > recording the correction rather than quietly superseding this line.
+
+   Catppuccin Mocha (`#11111B`, `#181825`, `#1E1E2E`, `#313244`), text `#CDD6F4`
+   / `#A6ADC8`, accent `#F5C2E7`, dark-only, raw inline Lucide SVG. The three
+   dials are bound to fields `jobs.py` already computes: `ENERGY` is `job.rate`,
+   `RHYTHM` is `JobManager.active()` against `max_running`, `MOTION` is
+   `job.phase` and `job.fraction`.
+
+   **`Job.fraction` has to be retuned as part of this.** It is a two-phase guess
+   written for a download -- 8% before it, 84% for it -- and the pipeline has
+   fourteen phases, most of which report no byte count at all. A patch therefore
+   sits at 4% and then jumps. `DESIGN.md` keeps the invariants it already has
+   (`DONE` is 1.0, `FAILED` held just under) and replaces the byte weighting
+   with a declared share per phase.
 2. **Port `webapp.py` and `static/index.html` from `uc-archiver`; do not rebuild.**
    The bearer token, SSE with its polling fallback, queued submission, safe static
    serving and explicit `SystemExit` handling all transfer as they are. Both live
