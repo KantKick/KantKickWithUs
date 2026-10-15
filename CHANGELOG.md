@@ -4,23 +4,29 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1265** across the three suites the docs name
-(`zaku_check` 1226, `prep_check` 57, `selftest` 482), **1813** with
+Repo: this directory. Tests: **1776** across the three suites the docs name
+(`zaku_check` 1237, `prep_check` 57, `selftest` 482), **1824** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:5458`, `:5466`,
 `:1366` -- so the **2100** this line used to carry was counting three of them
 twice, the same double-count `PROJECT.md` records having already made once. That
 figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red, plus 8
-bar mutations and 8 web mutations shown red.
+bar mutations, 8 web mutations and 7 from 2026-10-15 shown red.
 
-> `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> **1226** across
-> 2026-10-14, thirteen of the new ones guards for `Job.fraction` and thirteen for
-> the web front end. `PROJECT.md`'s copy of this figure was the one to go stale
-> twice. That is now the fourth time a total in these docs was carried forward
-> instead of read off a run, and the fix is the same each time -- write it from
-> the run, with the per-suite numbers beside it so the total can be checked
-> rather than trusted.
+> `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
+> **1237** across 2026-10-14 and 2026-10-15, thirteen of the 2026-10-14 ones
+> guards for `Job.fraction` and thirteen for the web front end.
+>
+> **On 2026-10-15 four files carried four different numbers for this same count
+> on the same day** -- `PROJECT.md` said 1189 in its command list and 1226 two
+> paragraphs below, `PLAN.md` said 1193, and this header said 1229. Every one of
+> them had been correct when written, which is what makes it the fifth failure
+> of this kind and the first one that is not simply a stale copy: each file had
+> aged at its own rate because the figure had been carried between them. All
+> four now read from the same run. The habit that fixes it is the one already
+> written four times over -- read it off the run, write the per-suite numbers
+> beside it -- and the only thing missing was doing it in every file at once.
 
 ---
 

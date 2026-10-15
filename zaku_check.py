@@ -4874,7 +4874,20 @@ def run() -> list[tuple[str, bool]]:
             f"missing from {_here}: " + ", ".join(_absent) if _absent else "")
     # A bare clone has no sibling docs to be stale against, and then there is
     # nothing outside this directory for the check to complain about.
-    _beside = [n for n in _root_docs if (_here.parent / n).is_file()]
+    #
+    # **A glob, not the three exact names**, and that is the whole of the second
+    # half of this guard. It matched `PROJECT.md` exactly, and the copies that
+    # were actually sitting here for weeks were named `PROJECT.md.corrupt-1549`
+    # — the suffix a recovery tool adds. The guard passed on all three for the
+    # entire time they were present, which is the failure it exists to prevent:
+    # a stale duplicate that reads as current and is the file the next session
+    # opens, held by nothing, with no `git checkout` behind it. A guard that
+    # cannot fail is worse than no guard, and this one could not.
+    _beside: list[str] = []
+    for _n in _root_docs:
+        for _found in sorted(_here.parent.glob(_n + "*")):
+            if _found.is_file():
+                _beside.append(_found.name)
     _record("docs: and no copy of them is left outside it",
             not _beside,
             f"also in {_here.parent}: " + ", ".join(_beside) if _beside else "")

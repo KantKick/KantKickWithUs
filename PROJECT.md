@@ -118,7 +118,7 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1189
+python zaku_check.py                         # 1237
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python _redability.py                        # 161 mutations, each shown red
@@ -136,14 +136,24 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1732 checks across those three suites, 1780 with `manifest_check` added** — no
+**1776 checks across those three suites, 1824 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Corrected again on 2026-10-14, and this is the **fourth** time this figure was
-> carried forward rather than read off a run. It is now **1265 / 1813**
-> (`zaku_check` 1226). What is worth having from the repetition is the habit, not
-> the number: every one of the four was a total written from the run beside it,
+> Corrected on 2026-10-15, and this is the **fifth** time this figure was
+> carried forward rather than read off a run. It is now **1776 / 1824**
+> (`zaku_check` 1237). What is worth having from the repetition is the habit, not
+> the number: every one of the five was a total written from the run beside it,
 > with the per-suite numbers so the total can be checked rather than trusted.
+>
+> **The fifth is the one worth reading, because it was not one file drifting.**
+> Four files carried four different numbers for the same count on the same day —
+> this one said 1189 in its command list and 1226 two paragraphs below, `PLAN.md`
+> said 1193, and `CHANGELOG.md` said 1229. All four were written from the run
+> beside them *at the time*, so each was individually defensible and the set was
+> not. A figure copied between files ages at four different rates, and the
+> defence is the same everywhere: read it off the run and write the per-suite
+> numbers next to it, so a stale copy is visible as a disagreement rather than
+> as a fact.
 
 **This was wrong a third time, in the same way, on 2026-10-13.** The line said
 `1646`/`1694`, `zaku_check` `1107` and `_redability` `125`. The runs said 1728 and
@@ -207,8 +217,9 @@ Three rules this codebase holds to, all learned the hard way:
    account. A synthetic fixture is a liability precisely when it is easy, and the
    fix is to get the shape from somewhere other than the parser: a real file, a
    published schema, or a second implementation.
-   **Both are now available** — `C:\Steam\config\config.vdf`, and 11 real ACFs —
-   so this rule has a host it can finally be shown against.
+   **Both are now available** — `C:\Steam\config\config.vdf`, and 9 real ACFs
+   (this said 11 until 2026-10-15; it is nine) — so this rule has a host it can
+   finally be shown against.
 
    **And a guard that cannot be shown red is one you should delete.** Added
    2026-10-08. The `.zaku.bak` check written alongside the by-name detection
@@ -257,14 +268,22 @@ so it wants a checkout, not a bare source tree.
 
 - **Steam IS installed**, at **`C:\Steam`** — corrected 2026-10-08; three files
   here said otherwise for a week. `steam.exe` 5.7 MB, `config\config.vdf`
-  39,544 bytes, `steamapps\` with **11 real `appmanifest_*.acf`**, and it was
-  *running* (pid 2568) when this was measured. `C:\Games` holds the games but is
-  **not** a registered library; `libraryfolders.vdf` lists only `C:\Steam` and
-  `D:\SteamLibrary`.
+  42,083 bytes, `steamapps\` with **9 real `appmanifest_*.acf`** — re-measured
+  2026-10-15, and this line said **11 including `658620`**, which was wrong on
+  both counts: there are nine, and `658620` is not among them. `C:\Games` holds
+  the games but is **not** a registered library; `libraryfolders.vdf` lists only
+  `C:\Steam` and `D:\SteamLibrary`.
   - **It has never been read.** `depotkeys` and `entitlement` each hardcoded two
     `Program Files` paths, and `C:\Steam` is in neither, so "we look in the usual
     places" had never once found the install that was right there. Those lists are
     deleted as of `264a80c` — see `CHANGELOG.md`.
+  - **`C:\Games` is the configured `root`** (`~/.config` `config.json`, `root:
+    "C:/Games"`), which makes it exactly the folder `guard_destination` exists to
+    protect — and it is not registered with Steam, which is the whole reason the
+    guard is a guard rather than a convention. Anything pointed there is refused
+    without `--allow-in-steam-library`, per job, carrying the code
+    `steam_library_download`. That is why `zaku web` is exempt from `main()`'s
+    up-front check: it has to start so the page can *show* that refusal.
   - Anonymous manifest requests for titles you don't own return **401**, which is
     an ownership check, not a code defect. `zaku entitlement` gets a key off a
     live client; it now defaults to **off** and needs a named `--steam-root`.
@@ -281,11 +300,23 @@ so it wants a checkout, not a bare source tree.
    files, not the 578 previously recorded** — 288 come from the manifest the
    package carries, 236 from the app's own depot, which the package has no
    manifest for. The byte count was always right.)
-- Test fixtures live in `C:\zaku-test\` — `staging/` (copies of real games),
+- Test fixtures lived in `C:\zaku-test\` — `staging/` (copies of real games),
   `scratch/` (one-file experiments), `pkg/` and `pkg-4019220/` (the trimmed
   `.lua` packages, each in its **own** directory: a folder holding two luas is
   the trap behind `46e3dd5`), plus a real download under `4019220/`.
-  `staging/Dressmaker/` is the current copy, clean and 288/288 verified.
+  **`staging/Dressmaker/` was the current copy, clean and 288/288 verified.**
+  **Re-measured 2026-10-15: four of those six are gone.** What is there now is
+  `.zaku/`, `logs/`, `scott/`, and `007.first.light-voices38.zip` (220,728,564
+  bytes, the Ryuu fix for app 3768760, also present at the repository root). No
+  `staging/`, no `scratch/`, no `pkg/`, no `pkg-4019220/`, no `4019220/`.
+  **The suites do not depend on them** — every check builds its own fixtures
+  under `zaku_scratch` — so nothing is broken by their absence, but any claim in
+  these documents that starts "stage it in `C:\zaku-test\staging`" is a claim
+  about a directory that no longer exists.
+  - **The staging rule still holds, just not there.** `PROJECT.md` says to
+    always stage before patching. With no staging copy on disk, the destination
+    is `zaku_scratch`, which is per-run and removed at the end — so a patched
+    game has to be copied *into* it first rather than worked on in place.
 - **A reference crack for app 4019220** is on disk at
   `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` — SOVEREIGN's, not ours. It
   is the only worked example of a *complete* patch for this title: `SOVEREIGN.ini`

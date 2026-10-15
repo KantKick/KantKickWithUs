@@ -1,16 +1,19 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-14: **1732** checks green across the three suites the docs
-> name (`zaku_check` 1193, `prep_check` 57, `selftest` 482), **1780** with
+> Status as of 2026-10-15: **1776** checks green across the three suites the docs
+> name (`zaku_check` 1237, `prep_check` 57, `selftest` 482), **1824** with
 > `manifest_check` 48, which is the only one of those four not already inside
 > `zaku_check`. Mutations 161/161 red.
 >
-> **This header used to carry 1900 and 2148**, which added `fixes_check` (144,
-> actually 450) and `buildinfo_check` (182) on top of a `zaku_check` that already
-> runs both -- the identical double-count `CHANGELOG.md` records having already
-> made once and corrected. A figure that adds suites `zaku_check` already runs is
-> not a total; it is the same mistake wearing a different number.
+> **This header carried 1732 and named `zaku_check` 1193**, and both were stale
+> on the day it was read — the run said 1237. It is the fifth time a total in
+> these documents has been carried forward rather than read off a run, and the
+> first time the four files disagreed *with each other* rather than each being
+> individually old: `PROJECT.md` said 1189 in one place and 1226 in another,
+> this said 1193, and `CHANGELOG.md` said 1229. Every number was correct when it
+> was written and none of them survived being copied. The fix is the same each
+> time -- write it from the run, with the per-suite numbers beside it.
 >
 > This header used to name a commit hash, `9079ed8`, which was two commits stale
 > by the time anyone read it. A date cannot go stale that way.
