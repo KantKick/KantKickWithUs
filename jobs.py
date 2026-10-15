@@ -92,6 +92,9 @@ LOG_TAIL_LINES = 80
 
 _LADDER_DOWNLOAD = (
     ("building the plan", 0.03),
+    # `zaku scan`, which is what the web front end runs first. It reads and
+    # writes nothing, so it is one rung and then it is over.
+    ("scanning", 0.05),
     ("fetching the package", 0.06),
     ("resolving depot keys", 0.10),
     ("asking Steam for depot keys", 0.12),
@@ -99,7 +102,8 @@ _LADDER_DOWNLOAD = (
     # The download itself: the one phase with a byte count, so the only one that
     # slides. It gets most of the bar because it is most of the time.
     ("downloading * depot(s)", 0.18),
-    ("depot * (*)", 0.90),
+    ("depot * (*)", 0.88),
+    ("verifying", 0.90),
     ("app_update", 0.94),
     ("* depot(s) on *", 0.96),
     # Deliberately at 1.0. The last rung is *meant* to be the end, and
@@ -111,6 +115,8 @@ _LADDER_DOWNLOAD = (
 )
 
 _LADDER_FIX = (
+    # `zaku fix`'s own entry phase, from the CLI rather than from `fix.py`.
+    ("fixing", 0.02),
     ("checking for another patcher", 0.04),
     ("detecting what needs fixing", 0.12),
     ("checking the engines", 0.20),
@@ -121,6 +127,11 @@ _LADDER_FIX = (
     ("applying gbe_fork", 0.72),
     ("deploying the proxy", 0.90),
     ("restoring", 0.92),
+    # `zaku crack`. Its phase is the summary of what it is about to package, so
+    # the shape is "<describe()> for appid <id>" and the describe() is a count
+    # and a byte total that change with the game.
+    ("* for appid *", 0.94),
+    ("dry run: no zip was written", 0.96),
 )
 
 # The handover, and the end. `patching` is where `batch` gives up its own phases

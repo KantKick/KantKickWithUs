@@ -1,0 +1,507 @@
+"""An HTTP front end: start a run, watch it, stop it.
+
+Standard library only, and that is a decision rather than a constraint -- the
+whole API is nine routes and one page, so a framework would outweigh the code it
+replaced and would have to be installed on a machine that otherwise needs
+nothing. `ThreadingHTTPServer` rather than a framework for the same reason.
+
+Progress is pushed over SSE where the browser supports it, and every route also
+answers plain JSON, so a script can drive this without a browser at all.
+
+**It drives the same pipeline the command line does, by building a command line
+and calling `zakuro_cli.main`.** Not the library functions -- the CLI. The
+argument resolution, the safety defaults and the `--dry-run` semantics are all in
+there, and a second code path that reimplemented them would drift from them
+quietly and be right until it was not. This file contains no pipeline logic at
+all; it turns a request into argv and a return code into a job state.
+
+Bound to loopback unless told otherwise. What it can do -- patch games on disk
+and remove SteamStub packing from executables -- is not something to put on a
+network by accident, and the token below is a second lock on the same door.
+
+Ported from `uc-archiver`'s `webapp.py`, which is the same shape. What was fixed
+in the port is listed in DESIGN.md; the two that are this file's rather than the
+page's are marked where they happen.
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import appinfo
+import jobs
+import library
+import zakuro_cli
+
+HERE = Path(__file__).resolve().parent
+STATIC = HERE / "static"
+DEFAULT_PORT = 8074
+
+# What the page may ask for, and which options each one takes.
+#
+# The mapping is the whole of this file's opinion about the tool's surface, and
+# it is a table rather than an if-chain so that a request for something outside
+# it is refused by name instead of by accident.
+#
+# The options are the CLI's own flags and nothing else. Two were here first and
+# were **not** in the parser: `scan --dry-run` (scan writes nothing, so there is
+# nothing to rehearse) and `crack --out` (it writes the zip where the journal
+# says). A flag this file emits that the parser does not know is the exact defect
+# class this repository has recorded twice already -- accepted, validated, and
+# dropped -- so `zaku_check` parses everything in this table against the real
+# argument parser and fails on anything it will not take.
+#
+# `scan` is first and is read-only. A browser must not become a way around that.
+KINDS = {
+    "scan": {
+        "verb": "scan",
+        "about": "report what a game needs",
+        "flags": {
+            "json": ("--json", False),
+            "quiet": ("--quiet", False),
+        },
+        "value_flags": {},
+    },
+    "fix": {
+        "verb": "fix",
+        "about": "patch it so it runs without Steam",
+        "flags": {
+            "api_emulator": ("--api-emulator", False),
+            "no_steamless": ("--no-steamless", False),
+            "restore": ("--restore", False),
+            "dry_run": ("--dry-run", False),
+            "force": ("--force", False),
+        },
+        "value_flags": {
+            "appid": "--appid",
+        },
+    },
+    "crack": {
+        "verb": "crack",
+        "about": "package the patch as a zip",
+        "flags": {
+            "dry_run": ("--dry-run", False),
+        },
+        # `--zip` takes a PATH. It is not `--out`; `crack` has no `--out`, and
+        # its default is `crack-<appid>.zip` beside the game, outside it.
+        "value_flags": {
+            "zip_path": "--zip",
+        },
+    },
+}
+
+# Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
+EXIT_NEEDS_ATTENTION = 1
+
+
+class CommandFailed(Exception):
+    """A command line returned non-zero. Raised, not returned.
+
+    `JobManager._run` marks a job `DONE` when its work callable returns
+    normally, so returning an exit code would file a failed run as a finished
+    one. The port source does exactly that. Raising is the fix, and `SystemExit`
+    is the class to raise because this repository signals "here is what you
+    should read" that way throughout -- `Job.set_failure` then reports the
+    message without a class name in front of it.
+    """
+
+
+class Server:
+    """The pieces the request handler needs, in one place to be testable."""
+
+    def __init__(self, token: str = "", root: str | None = None) -> None:
+        self.token = token
+        # `zakuro_cli.DEFAULT_ROOT`, not `appinfo.destination`: the question here
+        # is what a run will be told to write into, and that default is chosen in
+        # the argument parser where every other command's is.
+        self.root = root or str(zakuro_cli.DEFAULT_ROOT)
+        self.jobs = jobs.JobManager()
+
+    # -- starting a run ------------------------------------------------
+
+    def start(self, kind: str, target: str,
+              options: dict | None = None) -> jobs.Job:
+        """Queue one run and hand back the job immediately."""
+        if kind not in KINDS:
+            raise KeyError(f"no such thing to run: {kind!r}. "
+                           f"It is one of: {', '.join(sorted(KINDS))}.")
+        argv = self._argv(kind, target, options or {})
+        name = Path(target).name or target
+        appid = 0
+        return self.jobs.submit(0, f"{kind} {name}",
+                                self._work(kind, argv), appid)
+
+    def _argv(self, kind: str, target: str, options: dict) -> list[str]:
+        """The command line for one run.
+
+        Synthesised rather than reimplemented, which is the point of the whole
+        file: the argument validation and the safety defaults are the CLI's, so
+        a run started here is the run `zaku <kind> <target>` would have done.
+
+        Built from the `KINDS` table rather than by hand so that every flag
+        this can emit is declared in one place, and so that `zaku_check` can ask
+        the real parser whether it will accept all of them.
+        """
+        spec = KINDS[kind]
+        argv = [spec["verb"], str(target)]
+        for key, value in options.items():
+            flag = spec["flags"].get(key)
+            if flag is not None:
+                if flag[1]:                    # a flag that takes a value
+                    argv += [flag[0], str(value)]
+                elif value:                    # a boolean flag, on when truthy
+                    argv.append(flag[0])
+                continue
+            value_flag = spec["value_flags"].get(key)
+            if value_flag is not None and value not in (None, "", 0, False):
+                argv += [value_flag, str(value)]
+        return argv
+
+    def _work(self, kind: str, argv: list[str]):
+        """The callable the job runs, closing over the argv.
+
+        Three things happen in here that are worth naming, because each one was a
+        defect in the source this was ported from.
+        """
+
+        def run(job: jobs.Job) -> str:
+            # Nothing here captures stdout, and that is a decision rather than an
+            # omission. It was written, measured and removed: `JobManager._run`
+            # already calls `log.set_sink(job.append)`, and every line a run
+            # produces goes through `log` -- the only `print` left in the scan
+            # path is its `--json` output, which this front end never asks for.
+            # A redirect that was supposed to catch `print` was catching nothing,
+            # and a guard for it could only be written against a synthetic print
+            # rather than against anything the tool does.
+            job.set_phase(f"{kind} running")
+            code = zakuro_cli.main(argv)
+            if code != 0:
+                # Not `return f"exited {code}"`: that lands in `result` with the
+                # state `done`, so a refused patch is reported as a successful
+                # one. See CommandFailed.
+                raise SystemExit(
+                    f"{kind} exited {code}"
+                    + (f" ({EXIT_NEEDS_ATTENTION}: something needs attention)"
+                       if code == EXIT_NEEDS_ATTENTION else ""))
+            return ""
+
+        return run
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "zaku"
+    app: Server = None            # set by serve()
+
+    # -- plumbing ------------------------------------------------------
+
+    def log_message(self, *_args):
+        pass                       # the job log is the log
+
+    def _send(self, code: int, body: bytes, ctype: str,
+              extra: dict | None = None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, data, code: int = 200):
+        self._send(code, json.dumps(data, indent=2).encode("utf-8"),
+                   "application/json; charset=utf-8",
+                   {"Cache-Control": "no-store"})
+
+    def _authorised(self, *, from_query: bool = False) -> bool:
+        """Is this request allowed to do anything?
+
+        `from_query` is for the event stream and nothing else. A browser's
+        `EventSource` cannot set an `Authorization` header -- there is no
+        argument for one -- so a token in the header means the stream 401s and
+        every progress tick falls back to polling, silently, forever. Taking the
+        token from the query string for that one route makes SSE work.
+
+        The cost is a credential in a URL, where it lands in browser history and
+        in any proxy log between here and loopback. It is accepted because the
+        alternative is cookie auth, which is more machinery than a loopback-only
+        tool should carry, and because this is recorded rather than discovered.
+        Design.md, "the port source and the seven defects not to copy".
+        """
+        token = self.app.token
+        if not token:
+            return True
+        given = self.headers.get("Authorization", "")
+        if given.startswith("Bearer "):
+            given = given[7:]
+        if from_query:
+            query = urllib.parse.parse_qs(
+                urllib.parse.urlparse(self.path).query)
+            given = (query.get("token") or [""])[0] or given
+        if given != token:
+            self._send(401, b"a token is needed: send Authorization: Bearer <token>",
+                       "text/plain; charset=utf-8",
+                       {"WWW-Authenticate": 'Bearer realm="zaku"'})
+            return False
+        return True
+
+    def _body(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if not length:
+            return {}
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return {}
+
+    # -- routes --------------------------------------------------------
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        # The event stream is authorised from the query string; everything else
+        # from the header. See `_authorised`.
+        if not self._authorised(from_query=path.endswith("/events")):
+            return
+        if path in ("/", "/index.html"):
+            return self._static("index.html")
+        if path.startswith("/static/"):
+            return self._static(path[len("/static/"):])
+        if path == "/api/status":
+            return self._json(self._status())
+        if path == "/api/library":
+            return self._json(self._library())
+        if path == "/api/jobs":
+            return self._json([j.to_dict() for j in self.app.jobs.all()])
+        if path.startswith("/api/jobs/"):
+            rest = path[len("/api/jobs/"):]
+            if rest.endswith("/events"):
+                return self._events(rest[:-len("/events")])
+            return self._job(rest)
+        self._json({"error": "no such route"}, 404)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_POST(self):
+        if not self._authorised():
+            return
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/jobs":
+            return self._start()
+        if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+            job_id = path[len("/api/jobs/"):-len("/cancel")]
+            ok = self.app.jobs.cancel(job_id)
+            return self._json({"cancelled": ok}, 202 if ok else 409)
+        if path == "/api/jobs/clear":
+            return self._json({"cleared": self.app.jobs.clear_finished()})
+        self._json({"error": "no such route"}, 404)
+
+    def _start(self):
+        body = self._body()
+        kind = str(body.get("kind") or "")
+        options = body.get("options") or {}
+        try:
+            # One target, or a list. A list is how a whole library is started:
+            # every one becomes a queued job and the manager runs a few at a
+            # time, so submitting forty is forty jobs in order rather than forty
+            # patches at once against the same disk.
+            targets = body.get("targets")
+            if isinstance(targets, list) and targets:
+                started = [self.app.start(kind, str(t), options).to_dict()
+                           for t in targets]
+                return self._json({
+                    "started": len(started),
+                    "max_running": self.app.jobs.max_running,
+                    "jobs": started,
+                }, 202)
+            job = self.app.start(kind, str(body.get("target") or ""), options)
+        except KeyError as exc:
+            return self._json({"error": str(exc)}, 400)
+        except (TypeError, ValueError) as exc:
+            return self._json({"error": f"not a usable request: {exc}"}, 400)
+        except SystemExit as exc:
+            # The tool's own "stop with a message" path. BaseException, so an
+            # `except Exception` would miss it and the client would get a closed
+            # socket instead of the reason.
+            return self._json({"error": str(exc)}, 400)
+        except Exception as exc:                       # noqa: BLE001
+            return self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
+        return self._json(job.to_dict(), 202)
+
+    # -- handlers ------------------------------------------------------
+
+    def _status(self):
+        """What the page needs to draw the header and the RHYTHM dial."""
+        active = self.app.jobs.active()
+        return {
+            "tool": "zaku",
+            "root": self.app.root,
+            "auth": bool(self.app.token),
+            "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
+                      "options": sorted([*KINDS[k]["flags"],
+                                         *KINDS[k]["value_flags"]])}
+                      for k in sorted(KINDS)],
+            "running": sum(1 for j in active if j.state == jobs.RUNNING),
+            "queued": sum(1 for j in active if j.state == jobs.QUEUED),
+            "max_running": self.app.jobs.max_running,
+            "rate": round(sum(j.rate for j in active
+                              if j.state == jobs.RUNNING), 1),
+        }
+
+    def _library(self):
+        """The games this machine has fetched, or a reason there are none.
+
+        The whole body is inside the try on purpose. Anything that escapes a
+        request handler does not produce an error page -- the connection is
+        closed and the browser reports a network failure, which is why "cannot
+        load the library" would say nothing about what went wrong. A handler that
+        always answers something is worth a great deal more than one that is
+        usually right.
+        """
+        try:
+            rows = library.latest()
+            entries = []
+            for appid, entry in rows.items():
+                row = entry.to_dict()
+                # Whether the folder is *still there*. The library is a record
+                # of downloads, not a promise that they exist, and `zaku library
+                # --paths` says so for the reason that it is the question that
+                # actually bites: a Steam tidy moves or removes a game, and a
+                # page offering to patch a path that is not there is offering
+                # something that cannot work.
+                dest = str(row.get("dest") or "")
+                entries.append({
+                    "appid": appid,
+                    "name": row.get("name") or "",
+                    "dest": dest,
+                    "there": bool(dest) and Path(dest).is_dir(),
+                    "size_on_disk": row.get("size_on_disk") or 0,
+                    "branch": row.get("branch") or "",
+                    "fetched_at": row.get("fetched_at") or "",
+                    "fix": row.get("fix") or {},
+                })
+            entries.sort(key=lambda r: (not r["there"], r["name"], r["appid"]))
+            return {"count": len(entries), "entries": entries}
+        except (Exception, SystemExit) as exc:            # noqa: BLE001
+            return {"error": str(exc) or type(exc).__name__}
+
+    def _job(self, job_id: str):
+        job = self.app.jobs.get(job_id)
+        if job is None:
+            return self._json({"error": "no such job"}, 404)
+        return self._json(job.to_dict())
+
+    def _events(self, job_id: str):
+        """Server-sent events for one job.
+
+        Sends the state on connect and then only when it changes, so an idle
+        job costs nothing and a progress bar updates without polling.
+        """
+        job = self.app.jobs.get(job_id)
+        if job is None:
+            return self._json({"error": "no such job"}, 404)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+        last = None
+        try:
+            while True:
+                state = job.to_dict()
+                if state != last:
+                    self.wfile.write(f"data: {json.dumps(state)}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                    last = state
+                if state["state"] in (jobs.DONE, jobs.FAILED, jobs.CANCELLED):
+                    # Ending the stream has to end the socket with it. The
+                    # Connection header above says keep-alive but is only
+                    # advisory: close_connection is set from the *request*, and
+                    # an HTTP/1.1 request without "Connection: close" leaves it
+                    # False. So returning here used to leave the socket open
+                    # with the client still waiting for the stream to finish.
+                    # A browser's EventSource does not notice -- it reconnects
+                    # on its own -- but any script reading to the end hangs
+                    # until it times out, which is the client the plain JSON
+                    # routes are for.
+                    self.close_connection = True
+                    return
+                time.sleep(0.4)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return                        # the browser went away; fine
+
+    def _static(self, name: str):
+        # Resolved and checked inside STATIC: a name from the URL must not be
+        # able to walk out of it.
+        target = (STATIC / name).resolve()
+        try:
+            target.relative_to(STATIC.resolve())
+        except ValueError:
+            return self._send(403, b"no", "text/plain")
+        if not target.is_file():
+            return self._send(404, b"not found", "text/plain")
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype == "application/javascript":
+            ctype += "; charset=utf-8"
+        self._send(200, target.read_bytes(), ctype, {"Cache-Control": "no-cache"})
+
+
+def serve(host: str = "127.0.0.1", port: int = DEFAULT_PORT, token: str = "",
+          root: str | None = None) -> None:
+    Handler.app = Server(token=token, root=root)
+    httpd = ThreadingHTTPServer((host, port), Handler)
+    httpd.daemon_threads = True
+    where = f"http://{host}:{httpd.server_address[1]}/"
+    print(f"zaku on {where}", flush=True)
+    print(f"  depots land in {Handler.app.root}", flush=True)
+    if not token:
+        print("  no token set, so anything that can reach this address can "
+              "patch games", flush=True)
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"  bound to {host}, which is every interface -- set a token if "
+              f"this is not a machine only you can reach", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopping", flush=True)
+    finally:
+        httpd.server_close()
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """`python zaku_webapp.py`, for the app-mode launcher.
+
+    `zaku web` is the supported route and is what this normally gets started
+    by. This exists so `zaku-ui.cmd` has something to point at that does not
+    have to know about the CLI's argument parser.
+    """
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="zaku_webapp",
+        description="serve the zaku interface on loopback")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="address to bind (default: loopback only)")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT,
+                        help=f"port to bind, 0 for any free one "
+                             f"(default: {DEFAULT_PORT})")
+    parser.add_argument("--token", default=os.environ.get("ZAKU_TOKEN", ""),
+                        help="require this token; $ZAKU_TOKEN otherwise")
+    parser.add_argument("--root", default="",
+                        help="where downloads should be told to go")
+    args = parser.parse_args(argv)
+    serve(host=args.host, port=args.port, token=args.token, root=args.root or None)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

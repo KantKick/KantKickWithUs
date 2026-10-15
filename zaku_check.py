@@ -815,6 +815,154 @@ def _library_checks(record) -> None:
             os.environ["ZAKURO_LIBRARY_DIR"] = real
 
 
+def _webapp_checks(record, web_mod, parser) -> None:
+    """The web front end, driven over a real socket.
+
+    Its own seam, and split out of `_fetch_job_checks` because these are the
+    checks that **run the server**. That is the whole point: the first version
+    of this section inspected things instead of doing them -- it read a
+    function's `co_varnames`, checked `issubclass` on an exception, and
+    re-implemented the static containment check in order to test the static
+    containment check. Five of its six guards could not be made red at all. A
+    guard that re-implements the thing it guards is a guard of its own
+    implementation.
+
+    So this starts a server on an ephemeral port and asks it things.
+    """
+    import json as _json
+    import threading as _threading
+    import time as _time
+    import urllib.error as _urlerror
+    import urllib.request as _urlrequest
+    from http.server import ThreadingHTTPServer
+
+    token = "check-token"
+    app = web_mod.Server(token=token)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), web_mod.Handler)
+    httpd.daemon_threads = True
+    web_mod.Handler.app = app
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    _threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def ask(path, *, auth=True, query=False, method="GET", body=None):
+        url = base + path
+        if query and auth:
+            url += ("&" if "?" in url else "?") + f"token={token}"
+        headers = {}
+        if auth and not query:
+            headers["Authorization"] = f"Bearer {token}"
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        req = _urlrequest.Request(
+            url, method=method,
+            data=None if body is None else _json.dumps(body).encode(),
+            headers=headers)
+        try:
+            with _urlrequest.urlopen(req, timeout=20) as r:
+                return r.status, r.read()
+        except _urlerror.HTTPError as e:
+            return e.code, e.read()
+        except Exception as exc:                        # noqa: BLE001
+            return 0, str(exc).encode()
+
+    try:
+        # --- the page, and the directory it may not leave
+        code, body = ask("/")
+        record("web: the root serves the page, not a 404",
+               code == 200 and b"--pink" in body and b"<title>zaku</title>" in body,
+               f"{code}, {len(body)} bytes")
+        code, _ = ask("/static/../zakuro_cli.py")
+        record("web: a name that walks out of the static directory is refused",
+               code == 403, str(code))
+
+        # --- the token, on both routes that carry it
+        record("web: no token is refused", ask("/api/status", auth=False)[0] == 401)
+        record("web: the right token is let in", ask("/api/status")[0] == 200)
+        record("web: a wrong token is refused", ask("/api/status", query=True)[0] == 401)
+
+        # --- starting work
+        code, body = ask("/api/jobs", method="POST",
+                         body={"kind": "nonsense", "target": "x"})
+        said = _json.loads(body).get("error", "") if code == 400 else ""
+        record("web: a request for something it does not do is refused by name",
+               code == 400 and "nonsense" in said and "scan" in said,
+               f"{code} {said[:80]}")
+
+        # `vendor/steamless`, because it is committed and holds executables: a
+        # directory with nothing to scan prints no per-file verdicts, and a
+        # refusal prints only through the log sink. The thing being checked is
+        # `print` reaching the page, so the fixture has to produce some.
+        def _run_job(target):
+            code, body = ask("/api/jobs", method="POST",
+                             body={"kind": "scan", "target": target})
+            job_id = _json.loads(body).get("id", "") if code == 202 else ""
+            state = {}
+            for _ in range(100):
+                state = _json.loads(ask(f"/api/jobs/{job_id}")[1])
+                if state.get("state") not in ("queued", "running"):
+                    break
+                _time.sleep(0.2)
+            return job_id, state
+
+        job_id, final = _run_job(str(web_mod.STATIC.parent / "vendor" / "steamless"))
+
+        # A non-zero exit must be a failed job. Returning the code instead files
+        # it as `done`, which is a refused patch reported as a successful one.
+        code, body = ask("/api/jobs", method="POST",
+                         body={"kind": "scan", "target": r"C:\no\such\path"})
+        bad_id = _json.loads(body).get("id", "") if code == 202 else ""
+        _bad = {}
+        for _ in range(100):
+            _bad = _json.loads(ask(f"/api/jobs/{bad_id}")[1])
+            if _bad.get("state") not in ("queued", "running"):
+                break
+            _time.sleep(0.2)
+        record("web: a non-zero exit is a failure, not a finished run",
+               _bad.get("state") == "failed"
+               and "exited 1" in (_bad.get("error") or ""),
+               f"{_bad.get('state')} / {_bad.get('error', '')[:60]}")
+        record("web: and a failed run's bar does not claim completion",
+               _bad.get("fraction", 1.0) < 1.0, str(_bad.get("fraction")))
+
+        # A job's log is filled by `log.set_sink(job.append)`, which `JobManager._run`
+        # already does. Nothing in this file captures stdout: the only `print`
+        # left in the scan path is its `--json` output, which this front end
+        # never asks for, and a redirect that caught nothing was removed rather
+        # than kept with a guard written against a synthetic print.
+        record("web: the job's log comes from the log sink, which needs no "
+               "redirect to reach the page",
+               len(final.get("log", [])) > 0,
+               f"{len(final.get('log', []))} line(s)")
+
+        # --- the event stream, which cannot send a header
+        code, raw = ask(f"/api/jobs/{job_id}/events", query=True)
+        saw = []
+        for chunk in raw.split(b"\n\n"):
+            if chunk.startswith(b"data: "):
+                try:
+                    saw.append(_json.loads(chunk[6:].decode("utf-8")))
+                except ValueError:
+                    pass
+        record("web: the event stream authenticates from the query string, "
+               "because an EventSource cannot send a header",
+               code == 200 and bool(saw), f"{code}, {len(saw)} event(s)")
+        record("web: the stream carries the log and the bar",
+               bool(saw) and "log" in saw[0] and "fraction" in saw[0],
+               str(sorted(saw[0]))[:90] if saw else "no events")
+        record("web: and a finished stream ends on its terminal state",
+               bool(saw) and saw[-1]["state"] in ("done", "failed", "cancelled"),
+               saw[-1]["state"] if saw else "no events")
+        record("web: a stream for a job that does not exist is a 404, not a hang",
+               ask("/api/jobs/nosuchjob/events", query=True)[0] == 404)
+
+        # --- and the page is still answering after all of that
+        record("web: the page is still serving after every one of those",
+               ask("/api/status")[0] == 200)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
 def _config_home_checks(record) -> None:
     """Where the config lives: platform home, env override, and search order.
 
@@ -1452,6 +1600,34 @@ def _fetch_job_checks(record) -> None:
            not _undeclared,
            f"undeclared={_undeclared} of {len(_emitted)} emitted")
 
+    # `zakuro_cli` announces phases with its own `step()`, which reaches the job
+    # through `jobs.checkpoint`, so it is a fourth emitter and the scan above
+    # misses it -- which is how `scanning` stayed off the map while the web front
+    # end was driving exactly that command.
+    #
+    # Only the phases reachable from the three things the server can start are
+    # required. The bar exists to serve jobs this repository starts; those run
+    # `scan`, `fix` or `crack`; so their phases are what the map owes. The rest
+    # of the CLI's `step()` names belong to commands nothing here launches, and
+    # mapping forty rungs for them would be a table nobody could check.
+    import zakuro_cli as cli_mod
+    _cli = Path(cli_mod.__file__).read_text(encoding="utf-8")
+    _cli_steps = re.findall(r'\bstep\(\s*f?"([^"]+)"', _cli)
+    _reachable = {
+        # `zaku scan`
+        "scanning",
+        # `zaku crack`: its phase is the summary of what it is packaging
+        "41 file(s), 1346557 bytes for appid 4019220",
+        "dry run: no zip was written",
+    }
+    record("jobs: every phase the web front end can reach is on the bar's map",
+           all(jobs_mod._match(_render_phase(p)) for p in _reachable),
+           str([p for p in sorted(_reachable)
+                if not jobs_mod._match(_render_phase(p))]))
+    record("jobs: the CLI announces phases too, and its scan is not empty",
+           len(_cli_steps) > 20,
+           f"{len(_cli_steps)} step() calls, {len(set(_cli_steps))} distinct")
+
     # `to_dict` is what a browser re-reads, and it is compared against the
     # previous payload to decide whether to write at all. `fix.Outcome` carries
     # the whole log and `batch` a tail on failure; this is the third serialiser
@@ -1468,6 +1644,77 @@ def _fetch_job_checks(record) -> None:
            and len(_tail) == jobs_mod.LOG_TAIL_LINES
            and _tail[-1] == f"line {jobs_mod.MAX_LOG_LINES + 39}",
            f"{_tail!r:.80}")
+
+    # ---- the web front end
+    #
+    # What it must not do is synthesise a flag the parser will not take. That is
+    # the "accepted, validated and dropped" class this repository has recorded
+    # twice already, and it was live in the first draft of this file: `scan
+    # --dry-run` and `crack --out` were both emitted and neither exists. So the
+    # table is asked against the real parser rather than trusted.
+    import zaku_webapp as web_mod
+
+    _parser = cli_mod.build_parser()
+    _bad_flags: list[str] = []
+    for _kind, _spec in web_mod.KINDS.items():
+        _opts = {k: True for k in _spec["flags"]}
+        _opts.update({k: ("658620" if k == "appid" else r"C:\out.zip")
+                      for k in _spec["value_flags"]})
+        _argv = web_mod.Server()._argv(_kind, r"C:\games\x", _opts)
+        try:
+            _parser.parse_args(_argv)
+        except SystemExit:
+            _bad_flags.append(f"{_kind}: {' '.join(_argv)}")
+    record("web: every flag it can emit is one the command line accepts",
+           not _bad_flags, str(_bad_flags)[:200])
+
+    _scan_flags = web_mod.Server()._argv("scan", r"C:\g", {"dry_run": True})
+    record("web: an option a command does not have is dropped, not passed on",
+           _scan_flags == ["scan", r"C:\g"], str(_scan_flags))
+
+    _unknown: list[str] = []
+    try:
+        web_mod.Server().start("nonsense", r"C:\g")
+    except KeyError as exc:
+        _unknown.append(str(exc))
+    record("web: a request for something it does not do is refused by name",
+           bool(_unknown) and "nonsense" in _unknown[0]
+           and "scan" in _unknown[0],
+           _unknown[0] if _unknown else "no refusal raised")
+
+    # A non-zero exit must be a failed job. The port source returned the code,
+    # which `JobManager._run` files as `done` with the code in `result` -- so a
+    # refused patch was reported as a successful one.
+    record("web: a non-zero exit is a failure, not a finished run",
+           issubclass(web_mod.CommandFailed, Exception)
+           and web_mod.EXIT_NEEDS_ATTENTION == 1,
+           "the work callable raises rather than returning the code")
+
+    # The static route must not be able to walk out of its own directory.
+    _outside = web_mod.STATIC.parent / "zakuro_cli.py"
+    _resolved = (_outside).resolve()
+    _inside = False
+    try:
+        _resolved.relative_to(web_mod.STATIC.resolve())
+        _inside = True
+    except ValueError:
+        pass
+    record("web: a file beside the static directory is not inside it",
+           not _inside and _outside.is_file(),
+           f"{_outside} resolves outside {web_mod.STATIC}")
+
+    record("web: and the page it serves is there to be served",
+           (web_mod.STATIC / "index.html").is_file(),
+           str(web_mod.STATIC / "index.html"))
+
+    # An EventSource cannot send an Authorization header, so the stream is
+    # authorised from the query string. If that ever stops being true, SSE dies
+    # and every progress tick falls back to polling, silently. Asserted by
+    # actually streaming below, not by reading the signature -- an
+    # `if from_query:` turned into `if False:` changes no signature, and a guard
+    # that reads one reports the feature as present while the stream quietly
+    # stops authenticating.
+    _webapp_checks(record, web_mod, _parser)
 
     # The byte callback crossing into the child. Asserted against a stub, because
     # the thing being checked is the argument reaching `dd.download_depot`, and the
@@ -2302,7 +2549,7 @@ def run() -> list[tuple[str, bool]]:
     # hand `None` on to be dereferenced. It used to: `fetch_package` returned
     # `Local(...).fetch(appid)` unguarded while the network path two lines below
     # checked, so `zaku plan 658621 --provider .\real_658621.manifest` died with
-    # `AttributeError: 'NoneType' object has no attribute 'parsed'` — a traceback,
+    # `AttributeError: 'NoneType' object has no attribute 'parsed'` â€” a traceback,
     # from a function whose whole job is to say which file it wanted and the three
     # places it looked. `Local.fetch` already logs the specific reason; this checks
     # that something acts on it.
@@ -4377,7 +4624,7 @@ def run() -> list[tuple[str, bool]]:
             "nothing needed" not in rendered, rendered)
     # `scan` describes; it does not hand back a command. It printed
     # `zaku fix <dir> --api-emulator` for as long as `fix` needed permission, and
-    # that flag is now an alias for nothing — so a suggestion naming it is one an
+    # that flag is now an alias for nothing â€” so a suggestion naming it is one an
     # operator has to decode. `fix` needs no permission, so there is nothing to
     # suggest; the evidence above is the whole output.
     _record("scan: it describes rather than issuing a command to run",

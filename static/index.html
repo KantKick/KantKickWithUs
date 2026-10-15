@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zaku</title>
+<!--
+  One file, nothing fetched from anywhere. No CDN, no fonts, no build step: the
+  tool installs nothing to run its CLI, and a front end that needed a package
+  manager to look at a progress bar would be a worse version of this project.
+
+  Built to DESIGN.md. The three dials are bound to fields `jobs.py` already
+  computes; the palette is Catppuccin Mocha, dark only. State colours come from
+  the state and nothing else, and the selectors are lowercase because the
+  states are -- the port source had `.state-DONE` against a `"done"` field and
+  none of its status colouring had ever applied.
+-->
+<style>
+:root {
+  --base: #11111B;
+  --mantle: #181825;
+  --surface: #1E1E2E;
+  --overlay: #313244;
+  --text: #CDD6F4;
+  --muted: #A6ADC8;
+  --pink: #F5C2E7;
+  --green: #A6E3A1;
+  --red: #F38BA8;
+  --yellow: #F9E2AF;
+  --radius: 12px;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--base); color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: grid; grid-template-columns: 250px 1fr;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: "side head" "side dials" "side main";
+}
+
+/* ---- sidebar ---------------------------------------------------- */
+aside {
+  grid-area: side; background: var(--mantle); border-right: 1px solid var(--overlay);
+  padding: 18px 14px; display: flex; flex-direction: column; gap: 4px;
+  overflow: auto;
+}
+aside h1 { font-size: 15px; letter-spacing: .12em; margin: 0 0 18px; text-transform: uppercase; }
+aside h1 span { color: var(--pink); }
+aside .grp {
+  font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--muted); margin: 14px 0 4px;
+}
+nav button {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  background: none; border: 0; border-left: 2px solid transparent;
+  color: var(--muted); font: inherit; text-align: left;
+  padding: 8px 10px; border-radius: 0 8px 8px 0; cursor: pointer;
+}
+nav button:hover { color: var(--text); background: var(--surface); }
+nav button[aria-current="true"] {
+  color: var(--pink); border-left-color: var(--pink); background: var(--surface);
+}
+nav button svg { width: 17px; height: 17px; flex: none; }
+nav button:disabled { opacity: .4; cursor: default; }
+aside .foot { margin-top: auto; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+/* ---- header and dials -------------------------------------------- */
+header {
+  grid-area: head; padding: 16px 22px 0;
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+}
+header .crumb { color: var(--muted); font-size: 12px; }
+header h2 { margin: 0; font-size: 22px; font-weight: 650; }
+header .spacer { flex: 1; }
+header .conn { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+header .conn.bad { color: var(--red); }
+
+/* The dials get their own row rather than sharing the header's grid area.
+   They did share it at first, and the result was a page whose title was
+   invisible: two elements in one area, the later one painted over the first. */
+.dials { grid-area: dials; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 22px 0; }
+main { grid-area: main; padding: 14px 22px 22px; display: grid; gap: 14px; align-content: start; }
+.dial { background: var(--surface); border: 1px solid var(--overlay); border-radius: var(--radius); padding: 12px 14px; }
+.dial .lbl { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.dial .lbl svg { width: 15px; height: 15px; }
+.dial .val { font-size: 24px; font-weight: 650; font-family: var(--mono); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.dial .sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+/* ENERGY carries a ring: it is a rate, and a rate has a natural full stop. */
+.dial .ring { display: flex; align-items: center; gap: 12px; }
+.dial .ring svg { width: 46px; height: 46px; flex: none; }
+.dial .ring circle { fill: none; stroke-width: 4; }
+.ring .track { stroke: var(--overlay); }
+.ring .fill { stroke: var(--pink); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .3s ease; }
+
+/* ---- panels ------------------------------------------------------ */
+.panel { background: var(--surface); border: 1px solid var(--overlay); border-radius: var(--radius); overflow: hidden; }
+.panel > h3 {
+  margin: 0; padding: 11px 14px; font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--overlay); display: flex; align-items: center; gap: 8px;
+}
+.panel > h3 .count { font-family: var(--mono); color: var(--muted); letter-spacing: 0; }
+.panel > h3 svg { width: 15px; height: 15px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto auto auto;
+         grid-template-areas: "head" "dials" "main"; }
+  aside { display: none; }
+  .two, .dials { grid-template-columns: 1fr; }
+}
+
+/* ---- rows -------------------------------------------------------- */
+.rows { max-height: min(56vh, 620px); overflow: auto; }
+.row {
+  display: grid; grid-template-columns: 1fr auto; gap: 8px 12px;
+  padding: 10px 14px; border-bottom: 1px solid var(--overlay); align-items: center;
+}
+.row:last-child { border-bottom: 0; }
+.row:hover { background: color-mix(in srgb, var(--pink) 5%, transparent); }
+.row .name { font-weight: 550; }
+.row .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.row .acts { display: flex; gap: 6px; }
+.row.gone { opacity: .5; }
+.tag {
+  display: inline-block; width: fit-content;
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  border: 1px solid var(--overlay); border-radius: 999px; padding: 1px 8px;
+  color: var(--muted); font-family: var(--mono);
+}
+.tag.gone { color: var(--yellow); border-color: var(--yellow); }
+.empty { padding: 22px 14px; color: var(--muted); text-align: center; }
+
+/* ---- job cards --------------------------------------------------- */
+.job { padding: 12px 14px; border-bottom: 1px solid var(--overlay); }
+.job:last-child { border-bottom: 0; }
+.job .top { display: flex; align-items: baseline; gap: 10px; }
+.job .title { font-weight: 600; }
+.job .phase { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+.job .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.job .secs { color: var(--muted); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* The bar. `fraction` comes from the job model and a bar that fills is a claim
+   the work finished, so it is never rounded to a whole number below done. */
+.bar { height: 6px; background: var(--overlay); border-radius: 999px; overflow: hidden; margin: 9px 0 7px; }
+.bar > i { display: block; height: 100%; background: var(--pink); border-radius: 999px; transition: width .3s ease; }
+.state-done .bar > i { background: var(--green); }
+.state-failed .bar > i { background: var(--red); }
+.state-cancelled .bar > i { background: var(--yellow); }
+
+.job .line { font-size: 11px; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.job .err { color: var(--red); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+.job pre {
+  margin: 8px 0 0; padding: 8px 10px; max-height: 210px; overflow: auto;
+  background: var(--base); border: 1px solid var(--overlay); border-radius: 8px;
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+  white-space: pre-wrap; word-break: break-word;
+}
+/* `scrollTop` is set after every redraw, so a long job follows itself instead of
+   pinning to the top -- which is what the port source did. */
+.job pre { overflow-anchor: none; }
+
+.state-tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-family: var(--mono); color: var(--muted); }
+.state-done .state-tag { color: var(--green); }
+.state-failed .state-tag { color: var(--red); }
+.state-cancelled .state-tag { color: var(--yellow); }
+.state-running .state-tag { color: var(--pink); }
+
+/* ---- buttons ----------------------------------------------------- */
+button.act {
+  background: var(--overlay); color: var(--text); border: 1px solid transparent;
+  border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+}
+button.act:hover:not(:disabled) { border-color: var(--pink); color: var(--pink); }
+button.act:disabled { opacity: .4; cursor: default; }
+button.act.stop:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<aside>
+  <h1>ZA<span>KU</span></h1>
+  <nav id="nav">
+    <div class="grp">Library</div>
+    <button data-kind="scan" aria-current="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      Scan
+    </button>
+    <button data-kind="fix">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      Fix
+    </button>
+    <button data-kind="crack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+      Crack
+    </button>
+  </nav>
+  <div class="grp">Queue</div>
+  <nav>
+    <button id="stopall" class="act stop" style="width:100%;margin-top:4px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      Stop everything
+    </button>
+  </nav>
+  <div class="foot" id="root"></div>
+</aside>
+
+<header>
+  <span class="crumb">zaku / <span id="crumb">scan</span></span>
+  <h2 id="title">Scan a game</h2>
+  <span class="spacer"></span>
+  <span class="conn" id="conn">connecting&hellip;</span>
+</header>
+
+<div class="dials">
+  <div class="dial" title="Bytes per second across running jobs. Zero for a job that is not downloading.">
+    <div class="lbl">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.1 12.8a1 1 0 0 0 .8 1.6H11l-1 7.6 8.9-10.8a1 1 0 0 0-.8-1.6H12z"/></svg>
+      Energy
+    </div>
+    <div class="ring">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle class="track" cx="20" cy="20" r="16"/>
+        <circle class="fill" id="energy-arc" cx="20" cy="20" r="16" stroke-dasharray="100.5" stroke-dashoffset="100.5"/>
+      </svg>
+      <div>
+        <div class="val" id="energy">--</div>
+        <div class="sub">across running jobs</div>
+      </div>
+    </div>
+  </div>
+  <div class="dial" title="How many jobs may run at once, and how many are waiting. The cap exists because each run wants room for its own depot contents.">
+    <div class="lbl">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+      Rhythm
+    </div>
+    <div class="val" id="rhythm">0 / 0</div>
+    <div class="sub" id="rhythm-sub">nothing queued</div>
+  </div>
+  <div class="dial" title="Where the work is. Phase-weighted: it advances when the phase changes, because most phases report no byte count at all.">
+    <div class="lbl">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Motion
+    </div>
+    <div class="val" id="motion" style="font-size:15px">&mdash;</div>
+    <div class="sub" id="motion-sub">no job running</div>
+  </div>
+</div>
+
+<main>
+  <div class="two">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a9 9 0 0 1 18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M8 21h8"/></svg>
+        Games <span class="count" id="libcount"></span>
+      </h3>
+      <div class="rows" id="games"><div class="empty">reading the library&hellip;</div></div>
+    </section>
+
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
+        Runs <span class="count" id="jobcount"></span>
+      </h3>
+      <div class="rows" id="jobs"><div class="empty">nothing running yet</div></div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+// ---- the token -----------------------------------------------------------
+//
+// One tab's worth, in sessionStorage so it dies with the tab. An EventSource
+// cannot set a header, so the stream carries it in the query string instead --
+// which is why `api` and `stream` both know about it, and why DESIGN.md records
+// the cost of a credential in a URL.
+const TOKEN_KEY = "zaku.token";
+const token = () => sessionStorage.getItem(TOKEN_KEY) || "";
+let prompted = false;   // a wrong token prompts exactly once, then stops.
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  if (token()) headers["Authorization"] = "Bearer " + token();
+  if (opts.body) headers["Content-Type"] = "application/json";
+  const r = await fetch(path, Object.assign({}, opts, { headers }));
+  if (r.status === 401 && !prompted) {
+    prompted = true;
+    const t = prompt("This server wants a token:");
+    if (t) { sessionStorage.setItem(TOKEN_KEY, t); return api(path, opts); }
+    throw new Error("no token");
+  }
+  return r.json();
+}
+
+// ---- formatting ---------------------------------------------------------
+function bytes(n) {
+  if (!n) return "0 B";
+  const u = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? v.toFixed(0) : v.toFixed(1)) + " " + u[i];
+}
+function when(sec) {
+  if (sec === null || sec === undefined) return "—";
+  sec = Math.round(sec);
+  if (sec < 60) return sec + "s";
+  if (sec < 3600) return Math.floor(sec / 60) + "m " + (sec % 60) + "s";
+  return Math.floor(sec / 3600) + "h " + Math.floor((sec % 3600) / 60) + "m";
+}
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+const $ = (s) => document.querySelector(s);
+
+// ---- the library --------------------------------------------------------
+let library = [];
+let kind = "scan";
+
+async function loadLibrary() {
+  const box = $("#games");
+  let data;
+  try { data = await api("/api/library"); }
+  catch (e) { box.replaceChildren(el("div", "empty", "cannot reach the server")); return; }
+  if (data && data.error) {
+    // An empty list with no reason is the failure this repository has made once.
+    box.replaceChildren(el("div", "empty", data.error));
+    return;
+  }
+  library = data.entries || [];
+  $("#libcount").textContent = library.length ? String(library.length) : "";
+  if (!library.length) {
+    box.replaceChildren(el("div", "empty", "nothing fetched yet"));
+    return;
+  }
+  box.replaceChildren(...library.map(gameRow));
+}
+
+function gameRow(g) {
+  const row = el("div", "row" + (g.there ? "" : " gone"));
+  const left = el("div");
+  left.append(el("div", "name", g.name || `app ${g.appid}`));
+  const meta = el("div", "meta");
+  meta.textContent = `${g.appid}  ·  ${bytes(g.size_on_disk)}`;
+  left.append(meta);
+  if (!g.there) {
+    // The library is a record of downloads, not a promise that they exist. A
+    // button that patches a path that is not there offers something that cannot
+    // work, so it is offered with the reason attached.
+    left.append(el("div", "tag gone", "folder not there"));
+  }
+  row.append(left);
+
+  const acts = el("div", "acts");
+  const btn = el("button", "act", kind === "scan" ? "Scan" : kind === "fix" ? "Fix" : "Crack");
+  btn.disabled = !g.there;
+  btn.onclick = () => startOne(g);
+  acts.append(btn);
+  row.append(acts);
+  return row;
+}
+
+function repaintLibrary() { $("#games").replaceChildren(...library.map(gameRow)); }
+
+// ---- starting work ------------------------------------------------------
+async function startOne(g) {
+  const body = { kind: kind, target: g.dest, options: {} };
+  if (kind === "fix") body.options.appid = g.appid;
+  try { await api("/api/jobs", { method: "POST", body: JSON.stringify(body) }); }
+  catch (e) { return; }
+  poll();
+}
+
+async function startAll() {
+  const there = library.filter((g) => g.there);
+  if (!there.length) return;
+  await api("/api/jobs", {
+    method: "POST",
+    body: JSON.stringify({ kind: kind, targets: there.map((g) => g.dest),
+                           options: kind === "fix" ? {} : {} }),
+  });
+  poll();
+}
+
+// Stop everything.
+//
+// The port source iterated an identifier that did not exist, so the button
+// threw a ReferenceError and did nothing at all. This asks the server for the
+// list first -- which is also the truth, because a job may have been submitted
+// by something other than this page.
+async function stopAll() {
+  if (!confirm("Stop every running and waiting job?")) return;
+  let jobs = [];
+  try { jobs = await api("/api/jobs"); } catch (e) { return; }
+  for (const j of jobs) {
+    if (!j.cancellable) continue;
+    try { await api(`/api/jobs/${j.id}/cancel`, { method: "POST" }); } catch (e) { /* next */ }
+  }
+  poll();
+}
+$("#stopall").onclick = stopAll;
+
+// ---- the job list -------------------------------------------------------
+const streams = new Map();
+
+function jobCard(j) {
+  const card = el("div", "job state-" + j.state);
+  card.id = "job-" + j.id;
+
+  const top = el("div", "top");
+  top.append(el("span", "title", j.title));
+  top.append(el("span", "phase", j.phase || "—"));
+  const right = el("div", "right");
+  right.append(el("span", "secs", when(j.seconds)));
+  right.append(el("span", "state-tag", j.state));
+  if (j.cancellable) {
+    const b = el("button", "act", "Stop");
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await api(`/api/jobs/${j.id}/cancel`, { method: "POST" }); } catch (e) { /* poll will catch up */ }
+    };
+    right.append(b);
+  }
+  top.append(right);
+  card.append(top);
+
+  const bar = el("div", "bar");
+  const fill = el("i");
+  fill.style.width = (Math.max(0, Math.min(1, j.fraction)) * 100).toFixed(1) + "%";
+  bar.append(fill);
+  card.append(bar);
+
+  // Bytes, rate and ETA appear only when there is a total to divide by. A job
+  // in `applying gbe_fork` has no byte count, and showing `0 B / 0 B` there
+  // would be a confident answer to a question nobody asked.
+  const line = el("div", "line");
+  const parts = [];
+  if (j.total) {
+    parts.push(`${bytes(j.done)} / ${bytes(j.total)}`);
+    parts.push(`${bytes(j.rate)}/s`);
+    if (j.eta !== null && j.eta !== undefined && j.cancellable) parts.push(`${when(j.eta)} left`);
+  }
+  parts.push(`app ${j.appid || "—"}`);
+  line.textContent = parts.join("  ·  ");
+  card.append(line);
+
+  if (j.error) card.append(el("div", "err", j.error));
+
+  if (j.log && j.log.length) {
+    const pre = el("pre", "", j.log.join("\n"));
+    card.append(pre);
+    // Follow the tail. The port source redrew this and never scrolled, so a long
+    // job was watched at the top while the interesting line scrolled past.
+    requestAnimationFrame(() => { pre.scrollTop = pre.scrollHeight; });
+  }
+  return card;
+}
+
+function renderJobs(jobs) {
+  const box = $("#jobs");
+  const running = jobs.filter((j) => j.cancellable).length;
+  $("#jobcount").textContent = jobs.length ? String(jobs.length) : "";
+  if (!jobs.length) {
+    box.replaceChildren(el("div", "empty", "nothing running yet"));
+    return;
+  }
+  // Newest first, the way a queue reads.
+  box.replaceChildren(...jobs.slice().reverse().map(jobCard));
+  for (const j of jobs) if (j.cancellable) watch(j);
+}
+
+// ---- live updates -------------------------------------------------------
+//
+// One EventSource per running job, plus a poll that is always on. The poll is
+// not a degraded mode -- it is the reconciliation point, the initial load, and
+// what a stream failure falls back to.
+function watch(job) {
+  if (streams.has(job.id)) return;
+  const url = `/api/jobs/${job.id}/events`
+    + (token() ? `?token=${encodeURIComponent(token())}` : "");
+  const src = new EventSource(url);
+  streams.set(job.id, src);
+  src.onmessage = (e) => {
+    const j = JSON.parse(e.data);
+    const existing = document.getElementById("job-" + j.id);
+    if (existing) existing.replaceWith(jobCard(j));
+    else renderJobs(jobsCache);
+    if (!j.cancellable) { src.close(); streams.delete(j.id); }
+    updateDials();
+  };
+  src.onerror = () => { src.close(); streams.delete(job.id); };
+}
+
+let jobsCache = [];
+
+async function poll() {
+  let jobs = [];
+  try { jobs = await api("/api/jobs"); } catch (e) { $("#conn").textContent = "not connected"; $("#conn").className = "conn bad"; return; }
+  jobsCache = jobs;
+  $("#conn").textContent = `${jobs.filter((j) => j.cancellable).length} active`;
+  $("#conn").className = "conn";
+  renderJobs(jobs);
+  updateDials();
+}
+
+// ---- the dials ----------------------------------------------------------
+async function updateDials() {
+  let status;
+  try { status = await api("/api/status"); } catch (e) { return; }
+
+  // ENERGY: a rate. No running job means no reading, and a job that is not
+  // downloading has no rate at all -- so this shows "--" rather than "0 B/s",
+  // which would read as a stall that is not happening.
+  const rate = status.rate || 0;
+  $("#energy").textContent = status.running ? bytes(rate) + "/s" : "--";
+  // The ring is decorative against a 200 MB/s ceiling: it says "there is
+  // throughput", not "here is the throughput". The number carries the value.
+  const arc = $("#energy-arc");
+  const shown = Math.min(1, rate / (200 * 1024 * 1024));
+  arc.setAttribute("stroke-dashoffset", String(100.5 * (1 - (status.running ? Math.max(0.04, shown) : 0))));
+
+  // RHYTHM: the cap is the point. A page that let you submit forty downloads
+  // and showed them all at 0% with no sign of the cap would be telling you
+  // something false.
+  $("#rhythm").textContent = `${status.running} / ${status.max_running}`;
+  $("#rhythm-sub").textContent = status.queued
+    ? `${status.queued} waiting`
+    : (status.running ? "at the cap" : "nothing queued");
+
+  // MOTION: the phase, from whichever job moved most recently. Phase-weighted,
+  // so it advances when the phase changes and not only when bytes arrive.
+  const moving = jobsCache.filter((j) => j.state === "running");
+  const lead = moving[moving.length - 1];
+  $("#motion").textContent = lead ? (lead.phase || "starting") : "—";
+  $("#motion-sub").textContent = lead
+    ? `${Math.round(lead.fraction * 100)}%  ·  ${lead.title}`
+    : "no job running";
+}
+
+// ---- wiring -------------------------------------------------------------
+for (const b of document.querySelectorAll("nav button[data-kind]")) {
+  b.onclick = () => {
+    kind = b.dataset.kind;
+    for (const other of document.querySelectorAll("nav button[data-kind]")) {
+      other.setAttribute("aria-current", String(other === b));
+    }
+    $("#crumb").textContent = kind;
+    $("#title").textContent = kind === "scan" ? "Scan a game" : kind === "fix" ? "Fix a game" : "Package a patch";
+    repaintLibrary();
+  };
+}
+
+loadLibrary();
+poll();
+api("/api/status").then((s) => { $("#root").textContent = s.root || ""; }).catch(() => {});
+setInterval(poll, 4000);
+</script>
+</body>
+</html>

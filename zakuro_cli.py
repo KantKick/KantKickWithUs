@@ -3891,6 +3891,28 @@ def _library_line(entry: library.Entry) -> str:
     return parts[0] + "  " + ", ".join(bits)
 
 
+def cmd_web(ctx: Context) -> int:
+    """Serve the browser interface.
+
+    A subcommand rather than a separate script so that `zaku web` sits beside
+    everything else it can do, and so `--help` lists it. The server itself is
+    `zaku_webapp`, which is where DESIGN.md's decisions about it are written
+    down; this only passes the four arguments through.
+
+    It binds loopback unless told otherwise, and says so twice when it does not:
+    what this serves can patch a game and strip SteamStub packing out of an
+    executable, and the two warnings are the difference between a convenience
+    and an accident.
+    """
+    import zaku_webapp
+
+    zaku_webapp.serve(host=getattr(ctx.args, "host", "127.0.0.1"),
+                      port=int(getattr(ctx.args, "port", 8074)),
+                      token=getattr(ctx.args, "token", ""),
+                      root=getattr(ctx.args, "root", "") or None)
+    return 0
+
+
 def cmd_config(ctx: Context) -> int:
     """Say where the configuration is, and optionally create it.
 
@@ -4494,6 +4516,20 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--json", action="store_true",
                    help="machine-readable on stdout; everything else on stderr")
     p.set_defaults(func=cmd_config, auth=False, out="")
+
+    p = sub.add_parser("web", help="serve the browser interface on loopback")
+    p.add_argument("--host", default="127.0.0.1",
+                   help="address to bind (default: loopback only, which is "
+                        "the only safe default for something that patches games)")
+    p.add_argument("--port", type=int, default=8074,
+                   help="port to bind; 0 takes any free one (default: 8074)")
+    p.add_argument("--token", default=os.environ.get("ZAKU_TOKEN", ""),
+                   help="require this token on every request; $ZAKU_TOKEN "
+                        "otherwise. Worth setting for anything but loopback")
+    p.add_argument("--root", default="",
+                   help="where downloads should be told to go "
+                        "(default: the same root the command line uses)")
+    p.set_defaults(func=cmd_web, auth=False, out="")
 
     p = sub.add_parser("scan", help="report what a game needs, and change nothing")
     p.add_argument("game", nargs="*", help="one or more game directories")

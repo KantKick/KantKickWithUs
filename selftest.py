@@ -3065,7 +3065,23 @@ def _run_main(argv, capture: bool = False):
 if __name__ == "__main__":
     checks = Checks()
     started = time.time()
-    with zaku_scratch.scratch():
+    with zaku_scratch.scratch() as root:
+        # The scratch wrap moves the *temporary directories*; it says nothing
+        # about the files this tool keeps between runs, and the library is one of
+        # those. Without these two, every run appended its fixture folders to
+        # the operator's real `~/.local/share/zaku/library.jsonl` -- measured on
+        # 2026-10-14, several hundred entries pointing at `%TEMP%` paths that
+        # were deleted hours later, which is what a `zaku web` library panel
+        # then had to render as "folder not there".
+        #
+        # `zaku_check` already set `ZAKURO_LIBRARY_DIR` around its own library
+        # checks and put it back; nothing did it for a whole run, which is why
+        # setting it once here was still needed. Same reasoning as the
+        # `ZAKURO_CONFIG_HOME` habit in PLAN.md 0.1: a command whose default
+        # target is the operator's real data directory should be tested against
+        # an override *by default*.
+        os.environ["ZAKURO_LIBRARY_DIR"] = str(root / "library")
+        os.environ.setdefault("ZAKURO_CONFIG_HOME", str(root / "config"))
         run(checks)
     print(f"\n{checks.passed} passed, {checks.failed} failed "
           f"in {time.time() - started:.1f}s")

@@ -2032,6 +2032,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZAKURO_CONFIG_HOME` | `%APPDATA%\zaku` on Windows, `$XDG_CONFIG_HOME/zaku` elsewhere | where the settings file lives. Overrides the platform location outright, which is what makes a portable install or a second checkout on one machine able to keep its own settings |
 | `ZAKURO_CONFIG` | | one config file by path, beating `ZAKURO_CONFIG_HOME` but losing to an explicit `--config`. Read-only: it never makes a file, so pointing it at something that is not there is a plain "defaults" rather than a surprise |
 | `ZAKURO_LIBRARY_DIR` | `~/.local/share/zaku` | where the append-only build history lives. Same directory as the depot-key pool and the stored LuaTools session, because it is the same kind of thing: machine state rather than something anybody edits |
+| `ZAKU_TOKEN` | | a token `zaku web` requires on every request. Unset means no token and an open API, which is the right default **only** because the server binds loopback; set it for anything else. `--token` on the command line beats it |
 
 The config file is searched for rather than assumed: an explicit `--config`, then
 `ZAKURO_CONFIG`, then the platform home, and only then `./config.json`.
