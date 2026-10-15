@@ -192,13 +192,14 @@ class CommandFailed(Exception):
 class Server:
     """The pieces the request handler needs, in one place to be testable."""
 
-    def __init__(self, token: str = "", root: str | None = None) -> None:
+    def __init__(self, token: str = "", root: str | None = None,
+                 max_running: int = 0) -> None:
         self.token = token
         # `zakuro_cli.DEFAULT_ROOT`, not `appinfo.destination`: the question here
         # is what a run will be told to write into, and that default is chosen in
         # the argument parser where every other command's is.
         self.root = root or str(zakuro_cli.DEFAULT_ROOT)
-        self.jobs = jobs.JobManager()
+        self.jobs = jobs.JobManager(max_running)
 
     # -- starting a run ------------------------------------------------
 
@@ -607,8 +608,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = DEFAULT_PORT, token: str = "",
-          root: str | None = None) -> None:
-    Handler.app = Server(token=token, root=root)
+          root: str | None = None, max_running: int = 0) -> None:
+    Handler.app = Server(token=token, root=root, max_running=max_running)
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
     where = f"http://{host}:{httpd.server_address[1]}/"
@@ -647,10 +648,18 @@ def _main(argv: list[str] | None = None) -> int:
                              f"(default: {DEFAULT_PORT})")
     parser.add_argument("--token", default=os.environ.get("ZAKU_TOKEN", ""),
                         help="require this token; $ZAKU_TOKEN otherwise")
-    parser.add_argument("--root", default="",
-                        help="where downloads should be told to go")
+    # `--out`, not `--root`, because `load_config` maps the config file's `root`
+    # onto the dest `out` and `build_parser` applies that default to every
+    # parser it builds. A flag spelled anything else is never reached by the
+    # injection, so the running server and every command line on this machine
+    # would disagree about where a download lands -- silently, and with
+    # gigabytes involved. `zaku-ui.cmd` runs this path, not the subcommand.
+    parser.add_argument("--out", default=str(zakuro_cli.DEFAULT_ROOT),
+                        help="where downloads should be told to go "
+                             "(default: the same root the command line uses)")
     args = parser.parse_args(argv)
-    serve(host=args.host, port=args.port, token=args.token, root=args.root or None)
+    serve(host=args.host, port=args.port, token=args.token,
+          root=args.out or None)
     return 0
 
 

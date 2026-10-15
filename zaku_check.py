@@ -1774,6 +1774,78 @@ def _fetch_job_checks(record) -> None:
     record("web: an option a command does not have is dropped, not passed on",
            _scan_flags == ["scan", r"C:\g"], str(_scan_flags))
 
+    # --- `zaku web` writes downloads, so it inherits the configured root -----
+    #
+    # It did not, and the gap was two mechanisms deep. `load_config` maps a
+    # config file's `root` onto the dest `out`, and `build_parser` applies that
+    # default to every parser it builds -- but "every parser" is the top-level
+    # one and every parent from `shared()`, **not** a subparser created straight
+    # with `sub.add_parser`. `web` declared `--root`, a name the injection does
+    # not use, so the server handed every job `~/zakuro-depots` while the command
+    # line wrote to `C:/Games`. Two front ends, two answers, and nothing said so.
+    _web_cfg = cli_mod.build_parser({"out": "C:/Games"}).parse_args(["web"])
+    record("web: the server inherits the configured root, so a job it starts "
+           "writes where the command line writes",
+           _web_cfg.out == "C:/Games",
+           f"web --out is {_web_cfg.out!r}, not the configured C:/Games")
+
+    # A flag on the page that reaches nothing is worse than a missing one, so
+    # the cap the RHYTHM dial reads is asserted to actually arrive.
+    _web_cap = web_mod.Server(max_running=7)
+    record("web: and --max-running reaches the queue the dial reports on",
+           _web_cap.jobs.max_running == 7,
+           f"Server(max_running=7) reports {_web_cap.jobs.max_running}")
+
+    # And the read-only commands must *not* have gained a root they would
+    # silently ignore. `library` carries `set_defaults(out="")` deliberately, and
+    # this is what stops that from being tidied away.
+    #
+    # **`getattr`, not `.out`.** Removing that `set_defaults` does not make the
+    # dest wrong, it makes it *absent* -- `out` is not declared on the `out`
+    # parent, so nothing else supplies it -- and reaching for the attribute
+    # unguarded raised `AttributeError` in the middle of the run and took the
+    # whole suite with it. A mutation that kills the suite instead of turning a
+    # guard red has proved nothing about the guard, and the first version of
+    # this check did exactly that.
+    _lib = cli_mod.build_parser({"out": "C:/Games"}).parse_args(["library"])
+    _lib_out = getattr(_lib, "out", None)
+    record("web: and a command that downloads nothing is not given a root to "
+           "silently ignore",
+           _lib_out == "",
+           f"library --out is {_lib_out!r}" if _lib_out is not None
+           else "library has no `out` dest at all")
+
+    # --- and the guard that protects the library still runs ----------------
+    #
+    # `web` is exempt from `main()`'s up-front `guard_destination`, because on
+    # a machine whose config names a Steam library that check refused to start
+    # the server at all -- taking `scan`, `fix` and `crack` with it, and none of
+    # those write a download. So the exemption is only safe because the check
+    # still runs one level down, where a job can *show* the refusal rather than
+    # refuse to exist. That is asserted here, against the real guard.
+    _library_root = "C:\\Games"
+    _refused_code = ""
+    try:
+        cli_mod.guard_destination(_library_root, False)
+    except SystemExit as _exc:
+        _refused_code = str(getattr(_exc, "code", "") or "")
+    record("web: a Steam-library root is still refused, by code, for the jobs "
+           "the page starts -- the server being exempt is not the guard being off",
+           "steam_library_download" in _refused_code,
+           f"code was {_refused_code!r}, expected steam_library_download")
+
+    # And the flag is the answer to it, not a no-op: with it, the same root is
+    # accepted. A checkbox that does not change the outcome is not a checkbox.
+    _allowed = False
+    try:
+        cli_mod.guard_destination(_library_root, True)
+        _allowed = True
+    except SystemExit:
+        _allowed = False
+    record("web: and --allow-in-steam-library is what answers that refusal",
+           _allowed,
+           "the same root was still refused with the flag given")
+
     _unknown: list[str] = []
     try:
         web_mod.Server().start("nonsense", r"C:\g")

@@ -2107,6 +2107,33 @@ as a query parameter on the event stream only, because a browser's `EventSource`
 cannot set a header — a credential in a URL, which lands in browser history. The
 reason it is accepted rather than solved with cookie auth is in `DESIGN.md`.
 
+### Where the page's downloads go, and how that is decided
+
+`zaku web` writes where the config file says, which is what every other command
+does. Getting there took two fixes, because two mechanisms had to be true at
+once:
+
+- `load_config` maps the config's `root` onto the dest **`out`**, and
+  `build_parser` applies that default to every parser it builds — the top-level
+  one and every parent from `shared()`, **not** a subparser created straight
+  with `sub.add_parser`.
+- `web` declared `--root`, a name the injection never uses, and was not
+  registered in the list defaults are applied to.
+
+It now inherits the `out` parent — which also brings `--max-running`, the cap the
+**RHYTHM** dial reports — and is registered. The startup banner and
+`/api/status` both show the root, so a disagreement would be visible rather than
+silent.
+
+**`zaku web` is exempt from the up-front `guard_destination`**, because it has
+to be: on a machine whose config names a Steam library that check refused to
+start the server, taking `scan` and `fix` and `crack` with it, and none of those
+write a download. The guard still runs one level down — every job the page
+starts is a real command with its own `Context.root` — so the refusal arrives as
+a **failed job carrying its code**, which the page can show, rather than the
+page not existing. `--allow-in-steam-library` is in the `auto` options for
+exactly that reason.
+
 ## Batch
 
 ```

@@ -24,6 +24,88 @@ bar mutations and 8 web mutations shown red.
 
 ---
 
+## 2026-10-15, last - the browser and the command line disagreed about where a download goes
+
+`zaku web` handed every job it started `~/zakuro-depots`, while every command on
+this machine wrote to `C:/Games`. Nothing said so, and the two answers were
+several gigabytes apart.
+
+### The gap was two mechanisms deep
+
+`load_config` maps a config file's `root` onto the dest **`out`**, and
+`build_parser` applies that default to every parser it builds. "Every parser"
+means the top-level one and every parent from `shared()` — **not** a subparser
+created straight with `sub.add_parser`.
+
+`web` declared `--root`, a name the injection does not use, so the configured
+value never reached it. And even after the rename it would not have: the
+subparser was never in `made`, so nothing applied the config to it. Both had to
+be true for the root to be ignored.
+
+Fixed by giving `web` the `out` parent — which also brings `--max-running`, the
+cap the page's **RHYTHM** dial already reports — and registering the subparser
+so the injection applies. `--root` is gone; it was added a day ago and never
+shipped.
+
+**`library` and `config` are deliberately *not* registered.** Neither writes a
+download, which is why they carry `set_defaults(out="")`, and honouring a root
+on a read-only command is a flag that is accepted and does nothing.
+
+### The server now refuses to start on this machine's own root, so it does not
+
+With the root honoured, `main()`'s up-front `guard_destination` refused to
+start the server at all on a configured Steam library. That takes `scan`, `fix`
+and `crack` with it, and none of those three write a download.
+
+`web` is now exempt from that up-front check, **because the check still runs one
+level down**: every job the page starts is a real command with its own
+`Context.root`, and that is where the guard fires. Measured through the server:
+
+```
+POST /api/jobs {"kind":"auto","target":"4019220",...}
+  C:\Games is inside the Steam library at C:\Games. This tool writes downloads,
+  not installs, and putting one there makes Steam's view of the library and the
+  disk disagree. Point --out somewhere else ...
+state = failed
+```
+
+Refusing per job rather than at startup is also what lets the page *show* the
+refusal instead of refusing to exist. And the flag is wired to answer it —
+`--allow-in-steam-library` is in the `auto` table — with a guard asserting it
+changes the outcome rather than being a checkbox for nothing.
+
+### `--max-running` would have been accepted and dropped
+
+Inheriting the `out` parent gave `web` a `--max-running` it had no code for —
+the exact class this repository has now recorded four times. `Server` takes the
+cap and hands it to `JobManager`, and a guard asserts it arrives, because a dial
+reporting a number nothing sets is a dial reporting fiction.
+
+### One guard crashed the suite instead of going red
+
+Removing `library`'s deliberate `set_defaults(out="")` does not make the dest
+wrong — it makes it **absent**, since `out` is not declared on the `out` parent.
+The first version of that check reached for `.out` unguarded and raised
+`AttributeError` mid-run, taking the whole suite with it. That is the same
+lesson the `KeyError: 'log'` mutation recorded, and a mutation that kills the
+suite proves nothing about the guard: it now uses `getattr` and reports
+`library has no `out` dest at all` as a red.
+
+### Shown red
+
+| mutation | red |
+|---|---|
+| `made.append(p)` removed from `web` | `web --out is '~/zakuro-depots', not the configured C:/Games` |
+| `JobManager(max_running)` → `JobManager()` | `Server(max_running=7) reports 2` |
+| `library`'s `set_defaults(out="")` tidied away | `library has no `out` dest at all` — after the fix, red rather than fatal |
+| `web`'s exemption from the up-front guard removed | `zaku web` **exits 1** on this machine's own root — run, not asserted |
+
+Verified: **zaku_check 1237, prep_check 57, selftest 482, manifest_check 48** —
+1776 across the three, 1824 with `manifest_check`. The two failures are the
+host-dependent pair wanting `C:\Games\A Date with Death`.
+
+---
+
 ## 2026-10-15, later - `zaku auto`: the whole chain, as a command
 
 The previous entry removed an `auto` kind from the page rather than commit one

@@ -4068,9 +4068,10 @@ def cmd_web(ctx: Context) -> int:
     import zaku_webapp
 
     zaku_webapp.serve(host=getattr(ctx.args, "host", "127.0.0.1"),
-                      port=int(getattr(ctx.args, "port", 8074)),
-                      token=getattr(ctx.args, "token", ""),
-                      root=getattr(ctx.args, "root", "") or None)
+                        port=int(getattr(ctx.args, "port", 8074)),
+                        token=getattr(ctx.args, "token", ""),
+                        root=getattr(ctx.args, "out", "") or None,
+                        max_running=int(getattr(ctx.args, "max_running", 0) or 0))
     return 0
 
 
@@ -4690,7 +4691,8 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="machine-readable on stdout; everything else on stderr")
     p.set_defaults(func=cmd_config, auth=False, out="")
 
-    p = sub.add_parser("web", help="serve the browser interface on loopback")
+    p = sub.add_parser("web", parents=[out],
+                       help="serve the browser interface on loopback")
     p.add_argument("--host", default="127.0.0.1",
                    help="address to bind (default: loopback only, which is "
                         "the only safe default for something that patches games)")
@@ -4699,10 +4701,26 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--token", default=os.environ.get("ZAKU_TOKEN", ""),
                    help="require this token on every request; $ZAKU_TOKEN "
                         "otherwise. Worth setting for anything but loopback")
-    p.add_argument("--root", default="",
-                   help="where downloads should be told to go "
-                        "(default: the same root the command line uses)")
-    p.set_defaults(func=cmd_web, auth=False, out="")
+    p.add_argument("--out", default=str(DEFAULT_ROOT),
+                   help="where downloads started from this page should go. "
+                        "Inherited rather than declared, and that is the whole "
+                        "fix: `build_parser` applies a config file's defaults "
+                        "to every parser it *builds*, and a subparser created "
+                        "straight with `sub.add_parser` is not one of them -- "
+                        "only the top-level parser and every parent from "
+                        "`shared()` are. A flag declared on the subparser alone "
+                        "would therefore never see the config, so the server "
+                        "would hand every job `~/zakuro-depots` while the "
+                        "command line wrote to `C:/Games`, and nothing would "
+                        "say so. `--max-running` rides in on the `out` parent, "
+                        "and that is the cap the page's RHYTHM dial reads.")
+    # Registered, because this command really does write a download and is
+    # therefore entitled to the config file's `root`. `library` and `config`
+    # are deliberately *not* registered, for the same reason they carry
+    # `set_defaults(out="")`: neither writes anything, and honouring a root on
+    # a read-only command is a flag that is accepted and does nothing.
+    made.append(p)
+    p.set_defaults(func=cmd_web, auth=False)
 
     p = sub.add_parser("scan", help="report what a game needs, and change nothing")
     p.add_argument("game", nargs="*", help="one or more game directories")
@@ -4870,7 +4888,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     # `harvest`, `probe`, `describe`, `search`, `tools`, `licenses` -- never
     # declare it, and reaching for it unconditionally was an `AttributeError` on
     # every one of them.
-    if getattr(args, "out", ""):
+    #
+    # **`web` is exempt, and it has to be.** It inherits the configured root, so
+    # on a machine whose config names a Steam library this check refused to
+    # start the server -- which stops `scan` and `fix` and `crack` from being
+    # reachable at all, and none of those three write a download. The guard that
+    # protects the library still runs, one level down: every job the page starts
+    # is a real command with its own `Context.root`, and that is where
+    # `guard_destination` runs and refuses with its code. Refusing per job
+    # rather than at startup is also what lets the page *show* the refusal
+    # instead of refusing to exist.
+    if getattr(args, "out", "") and args.func is not cmd_web:
         guard_destination(args.out,
                           getattr(args, "allow_in_steam_library", False))
 
