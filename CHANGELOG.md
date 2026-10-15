@@ -30,6 +30,83 @@ bar mutations, 8 web mutations and 7 from 2026-10-15 shown red.
 
 ---
 
+## 2026-10-15, last but one - a real download, a fourth title, and a defect the run found
+
+`zaku auto` has now moved bytes. Not a rehearsal, not a dry run.
+
+### Baba Is You, app 736260, one depot
+
+```
+zaku auto 736260 --only 736261 --out C:\zaku-test\autosc --api-emulator
+```
+
+**56 seconds, exit 0.** Depots were compared first and the smallest one that
+would still be a real game was chosen: the full package is six depots and about
+1.1 GiB, depot `736261` is 109 MiB and it is the game.
+
+| | |
+|---|---|
+| downloaded | 6419 files, 126,714,659 bytes, one depot |
+| patched | gbe_fork into `steam_api64.dll`, 16 interfaces read from it |
+| restored | `zaku fix --restore` -> **byte-identical**, `DCFAA13A…67799` |
+| re-run | straight to patching, **no re-fetch** — the disk matched the manifest |
+| reproduced | 6419 files, 126,714,659 bytes, exactly the first run |
+
+**It is the Mono case again, and the detection is what made that possible.**
+`Baba Is You.exe (x64); nothing needed` followed by *a Steamworks API is
+present and no executable imports it, so something loads it by name* — the
+verdict `03ea88f` added after app 4019220 was reported "nothing". A plain import
+scan would have called this clean and shipped a game that cannot start.
+
+**`steam_appid.txt` says `736260`**, not the vendored template's `1337`, and the
+restore removed the journal and the backup rather than leaving them behind.
+
+### The defect this found: steamcmd is a Linux build, and it says so badly
+
+`zaku verify 736260` failed:
+
+```
+OSError: [WinError 193] %1 is not a valid Win32 application
+```
+
+with a Python traceback. **`auto` is unaffected** — it downloads without app
+info — but anything that needs app info is dead on this machine.
+
+The cause is specific. `ctx.steamcmd_exe` falls back to
+`tools.steamcmd_install_dir()` = `~/.local/share/zakuro-cli/steamcmd`, and that
+directory holds a **Linux** steamcmd: `steamcmd.sh` and `linux32/steamcmd`, whose
+first four bytes are `7F 45 4C 46` (ELF). Neither is a Win32 application, so
+`CreateProcess` on it is `WinError 193`.
+
+`steamcmd.py`'s own search list — `~/.steam/steamcmd/steamcmd.sh`,
+`~/.local/share/Steam/steamcmd.sh`, `/usr/local/bin/steamcmd`, and three more —
+**does not include that directory at all**, and would have raised the named
+`SteamCmdMissing` with the sentence "install it, or point `--steamcmd` /
+`ZC_STEAMCMD` at it". So the two modules disagree about where steamcmd lives,
+and the disagreement resolves to an OSError instead of the refusal the module
+already has a class for.
+
+Two things to fix, and they are different sizes:
+
+1. **`WinError 193` and `WinError 2` on a resolved steamcmd should raise
+   `SteamCmdMissing`.** The class exists; the launcher just does not catch it.
+   That is a small fix and it makes every such failure legible.
+2. **The two modules should agree on the install directory.** `tools` installs
+   to `~/.local/share/zakuro-cli/steamcmd`; `steamcmd` does not look there. And
+   a *Linux* steamcmd installed on a Windows host is itself the thing to notice
+   — `zaku tools` should not report that install as done.
+
+**`PROJECT.md`'s claim that steamcmd is "ready" is false on this machine**, and
+has been for some time. That is the sixth measured fact in these documents to be
+carried forward rather than re-read, and the same class as the four disagreeing
+check counts above.
+
+Not fixed here. It was found by running the tool, it is recorded, and it is
+`verify`'s problem rather than `auto`'s — which is why the run that found it
+still passed.
+
+---
+
 ## 2026-10-15, last - the browser and the command line disagreed about where a download goes
 
 `zaku web` handed every job it started `~/zakuro-depots`, while every command on

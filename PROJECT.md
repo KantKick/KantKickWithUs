@@ -291,9 +291,20 @@ so it wants a checkout, not a bare source tree.
   the depot table `"depots"`, lowercase, at byte 13058; `"Depots"` does not appear
   anywhere in it. That is `95cdfbd`, whose guard the changelog says "cannot be
   shown red" — **it can now**, and the fixture to do it with is on disk.
-- **The tools are all present, and that is the half that matters.** `steamcmd` is
-  ready, DepotDownloaderMod v3.4.0 is installed, .NET 10 is on the box, and the
-  community keydb at `~/.local/share/zaku/fallback_depotkeys.json` holds
+- **DepotDownloaderMod is installed and the keydb is present; steamcmd is not.**
+  **Corrected 2026-10-15: this line said "the tools are all present, and
+  `steamcmd` is ready". `steamcmd` is a *Linux* build on this Windows host** —
+  `~/.local/share/zakuro-cli/steamcmd` holds `steamcmd.sh` and a
+  `linux32/steamcmd` whose first four bytes are `7F 45 4C 46` (ELF), and there
+  is no `steamcmd.exe` anywhere on the machine. Anything that needs app info
+  (`zaku verify`, `zaku get --app-info`, `zaku depots --via app`) therefore
+  fails with `WinError 193`, because `tools.steamcmd_install_dir()` is a
+  candidate and neither file in it is a Win32 application.
+  **`steamcmd.py`'s own search list does not include that directory** and would
+  have raised the named `SteamCmdMissing`; the two modules disagree about where
+  steamcmd lives. Recorded and unfixed — see `CHANGELOG.md`.
+  What *is* true: DepotDownloaderMod v3.4.0 is installed, .NET 10 is on the box,
+  and the community keydb at `~/.local/share/zaku/fallback_depotkeys.json` holds
   **369,418** entries. So depot keys resolve with no Steam client at all, and
   `zaku get <appid> --provider <pkg>` runs end to end offline from the client.
   Verified 2026-10-07: app 4019220, two depots, 2.40 GiB, exit 0. (**524

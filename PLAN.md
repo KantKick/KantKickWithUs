@@ -66,6 +66,27 @@ was answered by loading the emulated client through a proxy. `CHANGELOG.md`
 2026-10-08 has the detail; the third title took eleven commits and found two bugs
 that reading the code could not have.
 
+**A fourth title, 2026-10-15: Baba Is You (app 736260).** The first through
+`zaku auto`, one depot, 56 seconds, exit 0 — 6419 files and 126,714,659 bytes,
+gbe_fork into `steam_api64.dll`, `steam_appid.txt` reading `736260` rather than
+the template's `1337`, and a `--restore` back to `DCFAA13A…67799` byte for byte.
+A second run went straight to patching and reproduced the same two figures,
+which is the manifest agreeing with the disk.
+
+**It is the Mono shape again** — `nothing needed` followed by *a Steamworks API
+is present and no executable imports it, so something loads it by name* — so the
+detection from `03ea88f` is what made it work, and an import scan would have
+shipped a game that cannot start.
+
+**What it found: steamcmd is a Linux build on this machine, and its absence is
+reported as `WinError 193` with a traceback.** `tools.steamcmd_install_dir()`
+holds `steamcmd.sh` and a `linux32/steamcmd` whose first bytes are ELF; neither
+is a Win32 application. `steamcmd.py`'s search list does not include that
+directory and would have raised the named `SteamCmdMissing` instead. So
+`zaku verify`, `zaku get --app-info` and anything else wanting app info are dead
+here. `auto` is unaffected. Detail and the two-part fix in `CHANGELOG.md`; not
+fixed yet.
+
 ### The download acceptance test
 
 It is not "does it download". It is:
