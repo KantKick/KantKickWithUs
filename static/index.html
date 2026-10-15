@@ -182,6 +182,15 @@ button.act.go:hover:not(:disabled) { filter: brightness(1.1); color: var(--base)
 /* ---- the get-a-game panel ----------------------------------------- */
 .panel > label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
 .panel > label code { font-family: var(--mono); color: var(--text); }
+/* The folder box. Same field the textarea is, so a path reads the same in
+   both, and monospace for the same reason: these are paths, not prose. */
+.pathbox {
+  width: 100%; background: var(--base); color: var(--text); font: inherit;
+  font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
+  border-radius: 8px; padding: 8px 10px;
+}
+.pathbox:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
+.pathbox.warn { border-color: var(--red); }
 textarea {
   width: 100%; background: var(--base); color: var(--text); font: inherit;
   font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
@@ -285,6 +294,10 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       each one</label>
     <textarea id="appids" rows="3" spellcheck="false"
       placeholder="4019220&#10;Hollow Knight&#10;one per line, or comma-separated"></textarea>
+    <label for="out" style="margin-top:10px">Put them in <code>&mdash;</code> a folder,
+      and it wins over the configured root</label>
+    <input type="text" id="out" spellcheck="false" class="pathbox"
+      placeholder="C:\Games">
     <div class="opts">
       <label><input type="checkbox" id="opt-emulator" checked> patch it</label>
       <label><input type="checkbox" id="opt-gamefixes" checked> apply its fix</label>
@@ -399,6 +412,11 @@ $("#run-auto").onclick = async () => {
   const hint = $("#auto-hint");
   if (!ids.length) { hint.textContent = "no app ids or names yet"; hint.className = "hint bad"; return; }
   const options = {};
+  // The folder the page names, if any. Sent with the run rather than baked
+  // into the server, so it is the operator's choice per job and not a thing
+  // that has to be restarted to change.
+  const out = $("#out").value.trim();
+  if (out) options.out = out;
   if (!$("#opt-emulator").checked) options.api_emulator = false;
   if ($("#opt-gamefixes").checked) options.game_fixes = true;
   if ($("#opt-dry").checked) options.dry_run = true;
@@ -730,7 +748,33 @@ for (const b of document.querySelectorAll("nav button[data-kind]")) {
 
 loadLibrary();
 poll();
-api("/api/status").then((s) => { $("#root").textContent = s.root || ""; }).catch(() => {});
+api("/api/status").then((s) => {
+  $("#root").textContent = s.root || "";
+  // Prefill the folder box with the configured root, once, and remember whatever
+  // the operator changes it to. `localStorage` rather than a cookie because it
+  // is a preference and not a credential -- and the token rides in a query
+  // string on the event stream already, which DESIGN.md records as an accepted
+  // cost precisely because nothing here needs to be secret.
+  //
+  // Prefilled rather than left blank on purpose: an empty box means "the
+  // server's root", and on this machine that root is a Steam library, so the
+  // blank state is the one that refuses. Showing it means the operator can see
+  // what they are about to change.
+  const box = $("#out");
+  const remembered = localStorage.getItem("zaku.out");
+  box.value = remembered || s.root || "";
+  box.addEventListener("change", () => localStorage.setItem("zaku.out", box.value.trim()));
+  // And say so plainly when the folder they have chosen is the one every
+  // download will be refused in. The refusal is correct; it should not be a
+  // surprise, and the page is the only place it can be seen before the click.
+  const flag = () => {
+    const same = box.value.trim().replace(/[\\/]+$/, "").toLowerCase()
+              === (s.root || "").replace(/[\\/]+$/, "").toLowerCase();
+    box.classList.toggle("warn", Boolean(s.root) && same);
+  };
+  box.addEventListener("input", flag);
+  flag();
+}).catch(() => {});
 setInterval(poll, 4000);
 </script>
 </body>

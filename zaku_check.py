@@ -1815,6 +1815,38 @@ def _fetch_job_checks(record) -> None:
            f"library --out is {_lib_out!r}" if _lib_out is not None
            else "library has no `out` dest at all")
 
+    # --- the page may name the folder -------------------------------------
+    #
+    # It could not, and the consequence was that the page's only download route
+    # was a refusal: the configured root on this machine is a Steam library, so
+    # "Run them all" always answered `steam_library_download`. Correct, and
+    # unusable without somewhere else to put it.
+    #
+    # Three things have to hold, and only the first is obvious: the page's
+    # folder reaches the argv, it reaches it *instead of* the server's root
+    # rather than alongside it, and every download kind offers the key at all.
+    _srv = web_mod.Server(root="C:\\Games")
+    _named = _srv._argv("auto", "4019220", {"out": "C:\\elsewhere"})
+    record("web: a folder the page names is the folder the run is told to use, "
+           "in place of the server's root",
+           "--out" in _named and "C:\\elsewhere" in _named
+           and "C:\\Games" not in _named and _named.count("--out") == 1,
+           " ".join(_named))
+
+    # With nothing named, the server's root applies -- which is what the
+    # prefilled box does, and what makes clearing the box meaningful rather
+    # than producing an argv with no destination at all.
+    _unnamed = _srv._argv("auto", "4019220", {})
+    record("web: and with no folder named, the server's own root applies",
+           _unnamed[-2:] == ["--out", "C:\\Games"], " ".join(_unnamed))
+
+    record("web: and every kind that downloads offers the folder, so adding a "
+           "fourth one without it is a visible omission",
+           all("out" in web_mod.KINDS[k]["value_flags"]
+               for k in web_mod.DOWNLOAD_KINDS),
+           str({k: "out" in web_mod.KINDS[k]["value_flags"]
+                for k in web_mod.DOWNLOAD_KINDS}))
+
     # --- and the guard that protects the library still runs ----------------
     #
     # `web` is exempt from `main()`'s up-front `guard_destination`, because on

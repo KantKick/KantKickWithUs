@@ -118,7 +118,9 @@ KINDS = {
             "validate": ("--validate", False),
             "dry_run": ("--dry-run", False),
         },
-        "value_flags": {},
+        "value_flags": {
+            "out": "--out",
+        },
     },
     "luatools": {
         "verb": "luatools",
@@ -128,7 +130,9 @@ KINDS = {
             "validate": ("--validate", False),
             "dry_run": ("--dry-run", False),
         },
-        "value_flags": {},
+        "value_flags": {
+            "out": "--out",
+        },
     },
     "auto": {
         "verb": "auto",
@@ -156,6 +160,11 @@ KINDS = {
             "os": "--os",
             "branch": "--branch",
             "provider": "--provider",
+            # The page's folder box. It wins over the server's root, which is
+            # what makes the page usable on a machine whose configured root is
+            # a Steam library -- where every download is refused, correctly,
+            # until the operator points somewhere else.
+            "out": "--out",
         },
     },
 }
@@ -165,6 +174,11 @@ KINDS = {
 # app, the second an app, the third a package, and offering them on a directory
 # would be offering something that cannot work.
 FOLDER_KINDS = ("scan", "fix", "crack")
+
+# The kinds that read or write a download, and so are told where it goes. Named
+# as a constant rather than written inline at the one place it is tested so that
+# adding a fourth download kind is a visible omission rather than a silent one.
+DOWNLOAD_KINDS = ("auto", "luatools", "verify")
 
 # Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
 EXIT_NEEDS_ATTENTION = 1
@@ -237,10 +251,18 @@ class Server:
             value_flag = spec["value_flags"].get(key)
             if value_flag is not None and value not in (None, "", 0, False):
                 argv += [value_flag, str(value)]
-        # The kinds that read or write a download are told where it is, so the
-        # root this server was started with is the one that applies rather than
-        # whatever the parser's default is.
-        if kind in ("auto", "luatools", "verify"):
+        # The kinds that read or write a download are told where it is. **The
+        # page may name the folder, and that wins**; with nothing named, the
+        # root this server was started with applies rather than whatever the
+        # parser's default is.
+        #
+        # The check is `kind in DOWNLOAD_KINDS`, not `kind in KINDS[kind]
+        # ["value_flags"]`, so a kind that declares `out` is still covered and
+        # cannot be half-handled by adding the key. And it is one `--out`, never
+        # two: the earlier version appended it unconditionally and the page
+        # added its own, which left argparse taking the last of two identical
+        # flags and nothing able to say so.
+        if kind in DOWNLOAD_KINDS and "--out" not in argv:
             argv += ["--out", str(self.root)]
         return argv
 
