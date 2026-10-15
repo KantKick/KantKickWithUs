@@ -2059,6 +2059,55 @@ This is not the process-wide allowance, and there isn't one from the environment
 programmatically — so on the download path `ZY_CONNECTIONS` and
 `--max-threads` are the only concurrency controls there are.
 
+## `zaku web` — the same thing in a browser
+
+```
+zaku web
+zaku web --port 0 --token "$ZAKU_TOKEN"
+```
+
+Stdlib only, so looking at a progress bar installs nothing — the same property
+the CLI has. The page is one self-contained `static/index.html` with no CDN, no
+fonts and no build step. `DESIGN.md` is the design of record.
+
+**It starts commands; it does not implement any.** Every run is an argv handed to
+`zakuro_cli.main`, which is why the argument validation, the safety defaults and
+`--dry-run` behave identically to the command line, and why there is only one
+pipeline to keep correct.
+
+| | |
+|---|---|
+| **A package** | drop a `.lua`, a `.manifest` or the `<appid>.zip` onto the page, or pick one; it is written to `<root>/packages/` and `zaku luatools` downloads its depots |
+| **Games** | what `library.latest()` holds, with a **folder not there** marker — the library is a record of downloads, not a promise that they exist |
+| **Runs** | every job, live, over SSE with a 4 s poll always running behind it |
+
+There is **no** one-button "download, patch and fix", and there was one here for a
+few hours. It was `zaku batch <appid> --fix`, which is what it claimed to be —
+except that `zaku batch` reads its positional as a **file** of app ids, so every
+run died on `cannot read the app list 4019220`. Its guard compared three tokens of
+argv and stayed green throughout, which is the shape of the mistake worth naming:
+**a check on the shape of a command is a check on the shape of a string.** The
+page may only name a verb whose positional it knows the kind of, and
+`zaku_check` now holds that table rather than inferring it from the parser.
+
+Loopback unless told otherwise, and it says so on startup when it is not. The
+two dials that are not decoration: **ENERGY** is bytes/second and shows `--`
+rather than `0 B/s` when nothing is downloading, because a patch has no rate
+and `0` reads as a stall that is not happening; **RHYTHM** is running against
+the cap, and the cap is the point — the tool runs **two at a time** because each
+wants room for its own depot contents, so a queue of forty at 0% with no sign of
+the cap would be telling you something false. **MOTION** is the current phase,
+and the bar behind it is phase-weighted: it advances when the phase changes,
+because most phases report no byte count at all.
+
+A non-zero exit is a **failed** job, not a finished one. That is the single
+most important thing the page has to get right and the port source had it wrong.
+
+Set `ZAKU_TOKEN` for anything but loopback. It is sent as a bearer header, and
+as a query parameter on the event stream only, because a browser's `EventSource`
+cannot set a header — a credential in a URL, which lands in browser history. The
+reason it is accepted rather than solved with cookie auth is in `DESIGN.md`.
+
 ## Batch
 
 ```
@@ -2491,29 +2540,55 @@ The file was removed and the checks now use `ZAKURO_CONFIG_HOME` throughout, but
 command whose default target is the user's real config directory should default to
 an override when tested.
 
-### The desktop/web UI (phases C and D)
+### The desktop/web UI — built, with three things left
 
-Not started. Its prerequisites were the five commits above, which is why they came
-first: `fetch` now reports phases, bytes and a working stop; `fix.submit_many`
-hands the queue to the caller; `guard_destination` refuses with data rather than
-prose; the config file has a real location; and there is a library to list.
+`zaku web` serves it; `zaku-ui.cmd` opens it. `DESIGN.md` is the design of
+record and says which of its own claims turned out wrong.
 
-1. **`DESIGN.md`**, before any UI. Direction is already decided and does not need
-   re-deriving: Catppuccin Mocha (`#11111B`, `#181825`, `#1E1E2E`, `#313244`),
-   text `#CDD6F4` / `#A6ADC8`, accent `#F5C2E7`, dark-only, raw inline Lucide SVG,
-   circular progress ring. `image.png` is the ring reference and
-   `horizon-react.webp` the secondary one. The `ENERGY`/`RHYTHM`/`MOTION` dials
-   have to be declared in it.
-2. **Port the existing `uc-archiver` web app, do not rebuild it.** The bearer
-   token, SSE with a polling fallback, queued submission, safe static serving and
-   `SystemExit` handling all transfer. Source:
-   `C:\Users\Mfree\OneDrive\Documents\zakuro-tool\uc-archiver\`.
-3. **`zaku-ui.cmd` / `.desktop`**, same HTML and same backend as the web path.
-4. **An archiver, which does not exist here yet.** `uc_archiver.py` packs a patch;
-   this packs the whole patched folder. 7z by default (`C:\Program Files\7-Zip`),
-   ZIP and RAR as alternatives (`C:\Program Files\WinRAR`), named
-   `<Game Name> [ZAKURO].<ext>`, including `.zaku/` and excluding
-   `.DepotDownloader/`.
+**It drives the CLI, not the library.** Every run is an argv handed to
+`zakuro_cli.main`, so there is one pipeline rather than two that drift and the
+file contains no pipeline logic. The kinds on offer:
+
+| kind | command | target |
+|---|---|---|
+| `scan` | `zaku scan` | a folder |
+| `fix` | `zaku fix` | a folder |
+| `crack` | `zaku crack` | a folder |
+| `verify` | `zaku verify` | an app id |
+| `luatools` | `zaku luatools` | a `.lua`, `.manifest` or `<appid>.zip` |
+| `auto` | `zaku batch --fix` (+ `--game-fixes`) | an app id, or a game name |
+
+**`auto` is the whole pipeline and it is not new code.** It is the existing
+`zaku batch <appid> --fix`: resolve the app, ask about its fixes *before a byte
+moves*, download the depots, patch, and then apply whatever fix the catalogue
+has. The box on the page takes one app id per line and queues one job for each,
+so every title shows its own progress and stops on its own.
+
+A package is dropped onto the page or chosen with a file picker. It is posted
+raw with its name in the query string — no multipart parser, because a package
+is kilobytes — and lands in `<root>/packages/`, not in a temp directory, since
+it is the thing you gave us rather than scratch.
+
+Three things it cannot do yet, in the order they should be fixed:
+
+1. **A run cannot be pointed at a folder the library has never seen.** Everything
+   on the left panel comes from `library.latest()`, so a game you have not
+   fetched is not listed and there is no way to name a path by hand. A path box
+   beside the id box is the smallest useful addition.
+2. **`--allow-in-steam-library` is a refusal with no control attached.** The
+   refusal carries a `code` (`fdf03e0`) and the page can show which one it was,
+   but there is no checkbox, so the only way past it is the command line.
+3. **The archiver, which does not exist here yet.** `uc_archiver.py` packs a
+   patch; this packs the whole patched folder. 7z by default
+   (`C:\Program Files\7-Zip`), ZIP and RAR as alternatives
+   (`C:\Program Files\WinRAR`), named `<Game Name> [ZAKURO].<ext>`, including
+   `.zaku/` and excluding `.DepotDownloader/`. The library panel already knows
+   which folders are still there, which is the precondition for packing one.
+
+Also undecided, and deliberately: `.desktop` is for a Linux host and this is
+Windows; the token travels as `?token=` on the event stream because an
+`EventSource` cannot send a header, and the cost of that is recorded in
+`DESIGN.md` rather than left to be found.
 
 ### Achievements
 

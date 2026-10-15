@@ -24,6 +24,139 @@ bar mutations and 8 web mutations shown red.
 
 ---
 
+## 2026-10-15 - a package the page can take, and the automatic mode taken back out
+
+The previous entry shipped three things. Two work. The third did not, and it was
+in the file, green under its own guard, for the whole of that entry.
+
+### What lands
+
+- **A package is posted raw.** `.lua`, `.manifest` or the `<appid>.zip`, with
+  the name in the query string — no multipart parser, because a package is
+  kilobytes and `fetch()` can post a `File` as a body directly. It lands in
+  `<root>/packages/` rather than a temp directory, because it is the thing the
+  operator gave us and the next run will be pointed at it again. The filename is
+  reduced to its last component before it is joined, which is the whole of the
+  containment. `MAX_UPLOAD_BYTES` is 8 MB — generous by two orders of magnitude,
+  and there to stop this route being a way to write something large onto the disk
+  from a web page, not because a real package needs the room.
+- **`luatools` and `verify` are kinds.** `verify` is `zaku verify <appid>`,
+  offered per row and deliberately still offered when the folder is gone: that is
+  exactly when it is worth knowing whether the library record lies.
+- **`subject` on every kind, and `FOLDER_KINDS`.** `subject` is the thing the
+  target names — a folder that exists on this machine, an app id that does not,
+  a package — and it is what lets the page offer the right actions per row
+  without knowing the difference in JavaScript.
+
+### The automatic mode did not work, and its guard said it did
+
+It claimed to be `zaku batch <appid> --fix --game-fixes`, which is the whole
+chain: resolve, ask about its fixes before a byte moves, download, patch, apply.
+**`zaku batch` reads its positional as a file of app ids.** So the page handed
+the app id over as a filename and every run died on
+
+```
+cannot read the app list 4019220: [Errno 2] No such file or directory
+```
+
+which is not even the same error twice — the web layer reports the job as
+failed, and the page shows a button that did nothing.
+
+**The guard was structurally incapable of seeing it.** The check parses every
+flag this file can emit against the real argument parser. It caught `--no-emulator`
+going into `auto`'s table, which was a real find. It could not catch this,
+because `["batch", "4019220", "--fix"]` is a perfectly well-formed argv. A
+parser checks that a command line is *shaped* right. It cannot check that the
+command means the same thing by the string the page handed it.
+
+This is the third time this repository has recorded the same fault at a
+different altitude — `--slot`, `--login`, then `batch.Options.extra` — and the
+first time the thing dropped was a **positional** rather than a flag. It is worth
+naming in the form it actually takes: *a check on the shape of a command is a
+check on the shape of a string.*
+
+So the table is now explicit. `zaku_check` holds what each verb reads its
+positional as, a kind naming a verb outside that table fails, and the one verb in
+it whose positional is an existing file — `batch` — is asked, through its own
+`read_apps`, whether it would take an app id. It refuses, by name, and that
+refusal is the bug the old guard reported green over.
+
+Both new guards were shown red by mutation, which is rule 1:
+
+| mutation | red |
+|---|---|
+| `read_apps` accepts a bare app id | `web: and the verb that reads a file really would refuse an app id` — **and the parser guard stayed green**, which is the point |
+| a kind names a verb with no declared positional | `web: every kind names a verb...` |
+
+### Why the mode is coming back as a sequence rather than a command
+
+`zaku get <appid> --provider ryuu` is the path that was actually proven — app
+4019220, two depots, 2.40 GiB, exit 0, 288 files against manifest
+`4927832881993919989` — and it takes an app id. But `fetch.Options` has no `fix`
+field, so the patch and the fix are not one command with it, and `zaku batch` is
+the command that does both and reads a file. Neither existing command is the
+thing the page needs.
+
+So it composes: resolve, then download the package, then patch, then apply the
+fix — each step its own command with its own parser, driven the way
+`fixes --fetch` already composes through `_sub_args`. That reuses a mechanism
+this repository has and writes no second pipeline. `fetch.fetch_package` takes
+an app id and fetches from the provider API, and `steamapi.resolve` already
+turns a remembered name into one, so the "or a game name" half comes with it.
+`--provider` is left unset, which is better than naming one: its default is
+already "the first configured of ryuu then hubcap", so the page inherits the
+CLI's own precedence rather than re-deciding it.
+
+### Next, in the order it should be done
+
+1. **The automatic mode, as above.** Compose it, and exercise it against a real
+   download — which is the only thing that has ever found anything on the last
+   three titles.
+2. **The UI ignores the configured root.** `load_config` maps `config["root"]` to
+   `--out`, and this machine's config says `C:/Games`; `zaku web` declares
+   `--root` instead, so the injection misses and `_argv` hardcodes `--out` to
+   `~/zakuro-depots`. The UI would download somewhere that was not configured,
+   and `guard_destination` — the guard that exists to protect a Steam library —
+   would never get a chance to fire, because it is not the place being written.
+3. **A run cannot be pointed at a folder the library has never seen.** Every row
+   on the left comes from `library.latest()`, so a game nobody has fetched is
+   not listed and there is no way to type a path. It makes `scan` useful on this
+   machine before anything is downloaded at all — `zaku scan --all-under
+   "C:\Games"` already works and the page cannot reach it.
+4. **`--allow-in-steam-library` is a refusal with no control.** The refusal
+   carries a `code` (`fdf03e0`) and the page can name which one it was; what it
+   cannot do is offer the flag.
+5. **The archiver** (`PLAN.md` 0.3 item 4). Read `uc_archiver.py` first — it
+   already has one, and 2026-10-12 recorded calling it new code without reading
+   it as a correction.
+6. **The `_redability.py` `.bak` marker**, which has been open since the
+   2026-10-12 session and is unrelated to the UI: a killed mutation run still
+   leaves the tree dirty, and the `timeout=600` that landed does not fix that,
+   only make it rarer.
+7. **`--os` never reaches `zaku luatools`**, so `fixes --fetch` has no platform
+   filter at all and will spend quota on a `[(linux, 64-bit)]` depot.
+
+Not on the list, deliberately: `.desktop` is for a Linux host and this is
+Windows; the event-stream token in a query string is accepted and recorded in
+`DESIGN.md` rather than solved with cookie auth; and the thread-per-submission
+in `JobManager` stays, because the cap is 2 and a browser submits a handful, so
+the cost is not yet real.
+
+Verified: **zaku_check 1230, prep_check 57, selftest 482, manifest_check 48** —
+1768 across the three, 1816 with `manifest_check`. The two failures are the
+host-dependent pair wanting `C:\Games\A Date with Death`, which is not on this
+machine. **`zaku web` was run and the page was rendered.** The package route has
+not been exercised against a real package either, for the same reason.
+
+The check-count figures in `PROJECT.md` and `PLAN.md` were **four different
+numbers** when this entry was started — 1189, 1226, 1193, 1229 — for the same
+count on the same day. That is the fifth time a total in these documents has
+been carried forward rather than read off a run, and the repository already
+warns about it in four places. The numbers above were read off the runs; the
+other three files still carry theirs and are corrected separately.
+
+---
+
 ## 2026-10-14, later - the browser interface, and the guards that could not fail
 
 `DESIGN.md` first, because PLAN.md 0.3 requires it and because two of its

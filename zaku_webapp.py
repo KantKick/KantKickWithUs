@@ -45,9 +45,9 @@ DEFAULT_PORT = 8074
 
 # What the page may ask for, and which options each one takes.
 #
-# The mapping is the whole of this file's opinion about the tool's surface, and
-# it is a table rather than an if-chain so that a request for something outside
-# it is refused by name instead of by accident.
+# `subject` is the thing the target names: a directory that already exists on
+# this machine, or an app id that does not. It is what lets the page offer the
+# right actions per row without knowing the difference in JavaScript.
 #
 # The options are the CLI's own flags and nothing else. Two were here first and
 # were **not** in the parser: `scan --dry-run` (scan writes nothing, so there is
@@ -58,10 +58,24 @@ DEFAULT_PORT = 8074
 # argument parser and fails on anything it will not take.
 #
 # `scan` is first and is read-only. A browser must not become a way around that.
+#
+# There is deliberately **no** `auto` kind here yet, and the reason is worth
+# keeping. One was added as `zaku batch <appid> --fix --game-fixes`, which is
+# what it was claimed to be -- except that `batch`'s positional is a *file* of
+# app ids, so every run it started died on `cannot read the app list 4019220`.
+# The guard beside it went green throughout, because it compared three tokens
+# of argv rather than asking the command whether it would accept them. A check
+# that inspects the shape of a command is a check on the shape of a string.
+#
+# So the pipeline the page needs is a *sequence* -- resolve, then download the
+# package, then patch, then apply the fix -- and each step is its own kind with
+# its own parser. That is the same shape `fixes --fetch` composes through
+# `_sub_args`, and reusing it is what stops the page carrying a second pipeline.
 KINDS = {
     "scan": {
         "verb": "scan",
         "about": "report what a game needs",
+        "subject": "folder",
         "flags": {
             "json": ("--json", False),
             "quiet": ("--quiet", False),
@@ -71,6 +85,7 @@ KINDS = {
     "fix": {
         "verb": "fix",
         "about": "patch it so it runs without Steam",
+        "subject": "folder",
         "flags": {
             "api_emulator": ("--api-emulator", False),
             "no_steamless": ("--no-steamless", False),
@@ -85,6 +100,7 @@ KINDS = {
     "crack": {
         "verb": "crack",
         "about": "package the patch as a zip",
+        "subject": "folder",
         "flags": {
             "dry_run": ("--dry-run", False),
         },
@@ -94,10 +110,43 @@ KINDS = {
             "zip_path": "--zip",
         },
     },
+    "verify": {
+        "verb": "verify",
+        "about": "re-check a download against its manifest",
+        "subject": "app",
+        "flags": {
+            "validate": ("--validate", False),
+            "dry_run": ("--dry-run", False),
+        },
+        "value_flags": {},
+    },
+    "luatools": {
+        "verb": "luatools",
+        "about": "download a package's depots",
+        "subject": "package",
+        "flags": {
+            "validate": ("--validate", False),
+            "dry_run": ("--dry-run", False),
+        },
+        "value_flags": {},
+    },
 }
+
+# The kinds that make sense for a folder already on disk, in the order the page
+# offers them. `verify` and `luatools` are not here: they name an app or a
+# package, and offering them on a directory would be offering something that
+# cannot work.
+FOLDER_KINDS = ("scan", "fix", "crack")
 
 # Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
 EXIT_NEEDS_ATTENTION = 1
+
+# The largest package upload. A package is a `.lua` naming the build, or a
+# `.manifest` beside it, and the service's own `<appid>.zip` -- all of them
+# kilobytes. A megabyte is generous by two orders of magnitude and exists to
+# stop this route being a way to write something large onto the disk from a web
+# page, not because a real package needs the room.
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 
 class CommandFailed(Exception):
@@ -153,14 +202,17 @@ class Server:
         for key, value in options.items():
             flag = spec["flags"].get(key)
             if flag is not None:
-                if flag[1]:                    # a flag that takes a value
-                    argv += [flag[0], str(value)]
-                elif value:                    # a boolean flag, on when truthy
+                if value:
                     argv.append(flag[0])
                 continue
             value_flag = spec["value_flags"].get(key)
             if value_flag is not None and value not in (None, "", 0, False):
                 argv += [value_flag, str(value)]
+        # The kinds that read or write a download are told where it is, so the
+        # root this server was started with is the one that applies rather than
+        # whatever the parser's default is.
+        if kind in ("luatools", "verify"):
+            argv += ["--out", str(self.root)]
         return argv
 
     def _work(self, kind: str, argv: list[str]):
@@ -192,6 +244,46 @@ class Server:
             return ""
 
         return run
+
+
+    def packages_dir(self) -> Path:
+        """Where an uploaded package is kept.
+
+        Under the root rather than in a temp directory, because a package is
+        not scratch: it is the thing the operator gave us, and `zaku luatools`
+        will be pointed at it again for the next run.
+        """
+        return Path(self.root) / "packages"
+
+    def upload(self, raw: bytes, name: str) -> str:
+        """Write an uploaded package to disk and return its path.
+
+        The filename is reduced to its last component before it is joined. That
+        is the whole of the containment: a name of
+        `../../windows/system32/x.dll` becomes `x.dll`, and it lands in
+        `packages/` either way.
+        """
+        safe = Path(name or "").name.strip() or "package"
+        # `.lua`, `.manifest`, or the `<appid>.zip` the service serves. Anything
+        # else is refused by name rather than written and found confusing later.
+        if Path(safe).suffix.lower() not in (".lua", ".manifest", ".zip"):
+            raise ValueError(
+                f"{safe} is not a package. zaku takes a <appid>.lua, a "
+                f".manifest, or the <appid>.zip lua.tools serves.")
+        if not raw:
+            raise ValueError(f"{safe} is empty")
+        if len(raw) > MAX_UPLOAD_BYTES:
+            raise ValueError(
+                f"{safe} is {len(raw):,} bytes; the limit is "
+                f"{MAX_UPLOAD_BYTES:,}. A package is a lua or a manifest -- the "
+                f"depots themselves are downloaded, not uploaded.")
+        target = self.packages_dir() / safe
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+        except OSError as exc:
+            raise ValueError(f"could not write {target}: {exc}") from None
+        return str(target)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -303,7 +395,38 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"cancelled": ok}, 202 if ok else 409)
         if path == "/api/jobs/clear":
             return self._json({"cleared": self.app.jobs.clear_finished()})
+        if path == "/api/upload":
+            return self._upload()
         self._json({"error": "no such route"}, 404)
+
+    def _upload(self):
+        """Take a `.lua`, a `.manifest` or a package zip from the page.
+
+        The body is the raw file and the name rides in the query string, so
+        there is no multipart parser here. That is a deliberate choice: the
+        alternative is a dependency or a few dozen lines of boundary handling to
+        carry a file that is at most a few kilobytes, and `fetch()` can post a
+        `File` as a body directly.
+        """
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_UPLOAD_BYTES:
+            # Refused before the body is read, so an oversized upload is never
+            # held in memory to find out that it is too big.
+            return self._json({"error":
+                               f"that is {length:,} bytes; the limit is "
+                               f"{MAX_UPLOAD_BYTES:,}"}, 413)
+        raw = self.rfile.read(length) if length else b""
+        name = urllib.parse.parse_qs(
+            urllib.parse.urlparse(self.path).query).get("name", [""])[0]
+        try:
+            path = self.app.upload(raw, name)
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, 400)
+        except SystemExit as exc:
+            return self._json({"error": str(exc)}, 400)
+        return self._json({"path": path,
+                           "name": Path(path).name,
+                           "bytes": len(raw)}, 201)
 
     def _start(self):
         body = self._body()

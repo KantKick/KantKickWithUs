@@ -1655,18 +1655,80 @@ def _fetch_job_checks(record) -> None:
     import zaku_webapp as web_mod
 
     _parser = cli_mod.build_parser()
+    # A plausible value per option, because a flag that takes a value is checked
+    # by the parser as well as the flag itself: `--os` is a platform, `--branch`
+    # is a branch, `--appid` is a number. Feeding one placeholder to all of them
+    # made this guard report a red it did not understand, which is its own kind
+    # of wrong answer.
+    _SAMPLE = {"appid": "658620", "os": "windows", "branch": "public",
+               "zip_path": r"C:\out\crack.zip", "out": r"C:\out"}
     _bad_flags: list[str] = []
     for _kind, _spec in web_mod.KINDS.items():
         _opts = {k: True for k in _spec["flags"]}
-        _opts.update({k: ("658620" if k == "appid" else r"C:\out.zip")
-                      for k in _spec["value_flags"]})
-        _argv = web_mod.Server()._argv(_kind, r"C:\games\x", _opts)
+        _opts.update({k: _SAMPLE.get(k, "value") for k in _spec["value_flags"]})
+        _target = ("658620" if _spec["subject"] == "app"
+                   else r"C:\games\x")
+        _argv = web_mod.Server()._argv(_kind, _target, _opts)
         try:
             _parser.parse_args(_argv)
         except SystemExit:
             _bad_flags.append(f"{_kind}: {' '.join(_argv)}")
     record("web: every flag it can emit is one the command line accepts",
            not _bad_flags, str(_bad_flags)[:200])
+
+    # The guard that was missing, and the reason it was missing is the point.
+    #
+    # The check above asks the *parser* whether the argv is well formed, and
+    # `["batch", "4019220", "--fix"]` is perfectly well formed. What a parser
+    # cannot see is that `batch` reads its positional as a **file** of app ids --
+    # so the page handed the app id over as a filename, and every run died on
+    # `cannot read the app list 4019220: No such file or directory`. A check on
+    # the shape of a command is a check on the shape of a string, and the one it
+    # passed over was a command that could not run at all.
+    #
+    # So the verb each kind names, and what that verb reads its positional as,
+    # are declared here. A kind whose verb is not in this table is a kind whose
+    # positional nothing has an opinion about, which is the state this table
+    # exists to end.
+    _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
+                   "luatools": "package", "verify": "app", "batch": "file"}
+    _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
+                   if v["verb"] not in _POSITIONAL]
+    record("web: every kind names a verb, and every verb's positional is declared "
+           "here rather than left to the parser to agree with",
+           not _undeclared,
+           f"no declared positional: {', '.join(_undeclared)}" if _undeclared
+           else f"declared: {sorted(_POSITIONAL)}")
+
+    # And the declaration is checked against the reader rather than trusted. The
+    # one verb in this table whose positional is an existing file, asked to read
+    # the kind of value the page emits for an app. It refuses, by name, and that
+    # refusal is the bug the previous guard reported green over.
+    _batch_reader = batch_mod.read_apps
+    _refused = ""
+    try:
+        _batch_reader("4019220")
+    except SystemExit as _exc:
+        _refused = str(_exc)
+    record("web: and the verb that reads a file really would refuse an app id, "
+           "which is why the page may not hand it one",
+           _refused.startswith("cannot read the app list"),
+           _refused or "read_apps accepted an app id as a path")
+
+    # Every kind declares which thing its target names, because that is what lets
+    # the page offer the right action per row. A kind that does not say is a kind
+    # the page has to guess about.
+    record("web: every kind says whether its target is a folder, an app or a package",
+           all(k.get("subject") in ("folder", "app", "package")
+               for k in web_mod.KINDS.values()),
+           str({k: v.get("subject") for k, v in web_mod.KINDS.items()}))
+
+    # The kinds the page offers on a folder that already exists, and nothing else.
+    record("web: a folder row is offered the folder kinds and nothing else",
+           set(web_mod.FOLDER_KINDS) == {"scan", "fix", "crack"}
+           and "luatools" not in web_mod.FOLDER_KINDS
+           and "verify" not in web_mod.FOLDER_KINDS,
+           str(web_mod.FOLDER_KINDS))
 
     _scan_flags = web_mod.Server()._argv("scan", r"C:\g", {"dry_run": True})
     record("web: an option a command does not have is dropped, not passed on",

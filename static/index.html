@@ -176,6 +176,34 @@ button.act {
 button.act:hover:not(:disabled) { border-color: var(--pink); color: var(--pink); }
 button.act:disabled { opacity: .4; cursor: default; }
 button.act.stop:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+button.act.go:not(:disabled) { background: var(--pink); color: var(--base); border-color: var(--pink); font-weight: 600; }
+button.act.go:hover:not(:disabled) { filter: brightness(1.1); color: var(--base); }
+
+/* ---- the get-a-game panel ----------------------------------------- */
+.grab label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.grab label code { font-family: var(--mono); color: var(--text); }
+.panel > label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.panel > label code { font-family: var(--mono); color: var(--text); }
+textarea {
+  width: 100%; background: var(--base); color: var(--text); font: inherit;
+  font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
+  border-radius: 8px; padding: 8px 10px; resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
+.opts { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+.opts label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+.opts label input { accent-color: var(--pink); }
+.hint { margin-top: 7px; font-size: 11px; color: var(--muted); font-family: var(--mono); min-height: 14px; }
+.hint.bad { color: var(--red); }
+.hint.good { color: var(--green); }
+
+.drop {
+  border: 1px dashed var(--overlay); border-radius: 8px; padding: 16px;
+  display: flex; align-items: center; gap: 10px; color: var(--muted);
+  font-family: var(--mono); font-size: 12px;
+}
+.drop.over { border-color: var(--pink); color: var(--pink); background: color-mix(in srgb, var(--pink) 6%, transparent); }
+.drop.armed { border-style: solid; }
 </style>
 </head>
 <body>
@@ -183,7 +211,7 @@ button.act.stop:hover:not(:disabled) { border-color: var(--red); color: var(--re
 <aside>
   <h1>ZA<span>KU</span></h1>
   <nav id="nav">
-    <div class="grp">Library</div>
+    <div class="grp">A folder on disk</div>
     <button data-kind="scan" aria-current="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       Scan
@@ -250,6 +278,25 @@ button.act.stop:hover:not(:disabled) { border-color: var(--red); color: var(--re
 </div>
 
 <main>
+  <section class="panel">
+    <h3>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      Get a game
+    </h3>
+    <label for="drop">Give me a package &mdash; a <code>.lua</code>, a
+      <code>.manifest</code>, or the <code>&lt;appid&gt;.zip</code></label>
+    <div id="drop" class="drop">
+      <input type="file" id="file" accept=".lua,.manifest,.zip" hidden>
+      <button class="act" id="pick">Choose a file&hellip;</button>
+      <span id="dropname">or drop it here</span>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="opt-validate" checked> verify every file</label>
+      <button class="act go" id="run-package" disabled>Download its depots</button>
+    </div>
+    <div class="hint" id="pkg-hint"></div>
+  </section>
+
   <div class="two">
     <section class="panel">
       <h3>
@@ -319,6 +366,80 @@ function el(tag, cls, text) {
 }
 const $ = (s) => document.querySelector(s);
 
+// ---- auto mode: app ids in, a whole game out ------------------------
+//
+// There is no one-button "download, patch and fix" here yet, and the reason is
+// on the server: the kind that would have been it emitted `batch <appid>`, and
+// `zaku batch` reads its positional as a *file* of app ids. Every run died on
+// `cannot read the app list`. The button goes back when the route can compose
+// resolve -> download the package -> patch -> apply the fix, each step as its
+// own command, rather than as one argv the page hopes the parser accepts.
+
+// ---- a package dropped in -------------------------------------------
+//
+// The file is posted raw with its name in the query string; there is no
+// multipart parser on the other end and a package is kilobytes, not megabytes.
+let uploadedPath = "";
+
+async function upload(file) {
+  const hint = $("#pkg-hint");
+  hint.textContent = `uploading ${file.name}...`;
+  hint.className = "hint";
+  const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: Object.assign(
+      token() ? { "Authorization": "Bearer " + token() } : {},
+      { "Content-Type": "application/octet-stream" }),
+    body: file,
+  });
+  const data = await r.json();
+  if (data.error) { hint.textContent = data.error; hint.className = "hint bad"; uploadedPath = ""; }
+  else {
+    uploadedPath = data.path;
+    hint.textContent = `${data.name} · ${bytes(data.bytes)} · ${data.path}`;
+    hint.className = "hint good";
+  }
+  $("#run-package").disabled = !uploadedPath;
+  return uploadedPath;
+}
+
+$("#pick").onclick = () => $("#file").click();
+$("#file").onchange = (e) => { if (e.target.files[0]) upload(e.target.files[0]); };
+
+const drop = $("#drop");
+for (const ev of ["dragenter", "dragover"]) {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
+}
+for (const ev of ["dragleave", "drop"]) {
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); });
+}
+drop.addEventListener("drop", (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) { $("#dropname").textContent = f.name; upload(f); }
+});
+
+$("#run-package").onclick = async () => {
+  const hint = $("#pkg-hint");
+  if (!uploadedPath) { hint.textContent = "no package yet"; hint.className = "hint bad"; return; }
+  const options = {};
+  if (!$("#opt-validate").checked) options.validate = false;
+  try {
+    await api("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify({ kind: "luatools", target: uploadedPath, options }),
+    });
+    hint.textContent = "queued";
+    hint.className = "hint good";
+    poll();
+  } catch (e) {
+    // The server refuses with a sentence and the page shows it. A `try` without
+    // a `catch` here would leave the last thing typed in the hint still reading
+    // "queued", which is the one answer this panel must never give falsely.
+    hint.textContent = e && e.message ? e.message : String(e);
+    hint.className = "hint bad";
+  }
+};
+
 // ---- the library --------------------------------------------------------
 let library = [];
 let kind = "scan";
@@ -347,7 +468,11 @@ function gameRow(g) {
   const left = el("div");
   left.append(el("div", "name", g.name || `app ${g.appid}`));
   const meta = el("div", "meta");
-  meta.textContent = `${g.appid}  ·  ${bytes(g.size_on_disk)}`;
+  const bits = [String(g.appid)];
+  if (g.size_on_disk) bits.push(bytes(g.size_on_disk));
+  if (g.branch) bits.push(g.branch);
+  if (g.fix && g.fix.state) bits.push(g.fix.state);
+  meta.textContent = bits.join("  ·  ");
   left.append(meta);
   if (!g.there) {
     // The library is a record of downloads, not a promise that they exist. A
@@ -358,10 +483,16 @@ function gameRow(g) {
   row.append(left);
 
   const acts = el("div", "acts");
-  const btn = el("button", "act", kind === "scan" ? "Scan" : kind === "fix" ? "Fix" : "Crack");
-  btn.disabled = !g.there;
-  btn.onclick = () => startOne(g);
-  acts.append(btn);
+  // Verify is per app and reads the library, so it works even when the folder
+  // is gone -- that is exactly when you want to know whether the record lies.
+  const v = el("button", "act", "Verify");
+  v.onclick = () => startOn("verify", g.appid, {});
+  acts.append(v);
+  if (g.there) {
+    const b = el("button", "act", LABELS[kind] || "Run");
+    b.onclick = () => startOn(kind, g.dest, kind === "fix" ? { appid: g.appid } : {});
+    acts.append(b);
+  }
   row.append(acts);
   return row;
 }
@@ -369,24 +500,17 @@ function gameRow(g) {
 function repaintLibrary() { $("#games").replaceChildren(...library.map(gameRow)); }
 
 // ---- starting work ------------------------------------------------------
-async function startOne(g) {
-  const body = { kind: kind, target: g.dest, options: {} };
-  if (kind === "fix") body.options.appid = g.appid;
-  try { await api("/api/jobs", { method: "POST", body: JSON.stringify(body) }); }
-  catch (e) { return; }
+const LABELS = { scan: "Scan", fix: "Fix", crack: "Crack",
+                 verify: "Verify", luatools: "Download" };
+
+async function startOn(kindName, target, options) {
+  try {
+    await api("/api/jobs", { method: "POST",
+                             body: JSON.stringify({ kind: kindName, target, options }) });
+  } catch (e) { return; }
   poll();
 }
 
-async function startAll() {
-  const there = library.filter((g) => g.there);
-  if (!there.length) return;
-  await api("/api/jobs", {
-    method: "POST",
-    body: JSON.stringify({ kind: kind, targets: there.map((g) => g.dest),
-                           options: kind === "fix" ? {} : {} }),
-  });
-  poll();
-}
 
 // Stop everything.
 //
@@ -551,7 +675,7 @@ for (const b of document.querySelectorAll("nav button[data-kind]")) {
       other.setAttribute("aria-current", String(other === b));
     }
     $("#crumb").textContent = kind;
-    $("#title").textContent = kind === "scan" ? "Scan a game" : kind === "fix" ? "Fix a game" : "Package a patch";
+    $("#title").textContent = LABELS[kind] + " a game";
     repaintLibrary();
   };
 }
