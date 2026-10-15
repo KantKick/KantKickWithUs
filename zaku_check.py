@@ -1691,7 +1691,8 @@ def _fetch_job_checks(record) -> None:
     # positional nothing has an opinion about, which is the state this table
     # exists to end.
     _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
-                   "luatools": "package", "verify": "app", "batch": "file"}
+                   "luatools": "package", "verify": "app", "batch": "file",
+                   "auto": "app"}
     _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
                    if v["verb"] not in _POSITIONAL]
     record("web: every kind names a verb, and every verb's positional is declared "
@@ -1714,6 +1715,45 @@ def _fetch_job_checks(record) -> None:
            "which is why the page may not hand it one",
            _refused.startswith("cannot read the app list"),
            _refused or "read_apps accepted an app id as a path")
+
+    # `auto` is the kind that was wrong, so it is spelled out rather than left to
+    # the table above. It is `zaku auto`, a real command that takes an app id or
+    # a name, and the thing that has to stay true is that it is *that* and not a
+    # `batch` wearing its flags.
+    _auto = web_mod.Server()._argv("auto", "4019220", {})
+    _auto_named = web_mod.Server()._argv("auto", "Hollow Knight", {})
+    record("web: the automatic kind is the composed command, and takes a name as "
+           "readily as an id",
+           _auto[0] == "auto" and _auto[1] == "4019220"
+           and _auto_named == ["auto", "Hollow Knight", "--out",
+                               str(web_mod.Server().root)],
+           " ".join(_auto))
+
+# And the command really does accept what the page hands it. This is the
+    # check the old `auto` guard should have been: not three tokens of argv, but
+    # the parser being asked. `auto` inherits `get`'s whole flag set through
+    # `getplan`, so a flag the page may send that `auto` does not declare would
+    # be an "accepted, validated and dropped" of exactly the kind above.
+    #
+    # It earned its place on the run that wrote it. The table asked for
+    # `--validate`, which `get` spells `--no-validate`: validation is on unless
+    # it is turned off. That is the third time a flag in this table has not
+    # existed, and the second time the guard caught the author rather than the
+    # port source.
+    _auto_flags = web_mod.Server()._argv(
+        "auto", "4019220",
+        {"api_emulator": True, "game_fixes": True, "dry_run": True,
+         "os": "windows", "provider": "ryuu", "steamless": True,
+         "include_language": True, "allow_in_steam_library": True})
+    try:
+        cli_mod.build_parser().parse_args(_auto_flags)
+        _auto_ok = True
+        _auto_why = ""
+    except SystemExit:
+        _auto_ok = False
+        _auto_why = " ".join(_auto_flags)
+    record("web: and every flag the automatic kind can send, the command takes",
+           _auto_ok, _auto_why)
 
     # Every kind declares which thing its target names, because that is what lets
     # the page offer the right action per row. A kind that does not say is a kind

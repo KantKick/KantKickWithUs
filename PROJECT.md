@@ -115,7 +115,8 @@ zaku fixes 3768760 --fetch                    # build + fix straight from lua.to
 
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
-zaku batch <list> --fix --game-fixes         # download, patch and fix, one queue
+zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
+zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
 python zaku_check.py                         # 1189
 python prep_check.py                         # 57

@@ -59,18 +59,18 @@ DEFAULT_PORT = 8074
 #
 # `scan` is first and is read-only. A browser must not become a way around that.
 #
-# There is deliberately **no** `auto` kind here yet, and the reason is worth
-# keeping. One was added as `zaku batch <appid> --fix --game-fixes`, which is
-# what it was claimed to be -- except that `batch`'s positional is a *file* of
-# app ids, so every run it started died on `cannot read the app list 4019220`.
-# The guard beside it went green throughout, because it compared three tokens
-# of argv rather than asking the command whether it would accept them. A check
-# that inspects the shape of a command is a check on the shape of a string.
+# `auto` is the whole pipeline for one app id **or game name**, and it is one
+# command rather than a sequence the page holds: `zaku auto` composes
+# resolve -> download the package -> patch -> apply the title's fix, in that
+# order, each step parsed by the parser that owns it. The page's job is to start
+# it, which is what this file is for.
 #
-# So the pipeline the page needs is a *sequence* -- resolve, then download the
-# package, then patch, then apply the fix -- and each step is its own kind with
-# its own parser. That is the same shape `fixes --fetch` composes through
-# `_sub_args`, and reusing it is what stops the page carrying a second pipeline.
+# The previous version of this table had an `auto` here emitting
+# `zaku batch <appid> --fix`. `batch` reads its positional as a *file* of app
+# ids, so every run died on `cannot read the app list 4019220` and the guard
+# beside it stayed green, because it compared three tokens of argv rather than
+# asking the command whether it would accept them. The composition moved into
+# `zaku auto`, where it can be tested.
 KINDS = {
     "scan": {
         "verb": "scan",
@@ -130,12 +130,40 @@ KINDS = {
         },
         "value_flags": {},
     },
+    "auto": {
+        "verb": "auto",
+        "about": "download, patch and fix, in that order",
+        "subject": "app",
+        "flags": {
+            # `--api-emulator` is on by default here and the page is what sets
+            # it: a kind named `auto` that silently stops patching is a
+            # download behind a button labelled "do it all". It is still a
+            # checkbox, because the operator can always turn it off, but the
+            # default is the thing the label promises.
+            "api_emulator": ("--api-emulator", False),
+            "steamless": ("--steamless", False),
+            "game_fixes": ("--game-fixes", False),
+            "dry_run": ("--dry-run", False),
+            "include_language": ("--include-language", False),
+            "allow_in_steam_library": ("--allow-in-steam-library", False),
+        },
+        # `--provider` is declared but the page sends it only when the operator picks
+# one. Left unset, `zaku get`'s own default applies -- "the first configured of
+# ryuu then hubcap" -- so the page inherits the CLI's precedence instead of
+# re-deciding it, and `provider.list_providers()` is what the picker is built
+# from.
+        "value_flags": {
+            "os": "--os",
+            "branch": "--branch",
+            "provider": "--provider",
+        },
+    },
 }
 
 # The kinds that make sense for a folder already on disk, in the order the page
-# offers them. `verify` and `luatools` are not here: they name an app or a
-# package, and offering them on a directory would be offering something that
-# cannot work.
+# offers them. `auto`, `verify` and `luatools` are not here: the first names an
+# app, the second an app, the third a package, and offering them on a directory
+# would be offering something that cannot work.
 FOLDER_KINDS = ("scan", "fix", "crack")
 
 # Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
@@ -211,7 +239,7 @@ class Server:
         # The kinds that read or write a download are told where it is, so the
         # root this server was started with is the one that applies rather than
         # whatever the parser's default is.
-        if kind in ("luatools", "verify"):
+        if kind in ("auto", "luatools", "verify"):
             argv += ["--out", str(self.root)]
         return argv
 

@@ -3420,6 +3420,167 @@ def cmd_get(ctx: Context) -> int:
     return code
 
 
+def _auto_step(ctx: Context, verb: str, argv: list[str], what: str) -> int:
+    """Run one step of `auto`, by name, and report what it refused.
+
+    The sub-command is parsed properly, and `ctx.args` is put back afterwards
+    whatever happens -- including when the sub-command raises, which is the
+    half `_sub_args`'s own docstring promises and its body does not do. Each
+    of these commands reads flags the others do not declare, so reusing
+    `ctx.args` and poking attributes into it fails immediately.
+
+    `what` is the step's name in a sentence, because a failure three commands
+    into a pipeline has to say *which* step without the reader counting.
+    """
+    saved = ctx.args
+    step(what)
+    try:
+        code = int(globals()[f"cmd_{verb}"](_sub_args(ctx, argv)) or 0)
+    finally:
+        ctx.args = saved
+    if code:
+        log.error(f"{what} failed (exit {code}); nothing after it was run")
+    return code
+
+
+def cmd_auto(ctx: Context) -> int:
+    """One app id or game name in, a game that runs without Steam on disk.
+
+    Three commands in a fixed order, and **the order is the content of this
+    function**:
+
+    1. `zaku get <appid> --out <root>`       -- the package's depots
+    2. `zaku fix <dest> --api-emulator`      -- answer the Steamworks API
+    3. `zaku fixapply <dest> --from <zip>`   -- the title's own fix, if any
+
+    Step 3 is last because a fix is a third party's answer to a problem that
+    is not Steam DRM -- OnlineFix, Rockstar, voices38 -- and so it goes *on
+    top of* the emulator rather than instead of it. Our patch answers
+    Steamworks; the fix supplies what Steamworks never covered. LuaTools' own
+    client draws the same line by asking whether the game is installed
+    (`CanDownloadFix => GameInstalled && !IsApplied`) while a `manifest` slot
+    does not.
+
+    **Why this exists rather than the page calling three commands.** It was a
+    `auto` kind in `zaku_webapp.py`, emitting `zaku batch <appid> --fix`. `batch`
+    reads its positional as a *file* of app ids, so every run died on
+    `cannot read the app list`. The guard beside it compared three tokens of
+    argv and stayed green. A front end that holds the sequence would have the
+    same problem in a place with no test suite at all, so the sequence lives
+    here where the other composed command -- `fixes --fetch` -- already lives.
+
+    **Step 1 is `fetch.run`, not `cmd_get` re-invoked**, because the destination
+    is the one thing this needs that `cmd_get` does not return. `fetch`
+    resolves it against `plan.installdir`, which is *not* the same function as
+    `appinfo.destination` and does not always give the same answer for the same
+    app -- so `outcome.dest` is where the bytes actually went, and asking this
+    command to guess would risk pointing `fix` at a folder that was never
+    written to. The download itself is the call `cmd_get` makes, unchanged.
+    """
+    appids = _appids_from(ctx.args.app)
+    if not appids:
+        raise SystemExit(
+            "no app given. `zaku auto 658620`, or `zaku auto \"Hollow Knight\"`, "
+            "or a file of them, or `-` to read stdin.")
+    if len(appids) > 1 and not ctx.args.game_fixes and not ctx.args.api_emulator:
+        # Not a refusal -- a warning about the shape of the request. Three apps
+        # with no patch asked for is three downloads and nothing else, which is
+        # `zaku get`, and saying so before several gigabytes move is the only
+        # useful moment to say it.
+        log.note(f"{len(appids)} apps; nothing will be patched unless "
+                 "--api-emulator is given")
+
+    options = _fetch_options(ctx)
+
+    def emit(payload: Any) -> None:
+        ctx.emit(payload)
+
+    outcomes, code = fetch.run(appids, options, emit=emit, cancel=ctx.cancel)
+    if code:
+        return code
+
+    root = Path(ctx.root)
+    dry = bool(ctx.args.dry_run)
+    failed = 0
+    for outcome in outcomes:
+        if not outcome.dest or not outcome.ok:
+            why = outcome.error or "nothing was fetched"
+            log.warn(f"app {outcome.appid}: {why}; it is not patched")
+            failed += 1
+            continue
+
+        # The name is printed here and it was resolved at step 1, before any
+        # byte moved -- `outcome.name` is the one the plan built, which is a
+        # better answer than a store search would be. That ordering is the
+        # whole content of the per-game-fixes rule too: ask what a title has
+        # *before* deciding what to do about it.
+        step(f"app {outcome.appid} {outcome.name!r} in {outcome.dest}")
+
+        if ctx.args.api_emulator or ctx.args.steamless:
+            what = ", ".join(
+                n for n, on in (("the API emulator", ctx.args.api_emulator),
+                                ("SteamStub unpacking", ctx.args.steamless))
+                if on)
+            if dry:
+                # **Not run.** A rehearsal's destination folder does not exist,
+                # so handing it to `zaku fix --dry-run` would have that command
+                # refuse the run and the rehearsal would report a failure for a
+                # step that was never going to touch the disk anyway. Naming the
+                # folder and the work is the honest answer at this point.
+                step(f"would patch {outcome.dest}: {what}")
+            else:
+                argv = ["fix", str(outcome.dest), "--appid", str(outcome.appid)]
+                if ctx.args.api_emulator:
+                    argv.append("--api-emulator")
+                if ctx.args.steamless:
+                    argv.append("--steamless")
+                if _auto_step(ctx, "fix", argv, "patching"):
+                    failed += 1
+                    continue
+
+        if not ctx.args.game_fixes:
+            continue
+
+        # A fix that needs an account this machine has not got is a note, not
+        # a failure. The download and the patch are already on disk and good;
+        # reporting exit 2 here would tell a script the whole run failed when
+        # the part that failed was optional.
+        session = fixauth.load()
+        if not session.value:
+            log.note("no Ryuu credential is stored, so this title's own fix "
+                     "was not looked up. The game is downloaded and patched.")
+            continue
+        try:
+            game = ryuufixes.for_appid(outcome.appid, session.value)
+        except ryuufixes.Unreachable as exc:
+            log.warn(f"app {outcome.appid}: Ryuu could not be asked ({exc}); "
+                     f"the game is downloaded and patched")
+            continue
+        usable = [f for f in game.fixes if f.applicable]
+        if not usable:
+            log.note(f"app {outcome.appid}: {game.name}: Ryuu has no fix for "
+                     f"this game, or not one this tool can apply")
+            continue
+        archive = root / "fixes" / usable[0].filename
+        if dry:
+            step(f"would fetch {usable[0].filename} and apply it to "
+                 f"{outcome.dest}")
+            continue
+        try:
+            archive = Path(ryuufixes.fetch(usable[0], archive, session.value,
+                                           dest_is_dir=False))
+        except (ryuufixes.Unreachable, OSError) as exc:
+            log.warn(f"app {outcome.appid}: the fix could not be fetched ({exc}); "
+                     f"the game is downloaded and patched")
+            continue
+        argv = ["fixapply", str(outcome.dest), "--from", str(archive),
+                "--appid", str(outcome.appid)]
+        if _auto_step(ctx, "fixapply", argv, "applying the title's fix"):
+            failed += 1
+
+    return 2 if failed else 0
+
+
 def cmd_plan(ctx: Context) -> int:
     """What `get` would do. Same code, stopped before the CDN."""
     appids = _appids_from(ctx.args.app)
@@ -4353,6 +4514,18 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p = sub.add_parser("plan", parents=[getplan, tuning],
                        help="print what `get` would do, and stop")
     p.set_defaults(func=cmd_plan, auth=False)
+
+    p = sub.add_parser("auto", parents=[getplan, tuning],
+                       help="download, patch and fix, in that order, for one app")
+    p.add_argument("--api-emulator", action="store_true",
+                   help="with the download: deploy gbe_fork for the Steamworks API")
+    p.add_argument("--steamless", action="store_true",
+                   help="with the download: remove SteamStub packing with Steamless")
+    p.add_argument("--game-fixes", action="store_true",
+                   help="after the patch, apply this title's published fix if it "
+                        "has one. Needs a Ryuu credential, and is a note rather "
+                        "than a failure when one is not stored")
+    p.set_defaults(func=cmd_auto, auth=False)
 
     p = sub.add_parser("provider", parents=[out],
                        help="list manifest sources and their state")

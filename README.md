@@ -16,6 +16,7 @@ and the job is to make the reason legible.
 
 ```
 zaku get 658620                   # app id -> depot contents on disk
+zaku auto "Hollow Knight"         # the whole chain: download, patch, fix
 zaku plan 658620                  # what `get` would do, and stop
 zaku provider                     # which manifest sources are usable
 zaku entitlement status           # the entitlement component
@@ -2077,18 +2078,16 @@ pipeline to keep correct.
 
 | | |
 |---|---|
+| **Get a game** | an app id **or game name** per line; each becomes its own queued job running `zaku auto <id> --api-emulator`, with `--game-fixes` when the box is ticked |
 | **A package** | drop a `.lua`, a `.manifest` or the `<appid>.zip` onto the page, or pick one; it is written to `<root>/packages/` and `zaku luatools` downloads its depots |
 | **Games** | what `library.latest()` holds, with a **folder not there** marker — the library is a record of downloads, not a promise that they exist |
 | **Runs** | every job, live, over SSE with a 4 s poll always running behind it |
 
-There is **no** one-button "download, patch and fix", and there was one here for a
-few hours. It was `zaku batch <appid> --fix`, which is what it claimed to be —
-except that `zaku batch` reads its positional as a **file** of app ids, so every
-run died on `cannot read the app list 4019220`. Its guard compared three tokens of
-argv and stayed green throughout, which is the shape of the mistake worth naming:
-**a check on the shape of a command is a check on the shape of a string.** The
-page may only name a verb whose positional it knows the kind of, and
-`zaku_check` now holds that table rather than inferring it from the parser.
+There is no one-button "download, patch and fix" *in this file*. It is
+`zaku auto`, a real command that takes an id or a name, and this file starts it
+— which is what keeps one pipeline rather than two that drift. See the section
+above for why it was a `batch` call here once, and what the guard beside it
+could not see.
 
 Loopback unless told otherwise, and it says so on startup when it is not. The
 two dials that are not decoration: **ENERGY** is bytes/second and shows `--`
@@ -2162,6 +2161,85 @@ none of them were reachable from a unit test:
 | `tarfile.extractall(dest, filter="data")` | `TypeError` from inside the stdlib on Python 3.10/3.11, on a supported runtime, saying nothing about tar or SteamCMD |
 | binary KeyValues decoded to `str` before walking | a real `config.vdf` holds raw little-endian ints, so the decode raised on the first `LastUpdated` and the file was unreadable |
 | a binary KeyValues reader that returned only the tree | the caller never learned how far it had read, so each block was also re-read as a sibling of itself: `config.vdf` appeared to hold one depot where it holds thousands |
+
+## `zaku auto` — download, patch and fix, in that order
+
+```
+zaku auto 4019220 --api-emulator --game-fixes
+zaku auto "Hollow Knight" --dry-run
+```
+
+One app id **or game name** in, a game that runs without Steam on disk. Three
+commands in a fixed order, and **the order is the content of the command**:
+
+| | step | why there |
+|---|---|---|
+| 1 | `zaku get <appid> --out <root>` | the package's depots, fetched from the provider |
+| 2 | `zaku fix <dest> --api-emulator` | answer the Steamworks API |
+| 3 | `zaku fixapply <dest> --from <zip>` | the title's own fix, if it has one |
+
+**Step 3 is last because a fix is a third party's answer to a problem that is
+not Steam DRM** — OnlineFix, Rockstar, Ubisoft, voices38. It goes *on top of*
+the emulator, not instead of it: our patch answers Steamworks, the fix supplies
+what Steamworks never covered. LuaTools' own client draws the same line by
+asking whether the game is installed (`CanDownloadFix => GameInstalled &&
+!IsApplied`) while a `manifest` slot does not.
+
+**It takes the package path, not the manifest path.** `zaku batch` is the other
+way to do all three and it goes through manifests, which are anonymous — and an
+anonymous manifest request for a title you do not own returns **401**. That is an
+ownership check, reported per job, and it is the ceiling on `batch` for almost
+everything you would type into this command. `zaku get` asks a provider for the
+package by app id instead, and both provider keys are configured on this machine.
+
+`--provider` is left unset by default, and that is deliberate rather than lazy:
+`zaku get`'s own default is *the first configured of ryuu then hubcap*, so the
+command inherits the CLI's precedence instead of re-deciding it. `zaku provider
+list` prints each one's state and quota.
+
+**Names work because `_appids_from` looks them up**, which is the same function
+`zaku get` uses. An id is never searched for as a name, because a store search
+for a numeric string returns unrelated games. The name is resolved *before* a
+byte moves, which is the ordering rule the per-game-fixes half already had: ask
+what a title has before deciding what to do about it.
+
+**A fix that needs an account this machine has not got is a note, not a
+failure.** No Ryuu credential means the lookup is skipped with a line saying so
+and the run still exits 0 — the download and the patch are on disk and good, and
+reporting exit 2 would tell a script the whole thing failed when the part that
+failed was optional. `ryuufixes.for_appid` distinguishes "not on Ryuu" from
+"Ryuu could not be reached", and only the first is a quiet note.
+
+**A rehearsal runs steps 1 only and names the rest.** `--dry-run` resolves the
+plan, which is the part that decides everything downstream, and then says what
+it would patch and which fix it would apply. It does *not* hand the
+not-yet-created destination to `zaku fix --dry-run`, because that command would
+refuse the run and the rehearsal would report a failure for a step that was
+never going to touch the disk.
+
+### Why this is a command and not a sequence in the browser
+
+It was an `auto` kind in `zaku_webapp.py` emitting `zaku batch <appid> --fix`.
+`batch` reads its positional as a **file** of app ids, so every run died on
+`cannot read the app list 4019220`, and the guard beside it compared three tokens
+of argv and stayed green throughout.
+
+`["batch", "4019220", "--fix"]` is a perfectly well-formed argv. A parser checks
+that a command line is *shaped* right; it cannot check that the command means
+the same thing by the string the page handed it. That is this repository's third
+recorded instance of the same fault at a different altitude — `--slot`,
+`--login`, then `batch.Options.extra` — and the first time what was dropped was
+a **positional** rather than a flag.
+
+So the composition lives in the command, beside `fixes --fetch`, which composes
+the same way through `_sub_args`. The page starts a run and nothing else.
+
+**Step 1 calls `fetch.run` directly rather than re-invoking `cmd_get`**, for one
+reason: it needs the destination, and `cmd_get` does not return it. `fetch`
+resolves it against `plan.installdir`, which is *not* `appinfo.destination` and
+does not always give the same answer for the same app — so `outcome.dest` is
+where the bytes actually went. Asking this command to recompute it would risk
+pointing `fix` at a folder that was never written to.
 
 ## Design notes worth knowing before changing this
 

@@ -180,8 +180,6 @@ button.act.go:not(:disabled) { background: var(--pink); color: var(--base); bord
 button.act.go:hover:not(:disabled) { filter: brightness(1.1); color: var(--base); }
 
 /* ---- the get-a-game panel ----------------------------------------- */
-.grab label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-.grab label code { font-family: var(--mono); color: var(--text); }
 .panel > label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
 .panel > label code { font-family: var(--mono); color: var(--text); }
 textarea {
@@ -283,8 +281,20 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
       Get a game
     </h3>
-    <label for="drop">Give me a package &mdash; a <code>.lua</code>, a
-      <code>.manifest</code>, or the <code>&lt;appid&gt;.zip</code></label>
+    <label for="appids">App ids or game names &mdash; download, patch and fix,
+      each one</label>
+    <textarea id="appids" rows="3" spellcheck="false"
+      placeholder="4019220&#10;Hollow Knight&#10;one per line, or comma-separated"></textarea>
+    <div class="opts">
+      <label><input type="checkbox" id="opt-emulator" checked> patch it</label>
+      <label><input type="checkbox" id="opt-gamefixes" checked> apply its fix</label>
+      <label><input type="checkbox" id="opt-dry"> rehearse only</label>
+      <button class="act go" id="run-auto">Run them all</button>
+    </div>
+    <div class="hint" id="auto-hint"></div>
+    <label for="drop" style="margin-top:14px">Or give me a package &mdash; a
+      <code>.lua</code>, a <code>.manifest</code>, or the
+      <code>&lt;appid&gt;.zip</code></label>
     <div id="drop" class="drop">
       <input type="file" id="file" accept=".lua,.manifest,.zip" hidden>
       <button class="act" id="pick">Choose a file&hellip;</button>
@@ -368,12 +378,50 @@ const $ = (s) => document.querySelector(s);
 
 // ---- auto mode: app ids in, a whole game out ------------------------
 //
-// There is no one-button "download, patch and fix" here yet, and the reason is
-// on the server: the kind that would have been it emitted `batch <appid>`, and
-// `zaku batch` reads its positional as a *file* of app ids. Every run died on
-// `cannot read the app list`. The button goes back when the route can compose
-// resolve -> download the package -> patch -> apply the fix, each step as its
-// own command, rather than as one argv the page hopes the parser accepts.
+// `zaku auto <id-or-name>` is the whole chain in one command: resolve, download
+// the package, patch, apply the title's fix. It is a loop over the server, not
+// a second pipeline in the browser -- one job per id, which is what makes each
+// one show its own progress and stop on its own.
+//
+// It was `zaku batch <appid>` here once, which read the app id as a *file* of
+// app ids and died on every run. The composition is in the command now, where
+// it can be tested, and this loop only starts it.
+function parseIds(text) {
+  return [...new Set(
+    text.split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^\d+$/.test(s) || s.length > 2)
+  )];
+}
+
+$("#run-auto").onclick = async () => {
+  const ids = parseIds($("#appids").value);
+  const hint = $("#auto-hint");
+  if (!ids.length) { hint.textContent = "no app ids or names yet"; hint.className = "hint bad"; return; }
+  const options = {};
+  if (!$("#opt-emulator").checked) options.api_emulator = false;
+  if ($("#opt-gamefixes").checked) options.game_fixes = true;
+  if ($("#opt-dry").checked) options.dry_run = true;
+
+  let started = 0;
+  for (const id of ids) {
+    try {
+      await api("/api/jobs", {
+        method: "POST",
+        body: JSON.stringify({ kind: "auto", target: id, options }),
+      });
+      started += 1;
+    } catch (e) { /* the loop carries on; one refusal is not fifty */ }
+  }
+  // The count is of what was *queued*, never of what succeeded. A download that
+  // fails minutes later is a failed job, and the card says so -- but claiming
+  // here that 3 of 3 worked would be a second, earlier claim to be wrong.
+  hint.textContent = started === ids.length
+    ? `${started} queued`
+    : `${started} of ${ids.length} queued`;
+  hint.className = started ? "hint good" : "hint bad";
+  poll();
+};
 
 // ---- a package dropped in -------------------------------------------
 //
@@ -501,7 +549,7 @@ function repaintLibrary() { $("#games").replaceChildren(...library.map(gameRow))
 
 // ---- starting work ------------------------------------------------------
 const LABELS = { scan: "Scan", fix: "Fix", crack: "Crack",
-                 verify: "Verify", luatools: "Download" };
+                 verify: "Verify", luatools: "Download", auto: "Auto" };
 
 async function startOn(kindName, target, options) {
   try {

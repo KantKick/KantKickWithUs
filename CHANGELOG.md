@@ -24,6 +24,108 @@ bar mutations and 8 web mutations shown red.
 
 ---
 
+## 2026-10-15, later - `zaku auto`: the whole chain, as a command
+
+The previous entry removed an `auto` kind from the page rather than commit one
+that could not run. This puts the pipeline back where it can be tested.
+
+**`zaku auto <app id or game name>`** — download, patch, apply the title's fix,
+in that order:
+
+1. `zaku get <appid> --out <root>` — the package's depots, from the provider
+2. `zaku fix <dest> --api-emulator` — answer the Steamworks API
+3. `zaku fixapply <dest> --from <zip>` — the title's own fix, if it has one
+
+The order is the content of the command. Step 3 is last because a fix is a third
+party's answer to a problem that is not Steam DRM — OnlineFix, Rockstar,
+voices38 — so it goes on top of the emulator rather than instead of it. LuaTools'
+own client draws the same line: `CanDownloadFix => GameInstalled && !IsApplied`,
+while a `manifest` slot does not ask.
+
+### The package path, not the manifest path
+
+`zaku batch` is the other way to do all three and it goes through manifests,
+which are anonymous — and an anonymous manifest request for a title you do not
+own returns **401**, reported per job, which is the ceiling on `batch` for most
+of what anybody would type into this command. `zaku get` asks a provider for the
+package by app id instead. Both keys are configured on this machine and
+`provider.get()` with no argument returns a configured Ryuu, so this works with
+nothing set up.
+
+`--provider` is left unset, which is not laziness: `zaku get`'s own default is
+*the first configured of ryuu then hubcap*, so the command inherits the CLI's
+precedence rather than re-deciding it.
+
+### Three things that were wrong before this ran
+
+- **Step 1 is `fetch.run`, not `cmd_get` re-invoked**, because it needs the
+  destination and `cmd_get` does not return it. `fetch` resolves that folder
+  against `plan.installdir`, which is not `appinfo.destination` and does not
+  always agree for the same app. `outcome.dest` is where the bytes went;
+  recomputing it would risk pointing `fix` at a folder that was never written.
+- **A rehearsal runs step 1 and names the rest.** Handing the not-yet-created
+  destination to `zaku fix --dry-run` would have that command refuse the run, and
+  the rehearsal would report a failure for a step that was never going to touch
+  the disk. It says what it would patch and which archive it would apply.
+- **A missing Ryuu credential is a note, not a failure.** The download and the
+  patch are on disk and good; exit 2 would tell a script the run failed when the
+  part that failed was optional. `ryuufixes.for_appid` separates "not on Ryuu"
+  from "Ryuu could not be reached", and only the first is quiet.
+
+### The flag guard caught the author a third time
+
+`--validate` went into the `auto` table. `get` and `auto` spell it
+`--no-validate` — validation is on unless turned off — so the flag does not
+exist. **Third time the parser-parity guard has caught one of these, and the
+second time it has caught me rather than the port source.** The general guard
+went red on it before the new one had a chance to.
+
+### Guards, and what they were shown red by
+
+| guard | mutation |
+|---|---|
+| `auto` is the composed command and takes a name | verb put back to `batch` → red, plus two more |
+| every flag `auto` can send, the command takes | `--validate` put back → red |
+| every kind names a verb whose positional is declared | a kind with an undeclared verb → red |
+| the verb that reads a file would refuse an app id | `read_apps` accepts one → red, **and the parser guard stayed green** |
+
+The first entry is the one worth keeping. `["batch", "4019220", "--fix"]` is a
+well-formed argv, and the parser guard went on saying so through every one of
+those runs. The defect was never in the *shape*; it was that the command meant
+something else by the same string.
+
+### Run for real, through the browser
+
+The previous entry recorded that auto mode had **never been exercised against a
+real download**. It has now been driven end to end through the server, by name:
+
+```
+POST /api/jobs {"kind":"auto","target":"Hollow Knight", ...}
+  .. 'Hollow Knight' is app 367520 (Hollow Knight)
+  == fetching the package ==
+  == building the plan ==
+  == would download ==
+  state=done
+```
+
+A rehearsal, so nothing was written — but every step of the chain ran, the name
+resolved through the store, the package came back from the provider, the plan
+was built from it, and Ryuu was consulted and answered *no fix for this game* as
+the answer it is rather than a failure. `zaku auto 3768760 --dry-run
+--game-fixes` names the archive it would apply: `007.first.light-voices38.zip`,
+the same 220 MB file `PLAN.md` records.
+
+**A rehearsal has been run for every title here and no real download yet.** The
+route is new and this project has found a real bug on each of the last three
+titles only by moving bytes; that is the next thing to do and it wants a title
+and a depot list agreed first.
+
+Verified: **zaku_check 1232, prep_check 57, selftest 482, manifest_check 48** —
+1771 across the three, 1819 with `manifest_check`. The two failures are the
+host-dependent pair wanting `C:\Games\A Date with Death`.
+
+---
+
 ## 2026-10-15 - a package the page can take, and the automatic mode taken back out
 
 The previous entry shipped three things. Two work. The third did not, and it was
