@@ -42,13 +42,17 @@ spacebunny/
 ├── README.md          pointer, because these docs used to live out here
 ├── map1.txt           (pre-existing, unrelated)
 ├── tut.txt            (pre-existing, unrelated)
-└── zaku/              the tool, and these three docs. 53 flat Python modules, one git repo
+└── zaku/              the tool, and these three docs. 54 flat Python modules, one git repo
     ├── PROJECT.md     this file — orientation
     ├── PLAN.md        what is done, what is next
     ├── CHANGELOG.md   per-commit record, including the bugs found
+    ├── DESIGN.md      the browser interface, decided before it was built
     ├── README.md      1000+ lines of reference. The real documentation.
     ├── convos.py      read previous opencode conversations out of its SQLite db
-    ├── zakuro_cli.py  the CLI; 25 subcommands, no logic of its own
+    ├── zakuro_cli.py  the CLI; 26 subcommands, no logic of its own
+    ├── zaku_webapp.py the browser front end; stdlib-only, drives the CLI
+    ├── static/        one self-contained index.html. No CDN, no build step
+    ├── zaku-ui.cmd    app-mode launcher: same page, same backend, one code path
     ├── gamefixes.py   the lua.tools fix catalogue, guest-safe
     ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
     ├── fixapply.py    drop a fix's files in, contained and recorded
@@ -95,6 +99,9 @@ zaku fix --all-under "C:\Games"
 zaku fix "<game dir>" --restore              # undo, exactly
 zaku fix "<game dir>" --dry-run              # say what it would do
 
+zaku web                                     # the same thing, in a browser
+zaku web --port 0 --token "$ZAKU_TOKEN"      # any free port, with a token
+
 zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
 
 zaku fixes <appid>                            # what fixes exist. Guest-safe
@@ -130,6 +137,12 @@ python zaku_check.py && python prep_check.py && python selftest.py
 
 **1732 checks across those three suites, 1780 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Corrected again on 2026-10-14, and this is the **fourth** time this figure was
+> carried forward rather than read off a run. It is now **1265 / 1813**
+> (`zaku_check` 1226). What is worth having from the repetition is the habit, not
+> the number: every one of the four was a total written from the run beside it,
+> with the per-suite numbers so the total can be checked rather than trusted.
 
 **This was wrong a third time, in the same way, on 2026-10-13.** The line said
 `1646`/`1694`, `zaku_check` `1107` and `_redability` `125`. The runs said 1728 and

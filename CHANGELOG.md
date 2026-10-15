@@ -4,21 +4,131 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1732** across the three suites the docs name
-(`zaku_check` 1193, `prep_check` 57, `selftest` 482), **1780** with
+Repo: this directory. Tests: **1265** across the three suites the docs name
+(`zaku_check` 1226, `prep_check` 57, `selftest` 482), **1813** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:5458`, `:5466`,
 `:1366` -- so the **2100** this line used to carry was counting three of them
 twice, the same double-count `PROJECT.md` records having already made once. That
-figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red.
+figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red, plus 8
+bar mutations and 8 web mutations shown red.
 
-> `zaku_check` 1189 -> **1193** on 2026-10-14, four new guards for the package
-> directory a download was unpacked into. `PROJECT.md`'s copy of this figure was
-> the one to go stale: it said 1728/1776 and read as current. That is the third
-> time a total in these docs was carried forward instead of read off a run, and
-> the fix is the same each time -- write it from the run, with the per-suite
-> numbers beside it so the total can be checked rather than trusted.
+> `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> **1226** across
+> 2026-10-14, thirteen of the new ones guards for `Job.fraction` and thirteen for
+> the web front end. `PROJECT.md`'s copy of this figure was the one to go stale
+> twice. That is now the fourth time a total in these docs was carried forward
+> instead of read off a run, and the fix is the same each time -- write it from
+> the run, with the per-suite numbers beside it so the total can be checked
+> rather than trusted.
+
+---
+
+## 2026-10-14, later - the browser interface, and the guards that could not fail
+
+`DESIGN.md` first, because PLAN.md 0.3 requires it and because two of its
+inputs turned out to be crossed. It said the circular progress ring comes from
+`image.png` and that `horizon-react.webp` is the secondary reference.
+`image.png` is a screenshot of the todo panel -- dark ground, monospace,
+checkboxes, no circle in it anywhere -- and the dashboard is plainly the one
+carrying the interface. Both files now say so, and DESIGN.md opens by recording
+the correction rather than quietly superseding the line it corrects.
+
+Then `zaku_webapp.py`, `static/index.html`, `zaku web` and `zaku-ui.cmd`.
+
+**The server drives `zakuro_cli.main` with a synthesised argv rather than
+calling the library.** That is the whole architectural claim: one pipeline
+rather than two that drift, with the argument validation and the safety defaults
+left in the parser where every other command finds them. The file contains no
+pipeline logic at all, and it says so.
+
+### What the port source was, and what it was not
+
+`uc-archiver` is stdlib-only and its page is one self-contained file with no
+CDN, so roughly 90% transferred. Seven things did not, and the one that had
+been lying longest was the quietest:
+
+**`.state-DONE` against a `"done"` field.** The states are lowercase; the CSS
+selectors were capitalised. Nothing matched, so **every bar had rendered
+accent-blue in every state since the feature was written** -- the green, red and
+amber had never once appeared, and looked like a working feature. `uc-archiver`
+is not being changed; it is recorded here because a file can pass every review
+and still be doing nothing.
+
+The rest: a non-zero exit was *returned* rather than raised, so `JobManager`
+filed a refused patch as `done` with the code sitting in `result`; "Stop
+everything" iterated an identifier that did not exist and threw; an
+`EventSource` cannot send an `Authorization` header, so with a token set every
+stream 401'd and every progress tick silently degraded to polling; a 401
+prompted and retried recursively; the log pane never scrolled; and
+`submit()` started a thread per job, all parked on the semaphore. Six fixed,
+the last declined with a reason -- the cap is 2 and a browser submits a handful,
+so the cost is not yet real.
+
+### Two flags that did not exist
+
+The first draft synthesised `scan --dry-run` and `crack --out`. Neither is in
+the parser, and `crack --zip` turns out to take a path rather than being a flag.
+That is the "accepted, validated and dropped" class this file has recorded twice
+already, introduced here in a new place. The option table is now a declaration
+that a check asks the real argument parser about, so the next one of these is
+caught rather than shipped.
+
+### The guards, and the five that could not fail
+
+Thirteen checks drive a real server on an ephemeral port. **The first version of
+five of them could not be made red at all**, and each was a different way a
+guard lies:
+
+- it read a function's `co_varnames` to prove the event stream could take a
+  token from the query string. Turning `if from_query:` into `if False:` changes
+  no signature, so the guard reported the feature as present while the stream
+  quietly stopped authenticating.
+- it checked `issubclass(CommandFailed, Exception)`, which says nothing about
+  whether anything raises it.
+- it re-implemented the static containment check *in order to test the static
+  containment check*.
+
+A guard that re-implements the thing it guards is a guard of its own
+implementation. These now start a server and ask it things; seven of eight
+mutations go red.
+
+### And a guard caught speculative code
+
+The server redirected stdout into the job's log, on the assumption that
+`zaku scan` prints its report rather than logging it. **It does not.** Every line
+a run produces goes through `log`, and `JobManager._run` already points that at
+the job. The only `print` left in the scan path is its `--json` output, which
+this front end never asks for.
+
+The redirect was catching nothing, and the guard written for it could only have
+been written against a synthetic `print` rather than against anything the tool
+does -- which is the shape of a check that cannot fail. It was removed, and the
+reason left where the code was. That is the one piece of this built
+speculatively, and measuring it is what found it.
+
+### Two things only rendering the page could find
+
+The header was **invisible**: `header` and `.dials` both claimed
+`grid-area: head`, and the later one painted over the first. No check would have
+found it, because the markup is present and the title is in it.
+
+And the library panel read "folder not there" for every game -- which was the
+page telling the truth. **`selftest.py` was appending its fixture folders to the
+operator's real `~/.local/share/zaku/library.jsonl` on every run**: measured,
+395 entries, hundreds of them pointing at `%TEMP%` paths deleted hours later.
+`zaku_check` set `ZAKURO_LIBRARY_DIR` around its own library checks and put it
+back; nothing set it for a whole run. `selftest` does now, and a run leaves the
+file byte-identical. It is the same shape as the `zaku config --init` residue
+PLAN.md 0.1 records -- a command whose default target is the operator's real
+data directory, tested against the real one.
+
+Verified: zaku_check 1226 (1213 + 13), prep_check 57, selftest 482,
+manifest_check 48. The two failures are the host-dependent pair wanting
+`C:\Games\A Date with Death`. The page was also driven for real: `zaku web`
+served it, a scan of `C:\Games` ran through it, and the card rendered green and
+full because the job was done -- which is the lowercase-state fix visible in a
+screenshot rather than asserted in a sentence.
 
 ---
 

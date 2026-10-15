@@ -3,9 +3,11 @@
 > Read before writing any UI. `PLAN.md` § 0.3 makes this the prerequisite: the
 > direction is already decided and is not to be re-derived while code is moving.
 >
-> Status 2026-10-14: **decision only. No UI code exists yet.** What follows is
-> what the interface will be, what each part is allowed to read, and which parts
-> of the plan it rests on.
+> Status 2026-10-14: **the first build shipped.** `zaku_webapp.py`,
+> `static/index.html`, `zaku web` and `zaku-ui.cmd`. What follows is what the
+> interface was decided to be and what happened; the sections marked *corrected*
+> are wrong as first written and say so, because a design document that quietly
+> matched the code afterwards would be a description and not a record.
 
 ---
 
@@ -126,32 +128,41 @@ from "stopped".
 Reads `job.phase`, which is already set at every step, and `job.fraction`, which
 is already the bar.
 
-The phase vocabulary is real and already emitted. Fourteen of them:
+The phase vocabulary is real and already emitted, and it is **larger than the
+fourteen names first listed here.** There are four emitters, not two:
 
 | module | phases |
 |---|---|
-| `fetch` | `building the plan` · `fetching the package` · `resolving depot keys` · `asking Steam for depot keys` · `would download` · `done` |
+| `fetch` | `building the plan` · `fetching the package` · `resolving depot keys` · `asking Steam for depot keys` · `would download` · `downloading <n> depot(s)` · `depot <id> (<role>)` |
 | `fix` | `checking for another patcher` · `detecting what needs fixing` · `checking the engines` · `unpacking <name>` · `re-detecting` · `applying gbe_fork` · `deploying the proxy` · `restoring` |
+| `batch` | `app_update` · `<n> depot(s) on <branch>` · `patching` |
+| `zakuro_cli` | `scanning` (from `zaku scan`), `fixing` (from `zaku fix`), and `crack`'s `<describe()> for appid <id>` |
 
-**`fraction` has to be retuned, and this is the one real defect this design
-inherits.** It is a two-phase guess written for a download:
+Four of them interpolate into the middle of the string, so matching is a glob
+and not a prefix test. `patching` is the handover: it belongs to neither
+ladder and is what switches between them.
 
-```python
-reach = min(0.92, 0.08 + 0.84 * (self.done / self.total))   # jobs.py:128
-```
+**The bar is two ladders, not one.** `zaku batch --fix` runs the download and
+the patch inside a *single* job, so a merged table would have had to put the
+patch phases after the download phases -- and a fix-only job would then open at
+a quarter done having done none of it. Merging the other way sends the bar from
+0.88 back to 0.04 in front of the operator, which is the one thing a progress
+bar must never do. Each half gets its own 0..1.
 
-Eight percent for everything before the download, 84% for the download, never
-100% unless `DONE`. Against fourteen phases, most of which have no byte count at
-all, that means a patch spends most of its life at **4%** and then jumps. The
-docstring's own defence -- "being wrong only makes the bar slightly wrong -- it
-never makes it stuck" -- is true of the download and not of the patch.
+**`fraction` had to be retuned, and this was the one real defect inherited.**
+It was `0.08 + 0.84 * (done / total)`: a two-phase guess written for a
+download, against a pipeline whose phases mostly report no byte count. A patch
+sat at 4% through an eight-minute Steamless unpack and then jumped. It is now
+phase-weighted, with the invariants kept exactly: `DONE` is 1.0, `FAILED` and
+`CANCELLED` are held just under 1.0, and **a bar that reaches the end is a
+claim that the work finished.** That last one is not styling.
 
-Retuning is phase-weighted rather than byte-weighted: each phase carries a
-declared share, and MOTION advances when the phase changes rather than when
-bytes arrive. The invariants from the current implementation are kept exactly:
-`DONE` is 1.0, `FAILED` and `CANCELLED` are held just under 1.0, and **a bar
-that reaches the end is a claim that the work finished.** That last one is not
-styling.
+Thirteen guards pin all of it, and every one is shown red by mutation. Three
+of them could not fail at first and each was a different way a guard lies: one
+compared against the constant it was guarding, one tested a `running` job and
+was masked by the sliver that a `running` job gets, and one indexed a dict key
+so that removing it raised `KeyError` and took the whole suite down instead of
+failing one check.
 
 ---
 
@@ -214,17 +225,16 @@ What a person needs to answer "is it working, and if not, why".
 - the log tail is the last lines of `job.log`, and it **auto-scrolls**. The port
   source redraws it and never scrolls, so a long job is watched at the top.
 
-### The wire contract has a hole
+### The wire contract had a hole
 
-`jobs.Job.to_dict()` carries no `log`, so an SSE stream cannot render one. The
-other two serialisers in this repository already carry it -- `fix.Outcome`
-includes the whole thing (`fix.py:202`) and the batch summary carries a tail on
-failure (`batch.py:717`).
+`jobs.Job.to_dict()` carried no `log`, so an event stream could not render one.
+The other two serialisers in this repository already carried it --
+`fix.Outcome` includes the whole thing and the batch summary carries a tail on
+failure.
 
-**Decision:** `Job.to_dict()` gains `"log": list(self.log[-LOG_TAIL_LINES:])`,
-where `LOG_TAIL_LINES` is 80. This makes the three serialisers agree, and it
-costs nothing: the log is already in memory, already capped at 500 lines, and
-already halving itself on overflow (`jobs.py:173`).
+**Decision, shipped:** `Job.to_dict()` gained `"log": list(self.log[-80:])`,
+which makes the three serialisers agree. It costs nothing: the log is already in
+memory, already capped at 500 lines, and already halves itself on overflow.
 
 Rounding in `to_dict()` is load-bearing and is not to be loosened: `fraction` to
 four places, `rate` / `seconds` / `eta` to one. The SSE loop emits only when the
@@ -278,7 +288,11 @@ Roughly 90% transfers. These do not:
 Plus dead code: unused `os` / `queue` / `threading` imports, and `SSE_KEEPALIVE`
 referenced by a comment describing keepalives that were never implemented.
 
-**The auth decision, since 3 and 4 are one problem.** The token is read from
+**Shipped: six fixed, one declined with a reason.** The thread-per-submission
+is left as it is -- the cap is 2 and a browser submits a handful, so the cost is
+not yet real -- and is recorded rather than pretended.
+
+The auth decision, since 3 and 4 are one problem. The token is read from
 `ZAKU_TOKEN` and the server binds loopback by default. An `EventSource` cannot
 carry a header, so the token travels as `?token=` on the stream URL and in
 `sessionStorage` for everything else. That puts a credential in a URL, which
@@ -286,6 +300,20 @@ lands in browser history and in any proxy log between here and loopback. It is
 accepted because the alternative -- cookie auth -- is more machinery for a
 loopback-only tool, and it is **written down here as an accepted cost rather
 than discovered later**. A wrong token prompts exactly once and then stops.
+
+### Corrected: a thing built to catch `print` that caught nothing
+
+The server redirected stdout into the job's log, because `zaku scan` was assumed
+to print its report rather than log it. **It does not.** Every line a run
+produces goes through `log`, and `JobManager._run` already points that at the
+job. The only `print` left in the scan path is its `--json` output, which this
+front end never asks for.
+
+So the redirect was catching nothing, and the guard written for it could only
+have been written against a synthetic `print` rather than against anything the
+tool does -- which is the shape of a check that cannot fail. It was removed,
+and the reason left where the code was. This is the one piece of this design
+that was built speculatively and paid for by measuring it.
 
 ---
 

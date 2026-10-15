@@ -130,9 +130,27 @@ against an override *by default*.
 | `load_config` read `./config.json` and nothing else, so the settings a run used depended on the directory it was started from, which is wrong for any launcher with a working directory nobody chose | `8e3f5cd` |
 | `guard_destination` raised a bare `SystemExit` carrying a sentence, so a UI had to match on prose to tell one refusal from another. `Refusal(SystemExit)` carries `code`, `dest`, `library` | `fdf03e0` |
 
-#### 0.3 Next: the desktop/web UI (phases C and D)
+#### 0.3 The desktop/web UI — **the first build shipped 2026-10-14**
 
-Not started. The prerequisites it needs were the five commits above.
+> Phases C and D below are done. What is left is item 4, the archiver, and the
+> two open questions at the end. The direction is in `DESIGN.md`; this entry
+> records what moved.
+
+`zaku_webapp.py` (stdlib-only, no framework), `static/index.html` (one file,
+nothing fetched from anywhere), `zaku web`, and `zaku-ui.cmd`. **The server
+drives `zakuro_cli.main` with a synthesised argv rather than calling the
+library**, so there is one pipeline rather than two that drift, and the file
+contains no pipeline logic at all.
+
+Six of the seven defects in the port source are fixed and the seventh is
+declined with a reason. The one that mattered most: `uc-archiver` had
+`.state-DONE` against a `"done"` field, so **no status colouring had ever
+applied** -- every bar rendered accent-blue in every state.
+
+Thirteen checks drive a real server over a real socket. Five of the first six
+could not be made red, because they inspected a signature or re-implemented the
+check instead of doing it; they were rewritten to start a server and ask it
+things.
 
 1. **`DESIGN.md`. — written 2026-10-14.** The palette, the layout, the job card,
    the three dials and what each one is allowed to read, and the five things the
@@ -153,24 +171,41 @@ Not started. The prerequisites it needs were the five commits above.
    `RHYTHM` is `JobManager.active()` against `max_running`, `MOTION` is
    `job.phase` and `job.fraction`.
 
-   **`Job.fraction` has to be retuned as part of this.** It is a two-phase guess
-   written for a download -- 8% before it, 84% for it -- and the pipeline has
-   fourteen phases, most of which report no byte count at all. A patch therefore
-   sits at 4% and then jumps. `DESIGN.md` keeps the invariants it already has
-   (`DONE` is 1.0, `FAILED` held just under) and replaces the byte weighting
-   with a declared share per phase.
-2. **Port `webapp.py` and `static/index.html` from `uc-archiver`; do not rebuild.**
+   **`Job.fraction` has been retuned as part of this, and it turned out to be
+   two tables rather than one.** It was `0.08 + 0.84 * (done / total)`: a
+   two-phase guess written for a download, against a pipeline whose phases
+   mostly report no byte count at all, so a patch sat at 4% through an
+   eight-minute Steamless unpack and then jumped. It is now phase-weighted --
+   and **two** ladders, because `zaku batch --fix` runs the download and the
+   patch inside one job, so a single merged table would either open a fix-only
+   job at a quarter done or send the bar backwards mid-run. The phase map also
+   turned out to be four emitters and nineteen names, not the fourteen first
+   listed here; `batch` and `zakuro_cli`'s own `step()` were both missed.
+
+2. **Port `webapp.py` and `static/index.html` from `uc-archiver`; do not rebuild.
+   — done.**
    The bearer token, SSE with its polling fallback, queued submission, safe static
-   serving and explicit `SystemExit` handling all transfer as they are. Both live
-   in `C:\Users\Mfree\OneDrive\Documents\zakuro-tool\uc-archiver\`.
-3. **`zaku-ui.cmd` / `.desktop` app-mode entry.** Same HTML as the web path, same
-   backend, one implementation.
+   serving and explicit `SystemExit` handling all transferred. Both live in
+   `C:\Users\Mfree\OneDrive\Documents\zakuro-tool\uc-archiver\`.
+
+   **Two flags in the first draft did not exist** -- `scan --dry-run` and
+   `crack --out` -- and `crack --zip` turned out to take a path rather than
+   being a flag. That is the "accepted, validated and dropped" class this
+   repository has recorded twice, so the option table is now asked against the
+   real argument parser by a check rather than trusted.
+3. **`zaku-ui.cmd` / `.desktop` app-mode entry. — done.** Same HTML as the web
+   path, same backend, one implementation. `.cmd` only so far; a `.desktop` is
+   for a Linux host, and this is Windows.
 4. **The archiver, which does not exist yet.** `uc_archiver.py` packs a *patch*;
    this one packs the whole patched folder. 7z default (`C:\Program Files\7-Zip`),
    ZIP and RAR alternatives (`C:\Program Files\WinRAR`). Output
    `<Game Name> [ZAKURO].<ext>`, includes `.zaku/`, excludes `.DepotDownloader/`.
    The game name resolves from the library via `zaku info`, with depot/lua/appid
    fallbacks that say which source answered.
+
+   **This is the next piece of the UI**, and it now has a panel to live in. The
+   library panel already knows which folders are still there, which is the
+   precondition for packing one.
 
 ### 1. Per-game fixes from lua.tools — done, **and Ryuu is no longer blocked**
 
@@ -461,9 +496,14 @@ path. That has not been tested because no such title is on this machine.
 
 ---
 
-### 4. The UI — *blocked on nothing, needs a decision*
+### 4. The UI - **built, 2026-10-14. Two questions left open by it.**
 
-The library contract is in place. What a UI needs is thin:
+> This section said the UI was *blocked on nothing, needs a decision*, and listed
+> four things it would force. Two turned out to be already answered and one was
+> the wrong question. They are marked below rather than deleted, because the
+> answers are the useful part.
+
+The library contract was in place. What a UI needs is thin:
 
 ```python
 import fix
@@ -474,20 +514,25 @@ for o in outcomes:
 
 **Open questions a UI forces**
 
-- Where does the user pick the destination? `appinfo.destination(root, appid)`
-  is the single place that decides, and `DEFAULT_ROOT` is `~/zakuro-depots` — no
-  PC-specific path anywhere, so a fresh clone works. Needs confirming against the
-  UI's picker's expectations.
-- Progress events: `jobs.JobManager` already emits them; `fix.many` uses it
-  internally but does not currently expose the `Job` objects to a caller watching
-  progress. **This is probably the first thing to change.**
-- Cancellation: `Job.cancel` exists; `fix.many` does not currently take a
-  `cancel` callable. tame answer.
-- `--allow-in-steam-library` — the guard that refused `--out C:\Games`, and now
-  also refuses to patch a game inside one. A UI should surface it as a checkbox
-  rather than a cryptic error.
+- ~~Where does the user pick the destination?~~ **Answered by not asking.** The
+  page runs `zaku fix <dir>` and inherits whatever the CLI would do, including
+  `DEFAULT_ROOT` being `~/zakuro-depots`. `appinfo.destination(root, appid)`
+  still decides -- inside the command rather than inside the browser, which is
+  the safer place for it.
+- ~~Progress events: `fix.many` uses `JobManager` but does not expose the `Job`
+  objects.~~ **Already done**, by `9080757`: `fix.submit_many` returns
+  `(jobs, manager)`. The page reads `jobs.Job.to_dict()`, which the other two
+  serialisers in the repository now agree with.
+- Cancellation: `Job.cancel` exists and the page uses it, through
+  `POST /api/jobs/<id>/cancel`. `fix.many` still does not take a `cancel`
+  callable; the page does not need one to stop a job.
+- `--allow-in-steam-library` -- the guard that refused `--out C:\Games`, and now
+  also refuses to patch a game inside one. **Still a checkbox nobody has
+  drawn.** The refusal carries a `code` (`fdf03e0`), so the page can say which
+  refusal it was rather than showing prose.
 - `crackzip.build` is callable the same way, so "patch and share" is one more
-  button rather than a subprocess.
+  button rather than a subprocess. `crack` is already a kind the page offers;
+  where the zip lands is still the CLI's decision.
 
 ---
 
