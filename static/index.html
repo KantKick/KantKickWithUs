@@ -191,6 +191,9 @@ button.act.go:hover:not(:disabled) { filter: brightness(1.1); color: var(--base)
 }
 .pathbox:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
 .pathbox.warn { border-color: var(--red); }
+.pathrow { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.pathrow .pathbox { flex: 1 1 auto; min-width: 0; }
+.pathrow button { flex: 0 0 auto; white-space: nowrap; }
 textarea {
   width: 100%; background: var(--base); color: var(--text); font: inherit;
   font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
@@ -327,6 +330,15 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a9 9 0 0 1 18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M8 21h8"/></svg>
         Games <span class="count" id="libcount"></span>
       </h3>
+      <div class="pathrow">
+        <input type="text" id="path" spellcheck="false" class="pathbox"
+          placeholder="or type a folder &mdash; C:\Games\Some Game">
+        <button class="act" id="scan-path" title="scan it, which writes nothing">Scan</button>
+        <button class="act" id="fix-path" title="patch it so it runs without Steam">Fix</button>
+        <button class="act" id="pack-path" title="pack the whole patched folder to send it on">Pack</button>
+        <button class="act" id="add-path" title="remember it in the library">Add</button>
+      </div>
+      <div class="hint" id="path-hint"></div>
       <div class="rows" id="games"><div class="empty">reading the library&hellip;</div></div>
     </section>
 
@@ -565,6 +577,56 @@ function gameRow(g) {
 }
 
 function repaintLibrary() { $("#games").replaceChildren(...library.map(gameRow)); }
+
+// ---- a folder the library has never seen --------------------------------
+//
+// Every row above comes from `library.latest()`, which is a record of what this
+// machine *fetched* -- so a game that was already on disk, or one from another
+// source, simply is not there and there was no way to name it. `zaku scan
+// --all-under` works from the command line and could not be reached from here.
+$("#path").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("#scan-path").click(); }
+});
+$("#scan-path").onclick = () => pathRun("scan");
+$("#fix-path").onclick = () => pathRun("fix");
+$("#pack-path").onclick = () => pathRun("archive");
+$("#add-path").onclick = async () => {
+  const hint = $("#path-hint");
+  const dir = $("#path").value.trim();
+  if (!dir) { hint.textContent = "type a folder first"; hint.className = "hint bad"; return; }
+  try {
+    const r = await api("/api/library", {
+      method: "POST",
+      body: JSON.stringify({ path: dir }),
+    });
+    hint.textContent = `added ${r.added}`;
+    hint.className = "hint good";
+    await loadLibrary();
+  } catch (e) {
+    hint.textContent = e && e.message ? e.message : String(e);
+    hint.className = "hint bad";
+  }
+};
+async function pathRun(kindName) {
+  const hint = $("#path-hint");
+  const dir = $("#path").value.trim();
+  if (!dir) { hint.textContent = "type a folder first"; hint.className = "hint bad"; return; }
+  try {
+    await api("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify({ kind: kindName, target: dir }),
+    });
+    // The queue is the truth about whether it started; this only says it was
+    // accepted. A refusal -- no such folder, a library that refuses -- arrives
+    // on the card, where the sentence is.
+    hint.textContent = `${kindName} queued for ${dir}`;
+    hint.className = "hint good";
+    poll();
+  } catch (e) {
+    hint.textContent = e && e.message ? e.message : String(e);
+    hint.className = "hint bad";
+  }
+}
 
 // ---- starting work ------------------------------------------------------
 const LABELS = { scan: "Scan", fix: "Fix", crack: "Crack",

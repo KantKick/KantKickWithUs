@@ -1004,6 +1004,92 @@ def _webapp_checks(record, web_mod, parser) -> None:
         record("web: and the folder it falls back to is one the guard allows",
                _fallback_ok,
                "DEFAULT_ROOT is itself refused")
+
+        # --- a folder the library has never seen --------------------------
+        #
+        # The library is a record of what this machine fetched, so a game
+        # already on disk was not listed and there was no way to name it. The
+        # page can add one now, and the route is asked rather than assumed --
+        # it refuses a missing path and a file with different sentences,
+        # because those are different mistakes and "no such folder" answers
+        # neither.
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as _td:
+            _td = Path(_td)
+            (_td / "afolder").mkdir()
+            (_td / "afile").write_text("x", encoding="utf-8")
+            _ask = lambda **kw: ask("/api/library", method="POST", body=kw)
+            _code, _b = _ask(path=str(_td / "afolder"))
+            record("web: a folder can be added to the library, and it is a 201",
+                   _code == 201 and "added" in _b.decode("utf-8"),
+                   f"{_code} {(_b or b'')[:80]}")
+            _code2, _b2 = _ask(path=str(_td / "afile"))
+            record("web: and a file is refused as a file, not as a folder",
+                   _code2 == 400 and b"is a file" in _b2,
+                   f"{_code2} {(_b2 or b'')[:80]}")
+            _code3, _b3 = _ask(path=str(_td / "nope"))
+            record("web: and a path that is not there says so",
+                   _code3 == 400 and b"does not exist" in _b3,
+                   f"{_code3} {(_b3 or b'')[:80]}")
+            _code4, _b4 = _ask()
+            record("web: and adding nothing is refused rather than guessed at",
+                   _code4 == 400, f"{_code4} {(_b4 or b'')[:80]}")
+
+        # --- and packing ----------------------------------------------------
+        #
+        # `archive` packs the whole patched folder rather than the patch, so it
+        # refuses a folder with no patch in it. Asked through the module with a
+        # real folder, because the refusal is the only interesting part of the
+        # command and "it is a function" is not evidence of it.
+        import archive as _archive_mod
+        with _tf.TemporaryDirectory() as _td2:
+            _unpatched = Path(_td2)
+            _fl = _unpatched / "notagame"
+            _fl.mkdir()
+            (_fl / "game.exe").write_bytes(b"MZ")
+            try:
+                _archive_mod.build(_fl, dry_run=True)
+                _refused_clean = False
+            except SystemExit as _exc:
+                _refused_clean = "no patch in it" in str(_exc)
+            record("web: packing refuses a folder with nothing patched in it, "
+                   "because an archive of it would be a copy of the game",
+                   _refused_clean, "it packed an unpatched folder")
+
+        # The name it writes to is the tool's own tag and the folder's, and it
+        # is placed beside the folder -- inside it, the next run would pack the
+        # archive into itself.
+        _named = _archive_mod.output_name(
+            Path(r"C:\games\Some Game"), "7z")
+        record("web: and the archive is named <Game> [ZAKURO].<ext>, beside the "
+               "game rather than inside it",
+               _named.name == "Some Game [ZAKURO].7z"
+               and _named.parent.name == "games",
+               str(_named))
+
+        # A format is a filter, not a hint: asking for one that is not
+        # installed is refused rather than silently producing the other, which
+        # is the bug this took its shape from.
+        #
+        # **`Exception`, not `ArchiverMissing`.** The first version caught the
+        # named class, and the mutation that removes the refusal does not raise
+        # it -- it falls through to `CANDIDATES[""]` and raises `KeyError`. A
+        # guard that only survives the *correct* behaviour crashes on the fault
+        # it exists to catch, which is the same lesson as the `AttributeError`
+        # in the library check and for the same reason. What is asserted is the
+        # refusal being legible, not its class.
+        try:
+            _archive_mod.find_tool("zip")
+            _filter_why = "an unknown --format was accepted"
+        except Exception as _exc:                      # noqa: BLE001
+            _filter_why = str(_exc)
+        record("web: and --format is a filter: an unknown one is refused by "
+               "name rather than falling through to the other archiver",
+               "unknown format" in _filter_why, _filter_why)
+
+        record("web: and every folder row can be packed, not just scanned",
+               "archive" in web_mod.FOLDER_KINDS,
+               str(web_mod.FOLDER_KINDS))
     finally:
         httpd.shutdown()
         httpd.server_close()
@@ -1707,7 +1793,8 @@ def _fetch_job_checks(record) -> None:
     # made this guard report a red it did not understand, which is its own kind
     # of wrong answer.
     _SAMPLE = {"appid": "658620", "os": "windows", "branch": "public",
-               "zip_path": r"C:\out\crack.zip", "out": r"C:\out"}
+               "zip_path": r"C:\out\crack.zip", "out": r"C:\out",
+               "format": "7z"}
     _bad_flags: list[str] = []
     for _kind, _spec in web_mod.KINDS.items():
         _opts = {k: True for k in _spec["flags"]}
@@ -1737,6 +1824,7 @@ def _fetch_job_checks(record) -> None:
     # positional nothing has an opinion about, which is the state this table
     # exists to end.
     _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
+                   "archive": "folder",
                    "luatools": "package", "verify": "app", "batch": "file",
                    "auto": "app"}
     _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
@@ -1811,7 +1899,7 @@ def _fetch_job_checks(record) -> None:
 
     # The kinds the page offers on a folder that already exists, and nothing else.
     record("web: a folder row is offered the folder kinds and nothing else",
-           set(web_mod.FOLDER_KINDS) == {"scan", "fix", "crack"}
+           set(web_mod.FOLDER_KINDS) == {"scan", "fix", "crack", "archive"}
            and "luatools" not in web_mod.FOLDER_KINDS
            and "verify" not in web_mod.FOLDER_KINDS,
            str(web_mod.FOLDER_KINDS))

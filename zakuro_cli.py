@@ -63,6 +63,7 @@ if str(HERE) not in sys.path:
 
 import acf                                # noqa: E402
 import appinfo as appinfo_mod            # noqa: E402
+import archive as archive_mod            # noqa: E402
 import batch as batch_mod                # noqa: E402
 import buildinfo                         # noqa: E402
 import cdn                                # noqa: E402
@@ -4075,6 +4076,52 @@ def cmd_web(ctx: Context) -> int:
     return 0
 
 
+def cmd_archive(ctx: Context) -> int:
+    """Pack a patched game folder so it can be sent to somebody.
+
+    `zaku crack` packages the *patch* -- 1.3 MB, for somebody who already has
+    the game. This packages the **whole patched folder**, which is tens of
+    gigabytes and for somebody who does not. They are different commands
+    because they are different things, and a `--whole-game` flag on `crack`
+    would have made a flag that is either safe to send or impossible to.
+
+    Refuses a folder with no patch in it: an archive of an unpatched game is a
+    copy of the game, and that is worth saying rather than producing.
+    """
+    args = ctx.args
+    if args.tools_list:
+        rows = archive_mod.available()
+        step("archivers")
+        for row in rows:
+            mark = "ok" if row["installed"] else "--"
+            where = row["path"] or ", ".join(archive_mod.CANDIDATES[row["tool"]])
+            log.note(f"{mark}  {row['tool']:<4} {where}")
+        return 0
+
+    targets = [t for t in (ctx.args.game or []) if t]
+    if not targets:
+        raise SystemExit(
+            "nothing to pack. `zaku archive \"<game dir>\"`, or `--tools` to "
+            "see which archivers are installed.")
+    code = 0
+    for target in targets:
+        try:
+            made = archive_mod.build(
+                target, getattr(args, "zip", ""),
+                tool=getattr(args, "format", ""),
+                dry_run=bool(getattr(args, "dry_run", False)))
+        except (archive_mod.ArchiverMissing, FileNotFoundError) as exc:
+            log.error(str(exc))
+            code = 2
+            continue
+        if getattr(args, "json", False):
+            print(json.dumps(made.to_dict(), indent=1))
+        else:
+            log.note(f"{made.archive} - {made.files} files, {made.bytes_in:,} "
+                     f"bytes in, packed by {made.tool}")
+    return code
+
+
 def cmd_config(ctx: Context) -> int:
     """Say where the configuration is, and optionally create it.
 
@@ -4690,6 +4737,24 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--json", action="store_true",
                    help="machine-readable on stdout; everything else on stderr")
     p.set_defaults(func=cmd_config, auth=False, out="")
+
+    p = sub.add_parser("archive", parents=[out],
+                       help="pack a patched game folder into an archive")
+    p.add_argument("game", nargs="*",
+                   help="one or more game directories that have been patched")
+    p.add_argument("--zip", dest="zip", default="", metavar="PATH",
+                   help="where to write the archive (default: "
+                        "`<Game Name> [ZAKURO].<ext>` beside the game)")
+    p.add_argument("--format", dest="format", default="",
+                   choices=["", "7z", "rar"],
+                   help="which archiver to use. A filter, not a hint: asking "
+                        "for one that is not installed is refused rather than "
+                        "silently using the other. Default: 7-Zip, then WinRAR")
+    p.add_argument("--tools", dest="tools_list", action="store_true",
+                   help="list the archivers and whether they are installed")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would be packed and where, and stop")
+    p.set_defaults(func=cmd_archive, auth=False, out="")
 
     p = sub.add_parser("web", parents=[out],
                        help="serve the browser interface on loopback")

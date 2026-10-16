@@ -35,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import appinfo
+import buildinfo as buildinfo_mod
 import jobs
 import library
 import zakuro_cli
@@ -110,6 +111,22 @@ KINDS = {
             "zip_path": "--zip",
         },
     },
+    "archive": {
+        "verb": "archive",
+        "about": "pack the whole patched folder to send it on",
+        "subject": "folder",
+        "flags": {
+            "dry_run": ("--dry-run", False),
+            "tools_list": ("--tools", False),
+        },
+        # `--zip` is where it lands, and it is a PATH -- `archive` has no
+        # `--out`, and its own default is `<Game Name> [ZAKURO].<ext>` beside
+        # the game.
+        "value_flags": {
+            "zip_path": "--zip",
+            "format": "--format",
+        },
+    },
     "verify": {
         "verb": "verify",
         "about": "re-check a download against its manifest",
@@ -173,7 +190,7 @@ KINDS = {
 # offers them. `auto`, `verify` and `luatools` are not here: the first names an
 # app, the second an app, the third a package, and offering them on a directory
 # would be offering something that cannot work.
-FOLDER_KINDS = ("scan", "fix", "crack")
+FOLDER_KINDS = ("scan", "fix", "crack", "archive")
 
 # The kinds that read or write a download, and so are told where it goes. Named
 # as a constant rather than written inline at the one place it is tested so that
@@ -474,7 +491,37 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"cleared": self.app.jobs.clear_finished()})
         if path == "/api/upload":
             return self._upload()
+        if path == "/api/library":
+            return self._add_library()
         self._json({"error": "no such route"}, 404)
+
+    def _add_library(self):
+        """Remember a folder the page was pointed at, so it appears in Games.
+
+        **The library is a record of what this machine fetched, and nothing
+        else**, which is the right rule and the reason the panel could not see
+        the games already on disk. Adding a folder here writes an entry with no
+        depots and no sizes, and `library.latest()` will show it as such.
+
+        It refuses a path that is not a directory, and says which of the two it
+        was: a path that does not exist and a path that is a file are different
+        mistakes and a bare "no such folder" is not an answer to either.
+        """
+        raw = str(self._body().get("path") or "").strip()
+        if not raw:
+            return self._json({"error": "no path given"}, 400)
+        target = Path(raw).expanduser()
+        if not target.exists():
+            return self._json({"error": f"{target} does not exist"}, 400)
+        if not target.is_dir():
+            return self._json({"error": f"{target} is a file, not a folder"}, 400)
+        entry = library.Entry(
+            name=target.name,
+            dest=str(target),
+            fetched_at=buildinfo_mod.now(),
+            tool_version="added by hand")
+        library.append(entry)
+        return self._json({"added": entry.name, "dest": entry.dest}, 201)
 
     def _upload(self):
         """Take a `.lua`, a `.manifest` or a package zip from the page.
