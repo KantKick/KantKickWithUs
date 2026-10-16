@@ -210,7 +210,21 @@ def status(root: str = "", deep: bool = False) -> Status:
 # ----------------------------------------------------------------- steamcmd
 
 def steamcmd_dir(root: str = "") -> Path:
-    return Path(root or os.environ.get("ZC_HOME", DEFAULT_ROOT)) / "steamcmd"
+    """Where SteamCMD is told to keep its library in.
+
+    Delegates to `steamcmd.install_dir` rather than repeating it. This used to
+    answer the path itself, which is harmless right up until the two disagree
+    -- and they did: this said `~/.local/share/zakuro-cli/steamcmd` and
+    `steamcmd.locate` did not know the directory existed, so nothing looked
+    there, nothing was found, and the operator got a `WinError 193` traceback
+    instead of a refusal naming what to install. `tools` imports `steamcmd`, so
+    the shared function belongs in `steamcmd` and this is the caller.
+
+    `root` is kept for callers that mean somewhere else.
+    """
+    if root:
+        return Path(root).expanduser() / "steamcmd"
+    return steamcmd.install_dir()
 
 
 def steamcmd_installed(root: str = "") -> bool:

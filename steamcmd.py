@@ -215,37 +215,88 @@ def _prompt_password(user: str) -> str:
         return ""
 
 
+def install_dir() -> Path:
+    """Where this project's own steamcmd lives.
+
+    **It lives here rather than in `tools.py` because `tools` imports this
+    module**, so a second copy of this function over there would be exactly the
+    disagreement that produced the bug this fixes. `tools.steamcmd_install_dir`
+    now calls *this*; one function, and if the location moves it moves once.
+
+    Before that, `tools.steamcmd_install_dir()` answered `~/.local/share/
+    zakuro-cli/steamcmd` and `locate` did not know that directory existed. The
+    gap between them is how a Linux `steamcmd.sh` on a Windows host turned into
+    a `WinError 193` traceback from inside `subprocess` instead of the named
+    refusal this module has carried from the start.
+    """
+    root = os.environ.get("ZC_HOME", "").strip()
+    base = Path(root).expanduser() if root else (Path.home() / ".local"
+                                                  / "share" / "zakuro-cli")
+    return base / "steamcmd"
+
+
 def locate(explicit: str = "") -> Path:
     """Find steamcmd, or raise saying where it looked.
 
-    The order is: an explicit path, the environment, the conventional install
-    locations, then `PATH`. SteamCMD is not in a package manager on most
-    distributions, and its official installer puts it in one of the first two
-    places, so those are worth checking before `PATH` is.
+    The order is: an explicit path, the environment, **this project's own
+    install directory**, the conventional install locations, then `PATH`.
+
+    **On Windows, only a `.exe` is a candidate.** Not an optimisation -- it is
+    the fix for the bug this search was rewritten for. The install directory on
+    a Windows host holds `steamcmd.sh` and `linux32/steamcmd`, both real files,
+    so the `is_file()` test accepted them and `CreateProcess` then refused with
+    WinError 193. A search that returns a file the platform cannot execute has
+    not found anything, and skipping it here means the refusal is the named
+    `SteamCmdMissing` rather than an `OSError` from three frames down.
     """
+    windows = os.name == "nt"
+    here = install_dir()
     candidates: list[Path] = []
     if explicit:
         candidates.append(Path(explicit).expanduser())
     env = os.environ.get("ZC_STEAMCMD", "").strip()
     if env:
         candidates.append(Path(env).expanduser())
-    candidates += [
-        Path.home() / ".steam" / "steamcmd" / "steamcmd.sh",
-        Path.home() / ".local" / "share" / "Steam" / "steamcmd.sh",
-        Path("/usr/local/bin/steamcmd"),
-        Path("/opt/steamcmd/steamcmd.sh"),
-        Path("/usr/games/steamcmd/steamcmd.sh"),
-    ]
+    if windows:
+        # This project's own install first, and only the Windows binary.
+        candidates += [here / "steamcmd.exe",
+                       here / "windows" / "steamcmd.exe",
+                       Path.home() / ".steam" / "steamcmd" / "steamcmd.exe"]
+    else:
+        candidates += [here / "steamcmd.sh",
+                       Path.home() / ".steam" / "steamcmd" / "steamcmd.sh",
+                       Path.home() / ".local" / "share" / "Steam" / "steamcmd.sh",
+                       Path("/usr/local/bin/steamcmd"),
+                       Path("/opt/steamcmd/steamcmd.sh"),
+                       Path("/usr/games/steamcmd/steamcmd.sh")]
     for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    found = shutil.which("steamcmd") or shutil.which("steamcmd.sh")
-    if found:
+        if not candidate.is_file():
+            continue
+        if windows and candidate.suffix.lower() != ".exe":
+            continue
+        return candidate
+    found = (shutil.which("steamcmd") if windows
+             else (shutil.which("steamcmd") or shutil.which("steamcmd.sh")))
+    # **`which` is filtered too, and it had to be.** On Windows `which` applies
+    # `PATHEXT`, and on this machine that includes `.PY` -- so with this
+    # repository on the path, `shutil.which("steamcmd")` returned
+    # **`steamcmd.PY`, which is this module's own source file**. It is a real
+    # file, so every `is_file()` test in this function passed it straight
+    # through, and the run would have tried to execute the parser. The `.exe`
+    # test below is the only thing standing between a broken steamcmd and
+    # executing a `.py`.
+    if (found and Path(found).is_file()
+            and (not windows or Path(found).suffix.lower() == ".exe")):
         return Path(found)
     raise SteamCmdMissing(
-        "steamcmd not found; install it (the official tarball into "
-        "~/.steam/steamcmd, or `zaku steamcmd install`) or point --steamcmd / "
-        "ZC_STEAMCMD at it"
+        "steamcmd not found. Looked in: "
+        + ", ".join(str(c) for c in candidates)
+        + ("" if windows else ", $PATH")
+        + ". Install it (`zaku steamcmd install`), or point --steamcmd / "
+        "ZC_STEAMCMD at one."
+        + ("" if windows else
+           " On Windows only steamcmd.exe will do -- a steamcmd.sh beside a "
+           "linux32/ is the Linux build and cannot run here.")
     )
 
 
@@ -337,6 +388,33 @@ def run(commands: Sequence[str], *, exe: Path | None = None,
         )
     except FileNotFoundError as exc:
         raise SteamCmdMissing(f"cannot run {argv[0]}: {exc}") from exc
+    except OSError as exc:
+        # **`OSError`, not `FileNotFoundError`, and the specific codes are
+        # named.** `FileNotFoundError` is the *only* case handled above, and it
+        # is the rarest one here: by the time this runs, `steamcmd` has usually
+        # been resolved to a path that exists. What is actually on this machine
+        # is a *Linux* steamcmd -- `steamcmd.sh` beside a `linux32/steamcmd`
+        # whose first four bytes are ELF -- reached through
+        # `tools.steamcmd_install_dir()`, which `find_exe` does not know about.
+        # `CreateProcess` on a shell script answers WinError **193**, "not a
+        # valid Win32 application", which is an `OSError` and not a
+        # `FileNotFoundError`, so it fell through every handler here and reached
+        # the operator as a Python traceback from inside `subprocess`.
+        #
+        # Both codes are the same fact: **this is not a program Windows can
+        # run**, whether because it is not there (2) or is not this machine's
+        # kind of file (193). A refusal that says so is worth more than a
+        # traceback three frames from the cause.
+        if exc.winerror in (2, 193):                 # noqa: F841
+            raise SteamCmdMissing(
+                f"{argv[0]} is not something Windows can run (WinError "
+                f"{exc.winerror}). It may not be installed, or it may be a "
+                f"build for another platform -- a Linux `steamcmd.sh` beside a "
+                f"`linux32/steamcmd` is the shape that produces 193 here. "
+                f"Install the Windows steamcmd, or point --steamcmd / "
+                f"ZC_STEAMCMD at one."
+            ) from exc
+        raise
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(
             f"steamcmd gave up after {exc.timeout}s; raise the timeout if this "

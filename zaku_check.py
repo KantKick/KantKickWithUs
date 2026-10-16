@@ -835,6 +835,10 @@ def _webapp_checks(record, web_mod, parser) -> None:
     import urllib.error as _urlerror
     import urllib.request as _urlrequest
     from http.server import ThreadingHTTPServer
+    import os as _os
+    import steamcmd as steamcmd_mod
+    import tempfile as _tf
+    import tools as tools_mod
     # For `DEFAULT_ROOT`, which is what the page falls back to offering when the
     # configured root refuses. Imported here rather than at module scope because
     # this function already imports what it needs and nothing else reaches in.
@@ -1090,6 +1094,63 @@ def _webapp_checks(record, web_mod, parser) -> None:
         record("web: and every folder row can be packed, not just scanned",
                "archive" in web_mod.FOLDER_KINDS,
                str(web_mod.FOLDER_KINDS))
+
+        # --- steamcmd: two modules, one location, and one refusal -----------
+        #
+        # This was a `WinError 193` traceback from inside `subprocess`, found by
+        # running `zaku verify` on a real title. Three separate causes, each of
+        # which had to be closed:
+        #
+        #   1. `tools.steamcmd_install_dir` and `steamcmd.locate` disagreed
+        #      about where steamcmd is, so nothing looked in the place `tools`
+        #      installed it.
+        #   2. That directory holds a **Linux** steamcmd on this Windows host,
+        #      and a shell script satisfies `is_file()`.
+        #   3. `shutil.which` applies `PATHEXT`, which includes `.PY` here --
+        #      so with this repository on the path it returned **`steamcmd.PY`,
+        #      this module's own source file**, and every `is_file()` test
+        #      passed it through.
+        record("tools: the two modules name one steamcmd location",
+               steamcmd_mod.install_dir() == tools_mod.steamcmd_dir(),
+               f"{steamcmd_mod.install_dir()} vs {tools_mod.steamcmd_dir()}")
+
+        # Whatever `locate` does on this machine, it must not hand back a file
+        # the platform cannot execute. That is the whole failure in one
+        # property, and it is the one the three causes above all broke.
+        _on_windows = _os.name == "nt"
+        try:
+            _picked = steamcmd_mod.locate()
+            _why = str(_picked)
+        except steamcmd_mod.SteamCmdMissing as _exc:
+            _picked, _why = None, str(_exc)
+        record("tools: and locate never returns something this platform cannot "
+               "run, or refuses by name instead",
+               _picked is None or (not _on_windows
+                                   or _picked.suffix.lower() == ".exe"),
+               _why)
+
+        # And the refusal has to say where it looked. A bare "not found" with
+        # no list is the thing this replaced, one level up.
+        #
+        # **"Looked in:" is not enough.** An earlier version of this guard
+        # tested only for the phrase, and the mutation that emptied the list
+        # behind it -- the one defect it exists to catch -- left the phrase
+        # sitting there and the guard green. So it asserts a *path* from this
+        # machine appears, not the words around it.
+        try:
+            steamcmd_mod.locate()
+            _sentence_ok = False
+            _why2 = "locate() succeeded"
+        except steamcmd_mod.SteamCmdMissing as _exc:
+            _said = str(_exc)
+            _sentence_ok = ("Looked in:" in _said
+                            and any(p.name in _said
+                                    for p in (steamcmd_mod.install_dir()
+                                              / "steamcmd.exe",)))
+            _why2 = _said[:120]
+        record("tools: and the refusal names a real place it looked, not just "
+               "the words around it",
+               _sentence_ok, _why2)
     finally:
         httpd.shutdown()
         httpd.server_close()
