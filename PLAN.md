@@ -44,6 +44,9 @@ not sketched.
 | Library-drivable contract for a UI | done | `fetch` and `fix` mirror each other |
 | **A game and its fix in one command, from a title id** | done | app 2215260. **81 s, 1.73 GiB, anonymous, no ownership**, 5/5 applied files hash-verified, **the game launches** |
 | **Fetch a fix's own lua and zip from lua.tools** | done | `zaku auth luatools --code`, then `--fetch` with no `--for-lua`, `--steam-root` or `--from` |
+| **Pack a patched game to send it on** | done | `zaku archive`. 6418 files, 121 MiB in, 86.5 MB out, 1.47:1 |
+| **Filter a lua download by platform** | done | `zaku luatools --os windows`. `fixes --fetch` had **no** filter at all |
+| **A folder the library has never seen** | done | a path box on the page; Add writes a library entry |
 
 ### Verified round-trips
 
@@ -220,16 +223,23 @@ things.
 3. **`zaku-ui.cmd` / `.desktop` app-mode entry. — done.** Same HTML as the web
    path, same backend, one implementation. `.cmd` only so far; a `.desktop` is
    for a Linux host, and this is Windows.
-4. **The archiver, which does not exist yet.** `uc_archiver.py` packs a *patch*;
-   this one packs the whole patched folder. 7z default (`C:\Program Files\7-Zip`),
-   ZIP and RAR alternatives (`C:\Program Files\WinRAR`). Output
-   `<Game Name> [ZAKURO].<ext>`, includes `.zaku/`, excludes `.DepotDownloader/`.
-   The game name resolves from the library via `zaku info`, with depot/lua/appid
-   fallbacks that say which source answered.
+4. **The archiver — done, 2026-10-15.** `archive.py` and `zaku archive`, and a
+   Pack button beside the path box. Read `uc_archiver.py` first, as 2026-10-12
+   recorded: it already had one, and calling it new code without reading it was
+   a correction that had to be made twice.
 
-   **This is the next piece of the UI**, and it now has a panel to live in. The
-   library panel already knows which folders are still there, which is the
-   precondition for packing one.
+   7-Zip preferred (free, and its output opens anywhere a RAR does), WinRAR
+   second, output `<Game Name> [ZAKURO].<ext>` **beside** the folder rather than
+   inside it. `--format` is a filter, not a hint: asking for one that is not
+   installed is refused by name, because `--format 7z` quietly producing a
+   `.rar` is the bug this took its shape from.
+
+   It refuses a folder with no patch in it — the journal is the test, not the
+   contents, because a folder with `steam_api64.dll` in it is not evidence and
+   plenty of unpatched games ship one. `.zaku/` is kept, because a crack
+   without its journal is a crack nobody can undo; `.DepotDownloader/` is
+   pruned *in place* rather than skipped afterwards, since skipping still walks
+   it.
 
 ### 1. Per-game fixes from lua.tools — done, **and Ryuu is no longer blocked**
 
@@ -419,14 +429,24 @@ whatever is there. It also changes what `--fetch` means for the majority of
 titles, which is a decision rather than a patch, and it is not the operator's
 call to make silently.
 
-- **`--os` does not reach `zaku luatools`, and `--fetch` inherits that.** The
-  flag defaults to `"windows"` on `getplan` and to `""` on `luatools` and
-  `depots`, so `zaku fixes --fetch` — which composes `luatools` — has **no
-  platform filter at all** and fetched Until Then's `[(linux, 64-bit)]` depot
-  alongside the windows one. Not fixed: `--fetch` does not even declare the
-  flag, so this is a flag that would have to be added rather than one that is
-  dropped. Recorded because the README says `--os windows` is the default
-  without qualifying which commands.
+- **`--os` did not reach `zaku luatools`, and `--fetch` inherited that — fixed
+  2026-10-15.** It had **no** platform filter at all and fetched whatever the lua
+  pinned, so `--fetch` pulled Until Then's `[(linux, 64-bit)]` depot alongside
+  the windows one: bandwidth, disk, and one of the service's 25 fetches a day.
+
+  `zaku luatools --os` exists now, and filters by the depot's **own name** --
+  because this command deliberately does not ask steamcmd what the app looks
+  like, and asking would be the difference between fetching an archived build
+  and fetching the current one while appearing to do the former. Measured on a
+  five-depot lua: `Linux 64-bit` and `Mac` dropped, each with its reason;
+  `Depot 2130461` and `German Language Pack` **kept**, because a depot the
+  naming cannot place is kept. Dropping one is how a package silently loses a
+  language pack.
+
+  The flag is on `fixes` too and is **forwarded** to the hand-built argv, because
+  a flag on the subcommand that the composing command never passes is "accepted,
+  validated and dropped" in a new place — the same class this repository has
+  now recorded four times, in four different places.
 
 ### 2. Achievements — *not ready, and the design below is wrong*
 

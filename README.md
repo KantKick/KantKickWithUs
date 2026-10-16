@@ -303,6 +303,23 @@ then applied to every depot in its internal loop. Ask for four depots with four
 manifest files in a single invocation and the first file wins for all four â€”
 three depots are fetched against another depot's file list, the tool exits 0,
 and the result looks complete and is wrong. So this command never batches, and
+**`--os` filters by the depot's own name**, because this command deliberately
+does not ask steamcmd what the app looks like — asking would be the difference
+between fetching an archived build and fetching the current one while appearing
+to do the former. So the name tier of `plan.os_matches` decides, with the
+conservative direction that matters: a depot whose name carries no platform word
+is **kept**, and only one the naming positively places elsewhere is dropped.
+Dropping a depot it cannot place is how a package silently loses the German
+language pack.
+
+    depot 2130462 (FATAL FRAME Linux 64-bit) skipped: named linux; not windows
+    depot 2130464 (GAME Mac) skipped: named mac; not windows
+    3 of 5 depot(s) kept for windows
+
+It had no `--os` at all until 2026-10-15, which meant `zaku fixes --fetch` —
+which composes this command — fetched whatever the lua pinned. `--all-platforms`
+overrides it when both are given.
+
 `--validate` is turned on automatically whenever the destination already holds
 files (without it a resumed run compares the files against the manifest it was
 just handed, finds them all matching, and exits 0 having downloaded nothing).
@@ -2133,6 +2150,36 @@ starts is a real command with its own `Context.root` — so the refusal arrives 
 a **failed job carrying its code**, which the page can show, rather than the
 page not existing. `--allow-in-steam-library` is in the `auto` options for
 exactly that reason.
+
+## `zaku archive` — pack a patched game to send it on
+
+```
+zaku archive "C:\Games\Baba Is You"
+zaku archive "C:\Games\Baba Is You" --format rar --zip D:\share\game.rar
+zaku archive --tools
+```
+
+`zaku crack` packages the **patch** — 1.3 MB, for somebody who already has the
+game. This packages the **whole patched folder**, which is tens of gigabytes and
+for somebody who does not.
+
+**They are separate commands because a `--whole-game` flag would be a flag that
+is either safe to send or impossible to.** One produces something you can put in
+a message; the other produces something you cannot, and a control that means
+both depending on a checkbox is a control whose meaning is in the checkbox.
+
+| | |
+|---|---|
+| **Refuses an unpatched folder** | the journal is the test, not the contents: a folder with `steam_api64.dll` in it is not evidence, and plenty of unpatched games ship one |
+| **7-Zip preferred, WinRAR second** | 7-Zip is free and its output opens anywhere a RAR does |
+| **`--format` is a filter, not a hint** | asking for one that is not installed is **refused by name**, because `--format 7z` quietly producing a `.rar` is a wrong answer with nothing to show it |
+| **`<Game Name> [ZAKURO].<ext>`, beside the folder** | inside it, the next run would pack the archive into itself |
+| **`.zaku/` is kept** | the journal and the fix records say what was done to this folder and whether it is still there. A crack without its journal is a crack nobody can undo |
+| **`.DepotDownloader/` is pruned in place** | not skipped afterwards — skipping still walks it, and a 70 GB folder costs the same traversal either way |
+| **Never overwrites** | it is the one destructive thing here, and it would do it to a file named after a game |
+
+Measured on Baba Is You, app 736260: **6418 files, 121 MiB in, 86.5 MB out,
+1.47:1**.
 
 ## Batch
 
