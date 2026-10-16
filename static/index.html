@@ -298,6 +298,7 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       and it wins over the configured root</label>
     <input type="text" id="out" spellcheck="false" class="pathbox"
       placeholder="C:\Games">
+    <div class="hint" id="out-note"></div>
     <div class="opts">
       <label><input type="checkbox" id="opt-emulator" checked> patch it</label>
       <label><input type="checkbox" id="opt-gamefixes" checked> apply its fix</label>
@@ -750,30 +751,42 @@ loadLibrary();
 poll();
 api("/api/status").then((s) => {
   $("#root").textContent = s.root || "";
-  // Prefill the folder box with the configured root, once, and remember whatever
-  // the operator changes it to. `localStorage` rather than a cookie because it
-  // is a preference and not a credential -- and the token rides in a query
-  // string on the event stream already, which DESIGN.md records as an accepted
-  // cost precisely because nothing here needs to be secret.
-  //
-  // Prefilled rather than left blank on purpose: an empty box means "the
-  // server's root", and on this machine that root is a Steam library, so the
-  // blank state is the one that refuses. Showing it means the operator can see
-  // what they are about to change.
+  // Prefill the folder box with the root the page *suggests*, not the configured
+  // one. Those differ when the configured root is a Steam library, and the
+  // configured one is exactly the value every download is refused in -- so
+  // prefilling it made the button fail until the operator worked out they were
+  // meant to retype it. The server decides, by asking the same guard a run will.
   const box = $("#out");
+  const suggested = s.suggested_root || s.root || "";
   const remembered = localStorage.getItem("zaku.out");
-  box.value = remembered || s.root || "";
+  // Only if untouched. `document.activeElement` rather than a flag, because a
+  // flag set on `focus` can be cleared by anything that moves focus, and then
+  // the fetch lands and overwrites what was typed.
+  if (remembered) box.value = remembered;
+  else if (document.activeElement !== box) box.value = suggested;
   box.addEventListener("change", () => localStorage.setItem("zaku.out", box.value.trim()));
-  // And say so plainly when the folder they have chosen is the one every
-  // download will be refused in. The refusal is correct; it should not be a
-  // surprise, and the page is the only place it can be seen before the click.
-  const flag = () => {
-    const same = box.value.trim().replace(/[\\/]+$/, "").toLowerCase()
-              === (s.root || "").replace(/[\\/]+$/, "").toLowerCase();
-    box.classList.toggle("warn", Boolean(s.root) && same);
-  };
+  // Say so when the folder they have chosen is the one every download will be
+  // refused in. The refusal is correct; it should not be a surprise, and the
+  // page is the only place it can be said before the click rather than after.
+  const same = () => box.value.trim().replace(/[\\/]+$/, "").toLowerCase()
+                 === (s.root || "").replace(/[\\/]+$/, "").toLowerCase();
+  const flag = () => box.classList.toggle("warn", Boolean(s.root) && same());
   box.addEventListener("input", flag);
   flag();
+  // And when the box is on the folder that refuses, offer the working one
+  // rather than leaving the operator to copy a path out of a message.
+  if (s.root_refused) {
+    $("#out-note").textContent =
+      `${s.root} is a Steam library, so downloads are refused there. `
+      + `Suggested: ${suggested}`;
+    const use = el("button", "act", "Use the suggested folder");
+    use.onclick = () => {
+      box.value = suggested;
+      localStorage.setItem("zaku.out", suggested);
+      flag();
+    };
+    $("#out-note").appendChild(use);
+  }
 }).catch(() => {});
 setInterval(poll, 4000);
 </script>

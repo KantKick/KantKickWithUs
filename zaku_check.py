@@ -835,6 +835,10 @@ def _webapp_checks(record, web_mod, parser) -> None:
     import urllib.error as _urlerror
     import urllib.request as _urlrequest
     from http.server import ThreadingHTTPServer
+    # For `DEFAULT_ROOT`, which is what the page falls back to offering when the
+    # configured root refuses. Imported here rather than at module scope because
+    # this function already imports what it needs and nothing else reaches in.
+    import zakuro_cli
 
     token = "check-token"
     app = web_mod.Server(token=token)
@@ -958,6 +962,48 @@ def _webapp_checks(record, web_mod, parser) -> None:
         # --- and the page is still answering after all of that
         record("web: the page is still serving after every one of those",
                ask("/api/status")[0] == 200)
+
+        # --- and it is not offered a folder that refuses -------------------
+        #
+        # Pre-filling the folder box with the configured root was the defect
+        # this fixes. On this machine that root is `C:\Games`, a Steam library,
+        # so the button failed with `steam_library_download` until the operator
+        # read a chat message and retyped the path. A control whose default is
+        # guaranteed to fail is a control that needs an explanation before it
+        # can be used, and the explanation belonged in the code.
+        web_mod.Handler.app = web_mod.Server(token=token, root="C:\\Games")
+        _status = _json.loads(ask("/api/status")[1])
+        web_mod.Handler.app = app
+        record("web: the folder the page offers is one a download is allowed "
+               "into, not the configured one when that refuses",
+               _status.get("suggested_root") == str(zakuro_cli.DEFAULT_ROOT)
+               and _status.get("root_refused") is True,
+               f"root={_status.get('root')!r} "
+               f"suggested={_status.get('suggested_root')!r} "
+               f"refused={_status.get('root_refused')!r}")
+
+        # Asked rather than decided from a list of paths, so it cannot drift
+        # from what a run will do -- and a root that is *not* a library is
+        # offered unchanged, because the suggestion must not be a rewrite of a
+        # working root.
+        record("web: and a root that is allowed is offered unchanged",
+               web_mod.Server(root="C:\\somewhere\\plain").suggested_root
+               == "C:\\somewhere\\plain",
+               web_mod.Server(root="C:\\somewhere\\plain").suggested_root)
+
+        # And the kind of suggestion it falls back to is a real working
+        # directory rather than another refusal -- asserted through the guard
+        # itself, so this cannot pass by being a path nobody has checked.
+        _fallback_ok = False
+        try:
+            web_mod.Server(root="C:\\Games")._usable_root()
+            zakuro_cli.guard_destination(zakuro_cli.DEFAULT_ROOT, False)
+            _fallback_ok = True
+        except SystemExit as _exc:
+            _fallback_ok = False
+        record("web: and the folder it falls back to is one the guard allows",
+               _fallback_ok,
+               "DEFAULT_ROOT is itself refused")
     finally:
         httpd.shutdown()
         httpd.server_close()

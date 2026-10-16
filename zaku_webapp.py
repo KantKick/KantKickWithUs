@@ -214,6 +214,32 @@ class Server:
         # the argument parser where every other command's is.
         self.root = root or str(zakuro_cli.DEFAULT_ROOT)
         self.jobs = jobs.JobManager(max_running)
+        self.suggested_root = self._usable_root()
+
+    def _usable_root(self) -> str:
+        """A root the page should offer, when the configured one would refuse.
+
+        **This exists because pre-filling the box with a folder every download
+        is refused in is worse than not offering a box at all.** On this machine
+        the configured root is `C:\\Games`, a Steam library, so the page
+        pre-filled the one value that always answers
+        `steam_library_download` -- and the button failed until the operator
+        read a chat message and worked out that they were meant to retype it.
+        A control whose default is guaranteed to fail is a control that needs
+        an explanation before it can be used, and the explanation belongs in the
+        code rather than in a message.
+
+        So: ask the real guard. If the configured root would be refused, offer
+        `DEFAULT_ROOT` instead, which is an ordinary empty directory. The guard
+        is asked rather than a list of paths being consulted, so this cannot
+        drift from what a run will actually do -- the same reason it is
+        structural.
+        """
+        try:
+            zakuro_cli.guard_destination(self.root, False)
+        except SystemExit:
+            return str(zakuro_cli.DEFAULT_ROOT)
+        return self.root
 
     # -- starting a run ------------------------------------------------
 
@@ -519,6 +545,11 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "tool": "zaku",
             "root": self.app.root,
+            # What the page offers. Equal to `root` when the configured one is
+            # usable, and a working folder when it is not -- so the page never
+            # pre-fills a value that is guaranteed to refuse.
+            "suggested_root": self.app.suggested_root,
+            "root_refused": self.app.suggested_root != self.app.root,
             "auth": bool(self.app.token),
             "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
                       "options": sorted([*KINDS[k]["flags"],
