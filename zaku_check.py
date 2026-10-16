@@ -830,6 +830,7 @@ def _webapp_checks(record, web_mod, parser) -> None:
     So this starts a server on an ephemeral port and asks it things.
     """
     import json as _json
+    import subprocess as _subprocess
     import threading as _threading
     import time as _time
     import urllib.error as _urlerror
@@ -1151,6 +1152,66 @@ def _webapp_checks(record, web_mod, parser) -> None:
         record("tools: and the refusal names a real place it looked, not just "
                "the words around it",
                _sentence_ok, _why2)
+
+        # --- and a killed mutation run does not leave the tree dirty ------
+        #
+        # `PLAN.md` 0.1 item 4, open since 2026-10-12. The driver's restore is
+        # verified and lives in a `finally`, which is the right shape -- and a
+        # run killed at the tool timeout does not unwind, it dies. The `finally`
+        # never runs, the mutation stays applied, and the next suite reports
+        # failures that have nothing to do with the code under test. It happened
+        # here: a run killed at 120 s left `record.files = landed` deleted from
+        # `fixapply.py`, and `git diff` caught it rather than the suite.
+        #
+        # The marker is written *before* the edit and carries the original text,
+        # so a later run can put the file back exactly rather than advise a
+        # `git checkout` it cannot carry out itself.
+        _red = Path(__file__).with_name("_redability.py").read_text(
+            encoding="utf-8")
+        _writes_marker = _red.index('".zaku-red"') if '".zaku-red"' in _red else -1
+        _marker_before_edit = (
+            _writes_marker > -1
+            and _writes_marker < _red.index(
+                'path.write_text(source.replace(old, new, 1)'))
+        record("tools: the mutation marker is written before the edit, not "
+               "after -- a marker written afterwards is missing exactly when it "
+               "is needed",
+               _marker_before_edit,
+               "the marker is written after the edit, or not at all")
+
+        _carries_original = '"original": source' in _red
+        record("tools: and it carries the original text, so a later run can "
+               "repair the file rather than only report it",
+               _carries_original,
+               "the marker names the file but not its contents")
+
+        _released_after_verify = (
+            'if path.read_text(encoding="utf-8") != source:' in _red
+            and _red.index('if path.read_text(encoding="utf-8") != source:')
+            < _red.index("_marker.unlink"))
+        record("tools: and it is released only after the restore is verified, "
+               "so a failed restore still leaves a warning behind",
+               _released_after_verify,
+               "the marker is removed before the restore is checked")
+
+        _repaired = "REPAIRED" in _red and 'glob("*.zaku-red")' in _red
+        record("tools: and a later run replays it, because a marker nobody "
+               "reads is litter",
+               _repaired, "nothing reads an abandoned marker")
+
+        # And the marker is not git-ignored. That is the whole argument for
+        # `.zaku-red` over `.bak`: `*.zaku.bak` is already ignored as `zaku
+        # fix`'s own backup, so a marker with that suffix would be an abandoned
+        # marker nobody sees in `git status` -- which is the case the marker
+        # exists to make visible.
+        _ignored = _subprocess.run(
+            ["git", "check-ignore", "-q", "fixapply.py.zaku-red"],
+            cwd=str(Path(__file__).resolve().parent),
+            capture_output=True)
+        record("tools: and the marker is not git-ignored, so an abandoned one "
+               "is visible in git status rather than hidden like *.zaku.bak",
+               _ignored.returncode != 0,
+               "*.zaku-red is git-ignored, which is the case it exists for")
 
         # --- and `--os` reaches a lua download at all ------------------------
         #

@@ -1697,8 +1697,38 @@ def main() -> int:
     # measurement; the clock-keyed `.pyc` was the one that actually fired. A
     # subprocess has none of them, so the only thing a mutation can affect is
     # the file it edited.
+    import json
     import os
     import subprocess
+    import time
+
+    # **Repair anything a killed run left behind, before measuring anything.**
+    # This is the half that makes the marker worth writing: a marker nobody
+    # reads is litter. An abandoned one carries the original text, so the file
+    # is put back exactly -- which is only possible because the marker is
+    # written *before* the edit, when the tree was still the good one.
+    #
+    # It refuses rather than guessing. A driver that "repairs" by writing an
+    # empty file has invented a worse problem than the one it was fixing, and
+    # the same is true of `git checkout` advice it cannot carry out itself.
+    for _stale in sorted(HERE.glob("*.zaku-red")):
+        try:
+            _info = json.loads(_stale.read_text(encoding="utf-8"))
+            _victim = Path(_info["file"])
+            _original = _info.get("original", "")
+        except (OSError, ValueError, KeyError) as _exc:
+            print(f"  ** {_stale.name} is unreadable ({_exc}); "
+                  f"delete it by hand")
+            return 1
+        if not _victim.is_file() or not _original:
+            print(f"  ** {_stale.name} cannot be replayed; restore "
+                  f"{_victim.name} from git and delete the marker.")
+            return 1
+        _victim.write_text(_original, encoding="utf-8")
+        _stale.unlink()
+        _clear_bytecode()
+        print(f"  REPAIRED {_victim.name} from an abandoned marker "
+              f"({_info.get('label', '?')}, pid {_info.get('pid', '?')})")
 
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     blind = 0
@@ -1709,6 +1739,31 @@ def main() -> int:
             print(f"  SKIP (pattern gone)  {label}")
             blind += 1
             continue
+        # **The marker goes down first.** `PLAN.md` 0.1 item 4, open since
+        # 2026-10-12: a mutation run killed at the tool timeout never reaches
+        # its `finally`, so the mutation stays applied and the next suite run
+        # reports failures that have nothing to do with the code under test. It
+        # happened here -- a run killed at 120 s left `record.files = landed`
+        # deleted from `fixapply.py`, and it was caught by `git diff` rather
+        # than by the suite.
+        #
+        # Written *before* the edit, not after: a marker written afterwards is
+        # a marker that is missing precisely when it is needed. `.zaku-red`
+        # rather than `.bak` because `*.zaku.bak` is already in `.gitignore` as
+        # `zaku fix`'s own backup and the two must not be confused -- an
+        # abandoned marker in a git-ignored file is an abandoned marker nobody
+        # sees in `git status`.
+        _marker = path.with_name(path.name + ".zaku-red")
+        _marker.write_text(
+            json.dumps({"file": str(path), "label": label,
+                        "at": time.time(), "pid": os.getpid(),
+                        # The original, not a hash and not a path to restore
+                        # from. A marker that names a file cannot repair it;
+                        # only one that carries the bytes can, and that is
+                        # why this is written before the edit rather than
+                        # after -- after, the good text is already gone.
+                        "original": source}),
+            encoding="utf-8")
         try:
             path.write_text(source.replace(old, new, 1), encoding="utf-8")
             _clear_bytecode()
@@ -1727,8 +1782,13 @@ def main() -> int:
             # wrong checks" when in truth it was never measured. An unverified
             # restore is the same class of problem as an unchecked guard.
             if path.read_text(encoding="utf-8") != source:
+                # **The marker stays.** The tree is dirty and this run is
+                # stopping; leaving the marker is how the next run learns that.
                 print(f"  ** RESTORE FAILED for {label}; the tree is dirty **")
+                print(f"     {path.name}.zaku-red left in place for the next run")
                 return 1
+            # Only now, with the restore verified, is the marker honest.
+            _marker.unlink(missing_ok=True)
 
         hit = [n for n in fired if expect in n]
         if hit:
