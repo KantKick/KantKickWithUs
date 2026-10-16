@@ -1887,7 +1887,58 @@ def cmd_luatools(ctx: Context) -> int:
         else:
             resolved = from_sidecar
 
+
+        # **Platform filtering, by the depot's own name.** `--os` did not
+        # exist on this command, so `zaku fixes <appid> --fetch` -- which
+        # composes it -- had **no platform filter at all** and fetched whatever
+        # the lua pinned. A lua carrying a `[(linux, 64-bit)]` depot beside its
+        # windows one got both, and the cost is the operator's: bandwidth,
+        # disk, and one of the service's 25 fetches a day.
+        #
+        # Filtered by **name only**: this command deliberately does not ask
+        # steamcmd what the app looks like by default, and asking would be the
+        # difference between fetching an archived build and fetching the
+        # current one while appearing to do the former. `os_matches` falls
+        # through to its name tier with an empty oslist -- bracketed forms
+        # first, bare lua.tools tokens second.
+        #
+        # **The conservative direction is what makes this safe.** A depot whose
+        # name carries no platform word is *kept*, and every drop is reported
+        # with its reason. Dropping a depot the naming cannot place is how a
+        # package silently loses the German language pack, and `names` is
+        # descriptive data the file carries for the opposite purpose -- telling
+        # twenty numeric depots apart.
+        target_os = str(getattr(ctx.args, "os", "") or "").strip()
+        if getattr(ctx.args, "all_platforms", False):
+            # Named rather than inferred: "--os windows --all-platforms" is a
+            # contradiction, and the flag saying "I meant both" has to win
+            # rather than depend on which the parser happened to see last.
+            if target_os:
+                log.note("--all-platforms overrides --os; keeping every "
+                         "platform")
+            target_os = ""
+        if target_os and plan:
+            _kept = []
+            for r in resolved:
+                _name = plan.names.get(r.depot_id, "")
+                _ok, _why = plan_mod.os_matches("", _name, target_os)
+                if not _ok:
+                    log.note(f"depot {r.depot_id} ({_name or 'no name'}) "
+                             f"skipped: {_why}")
+                    continue
+                _kept.append(r)
+            if not _kept:
+                raise SystemExit(
+                    f"no depot in this package is for {target_os}. Its depots "
+                    f"are named: "
+                    + ", ".join(f"{r.depot_id}={plan.names.get(r.depot_id, '?')}"
+                                for r in resolved[:8])
+                    + ". Pass --all-platforms if you want them anyway.")
+            log.note(f"{len(_kept)} of {len(resolved)} depot(s) kept for "
+                     f"{target_os}")
+            resolved = _kept
         wanted = [r.depot_id for r in resolved if r.fetchable]
+
         dead = [r for r in resolved if not r.fetchable]
         for entry in dead:
             log.warn(f"depot {entry.depot_id} has no manifest anywhere -- not "
@@ -2702,6 +2753,15 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
         # password never passes through an argv and never reaches a log.
         if getattr(args, "login", False):
             argv.append("--login")
+        # **The platform, forwarded.** `--os` never reached `cmd_luatools` at
+        # all -- the flag did not exist there -- so `--fetch` downloaded
+        # whatever the lua pinned, and a fix's manifest slot commonly pins a
+        # `[(linux, 64-bit)]` depot beside the windows one. That cost
+        # bandwidth, disk, and one of the service's 25 fetches a day.
+        if (getattr(args, "os", "") or "").strip():
+            argv += ["--os", str(args.os).strip()]
+        if getattr(args, "all_platforms", False):
+            argv.append("--all-platforms")
         for flag, name in (("--config-vdf", "config_vdf"),
                            ("--depotdownloader", "depotdownloader")):
             value = (getattr(args, name, "") or "").strip()
@@ -4414,6 +4474,19 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                             ".lua or a .manifest), one process per depot")
     p.add_argument("package", help="the <appid>.zip LuaTools serves, or an "
                                    "unpacked folder, a .lua or a .manifest")
+    p.add_argument("--os", default="",
+                   help="keep only the depots whose name says they hold "
+                        "content for this platform (windows, linux, macos). "
+                        "Empty keeps everything, which is what it did "
+                        "until this flag existed -- so `fixes --fetch` "
+                        "fetched whatever the lua pinned, including a "
+                        "`[(linux, 64-bit)]` depot, at the cost of "
+                        "bandwidth, disk and one of the service's 25 "
+                        "fetches a day. A depot whose name carries no "
+                        "platform word is KEPT; only one the name "
+                        "positively places elsewhere is dropped")
+    p.add_argument("--all-platforms", action="store_true",
+                   help="keep every platform's depots, whatever --os says")
     p.add_argument("--app", default="", help="app id, when the package has no "
                                             "lua that names one")
     p.add_argument("--out", default=str(DEFAULT_ROOT),
@@ -4614,6 +4687,16 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--applied", action="store_true",
                    help="read this game directory's fix records instead of "
                         "asking the service. Writes nothing and uses no network")
+    # With `--fetch`, which composes `luatools`. It had no such flag, which
+    # is why that route fetched whatever the fix's lua pinned -- usually a
+    # windows depot beside a `[(linux, 64-bit)]` one, at the cost of
+    # bandwidth, disk and one of the service's 25 fetches a day.
+    p.add_argument("--os", default="",
+                   help="with --fetch: keep only the depots whose name "
+                        "says they hold content for this platform. A depot "
+                        "whose name carries no platform word is kept")
+    p.add_argument("--all-platforms", action="store_true",
+                   help="with --fetch: keep every platform's depots")
     p.add_argument("--ryuu", action="store_true",
                    help="ask Ryuu instead of lua.tools, and download the fix it "
                         "has for this app id. Ryuu has no JSON API, so this "

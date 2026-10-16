@@ -1151,6 +1151,54 @@ def _webapp_checks(record, web_mod, parser) -> None:
         record("tools: and the refusal names a real place it looked, not just "
                "the words around it",
                _sentence_ok, _why2)
+
+        # --- and `--os` reaches a lua download at all ------------------------
+        #
+        # It did not. `zaku luatools` had no `--os`, so `zaku fixes <appid>
+        # --fetch` -- which composes it -- had **no platform filter at all** and
+        # fetched whatever the lua pinned, including a `[(linux, 64-bit)]`
+        # depot beside the windows one. That is bandwidth, disk, and one of the
+        # service's 25 fetches a day, on a command whose own help says which
+        # build it wants.
+        import luatools as _luatools_mod
+        import tempfile as _tf2
+        with _tf2.TemporaryDirectory() as _td3:
+            _td3 = Path(_td3)
+            _lua = _td3 / "mixed.lua"
+            _lua.write_text(
+                "addappid(1, 1, \"aa\") -- GAME Windows\n"
+                "addappid(2, 1, \"bb\") -- GAME Linux 64-bit\n"
+                "addappid(3, 1, \"cc\") -- GAME Mac\n"
+                "addappid(4, 1, \"dd\") -- German Language Pack\n"
+                "setManifestid(1, \"100\", 1)\n"
+                "setManifestid(2, \"101\", 1)\n"
+                "setManifestid(3, \"102\", 1)\n"
+                "setManifestid(4, \"103\", 1)\n", encoding="utf-8")
+            _pl = _luatools_mod.read_lua(_lua)
+            _decisions = {d: plan_mod.os_matches("", _pl.names.get(d, ""),
+                                                 "windows")[0]
+                          for d in sorted(_pl.depots)}
+            record("tools: and a lua's depots are placed by name -- the foreign "
+                   "ones dropped, the unnamed one kept",
+                   _decisions == {1: True, 2: False, 3: False, 4: True},
+                   str(_decisions))
+
+        # The conservative direction is the whole safety argument: a depot the
+        # naming cannot place is KEPT, because dropping it is how a package
+        # silently loses a language pack.
+        _named_none = plan_mod.os_matches("", "", "windows")
+        record("tools: and a depot with no platform word in its name is kept, "
+               "because dropping it is how a language pack goes missing",
+               _named_none[0] is True, _named_none[1])
+
+        _parser2 = zakuro_cli.build_parser()
+        record("tools: and both commands that filter declare the flag, so the "
+               "route that composes them cannot silently have no filter",
+               _parser2.parse_args(["luatools", "x", "--os",
+                                    "windows"]).os == "windows"
+               and _parser2.parse_args(["fixes", "x", "--os",
+                                        "windows"]).os == "windows",
+               "luatools or fixes does not accept --os")
     finally:
         httpd.shutdown()
         httpd.server_close()
