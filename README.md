@@ -2673,6 +2673,60 @@ when the main path does not need it.
 Known gaps, with what has already been established about each — so the next
 person starts from the finding rather than re-deriving it.
 
+### `zaku verify` needs steamcmd it does not use — **not done, 2026-10-15**
+
+Found while running `zaku verify 736260`, and left unfixed on purpose. What is
+established already, so nobody re-derives it:
+
+**`cmd_verify` calls `load_appinfo` unconditionally, and that is its only
+steamcmd dependency — but everything the call is used for is discarded
+afterwards.**
+
+| the call is used for | then |
+|---|---|
+| `info.depots` → `build_plan` → `chosen` | `from_record = buildinfo.find_depots(recorded)` **replaces** `chosen` with the pairs out of the folder's own `Zakuinfo.txt` |
+| `info.installdir` / `info.name` → derived `dest` | `_find_build_record` **searches** for the real folder and returns it |
+| `info.depots`, once more | only to note "the store now ships a different manifest", which is information rather than input |
+
+The command's own docstring says it: *checks the build the folder holds, not the
+build the store ships … the depot/manifest pairs in [the record] are what get
+verified.* So app info is a prefetch whose result is thrown away **in precisely
+the case the command exists for**, and a folder carrying its own record can be
+verified with no steamcmd at all.
+
+**The fix, in the order the command already documents**
+
+1. Resolve the appid, then run `_find_build_record` **first**. Its three-way
+   search needs no app info: `--folder`, the derived dest, and one level under
+   `--out` matched on the appid *recorded inside* each file.
+2. A record found and no `--depot-ids`/`--skip-depot` given → verify from the
+   record and **skip `load_appinfo` entirely**, saying so.
+3. Load app info only where it decides something: no record found, explicit depots
+   given, or `--public`.
+4. The "store now ships a different manifest" note becomes best-effort —
+   suppressed when app info is unavailable, not an error.
+
+This also lines up with `zaku get`, whose `use_app_info` already defaults to
+`False`, and with the same reasoning `cmd_luatools` uses.
+
+**Separately, and not to be conflated with the above: the steamcmd on this
+machine is a *Linux* build.** `~/.local/share/zakuro-cli/steamcmd` holds
+`steamcmd.sh` and a `linux32/steamcmd` whose first four bytes are ELF, and there
+is no `steamcmd.exe` anywhere. `steamcmd.py` now refuses by name and names every
+place it looked — see the `WinError 193` entry in `CHANGELOG.md` — which is the
+reporting fixed and the search fixed, **not** the command made to work. Before
+installing anything, it is worth working out why a Linux build landed on a
+Windows host; `zaku steamcmd install` exists and repeating the mistake is the
+likely outcome.
+
+**Nothing regressed here, and nothing was exercised.** `steamcmd.py` has had two
+commits ever — the original and the 2026-10-15 fix — so the unconditional call
+predates all of this. `verify` became a page button in `2df20b7`, this session,
+so there is no earlier UI run. And the download path that *is* proven here,
+`zaku get 4019220 --provider`, never touches steamcmd at all.
+
+---
+
 ### Open bugs, 2026-10-12
 
 Carried from the work in `7932326`, `9080757`, `fdf03e0`, `8e3f5cd`, `25c8386`.
