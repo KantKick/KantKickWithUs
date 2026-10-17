@@ -2518,9 +2518,21 @@ def _interface_checks(record) -> None:
            "SteamMatchMaking009" in got and "SteamMatchMakingServers002" in got,
            f"{len(got)} found")
 
+    # **A non-DLL text file must yield nothing** -- a scanner that reads a
+    # directory listing or a log and invents entries is worse than one that
+    # finds none. The carrier used to be this repository's own `README.md`,
+    # which was a mistake: the check is right, and documenting the ALL-CAPS
+    # macro spellings in prose put `STEAMUSERSTATS_INTERFACE_VERSION011` in that
+    # file, so a *correct* README turned a *correct* check red. A source file is
+    # a bad fixture precisely because it is edited for unrelated reasons. This
+    # one is built here, so nothing but this line can change it.
+    _prose = _fixture({"not-a-dll.txt":
+                       "steamworks notes, nothing binary here at all\n"
+                       "the word dll appears, but no interface version does\n"})
     record("interfaces: a file that is not a DLL names nothing, rather than "
            "crashing or inventing entries",
-           goldberg.scan_interfaces(fixture.parent / "README.md") == [])
+           goldberg.scan_interfaces(_prose / "not-a-dll.txt") == [],
+           f"{goldberg.scan_interfaces(_prose / 'not-a-dll.txt')}")
 
     # ---- the age gate, and the direction its failures go
     #

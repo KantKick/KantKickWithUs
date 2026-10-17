@@ -850,6 +850,68 @@ day is one whose behaviour nobody can reproduce. Override with `--gbe-dir` or
 falling back to the vendored copy, because building the crack from a different
 engine than the one you asked for is not a thing that should happen quietly.
 
+### `steam_interfaces.txt`, and why nine entries where twenty-three were needed
+
+gbe_fork serves an interface only if it is told the interface exists. Ask it for
+one it has no line for and the call fails — `SteamUserStats.GetAchievement
+failed` in the game's own log, which is how this was found. The file that fixes
+it is read out of **the game's own original DLL**, before it is replaced, since
+scanning the copy about to be overwritten would describe gbe_fork's interfaces
+rather than the game's. On a second run the file is read from
+`steam_api.dll.zaku.bak`, which is Valve's and untouched: a second pass that
+scanned the deployed copy wrote **212** entries where the game declares
+**23**.
+
+Valve's DLLs do not contain the CamelCase names (`SteamUserStats`,
+`SteamRemoteStorage`). They contain the **ALL-CAPS macros** — the same code, a
+different spelling:
+
+```
+STEAMUSERSTATS_INTERFACE_VERSION011
+STEAMREMOTESTORAGE_INTERFACE_VERSION014
+```
+
+Matching the wrong spelling finds nothing and writes a file holding nothing,
+which is worse than no file: gbe_fork reads it, serves no interface at all, and
+does not fall back to its compiled-in table once the file is there.
+
+**The list written is the union of two sources**, and that is an invariant
+rather than a preference:
+
+| source | entries |
+|---|---|
+| what the game's own DLL names | 23 |
+| the vendored `steam_settings/steam_interfaces.txt` | every version gbe_fork can serve |
+| **written** | **the union, never the narrower of the two** |
+
+A union can only widen, and every entry in the template is a version the emulator
+genuinely serves, so the cost of over-writing is nil and the cost of
+under-writing is a game that launches and then fails at the first call it makes.
+The defect this replaced was a **9-entry table written where 23 were correct** —
+strictly worse than not writing the file at all, and nothing in the suite could
+see it.
+
+**The age gate, and why it fails open.** gbe_fork's own compiled-in table
+serves a current `steam_api.dll` perfectly, so writing the file for a modern
+title tells the emulator something narrower than it would have chosen for
+itself. The boundary is May 2016, and it is decided by the **Authenticode
+signing time** in the original DLL — Higurashi's is Valve-signed and expired
+**2015-11-23**, which is exactly the case the file exists for. `authtime.py`
+reads it from PE data directory 4 with a minimal DER walk.
+
+**Anything unreadable writes the file anyway.** No certificate table, an
+unparseable signature, a DER walk that gives up — all three write the union.
+The one direction a gate may not fail in is "less", because less is a crash at
+run time and more is a line the emulator already knew.
+
+`zaku verify` (and `goldberg.verify`, which `zaku fix` and `zaku autopatch` both
+call) checks the result rather than the effort: every replaced DLL's directory
+holds a `steam_settings/` carrying the app id, an interface file that is
+present is not blank, and no `EMU_MISSING_INTERFACE.txt` sits beside any
+replaced DLL. **That last one is the emulator's own verdict** — the file it
+writes when it cannot bind an interface the game asked for, and the only signal
+in this whole area that nobody here generates.
+
 ### Two deployments, and never both
 
 The deployment above works by **replacing** a `steam_api` DLL, which is the
@@ -1447,6 +1509,76 @@ It lives at the game root, not inside `steam_settings/`, because unpacking a
 SteamStub happens before any `steam_settings/` exists and a SteamStub-only game
 may never have one — a journal that cannot be written on the first of the two
 operations is a journal for one of them.
+
+## `zaku autopatch` - the small one
+
+```
+zaku autopatch "<game dir>" [<dir> ...] [--appid N] [--force-interfaces]
+                            [--restore] [--force] [--max-running N]
+                            [--dry-run] [--quiet] [--json]
+```
+
+`zaku fix` is the careful one: it detects, it negotiates with whatever else has
+touched the folder, it unpacks SteamStub, it can restore, and it reports in
+**seventeen fields** because a queue and a UI both read them. All of that is
+earned — every branch in it exists because something was measured.
+
+`zaku autopatch` is the other one, and it is what an operator reaches for when
+they have a folder in front of them and want the emulator in it:
+
+```
+detect (as a reporter, never as a gate)
+  -> swap every steam_api*.dll, keeping the original
+  -> write steam_settings/ beside each one, carrying the app id
+  -> write steam_interfaces.txt where the DLL's age calls for it
+  -> ask whether the result is whole
+  -> report
+```
+
+**The last step is the one that did not exist before it.** `apply` reports what
+it did; this reports whether the result can work. Those are different questions
+and only the second one has ever caught anything — see
+`steam_interfaces.txt` above, where a 9-entry file was written over 23 correct
+ones, every step reported success, and nothing anywhere noticed.
+
+**A command beside `fix`, not a mode of it.** Its own subcommand, its own flags,
+its own parser — because a flag set that can only ever disable most of what
+`fix` does is a command wearing a disguise, and an operator who reaches for it
+deserves to get the small one. `cmd_autopatch` holds **no pipeline logic** at
+all: build the options, hand them to `autopatch.many`, print, return the count.
+
+**What it will not do, each naming `zaku fix` in the refusal**, because a
+command that cannot do something must say which command can:
+
+| | |
+|---|---|
+| the proxy deployment | a game reaching Steamworks with no `steam_api` DLL to swap is `zaku fix`'s coldloader path |
+| Steamless | `autopatch` has no opinion about whether a game is packed |
+| restore | one-way by choice; `zaku autopatch <dir> --restore` exists, `zaku fix --restore` is the general one |
+| another patcher's work | refused, because two emulators in one process means whichever loads second loses |
+
+**A tree holding no `steam_api` DLL is refused, exits 1, and writes nothing.**
+It names the deployment that fits and exits. What it does *not* do is write
+`steam_settings/` into a tree with no DLL to read them and report `patched` —
+that is app 2835570, recorded in this repository: `state: patched`,
+`detail: nothing to do`, zero files written.
+
+**Idempotency is structural, not a state machine.** Every step asks whether the
+folder already satisfies it and skips itself, so a second run is a no-op
+without a marker file or an "already patched" branch. A rehearsal is **not**
+counted among the patched, for the reason above — it wrote nothing, so counting
+it would be the same confident wrong answer.
+
+**Detection is a reporter here and never a gate.** `prep.scan` is called, its
+verdict printed, and used for nothing else. It has said "nothing needed" about a
+game that could not start — `03ea88f` — and the reason it is safe to print and
+unsafe to obey is that a Mono title using Steamworks.NET imports no Steam API
+at all.
+
+`Outcome` has **ten** fields against `fix`'s seventeen. The ones carrying
+structure for a program — `journal_state`, `foreign`, `unverified`, `notes` —
+are sentences in `detail` and `reason` here, and a caller wanting them should
+use `zaku fix`.
 
 Two details that matter:
 
