@@ -45,7 +45,7 @@ import time
 from dataclasses import dataclass, field
 from functools import wraps
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import appinfo as appinfo_mod
 import buildinfo
@@ -257,7 +257,46 @@ def build(package: provider_mod.Package, options: Options,
         only=options.only,
         exclude=options.exclude,
         include_language=options.include_language,
+        listing=manifest_listing(options.out),
     )
+
+
+def manifest_listing(out: str) -> Callable[[int, int, str], tuple[list[str], str]]:
+    """A depot's own file listing, for `plan.build_plan` to weigh.
+
+    **This is the whole of the module's half of the platform fix**, and it lives
+    here rather than in `plan.py` because that module's first line says it does no
+    network and no disk. `plan` decides; `fetch` reads.
+
+    A sidecar beside the package wins, then `<out>/.zaku/depotcache/`, then the
+    mirror -- so a run that has fetched a depot once never asks again. Nothing but
+    the manifest is fetched: the listing is paths and sizes, so a foreign-platform
+    depot is identified before a single content byte moves.
+
+    **No `out`, no listing.** `cdn.read_manifest` resolves a sidecar as
+    `<out>/<depot>_<manifest>.manifest`, and `Path("")` is `.`, so an empty
+    `out` would adopt a manifest sitting in the working directory and then reach
+    the network with no cache to put the answer in. Every CLI path defaults
+    `--out`, so this is the library caller and nothing else; it gets the
+    fail-open answer instead.
+
+    **That branch is the one guard in this change that cannot be shown red, and
+    the reason is worth recording rather than papering over.** Every mutation of
+    it turns a sidecar lookup into a mirror request, and on a host where the
+    mirror has no such build the answer is the same empty listing -- so the
+    checks either stay green or, worse, quietly start using the network. The
+    check on it asserts the answer and the reason; what is not proved by mutation
+    is the *absence of the network call*, which needs a host with a matching
+    manifest in the working directory to be observable at all.
+    """
+    if not out:
+        return lambda depot, manifest, key: ([], "no --out, so no manifest")
+
+    def listing(depot: int, manifest: int, key_hex: str) -> tuple[list[str], str]:
+        entries, why = cdn.read_manifest(depot, manifest, key_hex, out)
+        return [entry.path for entry in entries.values()], why
+
+    return listing
 
 
 def _try_entitlement(package: provider_mod.Package, options: Options) -> str:

@@ -118,10 +118,10 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1318
+python zaku_check.py                         # 1356
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 182 mutations, each shown red
+python _redability.py                        # 194 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -136,7 +136,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1857 checks across those three suites, 1905 with `manifest_check` added** — no
+**1895 checks across those three suites, 1943 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
 > Corrected again on 2026-10-16, which makes the **sixth**, and the one where the
@@ -155,7 +155,7 @@ Steam login, no child process against a real download. Run them after every comm
 > paragraph is visible as one. A figure with no date beside it is indistinguishable
 > from a figure that is current.
 >
-> It is now **1857 / 1905** (`zaku_check` 1318), read off the 2026-10-16 run.
+> It is now **1895 / 1943** (`zaku_check` 1356), read off the 2026-10-17 run.
 >
 > The five before it were a different shape and are kept for that: on 2026-10-15
 > four files carried four different numbers for the same count on the same day —

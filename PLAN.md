@@ -1,10 +1,10 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-16: **1857** checks green across the three suites the docs
-> name (`zaku_check` 1318, `prep_check` 57, `selftest` 482), **1905** with
+> Status as of 2026-10-17: **1895** checks green across the three suites the docs
+> name (`zaku_check` 1356, `prep_check` 57, `selftest` 482), **1943** with
 > `manifest_check` 48, which is the only one of those four not already inside
-> `zaku_check`. Mutations 182/182 red.
+> `zaku_check`. Mutations 194/194 red.
 >
 > **This header carried 1732 and then 1776, and both were stale on the day they
 > were read** — the 2026-10-15 run said 1262 and this morning's said 1318, and the four guards added with it took it to 1318. It is
@@ -639,6 +639,7 @@ against the *requested* depot and manifest id already, which limits the damage t
 | **`prep.py` as a script** | Still works standalone with `--json`, but `zaku scan` is now the supported route. |
 | **Stage three: repack** | **Done, in the only form that made sense.** Not "repack the depot contents" — `zaku crack` packages the *patch*, from the journal, so a crack is shareable without the 3.65 GB it applies to. Verified: 41 files, 1,346,557 bytes, reproduces the patch byte for byte. |
 | **Platform tags** | **Fixed 2026-10-11.** This entry used to read *"`PLATFORM_TAGS` holds SFF's bracketed forms; a lua.tools package tags its depots `(windows)`, `(macos)`. Neither matches, so `os_matches` returns 'kept' and `--os windows` fetched 1.22 GiB of macOS content. Correct, not a bug."* The diagnosis was right and the conclusion was wrong on both halves. It was **not** correct — it downloaded the wrong platform and reported nothing wrong — and those two parenthesised forms would have fixed **5 of 309** depot names. Measured across all 42 packages in `C:\Steam\config\stplug-in`, the real vocabulary is prose and underscores: `data_windows`, `DEV_WINDOWS`, `Disco Elysium English Win64`, `NEEDY GIRL OVERDOSE Win`/`Mac`, `Higurashi Watanagashi OSX Depot`, `Linux - Launch Overrides`. **Seven packages** carry a base plus one depot per platform (1034940, 1451940, 410890, 472870, 526490, 577480, 632470) and all four of each were being kept; `214490` alone was pulling 16 macOS and Linux depots. Now matched as **whole tokens**, in a separate table consulted only after the bracketed one, so the conservative direction is unchanged: all 111 names carrying no platform word are still kept under every target, verified by replaying all 309. |
+| **Unnamed depots** | **Fixed 2026-10-17 — and it was the same fault, one tier down.** 410890 is one of the seven packages the entry above names, and **all three of its depots are unnamed and carry no `oslist`**, so the vocabulary above matched none of them and `--os windows` fetched the Linux and macOS halves: 880 files with four empty `Plugins/x86/` directories that make Mono resolve `CSteamworks` to the wrong assembly and the game exit after 1.1 s, plus a 903-path `.app` bundle. No naming table can fix this, because there is no name. There is now a **third tier that reads the depot's own manifest**: a depot is another platform's when it carries a shape no build for the target carries (`.so`; `.dylib`, `.nib`, `*.app/`, `*.bundle/`, `Contents/MacOS`) **and** ships no executable of the target's own at the depot root. Both halves are load-bearing, "foreign" is relative to the target, and it fails open — an unweighable depot is kept and **named in `plan.notes`** rather than silently kept. `zaku luatools --os` still filters by name alone. README § *Choosing a platform* has the numbers. |
 
 ---
 

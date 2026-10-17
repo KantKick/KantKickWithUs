@@ -677,6 +677,74 @@ too eagerly drops content, so the guarantee is that all 111 corpus names carryin
 no platform word at all are still kept, under every target — verified by replaying
 every real name in the corpus, not by a curated list.
 
+#### When the name says nothing at all, the depot's own manifest decides
+
+Both of those tables read metadata written *about* a depot, and on a modern app
+there is none. **App 410890 (Higurashi Ch.2) publishes all three of its depots with
+no name and no `oslist`**, so `os_matches` answered `no oslist and no platform tag;
+kept` for every one of them and `zaku get` downloaded all three into the Windows
+tree. Measured on the real manifests:
+
+| depot | files | `.exe`/`.dll` | foreign shape | at the depot root |
+|---|---|---|---|---|
+| 410891 Windows | 868 | 19, incl. `HigurashiEp02.exe` and `steam_api.dll` | none | a Windows executable |
+| 410892 Linux | 880 | **15, all Unity `*_Data/Managed/*.dll`** | 10 `.so` | `HigurashiEp02.x86_64` |
+| 410893 macOS | 903 | **15, every one inside `HigurashiEp02.app/`** | 903 `*.app/` | the bundle |
+
+The Linux depot ships four **empty** directories —
+`HigurashiEp02_Data/Plugins/x86/`, `x86_64/`, `Mono/x86/`, `Mono/x86_64/` — and the
+empty `Plugins/x86/` is enough: Mono resolves `CSteamworks` there instead of
+`HigurashiEp02_Data/Plugins/CSteamworks.dll`, `System.DllNotFoundException` is
+raised twice inside `Assets.Scripts.Core.GameSystem.OnDestroy`, and the game exits
+after about 1.1 s with no error anyone is shown. The macOS depot is 903 paths of
+bundle in the same folder. `zaku fix` is not involved and needs no change; the
+patch is not the fault.
+
+So there is a third tier, and it is the only one that can see a manifest:
+
+> **A depot is another platform's when its manifest carries a shape no build for
+> the target carries, *and* it ships no executable of the target's own.**
+
+| | shapes |
+|---|---|
+| Linux's | `.so` |
+| macOS's | `.dylib`, `.nib`, a `*.app/` segment, a `*.bundle/` segment, `Contents/MacOS` |
+
+Three things about that sentence are not decoration, and each is a bug the other
+way round:
+
+- **Both halves are load-bearing.** Signature alone drops a Windows depot that
+  legitimately bundles a `.so` beside its `.exe` — a Linux launcher, a crash
+  handler. "Ships nothing for us" alone drops every depot whose root executable this
+  cannot recognise. A depot carrying `.so` **and** a root `.exe` is kept.
+- **A shape is foreign to every target but its own.** A Linux depot is made of
+  `.so` and a macOS one of `*.app/`, so a flat table of "foreign things" would skip
+  the very depot being asked for. The tables are keyed by owner and the target's
+  own shapes are not consulted against it — which is what keeps 410892 for `--os
+  linux` and 410893 for `--os macos`.
+- **The target executable is a *path*, and the root is in it.** "Has a `.dll`" is
+  true of all three depots above and true of nothing at all: 410892's fifteen are
+  shared Unity managed assemblies and 410893's fifteen all live inside
+  `HigurashiEp02.app/`. A `.dll` outside a bundle and outside a subdirectory is what
+  separates the first from the second. macOS is the one target whose executable is
+  *not* at the root — its root holds a bundle directory, so the binary is
+  `Game.app/Contents/MacOS/Game` — and both are accepted.
+
+**It fails open in every direction, and a depot it cannot weigh is kept.** No
+listing, an unreadable manifest, a depot with no usable key, an unknown `--os` — all
+keep. A false negative puts a Linux depot in a Windows folder, which is the bug;
+a false positive leaves a folder with no game in it, which is worse. A depot whose
+listing could not be read is **named on the plan** rather than silently kept, so
+"kept" is never mistaken for a verdict.
+
+**What it costs.** One manifest fetch per depot that survives the naming tiers,
+before any content byte moves. The sidecar beside the package wins, then
+`<out>/.zaku/depotcache/`, then the mirror — so a second run reads rather than
+refetches. `plan.py` is still the no-network module its first line claims to be:
+the listing arrives through an injected `listing` callable and `fetch.py` is the
+only thing that touches a disk or a socket. `zaku luatools --os` filters by depot
+**name** only and is unchanged.
+
 ### Downloading faster: `--cellid`, `--lancache`, `--max-downloads`
 
 DepotDownloaderMod **is** a SteamKit2 client — the same library LuaTools and
@@ -2509,7 +2577,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1318 checks over the modules above. It **runs** aes_check and
+zaku_check.py       1356 checks over the modules above. It **runs** aes_check and
                     prep_check itself -- the line here used to say it did not,
                     which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
@@ -2565,18 +2633,18 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1318 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1356 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 182 mutations, each shown to turn a check red
+python _redability.py    # 194 mutations, each shown to turn a check red
 ```
 
-**1857 checks across the three main suites above; 1905 with `manifest_check`.**
+**1895 checks across the three main suites above; 1943 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1318** — adding
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1356** — adding
 them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional.
 

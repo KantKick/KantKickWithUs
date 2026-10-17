@@ -37,6 +37,23 @@ not mention the target is skipped. Where it is absent, a `[win]`/`[linux]`/
 kept -- an unlabelled depot in a lua the operator chose is more likely wanted
 than not.
 
+**The depot's own manifest is the last tier, and it is the one that settles it.**
+Both of the tiers above read metadata somebody else wrote *about* the depot, and
+the last of them is empty on a modern app: Steam stopped declaring `oslist`, and
+app 410890 (Higurashi Ch.2) publishes all three of its depots with no name at
+all, so all three were planned `role: unknown, os_match: true` and all three were
+downloaded into the Windows tree. What actually distinguishes them is inside the
+manifest -- the listing of paths, which no naming table can reach.
+`platform_from_listing` is that test, and `build_plan` reaches it through an
+**injected** `listing` callable rather than importing `cdn`, because this module's
+first line says it does no network and no disk and that has to stay true:
+`fetch.py` owns both. With no `listing` supplied -- every library caller and every
+check -- the behaviour is byte-identical to what it was before this tier existed.
+
+**A depot that is refused here is refused with its evidence attached**, on the
+same `skipped_reason` line `os_matches` writes, because a download that quietly
+lost two thirds of its depots reads as a success until the game will not start.
+
 **Keys are reported, never applied here.** `Plan` carries the key *state* per
 depot so `--dry-run` can say "this will not decrypt and here is why" before
 anything is spent, and `cdn.py` asks `keys.Resolution.usable()` at the moment it
@@ -57,7 +74,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterable
 
 import appinfo as appinfo_mod
 import keys as keys_mod
@@ -119,6 +136,15 @@ class DepotPlan:
     depot_id: int = 0
     manifest_id: int = 0
     role: str = UNKNOWN
+    # **The `True` default is fail-open and it is deliberate, but it is worth
+    # saying what it means.** It is written only for a depot that was skipped
+    # before the platform question was asked -- `--only`, `--exclude`, a Steam
+    # runtime, a language pack -- because `build_plan` assigns it in the branch
+    # that does ask. So on its own it reads "not excluded on platform grounds",
+    # which is true of such a depot for a different reason, and `skipped` plus
+    # `skipped_reason` is where the real one is recorded. Nothing else in this
+    # repository constructs a `DepotPlan`, so nothing else can reach the default
+    # with the question genuinely unanswered.
     os_match: bool = True
     reason: str = ""
     superseded: bool = False
@@ -351,6 +377,166 @@ def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
     return True, "no oslist and no platform tag; kept"
 
 
+# ------------------------------------------------------- the manifest's answer
+
+# The path shapes that only one platform's build carries. **Kept per platform
+# rather than in one flat list, because "foreign" is relative to the target.** A
+# Linux depot is made almost entirely of `.so` files and a macOS one of `*.app/`
+# bundles, so a single table of "foreign things" would mark the very depot being
+# targeted as foreign and skip it. Per-platform, `--os windows` is asked about
+# Linux's and macOS's shapes and `--os macos` only about Linux's.
+#
+# Suffixes, matched on the tail of a path.
+FOREIGN_SUFFIXES: dict[str, tuple[str, ...]] = {
+    "linux": (".so",),
+    "macos": (".dylib", ".nib"),
+}
+# Segment shapes. A manifest lists these once per *file* inside them and
+# `cdn._read_payload` drops the directory records, so there is no `Foo.app/` entry
+# to match -- the 903 paths of depot 410893 are all `HigurashiEp02.app/...`. Hence
+# a segment test rather than a suffix one.
+FOREIGN_SEGMENT_SUFFIXES: dict[str, tuple[str, ...]] = {
+    "macos": (".app", ".bundle"),
+}
+# Two-segment shapes, as `(segment, segment)`, lowercased.
+FOREIGN_SEGMENT_PAIRS: dict[str, tuple[tuple[str, str], ...]] = {
+    "macos": (("contents", "macos"),),
+}
+
+
+def _foreign_hit(path: str, target: str) -> str:
+    """The foreign shape this path carries for `target`, or `""` for none.
+
+    The shape is returned rather than the path because the shape is what belongs
+    in a reason: "carries `.so`" is a statement anybody can argue with, and
+    "carries `Foo/Data/x86_64/libc++.so`" is one they have to look up.
+    """
+    lowered = path.lower()
+    for owner, suffixes in FOREIGN_SUFFIXES.items():
+        if owner == target:
+            continue
+        for suffix in suffixes:
+            if lowered.endswith(suffix):
+                return suffix
+    for owner, shapes in FOREIGN_SEGMENT_SUFFIXES.items():
+        if owner == target:
+            continue
+        for shape in shapes:
+            if any(part.endswith(shape) for part in lowered.split("/")):
+                return f"*{shape}/"
+    for owner, pairs in FOREIGN_SEGMENT_PAIRS.items():
+        if owner == target:
+            continue
+        parts = lowered.split("/")
+        for shape in pairs:
+            if any(parts[i:i + 2] == list(shape) for i in range(len(parts) - 1)):
+                return "/".join(shape)
+    return ""
+
+
+def _own_executable(path: str, target: str) -> bool:
+    """Is this path the *target* platform's own loadable binary?
+
+    **Measured on app 410890's three depots, and the numbers are why this is a
+    path test and not an extension test:**
+
+    | depot | `.exe`/`.dll` | foreign shape | answer |
+    |---|---|---|---|
+    | 410891 Windows | 20, and an executable at the root | none | keep |
+    | 410892 Linux | 15, all Unity `*_Data/Managed/*.dll` | 10 `.so` | skip |
+    | 410893 macOS | 15, **every one inside `HigurashiEp02.app/`** | 903 `*.app/` | skip |
+
+    So "has a `.dll`" is true of all three and decides nothing -- a naive rule on
+    it keeps both of the depots that broke the game -- and "has a `.dll` outside
+    a `.app`" is what separates the first from the second. **The root is the rest
+    of it**: a Windows depot that bundles a `.so` beside its `.exe` has both, and
+    it is kept, which is the conservative direction this rule has to take.
+    """
+    lowered = path.lower()
+    parts = lowered.split("/")
+    root = len(parts) == 1
+
+    if target == "windows":
+        return root and parts[0].endswith((".exe", ".dll"))
+    if target == "linux":
+        # An extensionless ELF at the root, or the `.x86`/`.x86_64` suffix a
+        # Unity headless player uses. Root only, for the same reason.
+        return root and (parts[0].endswith((".x86", ".x86_64"))
+                         or "." not in parts[0])
+    # macOS: **not** at the root, and this is the one place the rule cannot be
+    # "at the root". A macOS depot's root holds a `.app` bundle, and Steam lists
+    # the bundle directory itself as a zero-length mapping -- `cdn._read_payload`
+    # drops a mapping flagged as a directory, so depot 410893 carries
+    # `HigurashiEp02.app` at its root as a plain path alongside the 903 files
+    # inside it. Both are accepted, and the bundle's own binary is the one that
+    # does not depend on how that flag happens to be set.
+    root_mac = root and parts[0].endswith((".app", ".bundle"))
+    for index in range(len(parts) - 2):
+        if parts[index].endswith((".app", ".bundle")) \
+                and parts[index + 1] == "contents" and parts[index + 2] == "macos":
+            return True
+    return root_mac
+
+
+def platform_from_listing(paths: Iterable[str], target: str) -> tuple[bool, str]:
+    """Does this depot's own file listing mark it as another platform's build?
+
+    `(foreign, why)`. The rule is a conjunction and **both halves are
+    load-bearing**: a depot is foreign when its manifest carries a shape no build
+    for `target` carries *and* ships no executable of `target`'s own. Either half
+    alone is wrong in a direction that costs something real -- signature alone
+    drops a Windows depot that ships a `.so` beside its `.exe`, and "ships
+    nothing for us" alone drops every depot whose root executable this cannot
+    recognise.
+
+    Fails **open**, in every direction. An empty listing, an unknown target, or
+    one unreadable path cannot produce a skip, because the cost of a false
+    negative here is a depot of the wrong platform in a folder (the bug this
+    exists for) and the cost of a false positive is a directory with no game in
+    it.
+    """
+    if target not in PLATFORM_TAGS:
+        return False, ""
+    paths = list(paths or ())
+    if not paths:
+        return False, ""
+
+    foreign = own = ""
+    for path in paths:
+        if not foreign:
+            foreign = _foreign_hit(path, target)
+        if not own and _own_executable(path, target):
+            own = path
+        if foreign and own:
+            break
+    if not foreign:
+        return False, ""
+    if own:
+        return False, (f"manifest carries {foreign} but also {own}, which is "
+                       f"{target}'s; kept")
+    return True, (f"manifest carries {foreign} and no {target} executable; "
+                  f"not {target}")
+
+
+def listing_paths(listing: Callable[[int, int, str], tuple[Iterable[str], str]] | None,
+                  depot: int, manifest: int, key: str) -> tuple[list[str], str]:
+    """Ask the injected `listing` for one depot's paths. `(paths, why)`.
+
+    A raised exception is a failure to read, not a failure to decide, and this
+    module has no opinion about why a mirror was unreachable -- the caller
+    reports the reason on the plan rather than this guessing at one. An empty
+    answer with a reason is what `build_plan` records; an empty answer with no
+    reason means there was no `listing` to ask.
+    """
+    if listing is None:
+        return [], ""
+    try:
+        paths, why = listing(int(depot), int(manifest), key)
+    except Exception as exc:  # noqa: BLE001 - a listing is an enrichment, not a gate
+        return [], f"{type(exc).__name__}: {exc}"
+    return list(paths or ()), str(why or "")
+
+
 def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False) -> str:
     """Content, language, shared, runtime, or unknown.
 
@@ -420,8 +606,19 @@ def build_plan(package: provider_mod.Package, *,
                allow_suspect: bool = False,
                only: list[int] | None = None,
                exclude: list[int] | None = None,
-               include_language: bool = False) -> Plan:
-    """Everything a download would do, decided without doing any of it."""
+               include_language: bool = False,
+               listing: Callable[[int, int, str], tuple[Iterable[str], str]] | None = None) -> Plan:
+    """Everything a download would do, decided without doing any of it.
+
+    `listing` is `(depot_id, manifest_id, key_hex) -> (paths, why)`: where to get
+    one depot's own file listing, and why not when it cannot be had. It is the
+    **only** way this module reaches outside itself, which is what keeps the first
+    line of the file true -- no network, no disk -- while still letting the
+    platform decision be made from the manifest rather than from a depot's name.
+    `None` means "no listing available", every depot is then decided exactly as it
+    was before this parameter existed, and `fetch.py` is the caller that supplies
+    one.
+    """
     lua = package.parsed()
     sidecar_manifests = package.depot_manifests()
     depots = _depots(app_info)
@@ -435,6 +632,9 @@ def build_plan(package: provider_mod.Package, *,
         tokens=dict(lua.tokens),
         notes=list(package.notes),
     )
+    # Depot ids whose listing could not be read, so the plan can say the platform
+    # was decided by name alone rather than leaving "kept" to look like a verdict.
+    unread: list[int] = []
 
     public = _public_manifests(app_info)
     depots = _depots(app_info)
@@ -494,6 +694,29 @@ def build_plan(package: provider_mod.Package, *,
             if not matched:
                 row.skipped = True
                 row.skipped_reason = why
+            elif listing is not None and row.manifest_id > 0:
+                # The manifest tier, asked only where the name tier had nothing to
+                # say. A depot whose `oslist` or name already placed it for another
+                # platform is gone by this point, and one that named *this* platform
+                # would be asking whether Steam's own naming is to be disbelieved --
+                # which is a decision, not a repair, and not this one's.
+                #
+                # The key is the one `build_plan` has already resolved, so an
+                # encrypted-filename depot is read rather than skipped for want of
+                # one. A depot with no usable key gets the same empty listing every
+                # unencrypted depot gets, and is kept.
+                paths, missed = listing_paths(
+                    listing, entry, row.manifest_id,
+                    resolution.keys.get(entry, ""))
+                if paths:
+                    is_foreign, why_foreign = platform_from_listing(
+                        paths, plan.os_target)
+                    if is_foreign:
+                        row.os_match = False
+                        row.skipped = True
+                        row.skipped_reason = why_foreign
+                elif missed:
+                    unread.append(entry)
 
         if row.manifest_id == 0 and not row.skipped:
             row.skipped = True
@@ -514,6 +737,15 @@ def build_plan(package: provider_mod.Package, *,
     # not say why a depot had no key.
     if resolution.config_vdf_error:
         plan.notes.append(resolution.config_vdf_error)
+    # Said once, for the depots whose platform was decided by name alone because
+    # their own listing could not be read. Silence here would be the same defect
+    # the tier exists to fix: a plan that looks as though it weighed the manifest
+    # and found the depot acceptable, when it never saw it.
+    if unread:
+        plan.notes.append(
+            f"{len(unread)} depot(s) kept with no readable manifest, so their "
+            f"platform rests on the depot name alone: "
+            + ", ".join(str(d) for d in sorted(unread)))
     return plan
 
 

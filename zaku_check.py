@@ -464,6 +464,77 @@ def _content_depot(n: int = 900) -> int:
     return n + plan_mod.appinfo_mod.FIRST_APP_DEPOT
 
 
+# App 410890's three depots, read out of the **real** manifests this host holds in
+# `<out>/.zaku/depotcache/` -- the same files `cdn.read_manifest` reads on a run,
+# not a listing written by hand from what the matcher happens to expect.
+# PROJECT.md rule 3: a fixture written from the code under test is a liability
+# precisely when it is easy, and this rule is the one place in `plan.py` where the
+# shape of the input decides whether a test means anything -- "the depot has a
+# `.dll`" is true of all three of these depots and true of nothing whatever.
+#
+# **The decisive paths only.** 903 paths of a macOS bundle are not a fixture, they
+# are a copy; what belongs here is every path the rule actually reads, which is
+# the depot root and each `.dll`, `.so`, `.dylib` and `.nib`. The full manifests
+# are replayed from disk further down, against the same verdicts.
+#
+# Measured, for the record: 410891 is 868 files, 19 of them `.exe`/`.dll`, none
+# foreign, two of them at the root. 410892 is 880 files, **all 15 of its `.dll`**
+# shared Unity `*_Data/Managed/` assemblies, 10 `.so`, nothing at the root that
+# Windows recognises. 410893 is 903 files, **all 15 of its `.dll` inside
+# `HigurashiEp02.app/`**, and its own root entry is the bundle.
+_HIGURASHI_MANIFESTS = {
+    410891: 7305365895470893466,
+    410892: 4919868951974174740,
+    410893: 8122454024243059753,
+}
+_UNITY_MANAGED = [
+    "Antlr3.Runtime.dll", "Assembly-CSharp-firstpass.dll", "Assembly-CSharp.dll",
+    "Mono.Posix.dll", "Mono.Security.dll", "NVorbis.dll",
+    "System.Configuration.dll", "System.Core.dll", "System.Security.dll",
+    "System.Xml.dll", "System.dll", "UnityEngine.Networking.dll",
+    "UnityEngine.UI.dll", "UnityEngine.dll", "mscorlib.dll",
+]
+HIGURASHI_410891 = [
+    "HigurashiEp02.exe",
+    "steam_api.dll",
+    "HigurashiEp02_Data",
+    *[f"HigurashiEp02_Data/Managed/{d}" for d in _UNITY_MANAGED],
+    "HigurashiEp02_Data/Mono/mono.dll",
+    "HigurashiEp02_Data/Plugins/CSteamworks.dll",
+    "HigurashiEp02_Data/Plugins/steam_api.dll",
+    "HigurashiEp02_Data/globalgamemanagers",
+]
+HIGURASHI_410892 = [
+    "HigurashiEp02.x86",
+    "HigurashiEp02.x86_64",
+    "HigurashiEp02_Data",
+    "libCSteamworks.so",
+    "libsteam_api.so",
+    *[f"HigurashiEp02_Data/Managed/{d}" for d in _UNITY_MANAGED],
+    "HigurashiEp02_Data/Mono/x86/libmono.so",
+    "HigurashiEp02_Data/Mono/x86_64/libmono.so",
+    "HigurashiEp02_Data/Plugins/x86/libCSteamworks.so",
+    "HigurashiEp02_Data/Plugins/x86/libsteam_api.so",
+    "HigurashiEp02_Data/Plugins/x86/ScreenSelector.so",
+    "HigurashiEp02_Data/Plugins/x86_64/libCSteamworks.so",
+    "HigurashiEp02_Data/Plugins/x86_64/libsteam_api.so",
+]
+HIGURASHI_410893 = [
+    "HigurashiEp02.app",
+    "HigurashiEp02.app/Contents/MacOS/HigurashiEp02",
+    "HigurashiEp02.app/Contents/Resources/MainMenu.nib",
+    "HigurashiEp02.app/Contents/Resources/MainMenu.nib/info.nib",
+    "HigurashiEp02.app/Contents/Frameworks/MonoEmbedRuntime/osx/libmono.0.dylib",
+    "HigurashiEp02.app/Contents/Frameworks/MonoEmbedRuntime/osx/libMonoPosixHelper.dylib",
+    "HigurashiEp02.app/Contents/Plugins/x86/libCSteamworks.so",
+    "HigurashiEp02.app/Contents/Plugins/x86/libsteam_api.so",
+    "HigurashiEp02.app/Contents/Plugins/CSteamworks.bundle/Contents/MacOS/CSteamworks",
+    "HigurashiEp02.app/Contents/Plugins/CSteamworks.bundle/Contents/MacOS/libsteam_api.dylib",
+    *[f"HigurashiEp02.app/Contents/Resources/Data/Managed/{d}"
+      for d in _UNITY_MANAGED],
+]
+
+
 def _platform_checks(record) -> None:
     """`plan.os_matches`, on its own, so a mutation driver can call it directly.
 
@@ -620,6 +691,330 @@ def _platform_checks(record) -> None:
                 not dropped, "; ".join(dropped[:3]))
     else:
         _record("os: live corpus replay [needs C:\\Steam\\config\\stplug-in]", False)
+
+    # ---------------------------------------------------------------------
+    # The manifest tier: `plan.platform_from_listing`.
+    #
+    # Everything above decides a depot's platform from metadata written *about*
+    # it, and on a modern app the last of that is empty. App 410890 publishes all
+    # three of its depots with no name and no `oslist`, so all three came through
+    # as `role: unknown, os_match: true` and all three were downloaded into the
+    # Windows tree -- a Linux depot whose empty `Plugins/x86/` makes Mono resolve
+    # `CSteamworks` to the wrong assembly, and a 903-path macOS bundle beside it.
+    # This tier is the answer, and it is the only one that can see a manifest.
+    _record("manifest platform: the three real depots, for windows",
+            not plan_mod.platform_from_listing(HIGURASHI_410891, "windows")[0]
+            and plan_mod.platform_from_listing(HIGURASHI_410892, "windows")[0]
+            and plan_mod.platform_from_listing(HIGURASHI_410893, "windows")[0],
+            "windows wants 410891 and must refuse 410892 and 410893")
+    _record("manifest platform: and the refusal names what it found",
+            ".so" in plan_mod.platform_from_listing(HIGURASHI_410892, "windows")[1]
+            and ".app/" in plan_mod.platform_from_listing(HIGURASHI_410893,
+                                                          "windows")[1],
+            plan_mod.platform_from_listing(HIGURASHI_410892, "windows")[1])
+    _record("manifest platform: the same three, for linux and for macos",
+            not plan_mod.platform_from_listing(HIGURASHI_410892, "linux")[0]
+            and not plan_mod.platform_from_listing(HIGURASHI_410893, "macos")[0],
+            "the depot each of those IS is kept for it")
+    _record("manifest platform: a linux depot is foreign to macos and a macos "
+            "one to linux",
+            plan_mod.platform_from_listing(HIGURASHI_410892, "macos")[0]
+            and plan_mod.platform_from_listing(HIGURASHI_410893, "linux")[0])
+
+    # **The first trap, and the reason "has a .dll" is not a rule.** 410892 ships
+    # fifteen `.dll` files, all of them the Unity managed assemblies every one of
+    # these three depots shares. A rule that reads a `.dll` as evidence of Windows
+    # keeps both depots that broke the game.
+    _record("manifest platform: fifteen shared Unity .dll are not a Windows "
+            "depot",
+            sum(1 for p in HIGURASHI_410892 if p.lower().endswith(".dll")) == 15
+            and plan_mod.platform_from_listing(HIGURASHI_410892, "windows")[0],
+            "410892 has 15 .dll and is refused for windows anyway")
+
+    # **The second trap, and the reason the root is in the rule.** 410893's fifteen
+    # `.dll` all live inside `HigurashiEp02.app/`. Where a `.dll` sits is the whole
+    # difference between this depot and 410892, and a check that does not say so
+    # will pass for the wrong reason.
+    _record("manifest platform: .dll inside a .app is still not a Windows depot",
+            all("HigurashiEp02.app/" in p
+                for p in HIGURASHI_410893 if p.lower().endswith(".dll"))
+            and plan_mod.platform_from_listing(HIGURASHI_410893, "windows")[0])
+
+    # **The direction this has to fail in.** A Windows depot that legitimately
+    # bundles a `.so` beside its `.exe` -- a Linux launcher, a crash handler, an
+    # anticheat shim -- carries a foreign signature and is still the right depot.
+    # That is the whole content of the conjunction, and it is what stops this from
+    # being "skip anything with a .so in it".
+    mixed = ["Game.exe", "crashhandler.so", "Game_Data/Managed/UnityEngine.dll",
+             "Game_Data/Plugins/x86_64/libCSteamworks.so"]
+    _record("manifest platform: a windows depot bundling a .so beside its .exe "
+            "is kept",
+            not plan_mod.platform_from_listing(mixed, "windows")[0],
+            plan_mod.platform_from_listing(mixed, "windows")[1])
+    # ... and the same depot is refused for a platform it holds nothing for, which
+    # is what makes the rule a platform rule rather than a Windows-shaped
+    # heuristic -- and what proves the executable test is *about the target*
+    # rather than about any path at all.
+    _record("manifest platform: and it is refused for a platform it holds "
+            "nothing for",
+            plan_mod.platform_from_listing(mixed, "macos")[0],
+            plan_mod.platform_from_listing(mixed, "macos")[1])
+    # A windows depot with a `.so` and no `.exe` of its own: the other half of the
+    # conjunction, and the case a "carries a foreign shape, therefore foreign" rule
+    # gets right for the wrong reason.
+    _record("manifest platform: a foreign shape with no root executable of ours "
+            "is refused",
+            plan_mod.platform_from_listing(
+                ["libsteam_api.so", "Game_Data/Managed/UnityEngine.dll"],
+                "windows")[0])
+
+    # Every shape in the tables, reached through the one entry point, so a table
+    # that loses an entry is caught rather than merely unused. **A shape is
+    # foreign to every target but its own**, and that asymmetry is the load-
+    # bearing part: a Linux depot is made of `.so` and a macOS one of `.app/`, so
+    # a table of "foreign things" rather than of "foreign *to this target* things"
+    # would skip the very depot being asked for.
+    for _shape, _owner in (("bin/libc.so", "linux"),
+                           ("libc.dylib", "macos"),
+                           ("Game.app/Contents/MacOS/Game", "macos"),
+                           ("Game.app/Contents/Resources/MainMenu.nib", "macos"),
+                           ("Plug.bundle/Contents/MacOS/Plug", "macos")):
+        _others = [t for t in plan_mod.PLATFORM_TAGS if t != _owner]
+        _record(f"manifest platform: {_shape} is {_owner}'s shape and a foreign "
+                f"one to the other two",
+                not plan_mod._foreign_hit(_shape, _owner)
+                and all(plan_mod._foreign_hit(_shape, t) for t in _others),
+                f"{_owner}: {plan_mod._foreign_hit(_shape, _owner)!r}; "
+                + ", ".join(f"{t}: {plan_mod._foreign_hit(_shape, t)!r}"
+                            for t in _others))
+    _record("manifest platform: a plain windows path is nobody's foreign shape",
+            not any(plan_mod._foreign_hit("Game.exe", t)
+                    for t in plan_mod.PLATFORM_TAGS)
+            and not any(plan_mod._foreign_hit("Game_Data/Managed/mscorlib.dll", t)
+                        for t in plan_mod.PLATFORM_TAGS))
+
+    # **Fails open, in every direction.** An empty listing, an unknown target and
+    # a lister that raised must all keep the depot: a false negative here puts a
+    # Linux depot in a Windows folder, and a false positive leaves a folder with
+    # no game in it. Both are expensive and the second is more so.
+    _record("manifest platform: an empty listing keeps the depot",
+            plan_mod.platform_from_listing([], "windows") == (False, ""))
+    _record("manifest platform: an unknown target is not filtered",
+            plan_mod.platform_from_listing(HIGURASHI_410892, "beos") == (False, ""))
+
+    def _unreachable(*_args):
+        raise RuntimeError("mirror is down")
+
+    def _quietly(fn):
+        """Run `fn`, turning a raise into a value, so this seam reports a verdict.
+
+        Every guard here about failure has to survive the failure it is about. A
+        check that dies of the fault reports the crash, not its own name, and a
+        check whose name the mutation driver cannot match is one that cannot be
+        shown red -- which is how a real guard ends up reported as a blind one.
+        """
+        try:
+            return fn()
+        except BaseException as exc:                        # noqa: BLE001
+            return f"raised {type(exc).__name__}: {exc}"
+
+    _record("manifest platform: a lister that raised keeps the depot and says so",
+            _quietly(lambda: plan_mod.listing_paths(_unreachable, 410892, 1, ""))
+            == ([], "RuntimeError: mirror is down"))
+    _record("manifest platform: no lister at all is not an error",
+            plan_mod.listing_paths(None, 410892, 1, "") == ([], ""))
+
+    # ---------------------------------------------------------------------
+    # The wiring. `build_plan` has to reach this tier at all, and it has to do it
+    # with the key it has just resolved -- so a three-depot package with no names
+    # and no `oslist` is built twice, once with no listing and once with one.
+    _higu_lua = "\n".join([
+        'addappid(410890) -- Higurashi When They Cry Hou - Ch.2 Watanagashi',
+        'setManifestid(410891,"7305365895470893466")',
+        'setManifestid(410892,"4919868951974174740")',
+        'setManifestid(410893,"8122454024243059753")',
+    ])
+    _higu_paths = {410891: HIGURASHI_410891, 410892: HIGURASHI_410892,
+                   410893: HIGURASHI_410893}
+
+    def _higu_listing(depot, manifest, key):
+        return list(_higu_paths.get(depot, [])), "fixture"
+
+    _higu_pkg = _package(_fixture({"410890.lua": _higu_lua}), 410890)
+    _before = plan_mod.build_plan(_higu_pkg, use_config_vdf=False,
+                                  use_keydb=False)
+    _record("manifest platform: with no lister the three depots are all kept, "
+            "as they were before this tier existed",
+            [d.depot_id for d in _before.fetchable] == [410891, 410892, 410893],
+            str([d.depot_id for d in _before.fetchable]))
+
+    _after = plan_mod.build_plan(_higu_pkg, use_config_vdf=False,
+                                 use_keydb=False, listing=_higu_listing)
+    _record("manifest platform: the plan keeps the windows depot and refuses the "
+            "other two",
+            [d.depot_id for d in _after.fetchable] == [410891],
+            str([d.depot_id for d in _after.fetchable]))
+    _record("manifest platform: and each refusal says what the manifest said",
+            ".so" in (_after.depot(410892).skipped_reason or "")
+            and ".app/" in (_after.depot(410893).skipped_reason or ""),
+            f"{_after.depot(410892).skipped_reason} / "
+            f"{_after.depot(410893).skipped_reason}")
+    _record("manifest platform: a refused depot reports os_match false, not just "
+            "skipped",
+            _after.depot(410892).os_match is False
+            and _after.depot(410893).os_match is False
+            and _after.depot(410891).os_match is True)
+
+    # **The key has to reach the lister.** About 1.5% of depots encrypt their
+    # filenames, and those are unreadable without the depot key -- so a tier that
+    # asked without one would silently keep exactly the depots it exists to
+    # refuse, and keep them for a reason no line would show.
+    _seen: dict[int, str] = {}
+
+    def _key_recording(depot, manifest, key):
+        _seen[int(depot)] = key
+        return list(_higu_paths.get(depot, [])), "fixture"
+
+    plan_mod.build_plan(
+        _higu_pkg, use_config_vdf=False, use_keydb=False,
+        resolution=keys_mod.Resolution(keys={410891: "aa"},
+                                       states={410891: keys_mod.OK},
+                                       origins={410891: keys_mod.ORIGIN_LUA}),
+        listing=_key_recording)
+    _record("manifest platform: the resolved key is what the lister is handed",
+            _seen.get(410891) == "aa" and _seen.get(410892, "") == "",
+            f"{_seen}")
+    _record("manifest platform: the json carries the verdict, not only the text",
+            [d["depot"] for d in _after.to_dict()["depots"]
+             if d["fetchable"]] == [410891])
+
+    # A lister that cannot answer must not pretend it did. Silence here would be
+    # the same defect in the other direction: a plan that reads as though the
+    # manifest were weighed and found acceptable, when it was never seen.
+    def _blind(depot, manifest, key):
+        return [], "no mirror had a manifest for that build"
+
+    _blind_plan = plan_mod.build_plan(_higu_pkg, use_config_vdf=False,
+                                      use_keydb=False, listing=_blind)
+    _record("manifest platform: an unreadable manifest keeps the depot",
+            [d.depot_id for d in _blind_plan.fetchable] == [410891, 410892,
+                                                            410893])
+    _record("manifest platform: and the plan says the platform rested on the name",
+            any("no readable manifest" in note for note in _blind_plan.notes),
+            "; ".join(_blind_plan.notes[-2:]))
+    _record("manifest platform: the note names the depots it could not read",
+            "410892" in " ".join(_blind_plan.notes)
+            and "410893" in " ".join(_blind_plan.notes))
+# A listing that **raises** must not take the depot with it, and this is
+    # checked through `build_plan` rather than through `listing_paths` alone.
+    _unreachable_plan = _quietly(
+        lambda: plan_mod.build_plan(_higu_pkg, use_config_vdf=False,
+                                    use_keydb=False, listing=_unreachable))
+    _unreachable_why = ("" if hasattr(_unreachable_plan, "depots")
+                        else str(_unreachable_plan))
+    _record("manifest platform: a listing that raised does not take the depot "
+            "with it",
+            hasattr(_unreachable_plan, "depots")
+            and [d.depot_id for d in _unreachable_plan.fetchable]
+            == [410891, 410892, 410893],
+            _unreachable_why or "kept, and the plan says so below")
+    _record("manifest platform: and the plan names the depot it could not weigh",
+            hasattr(_unreachable_plan, "notes")
+            and any("no readable manifest" in note
+                    for note in _unreachable_plan.notes),
+            "; ".join(_unreachable_plan.notes[-2:])
+            if hasattr(_unreachable_plan, "notes") else _unreachable_why)
+
+    # ---------------------------------------------------------------------
+    # `fetch.manifest_listing`, the only half of this that touches disk. Driven
+    # against the two manifests this repository **commits**, so it is neither
+    # host-dependent nor a network call: a sidecar beside `out` is found by
+    # `cdn.read_manifest` and the mirror is never consulted. One of the two has
+    # encrypted filenames, which is the case the key argument exists for.
+    import fetch as _fetch_mod                                        # noqa: PLC0415
+    import manifest_check as _manifest_check                          # noqa: PLC0415
+
+    def _as_out(name: str, depot: int, manifest: int) -> Path:
+        """A copy of a committed manifest, named the way a sidecar is."""
+        root = _fixture({})
+        shutil.copyfile(Path(__file__).with_name(name),
+                        root / cdn.manifest_name(depot, manifest))
+        return root
+
+    _no_out_paths, _no_out_why = _fetch_mod.manifest_listing("")(410892, 1, "")
+    _record("manifest listing: no --out answers nothing, and says why rather "
+            "than reaching for the working directory",
+            _no_out_paths == [] and "no --out" in _no_out_why,
+            f"{_no_out_paths} / {_no_out_why!r}")
+
+    _plain = _as_out("real_658621.manifest", 658621, 2378265908064537538)
+    _plain_paths, _plain_why = _fetch_mod.manifest_listing(
+        str(_plain))(658621, 2378265908064537538, "")
+    _record("manifest listing: a real manifest's paths come back from a sidecar",
+            "BGI.exe" in _plain_paths, f"{len(_plain_paths)} paths, {_plain_why}")
+    _record("manifest listing: and the real depot behind them is kept for windows",
+            not plan_mod.platform_from_listing(_plain_paths, "windows")[0],
+            "a Windows depot is never refused by this rule")
+
+    _crypt = _as_out("real_4019221.manifest", 4019221, 4927832881993919989)
+    _crypt_paths, _crypt_why = _fetch_mod.manifest_listing(
+        str(_crypt))(4019221, 4927832881993919989,
+                     _manifest_check.ENCRYPTED_KEY)
+    _record("manifest listing: an encrypted-name manifest is read once the key "
+            "is handed in",
+            len(_crypt_paths) == _manifest_check.ENCRYPTED_FILES,
+            f"{len(_crypt_paths)} paths, {_crypt_why[:70]}")
+    _record("manifest listing: and with no key it reads as nothing rather than "
+            "as garbage paths",
+            _fetch_mod.manifest_listing(
+                str(_crypt))(4019221, 4927832881993919989, "")[0] == [])
+
+    # ---------------------------------------------------------------------
+    # The two committed manifests again, this time as the corpus for the rule
+    # rather than for the reader: a real Windows depot that must not be refused.
+    for _name, _depot, _manifest, _key in (
+            ("real_658621.manifest", 658621, 2378265908064537538, ""),
+            ("real_4019221.manifest", 4019221, 4927832881993919989,
+             _manifest_check.ENCRYPTED_KEY)):
+        _entries, _why = cdn.parse_manifest(
+            (Path(__file__).with_name(_name)).read_bytes(), _key)
+        _paths = [e.path for e in _entries.values()]
+        _record(f"manifest platform: real depot {_depot} is kept for windows and "
+                f"for the other two ({len(_paths)} paths)",
+                _paths and all(
+                    not plan_mod.platform_from_listing(_paths, target)[0]
+                    for target in plan_mod.PLATFORM_TAGS),
+                _why[:70])
+
+    # ---------------------------------------------------------------------
+    # And the three depots this change is actually about, read from the manifests
+    # this host holds. **Corroboration, not the guard** -- the fixture above is
+    # complete on its own and this one is skipped rather than failed when the
+    # cache is not there, because a check that goes red because somebody tidied a
+    # directory is this repository's "a test that reports on the wrong thing".
+    # Recorded either way, so an absent cache is visible rather than silent.
+    #
+    # `out`, not `cache.parent`: `cdn.cache_dir` appends `.zaku/depotcache` itself,
+    # and handing it the `.zaku` directory asks for `.zaku/.zaku/depotcache`,
+    # which misses -- and then *writes* a second copy there, having gone to the
+    # mirror to get it. This is the third time a path in this repository has been
+    # wrong by exactly one `.zaku`.
+    _out = Path(r"C:\Users\Mfree\zakuro-depots")
+    _replayed = []
+    for depot, manifest_id in sorted(_HIGURASHI_MANIFESTS.items()):
+        cached = cdn.cache_dir(_out) / cdn.manifest_name(depot, manifest_id)
+        if not cached.is_file():
+            continue
+        _entries, _why = cdn.read_manifest(depot, manifest_id, "", str(_out))
+        _paths = [e.path for e in _entries.values()]
+        _replayed.append((depot, len(_paths),
+                          plan_mod.platform_from_listing(_paths, "windows")))
+    _wrong = [f"{d}: {why}" for d, _n, (bad, why) in _replayed
+              if bad is not (d != 410891)]
+    _record(f"manifest platform: the three real depots replay from this host's "
+            f"manifest cache ({len(_replayed)} of 3 present, no network)",
+            len(_replayed) == 3 and not _wrong, "; ".join(_wrong)[:96]
+            or "absent on this host; the committed fixture above is the guard")
 
 
 def _wait_for_phase(job, ready) -> bool:

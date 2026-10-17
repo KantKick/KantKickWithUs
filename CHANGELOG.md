@@ -4,21 +4,24 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1857** across the three suites the docs name
-(`zaku_check` 1318, `prep_check` 57, `selftest` 482), **1905** with
+Repo: this directory. Tests: **1895** across the three suites the docs name
+(`zaku_check` 1356, `prep_check` 57, `selftest` 482), **1943** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 182/182 red, plus 8 bar mutations, 8 web mutations and the 17
+450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations and the 17
 added on 2026-10-16 shown red.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> **1318**, across 2026-10-14, 2026-10-15 and 2026-10-16:
-> thirteen of the 2026-10-14 ones guards for `Job.fraction`, thirteen for the
-> web front end, and forty-one on the 2026-10-16 ones.
+> 1237 -> 1262 -> 1318 -> 1318 -> **1356**, across 2026-10-14, 2026-10-15,
+> 2026-10-16 and 2026-10-17: thirteen of the 2026-10-14 ones guards for
+> `Job.fraction`, thirteen for the web front end, forty-one on the 2026-10-16
+> ones, and **38 on 2026-10-17** for the manifest platform tier -- the last of
+> which is the only change so far that decides which depots a title downloads at
+> all.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
@@ -28,9 +31,198 @@ added on 2026-10-16 shown red.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
+### The mutation driver, three defects found by running it rather than reading it
+
+The platform work below was written by the 2026-10-17 03:16 session and **not
+committed** -- it ran out of context with the tree dirty. Verifying it turned up
+three things in `_redability.py` itself, all found by running the driver and none
+by reading it.
+
+**`--only SUBSTRING` exists now.** `PLAN.md` 0.1 has asked for it since
+2026-10-12, for the reason given there: the run spawns one child per mutation and
+each child runs the whole fixes suite, so ~194 mutations is well over an hour and
+a tool timeout kills it halfway -- which is the very defect this file's mutation
+marker was written for. A subset is now runnable, which is what verifying one
+area's mutations before committing that area needs. **A filter that selects
+nothing is an error naming the substring and how many labels exist**, because
+"0 of 0 mutations went red" reads as a clean run.
+
+**The repair loop ran *after* the baseline, so a killed run produced a baseline
+measured against a mutated tree.** It produced three `gamefixes` failures here
+that had nothing to do with the code under test -- the same failure 0.1 records
+for the *suite* runs, arriving for the *driver*. A baseline is only a baseline
+against a tree that is not mid-mutation. Caught by `git status` showing
+`M gamefixes.py` beside a `gamefixes.py.zaku-red` marker; the marker itself was
+pristine, which is the whole reason it carries the original text.
+
+**`return` inside the restoring `finally`, which discards the exception in
+flight.** A child that times out at 600 s used to fall into the `finally`, be
+reported as `RESTORE FAILED` -- naming a restore that had in fact succeeded --
+and have the in-flight `TimeoutExpired` swallowed by that same `return`. Wrong
+in the direction of blaming the tree, which is the one place this driver must
+not be wrong: a false "the tree is dirty" sends the next person to `git
+checkout` a tree that is fine. Now an `except BaseException` names the child
+that did not return, and a `dirty` flag is tested after the `finally` rather than
+returned from inside it. This also removed a `SyntaxWarning: 'return' in a
+'finally' block` that CPython had been emitting on every import of the file.
+
+Verified after all three: **baseline 613 passed / 0 failed, 12 of 12** platform
+mutations red, no warning. The full 194 are re-run on the final tree, not
+claimed here.
+
 ---
 
-## 2026-10-16, latest - Higurashi, and two bugs a subdirectory DLL has been hiding
+## 2026-10-17, latest - `zaku get` was downloading two platforms' worth of Higurashi
+
+App 410890 publishes **three depots and says nothing about any of them**: no name,
+no `oslist`. Steam stopped declaring `oslist` years ago and these depots have no
+name either, so all three came through `os_matches` as
+`no oslist and no platform tag; kept` and `zaku get` fetched all three into the
+Windows tree. That is the fault the 2026-10-11 `BARE_PLATFORM_TOKENS` work fixed
+for *named* depots, arriving again for unnamed ones.
+
+**What it cost.** Depot 410892 is Linux. It ships four **empty** directories, and
+one of them is enough to kill the game:
+
+```
+HigurashiEp02_Data/Plugins/x86/        <-- empty
+HigurashiEp02_Data/Plugins/x86_64/     <-- empty
+HigurashiEp02_Data/Mono/x86/           <-- empty
+HigurashiEp02_Data/Mono/x86_64/        <-- empty
+```
+
+Mono resolves `CSteamworks` in an empty `Plugins/x86/` instead of
+`HigurashiEp02_Data/Plugins/CSteamworks.dll`, so `System.DllNotFoundException` is
+raised twice inside `Assets.Scripts.Core.GameSystem.OnDestroy` and the game exits
+after **1.1 s**, silently, with no Unity `Player.log`. Beside it, depot 410893 put
+**903 paths** of `HigurashiEp02.app/` in the same folder.
+
+`zaku fix` was not involved and needed no change. The patch was never the fault.
+
+### The fix: the depot's own manifest, as a third and last tier
+
+A depot is another platform's when **its manifest carries a shape no build for the
+target carries, and it ships no executable of the target's own.** Both halves, and
+the numbers that shaped them, read off the real manifests:
+
+| depot | files | `.exe`/`.dll` | foreign shape | at the depot root |
+|---|---|---|---|---|
+| 410891 Windows | 868 | 19 | none | `HigurashiEp02.exe` |
+| 410892 Linux | 880 | **15, all Unity `*_Data/Managed/*.dll`** | 10 `.so` | `HigurashiEp02.x86_64` |
+| 410893 macOS | 903 | **15, every one inside `HigurashiEp02.app/`** | 903 `*.app/` | `HigurashiEp02.app` |
+
+Three traps, all measured, all of which a first cut walked into:
+
+- **"Has a `.dll`, therefore Windows" keeps both depots that broke the game.**
+  410892 ships fifteen `.dll` and they are the shared Unity managed assemblies.
+- **"Any `.dll` outside a `.app`" separates 410892 from 410893** -- 410893's
+  fifteen are *all* inside the bundle. Hence *at the depot root*, which is also
+  what keeps a Windows depot that legitimately bundles a `.so` beside its `.exe`.
+- **"Foreign" is relative to the target.** A Linux depot is made of `.so` and a
+  macOS one of `.app/`, so one flat table of "foreign things" marks the very depot
+  being asked for as foreign. The tables are keyed by owner; the target's own
+  shapes are not consulted against it. That is what keeps 410892 for `--os linux`
+  and 410893 for `--os macos`.
+
+macOS is the one target whose executable is **not** at the root: its root holds a
+bundle *directory*, and `cdn._read_payload` drops a mapping flagged as a directory,
+so 410893 carries `HigurashiEp02.app` at its root as a plain path beside the 903
+files inside it. Both that and `Game.app/Contents/MacOS/Game` are accepted, and the
+second is the one that does not depend on how that flag happens to be set.
+
+### It fails open, and says so
+
+No listing, an unreadable manifest, a depot with no usable key, an unknown `--os`:
+**kept**. A false negative puts a Linux depot in a Windows folder, which is the
+bug; a false positive leaves a folder with no game in it, which is worse. And a
+depot whose listing could not be read is **named in `plan.notes`** -- silence there
+would be the same defect in the other direction, a plan that reads as though the
+manifest were weighed and found acceptable when it was never seen.
+
+### `plan.py` is still the module that does no I/O
+
+Its first line says no network and no disk, and taking that away would have put a
+fetch inside `--dry-run` and inside every check. The listing arrives through an
+**injected `listing` callable** and `fetch.manifest_listing` is the only thing that
+touches a disk or a socket; with no `listing` supplied every depot is decided
+exactly as before, which is what the offline suite runs on. The key is the one
+`build_plan` has just resolved, so a depot with encrypted filenames is read rather
+than silently kept.
+
+One manifest fetch per depot that survives the naming tiers, before any content
+byte moves: sidecar, then `<out>/.zaku/depotcache/`, then the mirror.
+
+### The `os_match = True` default, audited
+
+`DepotPlan.os_match` defaults to `True` and always has. It is written **only** for a
+depot skipped before the platform question is asked -- `--only`, `--exclude`, a
+Steam runtime, a language pack -- so on its own it means "not excluded on platform
+grounds", which is true of such a depot for a different reason, and
+`skipped`/`skipped_reason` is where the real one is recorded. Nothing else in the
+repository constructs a `DepotPlan`. **Left alone, with the reason written down**;
+changing the type would break the `--json` shape for no gain.
+
+### Guards: 38 checks, 12 mutations, 12 of 12 shown red
+
+38 checks added to `zaku_check`, and twelve mutations, all of which went red on
+their own named check: the root dropped from the executable test; the target
+executable not required; `.so` leaving the Linux table; `*.app` leaving the macOS
+one; a shape made foreign to its own owner; the tier not reached from
+`build_plan`; the key not handed to the listing; a raising listing taking the depot
+with it; the plan not naming what it could not weigh; the listing handing back
+entries instead of paths; the key dropped on the way to `cdn`; and the no-`out`
+answer losing its reason.
+
+**Three of them did not, first time, and all three were the driver's fault rather
+than the guard's** -- which is the useful part:
+
+- one mutation was a **no-op**: `list(entries)` on a `dict` *is* its own keys, so
+  replacing the path comprehension with it changed nothing. Replaced with
+  `[entry for entry in entries.values()]`, which is the mistake somebody would
+  actually make.
+- two pointed at checks that **died of the fault they are about**, so the driver
+  saw `CRASH platform RuntimeError` rather than the check's own name -- and a check
+  whose name cannot be matched is a check that cannot be shown red. Both now catch
+  the raise and turn it into a verdict, which is the fourth time this repository
+  has needed that and the reason `fixes_check`'s seams take `BaseException`.
+- one guard **cannot** be shown red and says so where it is written:
+  `fetch.manifest_listing`'s `if not out:` branch. Every mutation of it turns a
+  sidecar lookup into a mirror request, and on a host where the mirror has no such
+  build the answer is the same empty listing -- so the check either stays green or
+  starts quietly using the network. Named here rather than pretended for.
+
+**And one path bug the guards found before anything else ran**: the host replay
+handed `cdn.cache_dir` the `.zaku` directory rather than the output root, which
+asks for `.zaku/.zaku/depotcache`, misses, and then *writes a second copy* there
+having gone to the mirror for it. Fixed, and the stray `.zaku\.zaku` this created
+in the operator's cache was removed. That is the third time a path in this
+repository has been wrong by exactly one `.zaku`.
+
+### Numbers
+
+`zaku_check` **1318 -> 1356**. `prep_check` 57, `selftest` 482, `manifest_check`
+48; the same two host-dependent failures. **Twelve new mutations, 12 of 12 shown
+red.** 194 mutations in total, 194 red.
+
+### Not done here, deliberately
+
+- **The folder on disk still needs a prune.** `~/zakuro-depots/Higurashi When They
+  Cry Hou - Ch.2 Watanagashi` holds the empty Linux directories and the `.app`
+  bundle from the run that had the bug, so **it will keep dying until it is
+  pruned or re-fetched**. That is a per-folder job and the operator's call; a
+  re-fetch through the fixed code writes 410891 alone.
+- **`zaku luatools --os` is unchanged.** It filters by depot *name* only, has no
+  manifest at that point in the flow, and was not what put those files on disk.
+- **The unexplained census discrepancy stands.** A cold `zaku get 410890 --only
+  410891` reported `868 files, ok: true` while a `cdn.tally` of the same folder
+  moments later found 7 missing and 2 wrong; the next run's `-validate` repaired
+  them and it tallied 868/868. **No mechanism has been proved for it and none is
+  claimed here.** It is a separate defect, it is recorded rather than folded in,
+  and it is not the thing this change fixes.
+
+---
+
+## 2026-10-16 - Higurashi, and two bugs a subdirectory DLL has been hiding
 
 Comparing a patch somebody else published against what this tool does with the
 same bytes found both of these. **Neither is theoretical and neither was found by
