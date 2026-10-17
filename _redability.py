@@ -123,7 +123,9 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
                         (zaku_check._config_home_checks, "confighome"),
-                        (zaku_check._library_checks, "library")):
+                        (zaku_check._library_checks, "library"),
+                        (zaku_check._provider_checks, "provider"),
+                        (zaku_check._auto_checks, "auto")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -1683,6 +1685,120 @@ MUTATIONS = [
         "    report[\"built\"] = dd.manifest_dates(result.all_lines or []).get(",
         "    report[\"built\"] = dd.manifest_dates([]).get(",
         "manifest's own date",
+    ),
+    # ---- the queue handed back a different Outcome than the job recorded
+    (
+        "fix: the queue's outcome loses the journal's state, so a patch that has "
+        "drifted reads as one where nothing of ours is here",
+        "fix.py",
+        "        journal_state=payload.get(\"journal_state\", \"\"),",
+        "        journal_state=\"\",",
+        "survives the job payload round trip",
+    ),
+    (
+        "fix: and the foreign-patcher findings come back as lists, so the one "
+        "field that says a refused run was refused is empty of its shape",
+        "fix.py",
+        "        foreign=[tuple(pair) for pair in (payload.get(\"foreign\") or [])],",
+        "        foreign=[pair for pair in (payload.get(\"foreign\") or [])],",
+        "comes back as pairs, not lists",
+    ),
+    # ---- which source a fetch uses, and what it sends, 2026-10-16
+    #
+    # The two providers that need a key and a network had no checks at all, because
+    # a check that cannot run offline cannot be written and every one that could be
+    # written was written against `Local`. These five take the properties that
+    # decide a real fetch and would otherwise be untested.
+    (
+        "provider: an unconfigured provider is handed back instead of refusing, so "
+        "a `--provider ryuu` with no key quietly fetches from somewhere else",
+        "provider.py",
+        "        if not provider.configured():\n"
+        "            raise ProviderUnavailable(\"ryuu needs a key: set ZY_RYUU_KEY\")",
+        "        if False:\n"
+        "            raise ProviderUnavailable(\"ryuu needs a key: set ZY_RYUU_KEY\")",
+        "a named provider with no key refuses",
+    ),
+    (
+        "provider: the precedence inverts, so with both keys set hubcap is chosen "
+        "rather than ryuu",
+        "provider.py",
+        "    for candidate in (Ryuu(), Hubcap()):",
+        "    for candidate in (Hubcap(), Ryuu()):",
+        "with both, ryuu wins",
+    ),
+    (
+        "provider: an unknown name raises a KeyError instead of a refusal naming "
+        "the providers that exist",
+        "provider.py",
+        "    if name:\n        raise ProviderUnavailable(\n"
+        "            f\"unknown provider {name!r}; known: local, ryuu, hubcap\")",
+        "    if name:\n        return {\"ryuu\": Ryuu, \"hubcap\": Hubcap}[name]()",
+        "an unknown name is refused with the ones that exist",
+    ),
+    (
+        "provider: ryuu sends `branch=public`, which it answers with a 404 that "
+        "reads as 'this title is not on offer'",
+        "provider.py",
+        "        if branch and branch != \"public\":\n"
+        "            query.append(f\"branch={branch}\")",
+        "        if branch:\n            query.append(f\"branch={branch}\")",
+        "a public branch is not sent",
+    ),
+    (
+        "provider: ryuu's key goes out as a bearer token, which is hubcap's header "
+        "rather than its own",
+        "provider.py",
+        "        return {\"X-Auth-Key\": self.key}",
+        "        return {\"Authorization\": f\"Bearer {self.key}\"}",
+        "carries its key as X-Auth-Key",
+    ),
+    # ---- the order `auto` exists to get right, 2026-10-16
+    (
+        "auto: the fix step is handed `fix --restore` instead of the archive, so "
+        "the title's own fix is never applied at all",
+        "zakuro_cli.py",
+        "        argv = [\"fixapply\", str(outcome.dest), \"--from\", str(archive),\n"
+        "                \"--appid\", str(outcome.appid)]",
+        "        argv = [\"fix\", str(outcome.dest), \"--appid\", str(outcome.appid),\n"
+        "                \"--api-emulator\", \"--restore\"]",
+        "the applied fix is given the archive",
+    ),
+    (
+        "auto: the patch is handed no app id, so the emulator records whichever "
+        "one the folder already declared and a fresh download gets none",
+        "zakuro_cli.py",
+        "                argv = [\"fix\", str(outcome.dest), \"--appid\", str(outcome.appid)]",
+        "                argv = [\"fix\", str(outcome.dest)]",
+        "handed the app id",
+    ),
+    (
+        "auto: a rehearsal is pointed at the patcher anyway, so a dry run reports "
+        "a refusal from a step that would never have touched the disk",
+        "zakuro_cli.py",
+        "            if dry:\n"
+        "                # **Not run.** A rehearsal's destination folder does not exist,",
+        "            if False:\n"
+        "                # **Not run.** A rehearsal's destination folder does not exist,",
+        "a rehearsal patches nothing",
+    ),
+    (
+        "auto: a download that failed is still handed to the patcher, so the run "
+        "patches a folder that was never created",
+        "zakuro_cli.py",
+        "        if not outcome.dest or not outcome.ok:",
+        "        if not outcome.dest and False:",
+        "is not pointed at the patcher",
+    ),
+    (
+        "auto: a failed patch no longer stops the fix step, so a refusal is "
+        "followed by writing a third party's files anyway",
+        "zakuro_cli.py",
+        "                if _auto_step(ctx, \"fix\", argv, \"patching\"):\n"
+        "                    failed += 1\n                    continue",
+        "                if False:\n"
+        "                    failed += 1\n                    continue",
+        "a failed patch stops the fix step",
     ),
 ]
 

@@ -835,18 +835,35 @@ def _outcome_from_dict(payload: dict) -> Outcome:
     The job passes it as JSON-able data because `Job.payload` is what survives
     between the worker thread and the report. Round-tripping through a dict costs
     a little and buys that the report cannot disagree with what the job recorded.
+
+    **Every field, which this used to not do.** `Outcome` had grown five fields
+    since this was written -- `journal_state`, `journal_note`, `unverified`,
+    `notes` and `foreign` -- and none of them was restored, so every outcome
+    `fix.many` returned had them at their defaults. Two of those defaults are
+    lies rather than blanks: `foreign` empty reads as "no other patcher here"
+    about a run that was *refused* because another patcher had been, and
+    `journal_state` empty reads as "nothing of ours here" about a run whose
+    patch had drifted. `fixes_check` now round-trips the whole dataclass, so the
+    next field added cannot go missing the same way.
     """
-    out = Outcome()
-    out.game = payload.get("game", "")
-    out.state = payload.get("state", FAILED_STATE)
-    out.ok = bool(payload.get("ok"))
-    out.detected = payload.get("detected", "")
-    out.unpacked = list(payload.get("unpacked") or [])
-    out.emulated = list(payload.get("emulated") or [])
-    out.journal = payload.get("journal", "")
-    out.appid = int(payload.get("appid") or 0)
-    out.seconds = float(payload.get("seconds") or 0.0)
-    out.detail = payload.get("detail", "")
-    out.reason = payload.get("reason", "")
-    out.log = list(payload.get("log") or [])
-    return out
+    return Outcome(
+        game=payload.get("game", ""),
+        state=payload.get("state", FAILED_STATE),
+        ok=bool(payload.get("ok")),
+        detected=payload.get("detected", ""),
+        unpacked=list(payload.get("unpacked") or []),
+        emulated=list(payload.get("emulated") or []),
+        journal=payload.get("journal", ""),
+        journal_state=payload.get("journal_state", ""),
+        journal_note=payload.get("journal_note", ""),
+        appid=int(payload.get("appid") or 0),
+        seconds=float(payload.get("seconds") or 0.0),
+        detail=payload.get("detail", ""),
+        reason=payload.get("reason", ""),
+        log=list(payload.get("log") or []),
+        unverified=bool(payload.get("unverified")),
+        notes=list(payload.get("notes") or []),
+        # Back to pairs: `to_dict` writes lists so the payload stays JSON-able,
+        # and the dataclass declares `(kind, path)`.
+        foreign=[tuple(pair) for pair in (payload.get("foreign") or [])],
+    )

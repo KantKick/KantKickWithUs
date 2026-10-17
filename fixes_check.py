@@ -41,9 +41,11 @@ import json
 import os
 import tempfile
 import zipfile
+from dataclasses import fields
 from pathlib import Path
 from typing import Callable
 
+import fix as fix_mod
 import fixapply
 import fixjournal
 import fixrecord
@@ -186,12 +188,87 @@ def _real_p3r_record() -> dict[str, str] | None:
 
 def _checks(record: Callable[[str, bool, str], None]) -> None:
     """Every check for this half. `record` is `zaku_check._record`."""
+    _outcome_checks(record)
     _catalogue_checks(record)
     _record_checks(record)
     _apply_checks(record)
     _chain_checks(record)
     _ryuu_checks(record)
     _auth_checks(record)
+
+
+# ----------------------------------------------- what the queue hands back
+
+def _outcome_checks(_record: Callable[[str, bool, str], None]) -> None:
+    """`fix.Outcome` survives the trip through a job payload.
+
+    `fix.many` does not get its outcomes from the worker threads -- it reads them
+    back out of `Job.payload`, which is JSON-able data, so the report cannot
+    disagree with what the job recorded. That only holds if the rebuild restores
+    everything, and it did not: five fields added since `_outcome_from_dict` was
+    written came back at their defaults.
+
+    **Driven off `dataclasses.fields`, not a list written out twice.** A guard that
+    enumerates the fields by hand is a list that goes stale the moment one is
+    added, which is the failure this is about. Enumerating the dataclass means the
+    next field is in the comparison the day it is written.
+    """
+    _names = [f.name for f in fields(fix_mod.Outcome)]
+    full = fix_mod.Outcome(
+        game=r"C:\Games\Some Game", state=fix_mod.PATCHED, ok=True,
+        detected="an api emulator, loaded by name",
+        unpacked=["BGI.exe"], emulated=["steam_api64.dll"],
+        journal=r"C:\Games\Some Game\.zaku-fix.json",
+        journal_state="modified",
+        journal_note="steam_settings/configs.app.ini was changed since",
+        appid=658620, seconds=12.34,
+        detail="emulated steam_api64.dll", reason="",
+        log=["line one", "line two"], unverified=True,
+        notes=["needs an emulated steamclient"],
+        foreign=[("steamless", r"bin\game.exe"), ("zakuro-tool", ".zaku")])
+
+    _payload = full.to_dict()
+    _missing = sorted(set(_names) - set(_payload))
+    _record("fix: to_dict carries every field the outcome has",
+            not _missing, f"missing from the payload: {', '.join(_missing)}")
+
+    _back = fix_mod._outcome_from_dict(_payload)
+    # `seconds` is compared at the precision `to_dict` publishes it, which is the
+    # one deliberate rounding in that method: it rounds to one place so the SSE
+    # loop can compare serialised payloads and not write on a change of 0.001s.
+    # Everything else has to come back identical, because nothing else is rounded.
+    def _same(name: str) -> bool:
+        if name == "seconds":
+            return round(getattr(full, name), 1) == getattr(_back, name)
+        return getattr(_back, name) == getattr(full, name)
+
+    _empty = sorted(n for n in _names if not _same(n))
+    _record("fix: and every one of them survives the job payload round trip",
+            not _empty,
+            "lost or altered: " + ", ".join(
+                f"{n} ({getattr(full, n)!r} -> {getattr(_back, n)!r})"
+                for n in _empty))
+
+    _record("fix: and seconds comes back at the precision to_dict published",
+            abs(full.seconds - _back.seconds) < 0.05,
+            f"{full.seconds} -> {_back.seconds}")
+
+    # `foreign` is the one that cannot be compared with `==` on its own: the
+    # payload holds lists because it has to be JSON-able and the dataclass holds
+    # pairs, so the round trip is only correct if it converts back.
+    _record("fix: and a foreign patcher comes back as pairs, not lists",
+            full.foreign and _back.foreign
+            and all(isinstance(pair, tuple) for pair in _back.foreign),
+            str(_back.foreign))
+
+    # The two defaults that are lies rather than blanks, named so a reader knows
+    # what was at stake rather than trusting that a dataclass default is neutral.
+    _blank = fix_mod._outcome_from_dict({"state": fix_mod.FAILED_STATE,
+                                         "reason": "another patcher was here"})
+    _record("fix: an outcome with no payload says so, rather than looking clean",
+            _blank.foreign == [] and _blank.journal_state == ""
+            and _blank.notes == [] and _blank.unverified is False,
+            str(_blank.to_dict())[:120])
 
 
 # ------------------------------------------------------------- the catalogue

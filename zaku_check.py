@@ -14,6 +14,7 @@ exists for, and a synthetic fixture would have been built to pass.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -640,6 +641,369 @@ def _wait_for_phase(job, ready) -> bool:
 
 def _wait_for_state(job, want: str) -> bool:
     return _wait_for_phase(job, lambda: job.state == want)
+
+
+def _provider_checks(record) -> None:
+    """Which source a fetch will use, and what it sends when it asks.
+
+    **Split out for `_redability`, and split out because there was nothing here to
+    split.** `provider.py`'s network half -- `Ryuu`, `Hubcap`, `get`,
+    `list_providers`, `configured`, `quota` -- had no checks at all: not one name in
+    it appeared in any of the seven check files. Only `Local` was covered, and
+    `Local` is the one that needs no key and no network, which is precisely why it
+    is the one the suites can reach.
+
+    That is the gap worth naming rather than just closing. Both provider keys are
+    configured on this machine, so `zaku auto` -- step 1 asks a provider for a
+    package, step 3 asks Ryuu for a fix -- runs almost entirely inside code with no
+    regression guard at all, and the checks that exist for it are the ones that
+    work without a network.
+
+    Driven at `provider._get`, which is the one function every request goes
+    through, so what is asserted is the URL and the headers actually built rather
+    than a signature that would report the feature present while the request went
+    out wrong.
+    """
+    saved = {name: os.environ.get(name)
+             for name in ("ZY_RYUU_KEY", "ZY_HUBCAP_KEY")}
+    real_get = provider_mod._get
+    asked: list[tuple[str, dict]] = []
+
+    def _fake_get(url, headers, timeout=0):
+        asked.append((url, dict(headers)))
+        return (200, REAL_LUA.encode("utf-8"))
+
+    def _with_env(**values):
+        for name, value in values.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+    def _zip_refused(provider) -> bool:
+        """Does this provider refuse a body that is not an archive?
+
+        Both services will hand back a web page with a 200 when a key has expired
+        or a rate limit has been hit, and writing that to disk as a package would
+        be the whole class of failure this tool is careful about elsewhere.
+        """
+        provider_mod._get = lambda url, headers, timeout=0: (
+            200, REAL_LUA.encode("utf-8"))
+        return provider.fetch(736260) is None
+
+    try:
+        # ---- which source, and what it refuses to do instead
+        _with_env(ZY_RYUU_KEY=None, ZY_HUBCAP_KEY=None)
+        record("provider: with neither key configured, a fetch falls back to "
+               "local -- and a rootless local is not usable, which is why the "
+               "listing below says it is not configured",
+               isinstance(provider_mod.get(), provider_mod.Local)
+               and not provider_mod.get().configured()
+               and provider_mod.Local("C:\\some\\package").configured())
+        _with_env(ZY_RYUU_KEY="ryuu-key", ZY_HUBCAP_KEY=None)
+        picked = provider_mod.get()
+        record("provider: with only ryuu set, that is the one chosen, and the "
+               "precedence is the operator's rather than the module's",
+               isinstance(picked, provider_mod.Ryuu) and picked.key == "ryuu-key")
+        _with_env(ZY_RYUU_KEY=None, ZY_HUBCAP_KEY="hubcap-key")
+        record("provider: with only hubcap set, that is the one chosen",
+               isinstance(provider_mod.get(), provider_mod.Hubcap))
+        _with_env(ZY_RYUU_KEY="ryuu-key", ZY_HUBCAP_KEY="hubcap-key")
+        record("provider: with both, ryuu wins, and saying so is the whole of the "
+               "rule", isinstance(provider_mod.get(), provider_mod.Ryuu))
+
+        # A named provider with no key raises rather than falling through. This is
+        # the `--provider hubcap` with no key case: silently doing something else is
+        # the failure, so the refusal is the feature.
+        _with_env(ZY_RYUU_KEY=None, ZY_HUBCAP_KEY=None)
+        _said = _raises_text(lambda: provider_mod.get("ryuu"))
+        record("provider: a named provider with no key refuses, and says which "
+               "variable to set",
+               "ZY_RYUU_KEY" in _said and "ryuu" in _said, _said[:120])
+        _said = _raises_text(lambda: provider_mod.get("hubcap"))
+        record("provider: and hubcap's refusal names hubcap",
+               "ZY_HUBCAP_KEY" in _said and "hubcap" in _said, _said[:120])
+        _said = _raises_text(lambda: provider_mod.get("nonsense"))
+        record("provider: an unknown name is refused with the ones that exist, "
+               "rather than a KeyError",
+               "nonsense" in _said and "ryuu" in _said and "local" in _said,
+               _said[:120])
+        record("provider: 'local' needs no key and is always available",
+               isinstance(provider_mod.get("local"), provider_mod.Local))
+
+        # ---- what `list_providers` reports, which is what a picker is built from
+        _with_env(ZY_RYUU_KEY="ryuu-key", ZY_HUBCAP_KEY=None)
+        listing = {row["name"]: row for row in provider_mod.list_providers()}
+        record("provider: the listing says which sources are usable, and agrees "
+               "with the choice get() would make",
+               set(listing) == {"ryuu", "hubcap", "local"}
+               and listing["ryuu"]["configured"] is True
+               and listing["hubcap"]["configured"] is False
+               and listing["local"]["configured"] is False,
+               str({k: v["configured"] for k, v in listing.items()}))
+        # A key that is only whitespace is no key. The env read strips, and the
+        # constructor strips again, so an operator who exported a stray space gets
+        # a refusal naming the variable rather than a 401 they cannot explain.
+        _with_env(ZY_RYUU_KEY="   ")
+        record("provider: a key that is only whitespace counts as no key",
+               provider_mod.env_ryuu_key() == ""
+               and not provider_mod.Ryuu().configured()
+               and not provider_mod.Ryuu("  \t ").configured())
+
+        # ---- the request ryuu actually makes
+        asked.clear()
+        provider_mod._get = _fake_get
+        _with_env(ZY_RYUU_KEY="ryuu-key", ZY_HUBCAP_KEY=None)
+        ryuu = provider_mod.Ryuu()
+        package = ryuu.fetch(736260)
+        _url, _headers = (asked[0] if asked else ("", {}))
+        record("provider: ryuu asks for the app by id and carries its key as "
+               "X-Auth-Key",
+               package is not None
+               and "/api/download/736260" in _url
+               and _headers.get("X-Auth-Key") == "ryuu-key",
+               f"{_url} {_headers}")
+        # **The empty-branch rule.** Ryuu answers `?branch=public` with
+        # `{"error":"Game not found"}`, and that 404 reads exactly like a title
+        # that is not on offer -- so an empty branch must not be sent as the
+        # literal word. Worth a check because the two cases are indistinguishable
+        # from the outside and only the URL tells them apart.
+        asked.clear()
+        ryuu.fetch(736260, branch="")
+        asked.clear()
+        ryuu.fetch(736260, branch="public")
+        record("provider: a public branch is not sent, because ryuu 404s it and "
+               "that reads as 'no such game'",
+               "branch=" not in asked[0][0], asked[0][0] if asked else "no request")
+        asked.clear()
+        ryuu.fetch(736260, branch="beta")
+        record("provider: and a non-public branch is sent",
+               "branch=beta" in asked[0][0], asked[0][0] if asked else "no request")
+        if package is not None:
+            package.release()
+
+        # A body with no lua in it is refused by name. `addappid` is the whole of
+        # what makes a lua a lua, and an HTML error page served with 200 is the
+        # realistic shape of this.
+        provider_mod._get = lambda url, headers, timeout=0: (
+            200, b"<html><body>Sign in to continue</body></html>")
+        refused = ryuu.fetch(736260)
+        record("provider: a 200 carrying no lua is refused, not written to disk",
+               refused is None, str(refused)[:80])
+
+        # A non-200 is None as well, and the difference matters: it is how the next
+        # provider gets tried. Nothing here should raise.
+        for status in (401, 402, 429, 500):
+            provider_mod._get = lambda url, headers, timeout=0, s=status: (
+                s, b"nope")
+            record(f"provider: a {status} from ryuu is an answer, not a crash",
+                   ryuu.fetch(736260) is None)
+
+        # ---- hubcap's header is a bearer token, and the two are not interchangeable
+        # A real zip, because hubcap has no bare-lua branch: it refuses anything
+        # that does not unpack, and a check that fed it a lua would be asserting
+        # about a shape the service never sends.
+        _zip_body = io.BytesIO()
+        with zipfile.ZipFile(_zip_body, "w") as _z:
+            _z.writestr("736260.lua", REAL_LUA)
+        _zip_bytes = _zip_body.getvalue()
+        asked.clear()
+        provider_mod._get = lambda url, headers, timeout=0: (
+            asked.append((url, dict(headers))) or (200, _zip_bytes))
+        _with_env(ZY_HUBCAP_KEY="smm_token")
+        hub = provider_mod.Hubcap()
+        hub_package = hub.fetch(736260)
+        _url, _headers = (asked[0] if asked else ("", {}))
+        record("provider: hubcap carries its key as a bearer token, which is a "
+               "different header from ryuu's",
+               hub_package is not None
+               and _headers.get("Authorization") == "Bearer smm_token"
+               and "X-Auth-Key" not in _headers,
+               f"{_url} {_headers}")
+        record("provider: and a lua served where a zip was promised is refused",
+               _zip_refused(hub))
+        if hub_package is not None:
+            hub_package.release()
+    finally:
+        provider_mod._get = real_get
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+def _auto_checks(record) -> None:
+    """`zaku auto`: resolve, download, patch, apply the fix -- and in that order.
+
+    **There was nothing here at all.** `cmd_auto` appeared in no check file, and it
+    is the command the browser page's main button runs and the one this project's
+    last feature request named. The order it composes is called "the content of
+    this function" in its own docstring, and no check was asserting any of it.
+
+    Driven through `zakuro_cli.main` with argv, so the parser, `_sub_args` and the
+    argument defaults are the real ones. The third recorded instance of this
+    repository's accepted-and-dropped fault was an argv that was well-formed and
+    meant something else entirely, and a check that calls the function directly
+    cannot see that class at all.
+
+    What is stubbed is the three things that would move bytes. The two
+    sub-commands are **replaced rather than faked**, and what each one asserts is
+    the *parsed namespace it received* -- `appid`, `api_emulator`, the archive
+    path -- rather than the argv list. A flag that is built and never read is the
+    defect this repository has now recorded five times, and only the consumer's
+    own fields can see it.
+    """
+    import fixauth as fixauth_mod
+    import ryuufixes as ryuufixes_mod
+    import zakuro_cli as cli_mod
+
+    # `fetch` is imported here rather than at the top because the other fetch
+    # checks take it as `fetch_mod` from their own scope, and two names for one
+    # module in one file is how a stub ends up restoring the wrong one.
+    import fetch as fetch_mod
+
+    fetch = fetch_mod
+    saved = {
+        "run": fetch.run, "resolve": fetch.resolve_appid,
+        "fix": cli_mod.cmd_fix, "fixapply": cli_mod.cmd_fixapply,
+        "load": fixauth_mod.load, "for_appid": ryuufixes_mod.for_appid,
+        "fetch_fix": ryuufixes_mod.fetch,
+    }
+    seen: dict[str, dict] = {}
+    asked_for: list[int] = []
+    box: list[tuple[list, int]] = []
+
+    def _capture(name):
+        def run(ctx, *a, **kw):
+            seen[name] = {k: v for k, v in vars(ctx.args).items()
+                          if not k.startswith("_") and k not in ("func",)}
+            return 0
+        return run
+
+    def _fake_run(appids, options, *, emit=None, cancel=None):
+        asked_for.extend(appids)
+        return box[0] if box else ([], 0)
+
+    class _Fix:
+        filename = "some-game-fix.zip"
+        applicable = True
+
+    class _Game:
+        name = "Some Game"
+        fixes = [_Fix()]
+
+    class _Session:
+        value = "cookie"
+
+    def _fake_for_appid(appid, session):
+        return _Game()
+
+    fetch.run = _fake_run
+    fetch.resolve_appid = lambda text: (4019220 if not text.strip().isdigit()
+                                        else int(text.strip()))
+    cli_mod.cmd_fix = _capture("fix")
+    cli_mod.cmd_fixapply = _capture("fixapply")
+    fixauth_mod.load = lambda: _Session()
+    ryuufixes_mod.for_appid = _fake_for_appid
+    ryuufixes_mod.fetch = lambda fix, archive, session, **kw: archive
+
+    def _out(**kw):
+        base = {"appid": 4019220, "ok": True, "dest": r"C:\out\Some Game",
+                "files": 39, "bytes_on_disk": 1024, "name": "Some Game"}
+        base.update(kw)
+        return fetch.Outcome(**base)
+
+    def _run(*extra, outcomes=None, code=0):
+        box[:] = [(outcomes if outcomes is not None else [], code)]
+        seen.clear()
+        asked_for.clear()
+        return cli_mod.main(["auto", "4019220", "--out",
+                             str(_fixture({"out/.keep": ""})), *extra])
+
+    try:
+        # ---- the whole chain, in the order it claims
+        _code = _run("--api-emulator", "--game-fixes", outcomes=[_out()])
+        _fix_args = seen.get("fix", {})
+        _apply_args = seen.get("fixapply", {})
+        # `--api-emulator` parses into `legacy_api_emulator`, because both engines
+        # are on by default and the flag now only has to mean what it used to.
+        # What matters is that it *arrives* and that nothing turns the emulator
+        # off, which is the accepted-and-dropped class this repository has
+        # recorded five times.
+        record("auto: a clean download is patched, and the patch is handed the "
+               "app id so the emulator records the right game",
+               _fix_args.get("appid") == 4019220
+               and _fix_args.get("legacy_api_emulator") is True
+               and _fix_args.get("no_emulator") is False,
+               str({k: _fix_args.get(k) for k in
+                    ("appid", "legacy_api_emulator", "no_emulator")}))
+        record("auto: and the fix step gets the folder the bytes actually went to",
+               _fix_args.get("game") == [r"C:\out\Some Game"],
+               str(_fix_args.get("game")))
+        record("auto: the fix is applied after the patch, never before",
+               list(seen) == ["fix", "fixapply"], str(list(seen)))
+        record("auto: and the applied fix is given the archive it fetched",
+               "some-game-fix.zip" in str(_apply_args.get("from_zip")),
+               str(_apply_args.get("from_zip")))
+        record("auto: and both steps are told which app, so a shared destination "
+               "cannot be misattributed",
+               _apply_args.get("appid") == 4019220,
+               str(_apply_args.get("appid")))
+
+        # ---- a rehearsal runs step 1 only
+        _code = _run("--api-emulator", "--game-fixes", "--dry-run",
+                     outcomes=[_out(would_fetch=[1])])
+        record("auto: a rehearsal patches nothing, because the folder it would "
+               "patch does not exist yet", not seen, str(sorted(seen)))
+
+        # ---- a failed download is not patched
+        _code = _run("--api-emulator",
+                     outcomes=[_out(ok=False, error="401 from Steam")])
+        record("auto: a download that failed is not pointed at the patcher",
+               "fix" not in seen, str(sorted(seen)))
+        record("auto: and the run exits non-zero rather than reporting a patched "
+               "game that was never fetched", _code == 2, f"exit {_code}")
+
+        # ---- the fix half, where three different answers are all a note
+        fixauth_mod.load = lambda: type("S", (), {"value": ""})()
+        _code = _run("--api-emulator", "--game-fixes", outcomes=[_out()])
+        record("auto: no Ryuu credential means the fix is skipped and the run "
+               "still succeeds, because the download and the patch are on disk",
+               "fixapply" not in seen and _code == 0, f"exit {_code}")
+        fixauth_mod.load = lambda: _Session()
+
+        ryuufixes_mod.for_appid = lambda appid, session: type(
+            "G", (), {"name": "Some Game", "fixes": []})()
+        _code = _run("--api-emulator", "--game-fixes", outcomes=[_out()])
+        record("auto: 'Ryuu has no fix for this game' is an answer, not a failure",
+               "fixapply" not in seen and _code == 0,
+               f"exit {_code} {sorted(seen)}")
+        ryuufixes_mod.for_appid = _fake_for_appid
+
+        # ---- a step that fails stops the ones after it
+        cli_mod.cmd_fix = lambda ctx, *a, **kw: (
+            seen.__setitem__("fix", {k: v for k, v in vars(ctx.args).items()})
+            or 2)
+        _code = _run("--api-emulator", "--game-fixes", outcomes=[_out()])
+        record("auto: a failed patch stops the fix step rather than writing a "
+               "third party's files on top of a patch that did not happen",
+               "fixapply" not in seen and _code == 2,
+               f"exit {_code} {sorted(seen)}")
+        cli_mod.cmd_fix = _capture("fix")
+
+        # ---- the name/id rule, which is a decision and not a convenience
+        _run("--dry-run")
+        record("auto: a game name is resolved to an id before anything is fetched",
+               asked_for == [4019220], str(asked_for))
+    finally:
+        fetch.run = saved["run"]
+        fetch.resolve_appid = saved["resolve"]
+        cli_mod.cmd_fix = saved["fix"]
+        cli_mod.cmd_fixapply = saved["fixapply"]
+        fixauth_mod.load = saved["load"]
+        ryuufixes_mod.for_appid = saved["for_appid"]
+        ryuufixes_mod.fetch = saved["fetch_fix"]
 
 
 def _library_checks(record) -> None:
@@ -6066,6 +6430,14 @@ def run() -> list[tuple[str, bool]]:
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
     _library_checks(_record)
+    # The two sources that need a key and a network, which is exactly why nothing
+    # checked them: every check that can run without a network runs against
+    # `Local`. Both keys are configured on this machine, so this is the path
+    # `zaku auto` actually takes.
+    _provider_checks(_record)
+    # `zaku auto`, driven through argv, which is the only form that can see a
+    # flag which parses and means something else.
+    _auto_checks(_record)
 
     # **`fix` is the command that has to enforce it, not just the helper.** The
     # helper being correct proves nothing about the entry point: `fix` could stop

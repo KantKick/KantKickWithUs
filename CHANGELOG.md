@@ -30,6 +30,125 @@ bar mutations, 8 web mutations and 7 from 2026-10-15 shown red.
 
 ---
 
+## 2026-10-16, later - the queue, the providers and `auto` had no checks at all
+
+Three places where this repository's most-used code paths were untested, found by
+listing what no check file mentioned.
+
+### `fix.many` handed back a different `Outcome` than the job recorded
+
+`fix.many` does not receive its outcomes from the worker threads. It reads them
+back out of `Job.payload`, which is JSON-able data, so the report cannot disagree
+with what the job recorded -- and `_outcome_from_dict` restored **twelve of
+seventeen fields**. `Outcome` had grown `journal_state`, `journal_note`,
+`unverified`, `notes` and `foreign` since that function was written, and none of
+them came back.
+
+So every `zaku fix "A" "B"` -- the multi-directory console path, and the shape
+`--all-under` produces -- returned outcomes whose `foreign` was empty and whose
+`journal_state` was blank. Both are lies rather than blanks: `foreign` empty reads
+as *"no other patcher is here"* about a run that was **refused** because one was,
+and `journal_state` empty reads as *"nothing of ours here"* about a patch that has
+since drifted. The field carrying that reading is its own for exactly this reason.
+
+All seventeen are restored now, `foreign` converting back from lists to pairs
+because the payload has to stay JSON-able. The check is driven off
+`dataclasses.fields(Outcome)` rather than a list written out twice -- a guard that
+enumerates the fields by hand is a list that goes stale when one is added, which is
+the failure this is about.
+
+`seconds` is the one field compared at reduced precision, because `to_dict`
+deliberately rounds it to one place so the SSE loop can diff serialised payloads
+without writing on a change of 0.001s. That has its own check, so the exception is
+recorded rather than assumed.
+
+### `provider.py`'s network half was unreachable by any check
+
+Not one name in `Ryuu`, `Hubcap`, `get`, `list_providers`, `configured` or `quota`
+appeared in any of the seven check files. Only `Local` was covered -- and `Local`
+is the one that needs no key and no network, which is precisely why it is the one
+the suites can reach.
+
+Both provider keys are configured on this machine. So `zaku auto` step 1 (ask a
+provider for the package) and step 3 (ask Ryuu for the fix) run almost entirely
+inside code with no regression guard, and every existing check about them is one
+that works offline.
+
+`_provider_checks` drives `provider._get`, the one function every request goes
+through, and asserts the URL and headers actually built. Twenty checks, and the
+five worth naming:
+
+- **a named provider with no key refuses, naming the variable** -- so
+  `--provider hubcap` on an unkeyed machine says so rather than quietly fetching
+  from somewhere else;
+- **the precedence is ryuu then hubcap**, which is the operator's ordering and not
+  the module's, and is asserted with both keys set rather than with one;
+- **an unknown name is refused with the ones that exist**, not a `KeyError`;
+- **a public branch is not sent**, because Ryuu answers `?branch=public` with a
+  404 that reads exactly like *"this title is not on offer"* -- a wrong branch and
+  a missing game are different problems and the URL is the only thing telling them
+  apart;
+- **ryuu's key is `X-Auth-Key` and hubcap's is `Authorization: Bearer`**, asserted
+  separately because they are different headers on the same value.
+
+One thing the checks pin that is worth knowing: `Local.configured()` is `bool(root)`,
+so `list_providers()` reports **`local: false`** on a machine where nothing is
+named. That is correct -- a rootless `Local` is what `get()` hands back as its last
+resort and it cannot fetch anything -- and it is why `get()` falling back to local
+is not the same thing as local being available.
+
+`Ryuu.quota()` still returns `""` where `Hubcap.quota()` makes a real call, so a
+picker built from `list_providers()` shows a blank for one of the three. Recorded,
+not fixed: Ryuu's quota endpoint is not known and inventing one to make the column
+populated would be worse than the blank.
+
+### `cmd_auto` had nothing, and it is the command the page's button runs
+
+Twelve checks, **driven through `zakuro_cli.main` with argv** -- parser,
+`_sub_args` and defaults all real. The third recorded instance of this
+repository's accepted-and-dropped fault was an argv that was perfectly well-formed
+and meant something else, and no check calling the function directly can see that
+class at all.
+
+The two sub-commands are **replaced rather than faked**, and what each check
+asserts is the *parsed namespace the step received*: `appid`, the folder from the
+download rather than a recomputed one, `legacy_api_emulator`, `from_zip`. A flag
+that is built and never read is the defect this repository has now recorded five
+times, and only the consumer's own fields can see it.
+
+What is pinned: the patch is handed the folder the bytes actually went to, and the
+app id; the title's fix is applied *after* the patch and is given the archive it
+fetched; a rehearsal patches nothing, because the folder it would patch does not
+exist yet; **a download that failed is not pointed at the patcher at all** and the
+run exits 2; a missing Ryuu credential, and a Ryuu with no fix for the title, are
+both notes that still exit 0; a failed patch stops the fix step rather than
+writing a third party's files on top of a patch that did not happen.
+
+### A mutation that fired on the wrong check, twice
+
+Both were the same mistake: the mutation was right and the `expect` substring was
+a paraphrase of the check name rather than a substring of it. The driver reported
+`fired instead:` with the checks that did go red, which is the useful behaviour --
+it says what fired, so the fix is one string, not a hunt.
+
+The first was `was not pointed at the patcher` against a check named *is* not
+pointed at the patcher. The second was `the fix is applied after the patch` against
+a check about the archive, because the mutation changed *which command* the fix
+step runs rather than *when* -- so the order was never broken and only the archive
+check had anything to say. **Relabelled to what the mutation actually is**, rather
+than the order claim the label had been making.
+
+### Numbers
+
+`zaku_check` **1277 -> 1314** across the `Outcome` round trip, twenty provider
+checks and twelve `auto` checks. `prep_check` 57, `selftest` 482,
+`manifest_check` 48. The two `zaku_check` failures are the host-dependent pair
+wanting `C:\Games\A Date with Death\ADatewithDeath.exe`, failing identically
+before and after. **Twelve new mutations, 17 of 17 red** across both days'
+entries.
+
+---
+
 ## 2026-10-16 - the download recorded nothing
 
 `zaku get` and `zaku auto` finished a download and left no trace of which build it
