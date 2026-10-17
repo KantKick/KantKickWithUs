@@ -2509,7 +2509,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1314 checks over the modules above. It **runs** aes_check and
+zaku_check.py       1318 checks over the modules above. It **runs** aes_check and
                     prep_check itself -- the line here used to say it did not,
                     which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
@@ -2565,18 +2565,18 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1314 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1318 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 178 mutations, each shown to turn a check red
+python _redability.py    # 182 mutations, each shown to turn a check red
 ```
 
-**1853 checks across the three main suites above; 1901 with `manifest_check`.**
+**1857 checks across the three main suites above; 1905 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1314** — adding
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1318** — adding
 them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional.
 

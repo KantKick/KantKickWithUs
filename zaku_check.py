@@ -1987,6 +1987,67 @@ def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
            cut.state == fix_mod.CANCELLED_STATE,
            f"{cut.state} {cut.reason}")
 
+    # ---- a Steamworks DLL in a subdirectory, which is not a corner case
+    #
+    # `api_dlls` finds a game's DLLs at any depth and `goldberg.apply` swaps every
+    # one. But gbe_fork reads `steam_settings/` from **its own directory**, so a
+    # swapped DLL in a subdirectory used to be given an emulator with no
+    # configuration beside it: loaded, no appid, achievements and cloud silently
+    # off. Measured on Higurashi app 410890, where `HigurashiEp02.exe` imports no
+    # Steam API at all and the DLL that actually loads is the one inside
+    # `HigurashiEp02_Data\Plugins\`, reached through `CSteamworks.dll` beside it.
+    #
+    # **Driven through `fix.game`, not `goldberg.apply`,**, because the claim is
+    # about the deployment a game ends up with.
+    _sub = _fixture({"game.exe": "", "Data/Plugins/.keep": ""})
+    # A stand-in for the game's own DLL that is deliberately *not* a Steamworks
+    # API, so `scan_interfaces` finds nothing in it. That is what makes the second
+    # check below possible without synthesising a PE: the game's interface list and
+    # the emulator's are then genuinely different files rather than the same one.
+    _not_steam = Path(engines.gbe_dir()).parent / "coldloader_proxy"
+    _dll_src = next((p for p in sorted(_not_steam.rglob("*.dll"))
+                     if p.is_file()), None)
+    if _dll_src is not None:
+        safepath.copy(_dll_src, _sub, _sub / "Data" / "Plugins" / "steam_api.dll")
+        _out = goldberg.apply(_sub, gbe=str(engines.gbe_dir()),
+                              appid=658620, emit=quiet)
+        _beside = _sub / "Data" / "Plugins" / "steam_settings" / "steam_appid.txt"
+        _at_root = _sub / "steam_settings" / "steam_appid.txt"
+        record("fix: a Steamworks DLL in a subdirectory gets its steam_settings "
+               "beside it, because that is where its emulator looks",
+               _out.ok and _beside.is_file()
+               and _beside.read_text().strip() == "658620",
+               f"beside={_beside.is_file()}")
+        # And none where there is no DLL to configure. A settings directory at a
+        # root that holds nothing is clutter the operator has to reason about, and
+        # on a real game it would be a second copy of an answer that can drift.
+        record("fix: and none at a root that holds no Steamworks DLL",
+               not _at_root.exists(),
+               f"{_at_root} exists")
+
+        # And the interfaces file, twice. The claim is that a *second* run still
+        # describes the game rather than the emulator it deployed on the first:
+        # "before the DLL is replaced" only holds on the first run, and the target
+        # is already gbe_fork by the second. The game's own is in the `.zaku.bak`.
+        _iface = _sub / "Data" / "Plugins" / "steam_settings" / "steam_interfaces.txt"
+        _first = _iface.read_text() if _iface.is_file() else ""
+        goldberg.apply(_sub, gbe=str(engines.gbe_dir()), appid=658620,
+                       emit=quiet)
+        _second = _iface.read_text() if _iface.is_file() else ""
+        record("fix: a second run still describes the game's interfaces, not the "
+               "emulator's own",
+               _first == _second and "SteamUser" not in _second,
+               f"{len(_first.splitlines())} -> {len(_second.splitlines())} line(s)")
+
+        # The journal has to carry that settings directory, or `--restore` deletes
+        # the DLL and leaves the settings behind -- which is the exact failure
+        # `_seed_settings`'s own docstring records having already happened once,
+        # for the proxy deployment.
+        _entries = goldberg.read_journal(_sub).get("created") or []
+        record("fix: and it is in the journal, so restore can take it back",
+               "Data/Plugins/steam_settings" in _entries,
+               str(_entries)[:160])
+
 
 def _fetch_job_checks(record) -> None:
     """`fetch` under a bound job: phases, byte progress, and the queued stop.

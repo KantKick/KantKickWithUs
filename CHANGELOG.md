@@ -4,21 +4,21 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1853** across the three suites the docs name
-(`zaku_check` 1314, `prep_check` 57, `selftest` 482), **1901** with
+Repo: this directory. Tests: **1857** across the three suites the docs name
+(`zaku_check` 1318, `prep_check` 57, `selftest` 482), **1905** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 178/178 red, plus 8 bar mutations, 8 web mutations and the 17
+450. Mutations 182/182 red, plus 8 bar mutations, 8 web mutations and the 17
 added on 2026-10-16 shown red.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> **1314**, across 2026-10-14, 2026-10-15 and 2026-10-16:
+> 1237 -> 1262 -> 1318 -> **1318**, across 2026-10-14, 2026-10-15 and 2026-10-16:
 > thirteen of the 2026-10-14 ones guards for `Job.fraction`, thirteen for the
-> web front end, and thirty-seven on the 2026-10-16 ones.
+> web front end, and forty-one on the 2026-10-16 ones.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
@@ -27,6 +27,122 @@ added on 2026-10-16 shown red.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+---
+
+## 2026-10-16, latest - Higurashi, and two bugs a subdirectory DLL has been hiding
+
+Comparing a patch somebody else published against what this tool does with the
+same bytes found both of these. **Neither is theoretical and neither was found by
+reading the code** -- the first by running the tool on a real title, the second by
+running it *twice*.
+
+### The title, and what "fix" and "patch" turned out to mean here
+
+App **410890**, fetched by this tool and patched. `HigurashiEp02.exe` is byte-
+identical in both copies (`DDCCDDB5...B75C`), so the published patch is a pure
+DLL swap -- the same job `zaku fix` does, which is what makes it comparable.
+
+**Neither lua.tools nor Ryuu has a fix for this title.** `zaku fixes 410890` says
+it is not in the catalogue of 1,842 games, and Ryuu's page -- 512 games -- has no
+card for it. So for Higurashi the only thing that exists is a *patch*, and the
+distinction is not academic: a fix is a third party's answer to something Steam
+was never asked about, and a patch is this tool answering Steamworks itself.
+
+### How the game actually reaches Steamworks
+
+```
+HigurashiEp02.exe          x86, imports 18 DLLs, none of them Steam
+  strings: "Plugins", "x86", LoadLibrary, GetProcAddress
+  "steam_api" does not appear in the file at all
+    |
+    +-- HigurashiEp02_Data\Plugins\CSteamworks.dll
+          imports kernel32.dll, steam_api.dll      <-- a plain PE import
+          exports SteamUser, SteamFriends, SteamUtils, SteamUserStats, ...
+```
+
+`CSteamworks.dll` is the Eushully engine's own shim and it is shipped in **both**
+copies. Its `steam_api.dll` import resolves through **its own directory first**,
+so the DLL that loads is `HigurashiEp02_Data\Plugins\steam_api.dll` and never the
+one at the game root.
+
+Which is why Valve ships **two** identical copies of `steam_api.dll` in this
+title, 186,560 bytes and the same SHA-256, and why a patch has to replace both.
+We did replace both.
+
+### Bug one: the emulator was left with no configuration beside it
+
+`api_dlls` finds a game's Steamworks DLLs **at any depth** and `goldberg.apply`
+swaps every one. But gbe_fork reads `steam_settings/` and `steam_appid.txt`
+from **its own directory**, so the copy in `Plugins\` was swapped in beside no
+settings at all: loaded, no appid, achievements and cloud silently off, and
+nothing in the run's output to say so.
+
+The published patch of this title ships `steam_settings/` and `steam_appid.txt` at
+**both** levels, which is not tidiness -- it is the author knowing which DLL
+loads.
+
+`goldberg.py` seeded **one** `steam_settings/`, at the game root, for every DLL it
+replaced. The parameter for the other shape already existed: `_seed_settings`
+takes a `journal_root` separate from its `settings` root, and its own docstring
+records that it was added because *the proxy deployment* is per-directory and had
+exactly this bug. The swap path simply never passed it a per-directory root.
+
+Now one settings directory is seeded per directory that actually holds a DLL
+being replaced -- and only there, because a settings directory at a root that
+holds no DLL is clutter the operator has to reason about.
+
+### Bug two: a second run described the emulator instead of the game
+
+```
+first  run:  steam_interfaces.txt:   9 interface(s) read from steam_api.dll
+second run:  steam_interfaces.txt: 212 interface(s) read from steam_api.dll
+```
+
+The rule in the code was *"regenerated from the game's own DLL, before the DLL is
+replaced"*, and that only holds on the **first** run. On the second, the target
+is already gbe_fork, so it scanned the emulator and wrote **its** interface list
+into the file that is supposed to describe the game. 212 where the game's own
+dll declares nine, and the run reported it cheerfully either way.
+
+The game's original is beside the target as `steam_api.dll.zaku.bak`, so it is
+read from there when it exists. Same class as the first bug: a thing that is
+correct once and silently wrong on every run after it.
+
+### Four guards, 4 of 4 red
+
+- a DLL in a subdirectory gets its settings **beside it**, carrying the app id;
+- **none** at a root that holds no DLL;
+- a **second** run still writes the game's interfaces, not the emulator's -- proved
+  with a fixture whose "game DLL" is the coldloader proxy, so the game's list and
+  the emulator's are genuinely different files rather than the same one twice;
+- the settings directory is **in the journal**, or `--restore` deletes the DLL and
+  leaves the settings behind -- the same failure `_seed_settings`'s docstring
+  records having already caused once.
+
+One of the four mutations was a **no-op** first time: restricting the directories
+to the first one changes nothing on a fixture that has one, so the driver
+reported NOT RED with nothing fired. Replaced with one that removes the journal
+entry itself, which is a real change. Third no-op in three days, which is the
+habit worth having.
+
+### Numbers
+
+`zaku_check` **1318 -> 1318**. `prep_check` 57, `selftest` 482,
+`manifest_check` 48; the same two host-dependent failures. **Four new mutations,
+4 of 4 shown red.** 182 mutations in total.
+
+### Measured on the real title, after the fix
+
+```
+wrote steam_settings/steam_appid.txt = 410890 (the game shipped none of its own)
+wrote steam_settings/steam_appid.txt = 410890 (the game shipped none of its own)
+steam_interfaces.txt: 9 interface(s) read from steam_api.dll.zaku.bak
+applied gbe_fork to 2 DLL(s): steam_api.dll, steam_api.dll
+```
+
+Both settings directories carry `410890`; both carry the same nine interfaces,
+read from Valve's own DLL rather than from the emulator.
 
 ---
 
@@ -140,7 +256,7 @@ than the order claim the label had been making.
 
 ### Numbers
 
-`zaku_check` **1277 -> 1314** across the `Outcome` round trip, twenty provider
+`zaku_check` **1277 -> 1318** across the `Outcome` round trip, twenty provider
 checks and twelve `auto` checks. `prep_check` 57, `selftest` 482,
 `manifest_check` 48. The two `zaku_check` failures are the host-dependent pair
 wanting `C:\Games\A Date with Death\ADatewithDeath.exe`, failing identically

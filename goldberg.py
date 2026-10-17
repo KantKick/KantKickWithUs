@@ -394,21 +394,70 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     journal = read_journal(root)
     created: list[str] = list(journal.get("created") or [])
 
-    settings = _seed_settings(root, source, appid, emit, created)
+    # **One `steam_settings/` per directory that holds a DLL being replaced, and
+    # it goes in that directory rather than at the game root.**
+    #
+    # `api_dlls` finds a game's Steamworks DLLs *at any depth* -- that is what a
+    # Unity plugin is -- and this swaps every one it finds. But gbe_fork reads
+    # `steam_settings/` and `steam_appid.txt` from **its own directory**, the way a
+    # DLL finds anything, so a swapped DLL in a subdirectory was being given an
+    # emulator with no configuration beside it: the game loads it, the emulator
+    # finds no `steam_settings`, and runs as appid 0 with achievements, cloud and
+    # DLC all silently off.
+    #
+    # **Measured on Higurashi app 410890, where it is not theoretical.**
+    # `HigurashiEp02.exe` imports no Steam API at all and does not contain the
+    # string "steam_api"; it `LoadLibrary`s a plugin out of `HigurashiEp02_Data\
+    # Plugins\`, and `HigurashiEp02_Data\Plugins\CSteamworks.dll` -- which Valve
+    # ships in both copies -- imports `steam_api.dll` directly. A PE's imports
+    # resolve through its own directory first, so the DLL that actually loads is
+    # the one in `Plugins\`, and that is the one that needs the settings beside it.
+    # The published patch of this title ships `steam_settings/` and
+    # `steam_appid.txt` at *both* levels for exactly this reason.
+    #
+    # `_seed_settings`'s `journal_root` parameter already exists for this shape --
+    # it was added because the proxy deployment is per-directory -- so this is the
+    # swap path finally passing it what the proxy path was already passing.
+    settings_dirs: list[Path] = []
+    for directory in dict.fromkeys(target.parent for target in targets):
+        settings_dirs.append(_seed_settings(directory, source, appid, emit,
+                                            created, journal_root=root))
 
     # The interfaces file is regenerated from the game's own DLL every run, and
     # before the DLL is replaced -- scanning the copy we are about to overwrite
-    # would describe gbe_fork's interfaces rather than the game's.
-    interfaces = []
+    # would describe gbe_fork's interfaces rather than the game's. **Into every
+    # settings directory**, because each holds a copy of the emulator that will
+    # read it, and only the copy in the same directory as a DLL is the one that
+    # will be asked.
+    #
+    # **And from the backup where there is one, which is the second half of the
+    # same rule.** "Before the DLL is replaced" only holds on the first run. A
+    # second `zaku fix` finds the target already replaced, scans *that*, and
+    # writes the emulator's own interface list into the file that is supposed to
+    # describe the game -- 212 interfaces where the game's own DLL declares nine.
+    # The `.zaku.bak` beside it is Valve's, untouched, so it is the right thing to
+    # read. Found by running the tool twice on app 410890, where the first run
+    # wrote 9 and the second wrote 212.
+    interfaces: list[str] = []
     for target in targets:
-        interfaces = scan_interfaces(target)
-        if interfaces:
+        # What is *in* the target, or what was: a run that has already replaced it
+        # must still describe the game rather than the emulator it just deployed.
+        original = target.with_name(target.name + BACKUP_SUFFIX)
+        scanned = original if original.is_file() else target
+        interfaces = scan_interfaces(scanned)
+        if not interfaces:
+            continue
+        for settings in settings_dirs:
+            if settings.parent != target.parent:
+                continue
             safepath.write_text(root, settings / "steam_interfaces.txt",
                                 "\n".join(interfaces) + "\n")
             created.append(_relative(settings / "steam_interfaces.txt", root))
-            emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
-                 f"read from {target.name}")
-            break
+        emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
+             f"read from {scanned.name}"
+             + (" (the game's own, from the backup)"
+                if scanned is not original else ""))
+        break
 
     done: list[str] = []
     swapped: list[Path] = []

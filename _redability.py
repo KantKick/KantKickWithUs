@@ -1800,6 +1800,48 @@ MUTATIONS = [
         "                    failed += 1\n                    continue",
         "a failed patch stops the fix step",
     ),
+    # ---- a DLL in a subdirectory, which is where its emulator looks, 2026-10-16
+    (
+        "fix: one steam_settings at the game root, so a swapped DLL in a "
+        "subdirectory is loaded with no appid and no interfaces beside it",
+        "goldberg.py",
+        "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "        settings_dirs.append(_seed_settings(root, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "beside it, because that is where its emulator looks",
+    ),
+    (
+        "fix: a second run scans the DLL it already replaced, so "
+        "steam_interfaces.txt describes the emulator rather than the game",
+        "goldberg.py",
+        "        original = target.with_name(target.name + BACKUP_SUFFIX)\n"
+        "        scanned = original if original.is_file() else target",
+        "        original = target.with_name(target.name + BACKUP_SUFFIX)\n"
+        "        scanned = target",
+        "second run still describes the game's interfaces",
+    ),
+    (
+        "fix: the settings directory is created but never recorded, so restore "
+        "deletes the DLL and leaves the settings behind in the game's folder",
+        "goldberg.py",
+        "        safepath.makedirs(root, settings)\n"
+        "        created.append(_relative(settings, home))",
+        "        safepath.makedirs(root, settings)",
+        "it is in the journal",
+    ),
+    (
+        "fix: a settings directory is written at every root whether or not a DLL "
+        "lives there, so a game with one subdirectory gets two to reason about",
+        "goldberg.py",
+        "    for directory in dict.fromkeys(target.parent for target in targets):\n"
+        "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "    for directory in [root, *dict.fromkeys(target.parent for target in targets)]:\n"
+        "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "none at a root that holds no Steamworks DLL",
+    ),
 ]
 
 
