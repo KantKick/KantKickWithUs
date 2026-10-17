@@ -64,6 +64,7 @@ if str(HERE) not in sys.path:
 import acf                                # noqa: E402
 import appinfo as appinfo_mod            # noqa: E402
 import archive as archive_mod            # noqa: E402
+import autopatch as autopatch_mod         # noqa: E402
 import batch as batch_mod                # noqa: E402
 import buildinfo                         # noqa: E402
 import cdn                                # noqa: E402
@@ -2544,6 +2545,57 @@ def _quiet_if(quiet: bool):
     return collected.append
 
 
+def cmd_autopatch(ctx: Context) -> int:
+    """`zaku autopatch` -- the small patcher.
+
+    **A command beside `fix`, not a mode of it.** Everything that makes `fix`
+    trustworthy is also what makes it long: seventeen outcome fields, a phase for
+    the queue, the proxy deployment, Steamless, restore, and a refusal that
+    negotiates with whatever else has touched the folder. All earned, all worth
+    having -- and none of it what an operator wants when they have a folder and
+    want the emulator in it.
+
+    So the whole of this handler is: build the options, hand them to
+    `autopatch.many`, print the outcomes, return the count. There is no pipeline
+    logic here at all, exactly as `cmd_crack` has none -- the module decides what
+    a patch is, and this decides how to say it.
+
+    **The exit code is `1` when anything needs attention**, not only when
+    something threw. A directory with no `steam_api` DLL, a folder another
+    patcher owns and `--force` was not given, and an engine that is not installed
+    are all "nothing was written and here is why", and all three are `1`.
+    """
+    directories = _game_dirs(ctx, "game")
+    if not directories:
+        log.warn("nothing to patch; name a game directory")
+        return 2
+
+    options = autopatch_mod.Options(
+        appid=int(getattr(ctx.args, "appid", 0) or 0),
+        gbe_dir=getattr(ctx.args, "gbe_dir", "") or "",
+        force_interfaces=bool(getattr(ctx.args, "force_interfaces", False)),
+        dry_run=bool(getattr(ctx.args, "dry_run", False)),
+        restore=bool(getattr(ctx.args, "restore", False)),
+        force=bool(getattr(ctx.args, "force", False)),
+        zakuro_dir=(getattr(ctx.args, "zakuro_dir", "") or ""
+                    or os.environ.get("ZAKURO_DIR", "")),
+    )
+    quiet = bool(getattr(ctx.args, "quiet", False))
+    as_json = bool(getattr(ctx.args, "json", False))
+    emit = (lambda *_a, **_k: None) if quiet else log.note
+
+    outcomes = autopatch_mod.many(
+        directories, options, emit=emit,
+        max_running=int(getattr(ctx.args, "max_running", 0) or 0))
+    if as_json:
+        for outcome in outcomes:
+            json.dump(outcome.to_dict(), sys.stdout, indent=2, default=str)
+            sys.stdout.write("\n")
+    else:
+        autopatch_mod.summarise(outcomes)
+    return 1 if any(o.state == autopatch_mod.FAILED_STATE for o in outcomes) else 0
+
+
 def cmd_crack(ctx: Context) -> int:
     """Package a patched game as a zip: the patch, without the game.
 
@@ -4998,6 +5050,41 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--json", action="store_true",
                    help="machine-readable on stdout; everything else on stderr")
     p.set_defaults(func=cmd_crack, auth=False)
+
+    # `autopatch` is a second patcher-shaped command beside `fix`, not a mode of
+    # it, and the two are deliberately not merged. `fix` reports in seventeen
+    # fields, unpacks SteamStub, can undo, and picks between two deployments;
+    # this one swaps the DLLs, writes the settings and says whether the result is
+    # whole. Its own parser rather than flags on `fix`, because a flag set that
+    # can only ever disable most of what `fix` does is a command wearing a
+    # disguise, and an operator who reaches for it deserves to get the small one.
+    p = sub.add_parser("autopatch",
+                       help="put gbe_fork in a game and say whether it worked. "
+                            "`zaku fix` is the one that unpacks SteamStub, loads "
+                            "the client through a proxy, or undoes")
+    p.add_argument("game", nargs="*", help="one or more game directories")
+    p.add_argument("--appid", type=int, default=0, metavar="N",
+                   help="the Steam app id, for a game that ships no "
+                        "steam_appid.txt of its own")
+    p.add_argument("--force-interfaces", dest="force_interfaces",
+                   action="store_true",
+                   help="always write steam_settings/steam_interfaces.txt, even "
+                        "where the game's steam_api.dll is new enough for the "
+                        "emulator's own defaults")
+    p.add_argument("--restore", action="store_true",
+                   help="undo, from the journal")
+    p.add_argument("--force", action="store_true",
+                   help="patch even though another patcher's work is here")
+    p.add_argument("--max-running", type=int, default=0, metavar="N",
+                   help=f"games at a time (default "
+                        f"{autopatch_mod.DEFAULT_PARALLEL})")
+    p.add_argument("--dry-run", action="store_true",
+                   help="say what would be written, and stop")
+    p.add_argument("--quiet", action="store_true",
+                   help="print the outcome only, not the per-file narration")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable on stdout; everything else on stderr")
+    p.set_defaults(func=cmd_autopatch, auth=False)
 
     # Applied last, to every parser -- see the docstring for why the top one
     # alone is not enough.

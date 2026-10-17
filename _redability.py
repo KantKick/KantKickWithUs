@@ -79,13 +79,12 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                   # and one that is popped but not *called* is the "nothing fired at
                   # all" case documented above.
                   "plan", "zaku_check", "fetch", "cdn", "fix", "library",
-                    # `goldberg` and `authtime` join it for the interface mutations.
-                    # `goldberg.py` holds the prefix table and the age gate, and
-                    # `authtime.py` is the DER walk that answers the date the gate
-                    # asks about; a mutation of either that is not popped is read
-                    # against the copy already imported, and reports "nothing fired
-                    # at all" -- which is what a check that cannot fail looks like.
-                    "goldberg", "authtime"):
+                    # `goldberg` and `authtime` join it for the interface
+                    # mutations, and `autopatch` for its own: a second deployment
+                    # is measured by `zaku_check._autopatch_checks`, and a
+                    # mutation of it that is not popped reads the copy already in
+                    # memory and reports "nothing fired at all".
+                    "goldberg", "authtime", "autopatch"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -142,7 +141,9 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # `main()` called twice in a process. The quiet flag it
                           # leaked was invisible at a terminal and cost four
                           # `fixes --fetch` checks their capture.
-                          (zaku_check._cli_reuse_checks, "clireuse")):
+                          (zaku_check._cli_reuse_checks, "clireuse"),
+                          # The small patcher, `zaku autopatch`.
+                          (zaku_check._autopatch_checks, "autopatch")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -2084,6 +2085,161 @@ MUTATIONS = [
         "        log.set_quiet(_was_quiet)",
         "        pass",
         "leaves log's quiet flag as it found it",
+    ),
+
+    # ---- `zaku autopatch`, and the two defects in `goldberg.verify` that only
+    # running it against a two-location tree could find.
+    (
+        "autopatch: a tree holding no steam_api DLL is reported as a patch, "
+        "which is app 2835570's exact answer -- state: patched, nothing written",
+        "autopatch.py",
+        "        return finish(FAILED_STATE, False, reason=reason)",
+        "        return finish(PATCHED, True, detail=\"nothing to do\")",
+        "is refused, names the command",
+    ),
+    (
+        "autopatch: --dry-run stops honouring --dry-run and patches the folder, "
+        "which is a flag accepted, validated, and discarded",
+        "autopatch.py",
+        "    if opts.dry_run:",
+        "    if False:",
+        "--dry-run reports what it would do",
+    ),
+    (
+        "autopatch: a rehearsal is counted among the patched, so a run that "
+        "wrote nothing reports a patch",
+        "autopatch.py",
+        "    rehearsal = sum(1 for o in outcomes if o.state == DRY_RUN)",
+        "    rehearsal = 0",
+        "is not *counted* as a patch",
+    ),
+    (
+        "autopatch: only the DLLs at the game root are swapped, so a Unity "
+        "plugin in a subdirectory is left answering Steamworks for itself. "
+        "Aimed at `goldberg`, not at `autopatch`: the module delegates the swap, "
+        "so narrowing its own list changed only the dry-run message and the "
+        "count came back from `apply`'s second scan",
+        "goldberg.py",
+        "    targets = api_dlls(root)",
+        "    targets = [t for t in api_dlls(root) if t.parent == root]",
+        "swaps every DLL it finds",
+    ),
+    (
+        "autopatch: the original DLL is overwritten without a backup, and the "
+        "swap becomes one-way with nothing saying so",
+        "goldberg.py",
+        "        else:\n"
+        "            _retry_copy(target, backup, f\"backup of {target.name}\", root=root)",
+        "        else:\n"
+        "            pass  # the backup is not taken",
+        "each original is kept",
+    ),
+    (
+        "autopatch: steam_settings is seeded once at the game root rather than "
+        "beside each replaced DLL, so a DLL in a subdirectory loads an emulator "
+        "that cannot see its own app id -- the 3645d9c bug",
+        "goldberg.py",
+        "    for directory in dict.fromkeys(target.parent for target in targets):\n"
+        "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "    for directory in [root]:\n"
+        "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
+        "                                            created, journal_root=root))",
+        "steam_settings lands beside each replaced DLL",
+    ),
+    (
+        "autopatch: the backup is treated as absent on every run, so the journal "
+        "grows by one entry per DLL per run and a second run is not a no-op",
+        "goldberg.py",
+        "        if backup.exists():\n"
+        "            emit(f\"backup already present for {target.name}, keeping it\")",
+        "        if False:\n"
+        "            emit(f\"backup already present for {target.name}, keeping it\")",
+        "a second run writes nothing",
+    ),
+    (
+        "verify: a replaced DLL at the game root is resolved to a directory that "
+        "cannot exist, so every root-level patch is reported as having no "
+        "settings at all -- 'steam_api.dll'.rsplit('/', 1) is the whole name",
+        "goldberg.py",
+        '    replaced = [(name, name.rpartition("/")[0] or ".")',
+        '    replaced = [(name, name.rsplit("/", 1)[0] or ".")',
+        "it reports whether the result is whole",
+    ),
+    (
+        "verify: the settings check is skipped entirely, so a swapped DLL with "
+        "no steam_settings/ beside it is reported as whole",
+        "goldberg.py",
+        "        if not settings.is_dir():",
+        "        if False:",
+        "that answer is not unconditional",
+    ),
+    (
+        "verify: a missing settings directory ends the loop for that DLL, so the "
+        "emulator's own EMU_MISSING_INTERFACE.txt sitting beside it is never "
+        "read -- one fault hides the next. Placed in the branch the original "
+        "defect was in: putting it in the `else` left the absent case untouched "
+        "and went NOT RED, because that case is the one the check stages",
+        "goldberg.py",
+        "        if not settings.is_dir():\n"
+        "            problems.append(\n"
+        "                f\"{name}: no steam_settings/ beside it, so gbe_fork would load \"\n"
+        "                f\"with no app id and no interface list\")\n"
+        "        else:",
+        "        if not settings.is_dir():\n"
+        "            problems.append(\n"
+        "                f\"{name}: no steam_settings/ beside it, so gbe_fork would load \"\n"
+        "                f\"with no app id and no interface list\")\n"
+        "            continue\n"
+        "        else:",
+        "does not hide the next fault",
+    ),
+    (
+        "verify: the emulator's own missing-interface file is never looked for, "
+        "so the only signal the emulator gives about a patch that applied and "
+        "does not work goes unread",
+        "goldberg.py",
+        "        missing = here / MISSING_INTERFACE_FILE\n        if missing.is_file():",
+        "        missing = here / MISSING_INTERFACE_FILE\n        if False:",
+        "the file gbe_fork writes when it cannot bind an",
+    ),
+    (
+        "verify: an interface file that is present but blank passes, and "
+        "gbe_fork -- having found the file -- serves no interfaces at all rather "
+        "than falling back to its compiled-in table",
+        "goldberg.py",
+        '            if interfaces.is_file() and not interfaces.read_text(\n'
+        '                    encoding="utf-8", errors="replace").strip():',
+        "            if False:",
+        "present but blank is a fault",
+    ),
+    (
+        "autopatch: another patcher's receipt is ignored, so two emulators are "
+        "put in one process and whichever loads second loses",
+        "autopatch.py",
+        "    foreign = _uses_the_other_one(root, opts.zakuro_dir)\n"
+        "    if foreign and not opts.force:",
+        "    foreign = []\n    if foreign and not opts.force:",
+        "another patcher owns is refused",
+    ),
+    (
+        "autopatch: --force stops overriding the foreign-patcher refusal, so the "
+        "one escape the command offers parses and does nothing. Mutating the "
+        "`and opts.force` arm rather than the log line under it -- silencing the "
+        "message left the override working and went NOT RED",
+        "autopatch.py",
+        "    if foreign and not opts.force:",
+        "    if foreign:",
+        "--force is the way past it",
+    ),
+    (
+        "autopatch: --force-interfaces parses and is then dropped on the way to "
+        "the emulator, which is the accepted-validated-and-dropped class this "
+        "repository has now recorded in six places",
+        "zakuro_cli.py",
+        '        force_interfaces=bool(getattr(ctx.args, "force_interfaces", False)),',
+        "        force_interfaces=False,",
+        "reaches the emulator's apply through the real parser",
     ),
 ]
 

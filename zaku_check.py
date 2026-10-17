@@ -2627,6 +2627,252 @@ def _interface_checks(record) -> None:
            _seen == [True, False], f"apply saw force_interfaces={_seen}")
 
 
+def _autopatch_checks(record) -> None:
+    """`zaku autopatch`: the small patcher, on its own terms.
+
+    The claims are about a **second** deployment rather than the first, and a
+    second deployment is where the mistakes are: it can succeed, report `patched`,
+    and have written nothing, which is app 2835570's shape and the reason this
+    command refuses a tree with no DLL instead of writing settings into it.
+
+    Fifteen checks in five groups, each with a way of being wrong that only a
+    behaviour test catches:
+
+    - **the refusals.** A tree with no `steam_api` DLL is refused, names the
+      command that can serve that shape, and writes nothing -- so the 2835570
+      answer cannot be printed. A folder another patcher owns is refused, and
+      `--force` is the way past it, because a refusal with no override is a dead
+      end rather than an answer.
+    - **the swap.** Every DLL found, at any depth; each original kept, so it is
+      undoable; `steam_settings/` beside each one rather than at the root,
+      carrying the app id; and `--force-interfaces` arriving at the call rather
+      than parsing and being dropped, which is the accepted-and-dropped class.
+    - **writing nothing.** A rehearsal reports what it would do, writes nothing
+      byte-for-byte, is a different state from `patched`, and is **not counted**
+      among the patched. A second run changes no file and adds no journal entry.
+    - **whether the result is whole.** `goldberg.verify`, which is not the
+      question `apply` answers -- and three ways of being wrong: a root-level
+      replacement resolved to a directory that cannot exist, a missing settings
+      directory hiding the next fault behind it, and a blank interface file read
+      as a good one.
+    - and each of the above is checked with its own mutation in `_redability.py`,
+      which is the only part of this that says the checks can fail.
+
+    A seam of its own so a mutation aimed here is measured against a suite that
+    enters this code at all.
+    """
+    quiet = lambda *_a, **_k: None
+    import autopatch as _ap
+
+    def sizes(root: Path) -> dict[str, int]:
+        """Every file under `root`, by relative path and size.
+
+        A rehearsal and a second run both claim to write *nothing*, and "nothing"
+        is the strong word: the same files, the same bytes. Comparing listings
+        would accept a rewritten file of the same length, which is the shape of
+        the defect this command exists to avoid.
+        """
+        return {p.relative_to(root).as_posix(): p.stat().st_size
+                for p in sorted(root.rglob("*")) if p.is_file()}
+
+    # ---- a tree with no Steamworks DLL: refused, named, and nothing written
+    _empty = _fixture({"game.exe": "", "readme.txt": "no steamworks here"})
+    _before = sizes(_empty)
+    _out = _ap.game(_empty, _ap.Options(), emit=quiet)
+    record("autopatch: a folder with no steam_api DLL is refused, names the "
+           "command that can serve that shape, and writes nothing",
+           _out.state == _ap.FAILED_STATE and not _out.ok
+           and "zaku fix" in _out.reason and sizes(_empty) == _before,
+           f"{_out.state}; {_before} -> {sizes(_empty)}; "
+           f"reason={_out.reason[:90]}")
+
+    # ---- the fixture: a DLL at the root and one in a subdirectory, which is the
+    # shape `3645d9c` was about and the only one that can see a bug in how a
+    # path is split into a directory.
+    _sub = _fixture({"game.exe": "", "Data/Plugins/.keep": ""})
+    _not_steam = Path(engines.gbe_dir()).parent / "coldloader_proxy"
+    _src = next((p for p in sorted(_not_steam.rglob("*.dll")) if p.is_file()), None)
+    if _src is None:
+        record("autopatch: the fixture DLL the vendored tree should supply is "
+               "missing, so every check below is untested", False, str(_not_steam))
+        return
+    for where in ("steam_api.dll", "Data/Plugins/steam_api.dll"):
+        safepath.copy(_src, _sub, _sub / where)
+
+    # ---- a rehearsal. **On the tree that has a DLL to rehearse replacing**,
+    # which is the point this check was silently measuring the wrong thing: run
+    # against the no-DLL fixture it passed a *refusal*, not a rehearsal, and two
+    # checks reported FAIL for a reason that had nothing to do with either.
+    _rehearsal_before = sizes(_sub)
+    _lines: list[str] = []
+    import log as _log
+    _sink = _log.get_sink()
+    _log.set_sink(_lines.append)
+    try:
+        _rehearsed = _ap.game(_sub, _ap.Options(appid=410890, dry_run=True),
+                              emit=quiet)
+        _said = _ap.summarise([_rehearsed])
+    finally:
+        _log.set_sink(_sink)
+    _summary = " ".join(_lines)
+    record("autopatch: --dry-run reports what it would do and writes nothing, "
+           "which is a different state from patched",
+           _rehearsed.state == _ap.DRY_RUN and _rehearsed.ok
+           and _said == 0 and sizes(_sub) == _rehearsal_before,
+           f"{_rehearsed.state}; {_rehearsal_before} -> {sizes(_sub)}")
+    # **A rehearsal is not counted as a patch.** It wrote nothing, so counting
+    # it would be the same confident wrong answer this repository keeps finding:
+    # app 2835570 returned `state: patched`, `detail: nothing to do`, and had
+    # written zero files. Captured through `log`'s own sink, which is the
+    # supported way to see what a run said.
+    record("autopatch: and a rehearsal is not *counted* as a patch, because it "
+           "wrote nothing",
+           "0 of 1 patched" in _summary and "rehearsed" in _summary,
+           _summary[-120:])
+
+    # ---- the real thing
+    _one = _ap.game(_sub, _ap.Options(appid=410890), emit=quiet)
+    record("autopatch: it swaps every DLL it finds, at any depth",
+           _one.state == _ap.PATCHED and len(_one.emulated) == 2,
+           f"{_one.state} {len(_one.emulated)}: {_one.reason[:80]}")
+    record("autopatch: and each original is kept, so the swap is undoable",
+           (_sub / "steam_api.dll.zaku.bak").is_file()
+           and (_sub / "Data/Plugins/steam_api.dll.zaku.bak").is_file())
+
+    _root = _sub / "steam_settings" / "steam_appid.txt"
+    _deep = _sub / "Data/Plugins/steam_settings/steam_appid.txt"
+    record("autopatch: steam_settings lands beside each replaced DLL, carrying "
+           "the app id -- gbe_fork reads them from its own directory",
+           _deep.is_file() and _deep.read_text().strip() == "410890"
+           and _root.is_file(),
+           f"deep={_deep.is_file()} root={_root.is_file()}")
+
+    # **Idempotency, structurally.** The second run must add nothing to the
+    # journal and change nothing on disk. That is the property, and the way it is
+    # got is that each step skips itself -- so the test is "the folder is
+    # identical", not "the code looked like it would".
+    _journal_before = sorted(goldberg.read_journal(_sub).get("created") or [])
+    _bytes_before = sizes(_sub)
+    _two = _ap.game(_sub, _ap.Options(appid=410890), emit=quiet)
+    _journal_after = sorted(goldberg.read_journal(_sub).get("created") or [])
+    _bytes_after = sizes(_sub)
+    record("autopatch: a second run writes nothing and adds no journal entry, "
+           "so the command is safe to run twice",
+           _two.state == _ap.PATCHED
+           and _journal_after == _journal_before
+           and _bytes_after == _bytes_before,
+           f"journal {len(_journal_before)} -> {len(_journal_after)}; "
+           f"{len(_bytes_before)} -> {len(_bytes_after)} file(s)")
+
+    # **And the question that is the point of the command.** `apply` reported
+    # success on both runs above; these two lines are the difference between a
+    # patch that was written and a patch that can work.
+    record("autopatch: it reports whether the result is whole, not merely "
+           "whether it wrote something",
+           not goldberg.verify(_sub),
+           "; ".join(goldberg.verify(_sub))[:140])
+
+    # And the emulator's own verdict, which is the one signal we do not generate.
+    (_sub / "Data/Plugins" / goldberg.MISSING_INTERFACE_FILE).write_text(
+        "SteamUser999\n")
+
+    # **Two faults at once, and both named.** This exists because the loop used
+    # to `continue` out of its whole body when `steam_settings/` was missing, so
+    # removing the settings *hid* the emulator's own file sitting right beside
+    # them: a patch with two faults reported one, and the one it reported was
+    # the one that was already known. Put both on the disk and demand both.
+    shutil.rmtree(_sub / "Data/Plugins/steam_settings")
+    _broken = goldberg.verify(_sub)
+    record("autopatch: and that answer is not unconditional -- a swapped DLL "
+           "with its settings removed is reported as a problem",
+           any("steam_settings" in t for t in _broken), str(_broken)[:140])
+    record("autopatch: a missing settings directory does not hide the next "
+           "fault -- both are reported, because a report that stops at the "
+           "first problem is a silent one",
+           len(_broken) >= 2 and any("steam_settings" in t for t in _broken)
+           and any(goldberg.MISSING_INTERFACE_FILE in t for t in _broken),
+           str(_broken)[:200])
+    record("autopatch: the file gbe_fork writes when it cannot bind an "
+           "interface is read and named, because it is the only signal the "
+           "emulator gives about a patch that applied and does not work",
+           any(goldberg.MISSING_INTERFACE_FILE in t for t in _broken),
+           str(_broken)[:140])
+
+    # And an interface file holding nothing, which is worse than no file at all:
+    # the emulator reads it, finds nothing to serve, and has no fallback.
+    shutil.copytree(_sub / "steam_settings",
+                    _sub / "Data/Plugins/steam_settings")
+    _iface = _sub / "Data/Plugins/steam_settings/steam_interfaces.txt"
+    _had = _iface.exists()
+    _iface.write_text("   \n", encoding="utf-8")
+    _blank = goldberg.verify(_sub)
+    record("autopatch: an interface file that is present but blank is a fault, "
+           "because gbe_fork serves nothing and has no compiled-in fallback once "
+           "the file is there",
+           any("steam_interfaces.txt" in t for t in _blank),
+           f"existed={_had}; {str(_blank)[:160]}")
+
+    # ---- another patcher's receipt. The one refusal that is not about the game.
+    # `_uses_the_other_one` delegates to `fixjournal`, which is also where
+    # `zaku fix` gets its answer -- two definitions of "somebody else has been
+    # here" is one of them wrong, so this checks the *wiring*, not the detection.
+    _theirs = _fixture({"game.exe": "", "Data/Plugins/.keep": "",
+                        fixjournal.ZAKURO_INSIDE_MARKER: "{}"})
+    safepath.copy(_src, _theirs, _theirs / "steam_api.dll")
+    _before_theirs = sizes(_theirs)
+    _refused = _ap.game(_theirs, _ap.Options(appid=410890), emit=quiet)
+    record("autopatch: a folder another patcher owns is refused rather than "
+           "having a second emulator put in it, and nothing is written",
+           _refused.state == _ap.FAILED_STATE and not _refused.ok
+           and "another patcher" in _refused.reason
+           and sizes(_theirs) == _before_theirs,
+           f"{_refused.state}; {sizes(_theirs)}")
+    _forced = _ap.game(_theirs, _ap.Options(appid=410890, force=True), emit=quiet)
+    record("autopatch: and --force is the way past it, because a refusal with no "
+           "override is a dead end rather than an answer",
+           _forced.state == _ap.PATCHED,
+           f"{_forced.state}; {_forced.reason[:80]}")
+
+    # ---- the flag reaches its consumer. **Not "the flag parses."** This is the
+    # accepted-validated-and-dropped class this repository has now recorded in
+    # six places -- `batch.Options.extra` lost eleven tuning flags, `--slot` and
+    # `--login` were both accepted and discarded, and `fix`'s own
+    # `--force-interfaces` needed its own mutation for the same reason.
+    #
+    # **Two levels, because they fail differently.** The one above reads the call
+    # with the module's own options object, and it cannot see a handler that
+    # builds the options wrongly. This one goes through the real `main()`, which is
+    # where a flag is parsed -- the first mutation of `--force-interfaces` on this
+    # command sat in `zakuro_cli.py`, was entirely correct, and was NOT RED because
+    # nothing in the module-level seam goes near the parser.
+    _rehearsed_flag = _fixture({"game.exe": ""})
+    safepath.copy(_src, _rehearsed_flag, _rehearsed_flag / "steam_api.dll")
+    _cli_seen: list[bool] = []
+    import zakuro_cli as _cli
+
+    def _cli_spy(game_dir, **kwargs):
+        _cli_seen.append(bool(kwargs.get("force_interfaces")))
+        return goldberg.Result(True, "not deployed; the check only asked what "
+                                     "would be")
+
+    _real = goldberg.apply
+    goldberg.apply = _cli_spy
+    try:
+        for wanted in (True, False):
+            argv = ["autopatch", str(_rehearsed_flag), "--appid", "1", "--quiet"]
+            if wanted:
+                argv.append("--force-interfaces")
+            _cli.main(argv)
+    except SystemExit:
+        pass
+    finally:
+        goldberg.apply = _real
+    record("autopatch: --force-interfaces reaches the emulator's apply through "
+           "the real parser, rather than parsing and being dropped on the way -- "
+           "the accepted-and-dropped class, sixth occurrence",
+           _cli_seen == [True, False], f"apply saw force_interfaces={_cli_seen}")
+
+
 def _cli_reuse_checks(record) -> None:
     """`main()` twice in one process: the second run is as loud as the first.
 
@@ -4355,6 +4601,11 @@ def run() -> list[tuple[str, bool]]:
     # the first. See `_cli_reuse_checks`; it is a seam of its own because that is
     # the only way to measure a mutation aimed at it.
     _cli_reuse_checks(_record)
+
+    # The small patcher. Registered here as well as in the driver, for the same
+    # reason as every other seam: a check the full suite does not run is a check
+    # that only exists on the days somebody remembers the driver.
+    _autopatch_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched

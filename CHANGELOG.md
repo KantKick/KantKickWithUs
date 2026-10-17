@@ -4,32 +4,120 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1895** across the three suites the docs name
-(`zaku_check` 1356, `prep_check` 57, `selftest` 482), **1943** with
+Repo: this directory. Tests: **1928** across the three suites the docs name
+(`zaku_check` 1389, `prep_check` 57, `selftest` 482), **1976** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations and the 17
-added on 2026-10-16 shown red.
+450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
+added on 2026-10-16 and the **15 added on 2026-10-17** for `zaku autopatch`,
+all shown red.
+
+Read off the 2026-10-17 run that committed `zaku autopatch`.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> 1318 -> **1356**, across 2026-10-14, 2026-10-15,
-> 2026-10-16 and 2026-10-17: thirteen of the 2026-10-14 ones guards for
-> `Job.fraction`, thirteen for the web front end, forty-one on the 2026-10-16
-> ones, and **38 on 2026-10-17** for the manifest platform tier -- the last of
-> which is the only change so far that decides which depots a title downloads at
-> all.
+> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> **1389**, across 2026-10-14,
+> 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the 2026-10-14 ones guards
+> for `Job.fraction`, thirteen for the web front end, forty-one on the 2026-10-16
+> ones, **38 on 2026-10-17** for the manifest platform tier -- the last of which
+> is the only change so far that decides which depots a title downloads at all --
+> and **33 more the same day** for `zaku autopatch` and the two defects running
+> it found in `goldberg.verify`.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
-> written and it aged in all four documents in step, because none of them had
-> been touched — which is a different failure from the four-file disagreement the
+> written and it aged in all four documents in step, because none of them had been
+> touched — which is a different failure from the four-file disagreement the
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-17, latest - `zaku autopatch`, and two silent wrong answers in `verify`
+
+`zaku fix` is a 320-line function carrying the whole pipeline and every nuance
+ever learned, and its `Outcome` has seventeen fields because a queue and a UI
+both read them. All earned. None of it what an operator wants when they have a
+folder in front of them and want the emulator in it.
+
+So: **`zaku autopatch`**, a flat module and a subcommand beside `fix` rather
+than a mode of it. Detect as a reporter and never as a gate, swap every
+`steam_api*.dll` at any depth keeping the original, write `steam_settings/`
+beside each one, write the interface list where the DLL's age calls for it, and
+then **ask whether the result is whole**. That last step is the one nothing
+before it did.
+
+Deliberately absent, each naming `zaku fix` in its refusal: the proxy
+deployment, Steamless, restore, negotiation with another patcher's work. A tree
+holding no `steam_api` DLL says so, says which shape needs which command, and
+exits 1 — it does not write `steam_settings/` into a tree with no DLL to read
+it, which is app 2835570's shape: `state: patched`, `detail: nothing to do`,
+zero files written.
+
+### Two defects in `goldberg.verify`, both found by running it
+
+`verify` shipped in `d4e77d2` and had **never been executed** — the 15 checks
+that exercise it are what this commit adds, and they went red on the first run.
+
+**A replaced DLL at the game root was resolved to a directory that cannot
+exist.** `goldberg.py:707` split the journalled name with
+
+```python
+name.rsplit("/", 1)[0] or "."
+```
+
+A DLL at the game root is journalled as a bare `steam_api.dll`, and
+`"steam_api.dll".rsplit("/", 1)` is `["steam_api.dll"]` — the **whole name**,
+not a directory. So `verify` looked for `steam_settings/` *inside a file*,
+found nothing, and reported every root-level patch as having no settings at all
+while they were sitting in the right place. `rpartition("/")[0]` is the fix.
+
+**It is silent, and it is silent in the direction that matters.** The message
+is a confident sentence — "no steam_settings/ beside it, so gbe_fork would load
+with no app id and no interface list" — about a patch that is fine. A subdirectory
+replacement had always been right, which is why it took a fixture holding a DLL
+at the root *and* one in a subdirectory to show it.
+
+**A missing settings directory ended the loop for that DLL**, via `continue`,
+so a folder missing its settings also hid the emulator's own
+`EMU_MISSING_INTERFACE.txt` sitting right beside them. A patch with two faults
+reported one — and the one it reported was the one already known. Every question
+is now asked of every replacement.
+
+**And the docstring promised a check the code did not have.** It said
+`steam_interfaces.txt` is "non-empty and describes something"; nothing tested it.
+A file holding nothing is *worse* than no file — gbe_fork reads it, finds no
+interface to serve, and does not fall back to its compiled-in table once the file
+is there.
+
+### The three mutations that did not go red, and why each was the guard's fault
+
+Not the code's. All three were written correctly and measured wrong, which is the
+useful half of rule 1.
+
+**"Only the DLLs at the game root are swapped"** was aimed at `autopatch.py`'s
+`targets = goldberg.api_dlls(root)`. `autopatch` **delegates** the swap to
+`goldberg.apply`, which re-scans for itself — so narrowing `autopatch`'s own
+list changed the dry-run message and nothing else, and the count came back from
+the second scan. Re-aimed at `goldberg.py:509`.
+
+**"`--force` is the way past the refusal"** mutated the log line *under* the
+override. Silencing "continuing over another patcher's work as asked" leaves the
+override working perfectly. Re-aimed at the `and not opts.force` arm.
+
+**"`--force-interfaces` reaches its consumer"** sat in `zakuro_cli.py` and the
+seam calls `autopatch.game` **directly**, so nothing in it goes near the parser.
+Entirely correct mutation, unmeasurable by that seam. Which is the point of the
+other half of the rule: a seam that does not enter the code cannot show the code
+wrong. There is now a second check that goes through the real `main()`, because
+a module-level options object cannot see a handler that builds it wrongly.
+
+### 15 checks, 15 mutations
+
+`zaku_check._autopatch_checks`, its own seam, registered in `run()` and in the
+driver's re-import list. **All 15 shown red**, each on its own named check.
 
 ### The mutation driver, three defects found by running it rather than reading it
 

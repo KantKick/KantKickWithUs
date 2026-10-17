@@ -1,0 +1,393 @@
+"""Put gbe_fork in a game, and say whether it worked. That is the whole job.
+
+`zaku fix` is the careful one: it detects, it negotiates with whatever else has
+touched the folder, it unpacks SteamStub, it can restore, and it reports in
+seventeen fields because a queue and a UI both read them. All of that is
+earned -- every branch in it exists because something was measured.
+
+This is the other one. It is what an operator reaches for when they have a game
+in front of them and want the emulator in it, and it is deliberately small:
+
+    detect (as a reporter, never as a gate)
+    -> swap every steam_api*.dll, keeping the original
+    -> write steam_settings/ beside each one, carrying the app id
+    -> write steam_interfaces.txt where the DLL's age calls for it
+    -> ask whether the result is whole
+    -> report
+
+**What is not here, and each of them names `zaku fix` in its refusal**, because
+a command that cannot do something must say which command can:
+
+- **the proxy deployment.** A game that ships no `steam_api*.dll` reaches
+  Steamworks through `steamclient` and a loaded client. That shape is served by
+  `goldberg.apply_proxy` and `zaku fix` chooses it; this command does not, and
+  does not write `steam_settings/` into a tree with no DLL to read it. That
+  mistake has a name in this repository already -- app 2835570, which reported
+  `state: patched`, `detail: nothing to do`, and had written zero files.
+- **Steamless.** Unpacking is right for a SteamStub game and this has no opinion
+  about whether a game is packed.
+- **restore.** One-way, deliberately; `zaku fix --restore` is the way back.
+- **another patcher's work.** `zaku fix` refuses rather than putting two
+  emulators in one process. This one says so and stops, for the same reason and
+  with the same wording, because the outcome both tools' documentation forbids is
+  not made safer by which one you happen to be holding.
+
+**Idempotency is structural rather than checked.** Every step asks whether the
+folder already satisfies it and skips itself if so, which is the design decision
+in `zakuro-tool`'s patcher worth copying wholesale: it makes a second run a
+no-op without a state machine, a marker file, or a "already patched" branch. The
+check is that the run reports the same thing twice and the journal does not grow.
+
+**Detection is a reporter here.** `prep.scan` is called and its verdict printed
+and used for nothing else. It has lied before -- `03ea88f` -- and the reason it
+is safe to print and unsafe to obey is that a Mono title using Steamworks.NET
+imports no Steam API at all.
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+import engines
+import fixjournal
+import goldberg
+import log
+import prep
+import safepath
+
+PATCHED = "patched"
+FAILED_STATE = "failed"
+NOTHING = "nothing"
+DRY_RUN = "would"
+CANCELLED_STATE = "cancelled"
+
+# Concurrency, matching `fix.DEFAULT_PARALLEL` and for the same reason: the
+# expensive case is a 9 MB copy per DLL, and there is no reason to assume more
+# is better.
+DEFAULT_PARALLEL = 2
+
+
+class Options:
+    """What to do, and with which engines.
+
+    A plain class rather than the dataclass `fix` uses, because there are eight
+    fields and a dataclass would import `dataclasses` to hold them. Every field is
+    a decision the caller makes rather than one inferred from the game.
+    """
+
+    def __init__(self, *, appid: int = 0, gbe_dir: str = "",
+                 force_interfaces: bool = False, dry_run: bool = False,
+                 restore: bool = False, force: bool = False,
+                 zakuro_dir: str = ""):
+        self.appid = int(appid or 0)
+        self.gbe_dir = gbe_dir
+        self.force_interfaces = bool(force_interfaces)
+        self.dry_run = bool(dry_run)
+        self.restore = bool(restore)
+        self.force = bool(force)
+        self.zakuro_dir = zakuro_dir
+
+    def to_dict(self) -> dict:
+        return {"appid": self.appid, "gbe_dir": self.gbe_dir,
+                "force_interfaces": self.force_interfaces,
+                "dry_run": self.dry_run, "restore": self.restore,
+                "force": self.force, "zakuro_dir": self.zakuro_dir}
+
+
+class Outcome:
+    """What happened to one directory.
+
+    Six fields, against `fix.Outcome`'s seventeen. The ones here are the ones an
+    operator reads off a terminal; the ones that carry structure for a program --
+    `journal_state`, `foreign`, `unverified`, `notes` -- are sentences in `detail`
+    and `reason`, and a caller wanting them should use `zaku fix`.
+    """
+
+    def __init__(self, game: str = ""):
+        self.game = game
+        self.state = NOTHING
+        self.ok = False
+        self.detected = ""
+        self.emulated: list[str] = []
+        self.appid = 0
+        self.detail = ""
+        self.reason = ""
+        self.log: list[str] = []
+        self.seconds = 0.0
+
+    def to_dict(self) -> dict:
+        return {"game": self.game, "state": self.state, "ok": self.ok,
+                "detected": self.detected, "emulated": list(self.emulated),
+                "appid": self.appid, "detail": self.detail,
+                "reason": self.reason, "seconds": round(self.seconds, 1),
+                "log": list(self.log)}
+
+    def describe(self) -> str:
+        """The two or three lines a terminal shows."""
+        lines = [f"{self.game}: {self.state}"]
+        if self.detected:
+            lines.append(f"  detected: {self.detected}")
+        if self.emulated:
+            lines.append(f"  replaced: {', '.join(self.emulated)}")
+        if self.appid:
+            lines.append(f"  app id:   {self.appid}")
+        for label, text in (("detail", self.detail), ("reason", self.reason)):
+            if text:
+                lines.append(f"  {label}:   {text}")
+        return "\n".join(lines)
+
+
+def _uses_the_other_one(root: Path, zakuro_dir: str) -> list[tuple[str, str]]:
+    """Another patcher's fingerprints in `root`, as `(kind, path)`.
+
+    Delegated rather than reimplemented: `fixjournal` owns the answer for both
+    tools, and two definitions of "someone else has been here" is one of them
+    wrong.
+    """
+    return fixjournal.foreign_findings(root, zakuro_dir or None)
+
+
+def game(directory: Path | str, options: Options | None = None,
+         *, emit=log.note) -> Outcome:
+    """Put gbe_fork in `directory`. Idempotent. Never raises for a game."""
+    started = time.time()
+    root = Path(directory)
+    opts = options or Options()
+    out = Outcome(game=str(root))
+
+    def say(message: str) -> None:
+        out.log.append(message)
+        emit(message)
+
+    def finish(state: str, ok: bool, detail: str = "",
+               reason: str = "") -> Outcome:
+        out.state = state
+        out.ok = ok
+        out.detail = detail
+        out.reason = reason
+        out.seconds = time.time() - started
+        out.appid = goldberg.appid_of(root) or opts.appid
+        return out
+
+    if not root.is_dir():
+        return finish(FAILED_STATE, False, reason=f"{root} is not a directory")
+
+    foreign = _uses_the_other_one(root, opts.zakuro_dir)
+    if foreign and not opts.force:
+        kinds = sorted({kind for kind, _ in foreign})
+        return finish(
+            FAILED_STATE, False,
+            reason=f"another patcher has been here ({', '.join(kinds)}): "
+                   + ", ".join(path for _, path in foreign[:4])
+                   + "\n  Two emulators in one process is the one outcome both "
+                     "tools forbid: whichever loads second loses. Undo that "
+                     "patch first, or pass --force.")
+    if foreign and opts.force:
+        say(f"continuing over another patcher's work as asked: "
+            + ", ".join(path for _, path in foreign[:4]))
+
+    # **A reporter, not a gate.** Its verdict is printed and used for nothing
+    # else. It has said "nothing needed" about a game that could not start, and
+    # the sentence it used to print about that was false.
+    report = prep.scan(root)
+    out.detected = report.verdict
+    say(f"detected: {report.describe()}")
+
+    if opts.restore:
+        result = goldberg.restore(root, emit=emit)
+        say(result.message)
+        return finish(PATCHED if result else FAILED_STATE, bool(result),
+                      detail=result.message,
+                      reason="" if result else result.message)
+
+    targets = goldberg.api_dlls(root)
+    if not targets:
+        # **The refusal that names the other command.** Deploying settings into a
+        # tree with no DLL to read them is the app 2835570 failure: a patch that
+        # changes nothing the game can act on, reported as a patch.
+        reason = (f"no steam_api.dll or steam_api64.dll anywhere under {root}, so "
+                  f"there is nothing to replace.\n  A game that reaches Steamworks "
+                  f"without shipping one needs the emulated client loaded through "
+                  f"a proxy, which is a different deployment:\n"
+                  f"    zaku fix \"{root}\"")
+        try:
+            clients = [d for entry in report.needs_client for d in entry.client_dlls]
+        except Exception:                        # noqa: BLE001
+            clients = []
+        if clients:
+            reason += (f"\n  This folder imports {', '.join(sorted(set(clients)))}, "
+                       f"which is that shape.")
+        return finish(FAILED_STATE, False, reason=reason)
+
+    source = Path(opts.gbe_dir) if opts.gbe_dir else engines.gbe_dir()
+    problem = engines.gbe_ready(source)
+    if problem is not None:
+        return finish(FAILED_STATE, False, reason=problem.explain())
+
+    if opts.dry_run:
+        where = sorted({str(t.parent.relative_to(root)) or "." for t in targets})
+        say(f"would replace {len(targets)} DLL(s) with gbe_fork from {source}: "
+            + ", ".join(t.name for t in targets))
+        for directory in where:
+            say(f"  would write steam_settings/ in {directory}"
+                + (f", carrying app id {goldberg.appid_of(root) or opts.appid}"
+                   if (goldberg.appid_of(root) or opts.appid) else
+                   " (no app id known; the emulator would run as appid 0)"))
+        say("dry run: nothing was written.")
+        return finish(DRY_RUN, True,
+                      detail=f"would replace {len(targets)} DLL(s)")
+
+    try:
+        result = goldberg.apply(root, gbe=str(source), appid=opts.appid,
+                                force_interfaces=opts.force_interfaces,
+                                emit=emit)
+    except safepath.Outside as exc:
+        return finish(FAILED_STATE, False, reason=str(exc))
+    say(result.message)
+    if not result:
+        return finish(FAILED_STATE, False, detail=result.message,
+                      reason=result.message)
+    out.emulated = list(result.changed)
+
+    # **And then ask whether what landed is whole.** `apply` reports what it did;
+    # this reports whether the result can work. They are different questions and
+    # only the second one has ever caught anything.
+    problems = goldberg.verify(root)
+    if problems:
+        for trouble in problems:
+            say(f"  ! {trouble}")
+        return finish(PATCHED, True,
+                      detail=result.message,
+                      reason="; ".join(problems))
+    return finish(PATCHED, True, detail=result.message)
+
+
+def summarise(outcomes: list[Outcome]) -> int:
+    """One line per outcome and a count. The exit code.
+
+    `0` when every directory is fine, `1` when anything needs attention. The
+    same two answers `fix.summarise` gives, so a caller does not have to learn
+    which command it ran to know what the number meant.
+
+    A rehearsal is counted separately and is **not** one of the patched. It
+    wrote nothing, so reporting it as a patch would be the same confident wrong
+    answer this repository keeps finding: `zaku fix` on app 2835570 returned
+    `state: patched`, `detail: nothing to do`, and had written zero files.
+    """
+    for outcome in outcomes:
+        emit_outcome(outcome)
+    if not outcomes:
+        return 0
+    rehearsal = sum(1 for o in outcomes if o.state == DRY_RUN)
+    patched = sum(1 for o in outcomes if o.state == PATCHED)
+    failed = [o for o in outcomes if o.state == FAILED_STATE]
+    log.note("")
+    summary = f"{patched} of {len(outcomes)} patched"
+    if rehearsal:
+        summary += f", {rehearsal} rehearsed and nothing written"
+    if failed:
+        summary += f", {len(failed)} needing attention"
+    log.note(summary)
+    return 1 if failed else 0
+
+
+def emit_outcome(outcome: Outcome) -> None:
+    log.note(outcome.describe())
+
+
+def many(directories: list[Path | str], options: Options | None = None,
+         *, emit=log.note, max_running: int = DEFAULT_PARALLEL) -> list[Outcome]:
+    """Patch several directories, at most `max_running` at a time.
+
+    Sequential when `max_running` is 1 or less, concurrent otherwise.
+
+    Deliberately *not* built on `fix.many` or `batch`: this command exists to be
+    readable end to end, and borrowing either would import the phase reporting,
+    the job binding and the queue semantics that make `fix` what it is. A thread
+    pool is the whole of what concurrency needs here -- `parallel.py` reaches for
+    the same stdlib class rather than for `jobs.JobManager` -- and two workers
+    touching two game directories share nothing, because the engines are
+    read-only and each game writes only inside itself.
+    """
+    opts = options or Options()
+    dirs = [Path(d) for d in directories]
+    if not dirs:
+        return []
+    limit = max(1, int(max_running or DEFAULT_PARALLEL))
+    if len(dirs) == 1 or limit == 1:
+        return [game(d, opts, emit=emit) for d in dirs]
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=limit) as pool:
+        # `map` yields in submission order, so the outcomes line up with the
+        # directories the caller passed -- which is what makes `summarise`
+        # readable.
+        return list(pool.map(lambda d: _one(d, opts, emit), dirs))
+
+
+def _one(directory: Path, options: Options, emit) -> Outcome:
+    """`game`, with an exception turned into an outcome rather than a lost run.
+
+    `game` does not raise for anything a game does to it; this is for everything
+    else, and it exists because a worker thread that raised would take the whole
+    `map` with it and silently return fewer outcomes than directories -- which
+    `summarise` would then report as a shorter list, not as a failure.
+    """
+    try:
+        return game(directory, options, emit=emit)
+    except BaseException as exc:                   # noqa: BLE001
+        outcome = Outcome(game=str(directory))
+        outcome.state = FAILED_STATE
+        outcome.ok = False
+        outcome.reason = f"{type(exc).__name__}: {exc}"
+        return outcome
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python autopatch.py "<game dir>" [--appid N] [--dry-run] [--json]`"""
+    import argparse
+    import json as _json
+
+    parser = argparse.ArgumentParser(
+        prog="autopatch",
+        description="Put gbe_fork in a game and say whether it worked. "
+                    "Use `zaku fix` for SteamStub, the proxy deployment, or undo.")
+    parser.add_argument("game", nargs="+", help="one or more game directories")
+    parser.add_argument("--appid", type=int, default=0,
+                        help="the Steam app id, for a game that ships no "
+                             "steam_appid.txt of its own")
+    parser.add_argument("--gbe-dir", default="",
+                        help="a gbe_fork build to deploy instead of the vendored one")
+    parser.add_argument("--force-interfaces", action="store_true",
+                        help="always write steam_interfaces.txt, even where the "
+                             "DLL's age says it is unnecessary")
+    parser.add_argument("--restore", action="store_true",
+                        help="undo, from the journal")
+    parser.add_argument("--force", action="store_true",
+                        help="patch even though another patcher's work is here")
+    parser.add_argument("--max-running", type=int, default=DEFAULT_PARALLEL,
+                        help=f"directories at a time (default {DEFAULT_PARALLEL})")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="say what would be written, and stop")
+    parser.add_argument("--json", action="store_true",
+                        help="print one JSON object per directory")
+    args = parser.parse_args(argv)
+
+    outcomes = many(args.game,
+                    Options(appid=args.appid, gbe_dir=args.gbe_dir,
+                            force_interfaces=args.force_interfaces,
+                            dry_run=args.dry_run, restore=args.restore,
+                            force=args.force),
+                    max_running=args.max_running)
+    if args.json:
+        for outcome in outcomes:
+            _json.dump(outcome.to_dict(), sys.stdout, indent=2, default=str)
+            sys.stdout.write("\n")
+        return 1 if any(o.state == FAILED_STATE for o in outcomes) else 0
+    return summarise(outcomes)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

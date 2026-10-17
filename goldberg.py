@@ -687,11 +687,14 @@ def verify(game_dir: Path | str) -> list[str]:
       id, because gbe_fork reads them from its **own** directory and a DLL in a
       subdirectory given a root-level settings directory is an emulator running
       as appid 0 with achievements and cloud silently off;
-    - `steam_interfaces.txt`, where one was wanted, is non-empty and describes
-      something -- and where the game's own DLL calls for an interface the file
-      does not mention, that is named;
+    - `steam_interfaces.txt`, where one was written, is **not empty** -- the
+      second bullet used to be promised here and not implemented, which is how a
+      file holding nothing at all could be written and reported as a patch;
     - no `EMU_MISSING_INTERFACE.txt` beside any replaced DLL, which is the
       emulator saying so itself rather than this module inferring it.
+
+    All three are asked of **every** replacement, none skipped because an earlier
+    one failed. See the loop for why that was worth its own note.
 
     Read-only. `[]` means "nothing wrong that can be seen from here", which is
     not the same as "the game will start" -- a patch can be whole and the game
@@ -704,33 +707,61 @@ def verify(game_dir: Path | str) -> list[str]:
         return [f"{root} is not a directory"]
 
     journal = read_journal(root)
-    replaced = [(name, name.rsplit("/", 1)[0] or ".")
+    # **`rpartition`, not `rsplit`.** A replaced DLL at the game root is
+    # journalled as a bare `steam_api.dll`, and `"steam_api.dll".rsplit("/", 1)`
+    # is `["steam_api.dll"]` -- the *whole name*, not a directory. Taking `[0]`
+    # of that looked in `<root>/steam_api.dll/steam_settings`, which cannot
+    # exist, so every root-level replacement was reported as having no settings
+    # at all while the settings were sitting in the right place. Found by
+    # running this against a tree holding a DLL at the root and one in a
+    # subdirectory; the subdirectory one had always been right, which is why it
+    # took a two-location fixture to show.
+    replaced = [(name, name.rpartition("/")[0] or ".")
                 for name, _backup in fixjournal.replacements(root)]
     if not replaced and journal.get("gbe_dir") is None:
         return problems          # nothing of ours here, nothing to complain about
 
     for name, directory in replaced:
         here = root / directory
+
+        # **Every question asked of every replacement, none of them skipped
+        # because an earlier one failed.** This loop used to `continue` out of
+        # the whole body when `steam_settings/` was absent, which meant a folder
+        # missing its settings also silently hid the emulator's own
+        # `EMU_MISSING_INTERFACE.txt` sitting right beside it -- so a patch with
+        # two faults reported one. A report that stops at the first problem is
+        # the silent-failure case this repository keeps paying for.
         settings = here / "steam_settings"
         if not settings.is_dir():
             problems.append(
                 f"{name}: no steam_settings/ beside it, so gbe_fork would load "
                 f"with no app id and no interface list")
-            continue
-        appid_file = settings / "steam_appid.txt"
-        declared = appid_of(root)
-        if not appid_file.is_file():
-            if declared:
+        else:
+            appid_file = settings / "steam_appid.txt"
+            declared = appid_of(root)
+            if not appid_file.is_file():
+                if declared:
+                    problems.append(
+                        f"{name}: no steam_settings/steam_appid.txt; the emulator "
+                        f"falls back to the game root, so it will read {declared} "
+                        f"from there")
+                # No file and no declared id is the appid-0 case, which `apply`
+                # already warns about at the time. Not a problem with the patch.
+            elif not appid_file.read_text(encoding="utf-8", errors="replace").strip():
                 problems.append(
-                    f"{name}: no steam_settings/steam_appid.txt; the emulator "
-                    f"falls back to the game root, so it will read {declared} "
-                    f"from there")
-            # No file and no declared id is the appid-0 case, which `apply`
-            # already warns about at the time. Not a problem with the patch.
-        elif not appid_file.read_text(encoding="utf-8", errors="replace").strip():
-            problems.append(
-                f"{name}: steam_settings/steam_appid.txt is empty, so the "
-                f"emulator runs as appid 0")
+                    f"{name}: steam_settings/steam_appid.txt is empty, so the "
+                    f"emulator runs as appid 0")
+
+            interfaces = settings / "steam_interfaces.txt"
+            if interfaces.is_file() and not interfaces.read_text(
+                    encoding="utf-8", errors="replace").strip():
+                # An empty interface file is worse than an absent one: gbe_fork
+                # reads it, finds nothing to serve, and has no fallback to its
+                # compiled-in defaults.
+                problems.append(
+                    f"{name}: steam_settings/steam_interfaces.txt is empty, so "
+                    f"the emulator serves no interfaces at all -- delete the file "
+                    f"rather than leave it blank")
 
         missing = here / MISSING_INTERFACE_FILE
         if missing.is_file():
