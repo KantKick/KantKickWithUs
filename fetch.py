@@ -1017,10 +1017,6 @@ def _write_record(appid: int, outcome: Outcome, plan: plan_mod.Plan,
     the depot is compressed; both numbers are kept because one answers "how much
     room" and the other answers "how much bandwidth".
     """
-    by_origin: dict[str, int] = {}
-    for origin in (resolution.origins or {}).values():
-        by_origin[origin] = by_origin.get(origin, 0) + 1
-
     entries: list[buildinfo.DepotEntry] = []
     transferred = 0
     for row in plan.depots:
@@ -1045,6 +1041,22 @@ def _write_record(appid: int, outcome: Outcome, plan: plan_mod.Plan,
         ))
     if not entries:
         return
+
+    # **Counted over the depots this run used, and only those.**
+    # `Resolution.origins` is keyed by depot and covers everything the key
+    # database holds -- 190,459 entries on this machine -- so counting it
+    # wholesale puts a figure in a record that describes a 6-depot fetch as having
+    # taken its keys from 190,465 sources. A record is a claim about this fetch,
+    # and that one was wrong by five orders of magnitude in its largest term while
+    # looking entirely plausible. Found by running the tool; the fixture that
+    # should have caught it passes `use_keydb=False`, which is exactly the
+    # condition under which the database is never consulted.
+    used = {entry.depot_id for entry in entries}
+    by_origin: dict[str, int] = {}
+    for depot_id, origin in (resolution.origins or {}).items():
+        if int(depot_id) not in used:
+            continue
+        by_origin[origin] = by_origin.get(origin, 0) + 1
 
     try:
         from zakuro_cli import VERSION           # late: the CLI imports this module

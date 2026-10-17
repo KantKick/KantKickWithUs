@@ -2032,6 +2032,13 @@ def _fetch_job_checks(record) -> None:
            _rec is not None and _rec.depots
            and f"{REAL_MANIFEST_ID}.manifest" in _rec.depots[0].source,
            _rec.depots[0].source if _rec and _rec.depots else "")
+    # Two depots sharing one lua, so a plan can fetch one and resolve both. Defined
+    # here because two of the checks below need it and the one that defines it
+    # later is the one that reads it first.
+    _PARTIAL_LUA = (f'addappid(658620)\naddappid(658621,1,"{"cd" * 32}")\n'
+                    f'addappid(658622,1,"{"cd" * 32}")\n'
+                    f'setManifestid(658621,"{REAL_MANIFEST_ID}",4194304)\n'
+                    f'setManifestid(658622,"{REAL_MANIFEST_ID + 1}",4194304)\n')
     # The key origin by count, never by value -- so the record must carry neither the
     # origin's key nor the key itself. The count is what answers "how did this run
     # decrypt 3.4 GB"; the value is a credential and has no business in a file that
@@ -2044,6 +2051,18 @@ def _fetch_job_checks(record) -> None:
     record("get: and which sources the keys came from, as counts",
            _rec is not None and _rec.key_origins == {"lua": 1},
            str(_rec.key_origins if _rec else ""))
+    # **An invariant, not a figure**, and it is here because the first fixture could
+    # not catch this one. `Resolution.origins` covers every depot keys were
+    # resolved for -- including the ones this run did not fetch -- so counting it
+    # wholesale writes a record claiming a one-depot fetch took its keys from two,
+    # or from 190,460 when the community database is in play. The check above does
+    # not notice, because its fixture is a single-depot package with no keydb.
+    record("get: and never more keys than depots, whatever was resolved",
+           _rec is not None
+           and sum(_rec.key_origins.values()) <= len(_rec.depots),
+           f"{sum(_rec.key_origins.values()) if _rec else '?'} key(s) for "
+           f"{len(_rec.depots) if _rec else '?'} depot(s)")
+
     _secret = "cd" * 32
     _on_disk = "\n".join(p.read_text(encoding="utf-8", errors="replace")
                          for p in (_dest / "Zakuinfo.txt",
@@ -2091,10 +2110,6 @@ def _fetch_job_checks(record) -> None:
     # healthy. A partial run is the only state where they differ: `outcome.ok` is
     # false with a real depot already fetched, so the gate is what stops the record
     # and the inner guard has nothing to do.
-    _PARTIAL_LUA = (f'addappid(658620)\naddappid(658621,1,"{"cd" * 32}")\n'
-                    f'addappid(658622,1,"{"cd" * 32}")\n'
-                    f'setManifestid(658621,"{REAL_MANIFEST_ID}",4194304)\n'
-                    f'setManifestid(658622,"{REAL_MANIFEST_ID + 1}",4194304)\n')
     _partial_dest = _fixture({"out/.keep": ""})
     _partial_opts = fetch_mod.Options(**{**_rec_opts.__dict__,
                                          "out": str(_partial_dest),
@@ -2145,6 +2160,34 @@ def _fetch_job_checks(record) -> None:
     except Exception as exc:                              # noqa: BLE001
         record("get: and appends nothing to the history either", False,
                f"{type(exc).__name__}: {exc}")
+
+    # **The key-count defect again, from the same fixture with two depots.**
+    # A lua naming two depots, `--only` taking one: `resolve` is asked about both,
+    # so `origins` carries both, and a record that counts origins rather than the
+    # depots it fetched reports two key sources for a one-depot fetch. This is the
+    # shape the real run had -- 190,459 key-database depots where this has one
+    # extra lua depot -- and the single-depot fixture above cannot see it, which is
+    # the whole reason this second run exists. **Last in the block**: it appends a
+    # second history line, and the checks that count lines run above it.
+    _one_of_two = fetch_mod.Options(**{**_rec_opts.__dict__, "only": [658621]})
+    _one_of_two.provider = str(_fixture({"658620.lua": _PARTIAL_LUA,
+                                         f"658621_{REAL_MANIFEST_ID}.manifest": "",
+                                         f"658622_{REAL_MANIFEST_ID + 1}"
+                                         ".manifest": ""}))
+    dd_mod.download_depot = _good_depot
+    cdn.tally = _good_tally
+    try:
+        _one = fetch_mod.run_one(658620, _one_of_two)
+    finally:
+        dd_mod.download_depot = real_dl
+        cdn.tally = real_tally
+    _one_rec = (buildinfo.read(Path(_one.dest))
+                if (Path(_one.dest) / "Zakuinfo.txt").is_file() else None)
+    record("get: a depot the run did not fetch does not appear in its key counts",
+           _one_rec is not None
+           and len(_one_rec.depots) == 1
+           and sum(_one_rec.key_origins.values()) == 1,
+           str(_one_rec.key_origins if _one_rec else "no record"))
 
     if _saved_lib is None:
         os.environ.pop("ZAKURO_LIBRARY_DIR", None)

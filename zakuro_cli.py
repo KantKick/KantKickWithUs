@@ -1724,8 +1724,18 @@ def _write_build_info(ctx: Context, *, appid: int, dest: Path, info, plan,
         ))
         transferred += int(result.get("transferred") or 0)
 
+    # **Counted over the depots this record lists, and only those.**
+    # `Resolution.origins` is keyed by depot and covers everything the key
+    # database holds -- 190,459 entries on this machine -- so counting it
+    # wholesale describes a six-depot fetch as having taken its keys from 190,465
+    # sources. Found by running the tool on 2026-10-16; `fetch._write_record` had
+    # it independently and both now filter, so the two routes cannot disagree
+    # about what a number in a record means.
+    _used = {entry.depot_id for entry in entries}
     by_origin: dict[str, int] = {}
-    for origin in (resolution.origins or {}).values():
+    for depot_id, origin in (resolution.origins or {}).items():
+        if int(depot_id) not in _used:
+            continue
         by_origin[origin] = by_origin.get(origin, 0) + 1
 
     record = buildinfo.Record(

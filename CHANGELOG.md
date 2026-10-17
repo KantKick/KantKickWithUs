@@ -126,13 +126,66 @@ without leaving a function that writes an empty record for a caller that passes 
 plan with nothing fetched in it -- but it is not the thing being tested either, and
 the comment says so.
 
+### Running it found a second bug, in the code the first one introduced
+
+`zaku get 736260 --out C:\zaku-test\autosc` against the copy already on disk from
+the 2026-10-15 run: 6 depots, 19,310 files, 1.07 GiB, and this line:
+
+```
+wrote Zakuinfo.txt: 736260, 6 depot(s), manifest 1949185274749663673, ...
+```
+
+The record says `key_origins {'lua': 6, 'keydb': 190459}`.
+
+**A one-line mistake, carried from the `luatools` half and copied faithfully.**
+`_write_build_info` counts `resolution.origins`, which is keyed by depot and covers
+every depot keys were resolved for -- on this machine the community key database
+holds 190,459 of them. So a record for a six-depot fetch claims its keys came from
+190,465 sources. It is wrong by five orders of magnitude in its largest term, it
+looks entirely plausible, and it is a number in a file meant to be authoritative.
+Both routes now filter to the depots the record lists; the same fix is in
+`zakuro_cli.py`, so the two cannot disagree about what the field means.
+
+**The check that should have caught it could not, and that is the part worth
+keeping.** My fixture passes `use_keydb=False`, so the database is never consulted
+and the inflated count never appears. `PROJECT.md` rule 3 -- *a fixture is written
+from the data, never from the code under test* -- is about fixtures written to
+agree with a parser; this is the same failure with the sign flipped, a fixture
+written to agree with the tool by disabling the thing that breaks it. The fixture
+now has a second depot the run does not fetch, which is the shape the real run had
+at one-depot scale, and the mutation is red.
+
+### One field that is honestly empty
+
+Three of the six depots have no `built` date. The date comes from the line
+DepotDownloaderMod prints when it takes a manifest, and it printed none for those
+three; `manifest_dates` can only record what was printed. **A blank column saying
+"the tool did not tell us" is the right answer** and the alternative -- today's
+date, or a re-read of a log the next run overwrites -- would both be worse. Same
+behaviour on the `luatools` route.
+
 ### Numbers
 
-`zaku_check` **1262 -> 1275**, `prep_check` 57, `selftest` 482, `manifest_check` 48.
-Two `zaku_check` failures are the host-dependent pair wanting
-`C:\Games\A Date with Death\ADatewithDeath.exe`, absent on this box, failing
-identically before and after. Four new mutations in `_redability.py`, **4 of 4
-shown red**.
+`zaku_check` **1262 -> 1277** across the fifteen checks this added, `prep_check`
+57, `selftest` 482, `manifest_check` 48. Two `zaku_check` failures are the
+host-dependent pair wanting `C:\Games\A Date with Death\ADatewithDeath.exe`,
+absent on this box, failing identically before and after. Five new mutations in
+`_redability.py`, **5 of 5 shown red**.
+
+### Verified on a real title, not only on fixtures
+
+`zaku get 736260 --out C:\zaku-test\autosc` -- the copy the previous session
+fetched, so this re-validated 6,419 files against the manifest and moved nothing.
+19,310 files and 1.07 GiB in total, `Zakuinfo.txt` and `.zaku/build.json` both
+written, `size_on_disk` 1,144,652,871 against `transferred` 699,317,568, six depot
+rows each naming its manifest and where the manifest came from, and one line
+appended to `~/.local/share/zaku/library.jsonl`:
+
+```
+736260  Baba Is You  ->  C:\zaku-test\autosc\Baba Is You  2026-10-17T04:40:41  0.1.0
+```
+
+Nothing was written under `C:\Games`, and no installed game was touched.
 
 ---
 

@@ -1667,6 +1667,16 @@ MUTATIONS = [
         "half-finished run writes no record",
     ),
     (
+        "get: the record counts every depot the key database holds rather than the "
+        "depots this run fetched, so one depot is recorded as 190,460 key sources",
+        "fetch.py",
+        "    for depot_id, origin in (resolution.origins or {}).items():\n"
+        "        if int(depot_id) not in used:\n            continue",
+        "    for depot_id, origin in (resolution.origins or {}).items():\n"
+        "        if False:\n            continue",
+        "a depot the run did not fetch does not appear",
+    ),
+    (
         "get: the manifest's own date is dropped, so the record says when it was "
         "written instead of when the build was",
         "fetch.py",
