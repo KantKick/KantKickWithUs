@@ -335,10 +335,18 @@ that was built speculatively and paid for by measuring it.
 
 - **Where the user picks a destination.** `appinfo.destination(root, appid)` is
   the single place that decides and `DEFAULT_ROOT` is `~/zakuro-depots`. The
-  browser picker has to call that one function, not reimplement it. Which is a
-  decision about the picker, and it waits until the picker exists.
+  browser picker has to call that one function, not reimplement it. **Settled in
+  practice, 2026-10-15:** the page sends `--out` with each run and the CLI's own
+  `guard_destination` answers it, so the decision is still made in one place --
+  just one layer down, in the command, rather than in the browser.
 - **Whether `--allow-in-steam-library` is a checkbox.** It should be. Which
-  control presents it best is not yet worth a decision.
+  control presents it best is not yet worth a decision. **Still open** -- and the
+  README backlog now says where the checkbox should appear: only when the folder
+  the page has named is one the guard would actually refuse, since a control that
+  is always present for a condition that is usually false is a control the
+  operator learns to ignore.
 - **The archiver** (`PLAN.md` § 0.3 item 4) packs a *patched folder*, which is a
-  different thing from the `zaku crack` zip and does not exist. It will want a
-  panel, and it is not in the first build.
+  different thing from the `zaku crack` zip. **It shipped 2026-10-15** --
+  `archive.py`, `zaku archive`, and a Pack button -- and it did not need a panel
+  of its own: the library panel already knew which folders were still there,
+  which is what turned out to be the whole precondition.

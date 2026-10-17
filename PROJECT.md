@@ -118,10 +118,10 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1237
+python zaku_check.py                         # 1314
 python prep_check.py                         # 57
 python selftest.py                           # 482
-python _redability.py                        # 161 mutations, each shown red
+python _redability.py                        # 178 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -136,24 +136,33 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1776 checks across those three suites, 1824 with `manifest_check` added** — no
+**1853 checks across those three suites, 1901 with `manifest_check` added** — no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Corrected on 2026-10-15, and this is the **fifth** time this figure was
-> carried forward rather than read off a run. It is now **1776 / 1824**
-> (`zaku_check` 1237). What is worth having from the repetition is the habit, not
-> the number: every one of the five was a total written from the run beside it,
-> with the per-suite numbers so the total can be checked rather than trusted.
+> Corrected again on 2026-10-16, which makes the **sixth**, and the one where the
+> cause was not a stale copy at all: **nobody had written this figure down since
+> 2026-10-15.** It said 1776 / 1824 (`zaku_check` 1237), the 2026-10-15 session's own
+> log ends at **1262**, and everything between those two numbers was checks that
+> landed and were never added up. Thirty-seven of the fifty-two that went missing
+> were written on 2026-10-16 itself.
 >
-> **The fifth is the one worth reading, because it was not one file drifting.**
-> Four files carried four different numbers for the same count on the same day —
+> That is a different failure from the five before it and worth separating. Those
+> were figures **copied between files**, each defensible where it sat; this one was
+> **never copied anywhere** -- the run happened, the files were not touched, and the
+> number aged in all four of them in step because none of them had been written
+> since. The defence is unchanged and so is the reason it failed: read it off the
+> run, write the per-suite numbers beside it, and **date the line** so an untouched
+> paragraph is visible as one. A figure with no date beside it is indistinguishable
+> from a figure that is current.
+>
+> It is now **1853 / 1901** (`zaku_check` 1314), read off the 2026-10-16 run.
+>
+> The five before it were a different shape and are kept for that: on 2026-10-15
+> four files carried four different numbers for the same count on the same day —
 > this one said 1189 in its command list and 1226 two paragraphs below, `PLAN.md`
 > said 1193, and `CHANGELOG.md` said 1229. All four were written from the run
 > beside them *at the time*, so each was individually defensible and the set was
-> not. A figure copied between files ages at four different rates, and the
-> defence is the same everywhere: read it off the run and write the per-suite
-> numbers next to it, so a stale copy is visible as a disagreement rather than
-> as a fact.
+> not. A figure copied between files ages at four different rates.
 
 **This was wrong a third time, in the same way, on 2026-10-13.** The line said
 `1646`/`1694`, `zaku_check` `1107` and `_redability` `125`. The runs said 1728 and
@@ -165,9 +174,11 @@ more, by a file written after that paragraph. `fixes_check` was also still
 recorded at 144 against an actual 450.
 
 **`zaku_check` runs `aes_check` (47), `buildinfo_check` (182) and `fixes_check`
-(450) inside itself** — `zaku_check.py:1366`, `:5466`, `:5458`. `manifest_check`
-(48) is the only one of the four that is genuinely additional. Every figure here
-was read off the run that produced it, on 2026-10-13.
+(450) inside itself** — `zaku_check.py:2911`, `:2914`, `:7057`, `:7065`. (The line
+numbers this paragraph gave before, `:1366` / `:5466` / `:5458`, are several
+commits stale; the file has grown to 7,084 lines and the calls moved with it.)
+`manifest_check` (48) is the only one of the four that is genuinely additional.
+Every figure here was read off the run that produced it, on 2026-10-16.
 
 That last figure is smaller than the `1679` this file used to print, and the reason
 is worth having in writing because the old number was not wrong by arithmetic — it

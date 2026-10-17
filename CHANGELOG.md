@@ -4,29 +4,29 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1776** across the three suites the docs name
-(`zaku_check` 1237, `prep_check` 57, `selftest` 482), **1824** with
+Repo: this directory. Tests: **1853** across the three suites the docs name
+(`zaku_check` 1314, `prep_check` 57, `selftest` 482), **1901** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
-`aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:5458`, `:5466`,
-`:1366` -- so the **2100** this line used to carry was counting three of them
-twice, the same double-count `PROJECT.md` records having already made once. That
-figure also had `fixes_check` at 144; it is 450. Mutations 161/161 red, plus 8
-bar mutations, 8 web mutations and 7 from 2026-10-15 shown red.
+`aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
+`:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
+counting three of them twice, the same double-count `PROJECT.md` records
+having already made once. That figure also had `fixes_check` at 144; it is
+450. Mutations 178/178 red, plus 8 bar mutations, 8 web mutations and the 17
+added on 2026-10-16 shown red.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> **1237** across 2026-10-14 and 2026-10-15, thirteen of the 2026-10-14 ones
-> guards for `Job.fraction` and thirteen for the web front end.
+> 1237 -> 1262 -> **1314**, across 2026-10-14, 2026-10-15 and 2026-10-16:
+> thirteen of the 2026-10-14 ones guards for `Job.fraction`, thirteen for the
+> web front end, and thirty-seven on the 2026-10-16 ones.
 >
-> **On 2026-10-15 four files carried four different numbers for this same count
-> on the same day** -- `PROJECT.md` said 1189 in its command list and 1226 two
-> paragraphs below, `PLAN.md` said 1193, and this header said 1229. Every one of
-> them had been correct when written, which is what makes it the fifth failure
-> of this kind and the first one that is not simply a stale copy: each file had
-> aged at its own rate because the figure had been carried between them. All
-> four now read from the same run. The habit that fixes it is the one already
-> written four times over -- read it off the run, write the per-suite numbers
-> beside it -- and the only thing missing was doing it in every file at once.
+> **On 2026-10-16 this line had not been written since the day before**, and the
+> 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
+> written and it aged in all four documents in step, because none of them had
+> been touched — which is a different failure from the four-file disagreement the
+> 2026-10-15 note below describes, and the defence is the same: read the figure
+> off the run, write the per-suite numbers beside it, **and date the line**, so a
+> paragraph nobody has touched is visible as one.
 
 ---
 

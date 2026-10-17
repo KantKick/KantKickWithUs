@@ -2509,8 +2509,9 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       685 checks over the modules above. Separate from aes_check
-                    and prep_check, which it does not run.
+zaku_check.py       1314 checks over the modules above. It **runs** aes_check and
+                    prep_check itself -- the line here used to say it did not,
+                    which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
 real_4019221.manifest  the second fixture, and the reason there is one:
@@ -2564,25 +2565,30 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1107 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1314 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 125 mutations, each shown to turn a check red
+python _redability.py    # 178 mutations, each shown to turn a check red
 ```
 
-**1646 checks across the three main suites above; 1694 with `manifest_check`.**
-`zaku_check` calls `aes_check.run()` and `buildinfo_check._checks()` itself, so
-that 47 and that 182 are **already inside the 1107** — adding them again is what
-made the previous `1679` wrong. Only `manifest_check` is genuinely additional.
+**1853 checks across the three main suites above; 1901 with `manifest_check`.**
+`zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
+and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1314** — adding
+them again is what made the previous `1679` wrong. Only `manifest_check` is
+genuinely additional.
 
 Both numbers are in these docs deliberately, because a total is only meaningful
-next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which
-is the five-suite figure, with no indication that a different set was being
-counted. The totals have since been wrong twice more for the other reason, a
-figure carried forward rather than read off a run; the per-suite numbers sit
-beside them so the total can be checked instead of trusted.
+next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which is
+the five-suite figure, with no indication that a different set was being
+counted. The totals have since been wrong three more times for the other reason, a
+figure carried forward rather than read off a run; and once, on 2026-10-16, for a
+third: **not written down at all** after the previous session, so 37 of the 52
+missing checks were never added up anywhere. The per-suite numbers sit beside it
+so the total can be checked instead of trusted, and the line carries the date it
+was read.
 
 The suites are offline: no Steam login, no child process against a real download.
 `zaku_check.py` does read the vendored binaries under `vendor/` — it asserts the
@@ -2754,7 +2760,7 @@ The file was removed and the checks now use `ZAKURO_CONFIG_HOME` throughout, but
 command whose default target is the user's real config directory should default to
 an override when tested.
 
-### The desktop/web UI — built, with three things left
+### The desktop/web UI — built, with one thing left
 
 `zaku web` serves it; `zaku-ui.cmd` opens it. `DESIGN.md` is the design of
 record and says which of its own claims turned out wrong.
@@ -2768,36 +2774,47 @@ file contains no pipeline logic. The kinds on offer:
 | `scan` | `zaku scan` | a folder |
 | `fix` | `zaku fix` | a folder |
 | `crack` | `zaku crack` | a folder |
+| `archive` | `zaku archive` | a folder |
 | `verify` | `zaku verify` | an app id |
 | `luatools` | `zaku luatools` | a `.lua`, `.manifest` or `<appid>.zip` |
-| `auto` | `zaku batch --fix` (+ `--game-fixes`) | an app id, or a game name |
+| `auto` | `zaku auto` | an app id, or a game name |
 
-**`auto` is the whole pipeline and it is not new code.** It is the existing
-`zaku batch <appid> --fix`: resolve the app, ask about its fixes *before a byte
-moves*, download the depots, patch, and then apply whatever fix the catalogue
-has. The box on the page takes one app id per line and queues one job for each,
-so every title shows its own progress and stops on its own.
+`auto` is the whole pipeline for one app id **or game name** — resolve, download
+the package, patch, then apply the title's own fix — and it is one command rather
+than a sequence the page holds. The box on the page takes one id or name per line
+and queues one job for each, so every title shows its own progress and stops on
+its own.
 
 A package is dropped onto the page or chosen with a file picker. It is posted
 raw with its name in the query string — no multipart parser, because a package
 is kilobytes — and lands in `<root>/packages/`, not in a temp directory, since
 it is the thing you gave us rather than scratch.
 
-Three things it cannot do yet, in the order they should be fixed:
+A folder the library has never seen can be named by hand: a path box beside the
+game list takes a directory, and Scan / Fix / Pack / Add all act on it. **Add**
+remembers it, which is the other half — the library is a record of what this
+machine *fetched*, so a game that was already on disk was invisible to the panel
+until there was a way to say so. That was shipped on 2026-10-15, and this entry
+used to list it as the first thing the page could not do.
 
-1. **A run cannot be pointed at a folder the library has never seen.** Everything
-   on the left panel comes from `library.latest()`, so a game you have not
-   fetched is not listed and there is no way to name a path by hand. A path box
-   beside the id box is the smallest useful addition.
-2. **`--allow-in-steam-library` is a refusal with no control attached.** The
-   refusal carries a `code` (`fdf03e0`) and the page can show which one it was,
-   but there is no checkbox, so the only way past it is the command line.
-3. **The archiver, which does not exist here yet.** `uc_archiver.py` packs a
-   patch; this packs the whole patched folder. 7z by default
-   (`C:\Program Files\7-Zip`), ZIP and RAR as alternatives
-   (`C:\Program Files\WinRAR`), named `<Game Name> [ZAKURO].<ext>`, including
-   `.zaku/` and excluding `.DepotDownloader/`. The library panel already knows
-   which folders are still there, which is the precondition for packing one.
+**The archiver shipped the same day**, and this entry used to describe it as not
+existing. `zaku archive` packs the whole patched folder; the Pack button beside
+the path box runs it.
+
+**One thing it still cannot do:**
+
+- **`--allow-in-steam-library` is a refusal with no control attached.** The
+  refusal carries a `code` (`fdf03e0`) and the page can show which one it was,
+  but there is no checkbox, so the only way past it is the command line. This is
+  worth drawing **only when the folder the page names would actually refuse**,
+  which is not every folder — a control that is always there for a condition
+  that is usually false teaches the operator to ignore it.
+
+Three more are declared in the server's kind table and reachable only by hand,
+which is the same defect at a smaller size: `--os` and `--provider` have no
+control on the page, so `zaku auto` there always takes the parser's defaults
+(`--os windows`, and the first configured provider). The flags work; the page
+just never sends them.
 
 Also undecided, and deliberately: `.desktop` is for a Linux host and this is
 Windows; the token travels as `?token=` on the event stream because an

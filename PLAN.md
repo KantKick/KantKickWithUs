@@ -1,19 +1,19 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-15: **1776** checks green across the three suites the docs
-> name (`zaku_check` 1237, `prep_check` 57, `selftest` 482), **1824** with
+> Status as of 2026-10-16: **1853** checks green across the three suites the docs
+> name (`zaku_check` 1314, `prep_check` 57, `selftest` 482), **1901** with
 > `manifest_check` 48, which is the only one of those four not already inside
-> `zaku_check`. Mutations 161/161 red.
+> `zaku_check`. Mutations 178/178 red.
 >
-> **This header carried 1732 and named `zaku_check` 1193**, and both were stale
-> on the day it was read — the run said 1237. It is the fifth time a total in
-> these documents has been carried forward rather than read off a run, and the
-> first time the four files disagreed *with each other* rather than each being
-> individually old: `PROJECT.md` said 1189 in one place and 1226 in another,
-> this said 1193, and `CHANGELOG.md` said 1229. Every number was correct when it
-> was written and none of them survived being copied. The fix is the same each
-> time -- write it from the run, with the per-suite numbers beside it.
+> **This header carried 1732 and then 1776, and both were stale on the day they
+> were read** — the 2026-10-15 run said 1262 and this morning's said 1314. It is
+> the sixth time a total in these documents has not been read off a run, and the
+> first with a cause worth naming separately: the five before it were figures
+> *copied between files* and ageing at different rates, and this one was **never
+> written at all** after 2026-10-15. Thirty-seven of the missing fifty-two were
+> written on 2026-10-16. A figure with no date beside it is indistinguishable from
+> one that is current, which is why this paragraph now names the day it was read.
 >
 > This header used to name a commit hash, `9079ed8`, which was two commits stale
 > by the time anyone read it. A date cannot go stale that way.
