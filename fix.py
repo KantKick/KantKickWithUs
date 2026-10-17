@@ -121,6 +121,12 @@ class Options:
     # Skipping the engine check keeps the output short for a queue. A missing
     # engine is still reported, just once, by the stage that needed it.
     check_engines: bool = True
+    # Write `steam_settings/steam_interfaces.txt` even where the game's
+    # `steam_api*.dll` is new enough that gbe_fork's own compiled-in defaults
+    # already serve everything it asks for. The age rule is right for most
+    # titles and wrong for the modern one that will not start anyway, and this is
+    # how an operator says so.
+    force_interfaces: bool = False
 
     # Where another patcher is installed, so its receipt can be found. Needed
     # because its default receipt lives in a `markers/` folder inside its own
@@ -488,12 +494,25 @@ def game(directory: Path | str, options: Options | None = None,
         _phase("applying gbe_fork")
         say("applying gbe_fork")
         result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
+                                force_interfaces=opts.force_interfaces,
                                 emit=emit)
         say(result.message)
         if not result:
             return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
                           reason=result.message)
         out.emulated = list(result.changed)
+        # **And then check that what landed is whole.** Every step above reports
+        # whether it ran; none of them reported whether the result can work. That
+        # is not a distinction three titles make obvious -- the patch that shipped
+        # a nine-entry `steam_interfaces.txt` applied cleanly, said `applied
+        # gbe_fork to 2 DLL(s)`, and left a game whose first Steamworks call
+        # could not be answered. `goldberg.verify` asks the other question, and
+        # its answer goes into `notes` so a queue and a UI both see it.
+        for trouble in goldberg.verify(root):
+            out.notes.append(trouble)
+        if out.notes:
+            say("")
+            say("Noted: " + join_and(out.notes) + ".")
     else:
         # **There is no `steam_api` DLL to swap, which is a different problem
         # rather than no problem.**

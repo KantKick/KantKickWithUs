@@ -39,20 +39,93 @@ BACKUP_SUFFIX = ".zaku.bak"
 # rather than hard-coded per title, because the number of them varies and a
 # title that asks for an interface the file does not mention gets a null pointer
 # inside the emulator instead of an answer.
-_INTERFACE_NAMES = (
+#
+# **These are prefixes, and which strings a DLL actually contains is not a
+# matter of taste.** Valve spells the core interfaces in CamelCase and the rest
+# as ALL-CAPS preprocessor macros, and a prefix table holding the CamelCase
+# *interface names* matches none of the second kind:
+#
+#     SteamUser018                              <- in the DLL, matched
+#     STEAMUSERSTATS_INTERFACE_VERSION011       <- in the DLL, NOT matched by
+#                                                  `SteamUserStats\d{3}`
+#
+# That table was here from the start and shipped for three titles, and the nine
+# entries it produced for app 410890 were the whole of what that title was
+# pinned to -- with no UserStats in them at all, which is the interface
+# `Assets.Scripts.Core.SteamWorks.SteamController` calls first. Measured against
+# that game's own `steam_api.dll`: this table finds **9**; the table below finds
+# **23**; the published patch of the same title ships **23**, and they are the
+# same 23.
+#
+# Order is not load-bearing. `re` backtracks through the alternation, so
+# `SteamMatchMakingServers002` is matched by the second alternative even though
+# the first is a prefix of it -- verified on the real DLL rather than assumed.
+_INTERFACE_PREFIXES = (
     b"SteamClient", b"SteamGameServer", b"SteamGameServerStats", b"SteamUser",
     b"SteamFriends", b"SteamUtils", b"SteamMatchMaking",
-    b"SteamMatchMakingServers", b"SteamUserStats", b"SteamApps",
-    b"SteamNetworking", b"SteamRemoteStorage", b"SteamScreenshots",
-    b"SteamHTTP", b"SteamController", b"SteamUGC", b"SteamAppList",
-    b"SteamMusic", b"SteamMusicRemote", b"SteamHTMLSurface",
-    b"SteamInventory", b"SteamVideo", b"SteamParentalSettings",
-    b"SteamInput", b"SteamParties", b"SteamRemotePlay",
-    b"SteamNetworkingMessages", b"SteamNetworkingSockets",
-    b"SteamNetworkingUtils", b"SteamGameSearch", b"SteamTimeline",
+    b"SteamMatchMakingServers", b"SteamNetworking",
+    b"SteamMasterServerUpdater",
+    b"STEAMUSERSTATS_INTERFACE_VERSION", b"STEAMAPPS_INTERFACE_VERSION",
+    b"STEAMREMOTESTORAGE_INTERFACE_VERSION",
+    b"STEAMSCREENSHOTS_INTERFACE_VERSION",
+    b"STEAMHTTP_INTERFACE_VERSION",
+    b"STEAMUNIFIEDMESSAGES_INTERFACE_VERSION",
+    b"STEAMUGC_INTERFACE_VERSION", b"STEAMAPPLIST_INTERFACE_VERSION",
+    b"STEAMMUSIC_INTERFACE_VERSION", b"STEAMMUSICREMOTE_INTERFACE_VERSION",
+    # These three end in a separator rather than running straight into the
+    # digits, so the prefix carries it: `STEAMHTMLSURFACE_INTERFACE_VERSION_003`
+    # is not `STEAMHTMLSURFACE_INTERFACE_VERSION` followed by `_003`, and a
+    # prefix without the underscore finds nothing.
+    b"STEAMHTMLSURFACE_INTERFACE_VERSION_", b"STEAMINVENTORY_INTERFACE_V",
+    b"STEAMVIDEO_INTERFACE_V",
 )
 
-INTERFACE_REGEX = re.compile(rb"((?:" + b"|".join(_INTERFACE_NAMES) + rb")\d{3})")
+INTERFACE_REGEX = re.compile(rb"((?:" + b"|".join(_INTERFACE_PREFIXES) + rb")\d{3})")
+
+# `STEAMCONTROLLER_INTERFACE_VERSION` carries **no version digits at all** --
+# Valve never numbered it, and the vendored template ships it bare -- so the
+# `\d{3}` above cannot reach it and it needs a pattern of its own. Only added
+# when the versioned form is absent, which on a real DLL it always is.
+_CONTROLLER_TOKEN = b"STEAMCONTROLLER_INTERFACE_VERSION"
+_CONTROLLER_REGEX = re.compile(_CONTROLLER_TOKEN)
+
+# **The published patch of app 410890, kept as the ground truth for a check
+# rather than as a source.** Read from
+# `C:\Users\Mfree\Downloads\ABDM\Compressed\Higurashi When They Cry Hou -
+# Ch.2 Watanagashi - Kryoto\steam_settings\steam_interfaces.txt`. It is not
+# merged into what we write -- see `interfaces_for` for why a union would be
+# worse than either source alone -- but it is what a scan of that game's DLL is
+# *supposed* to produce, so a check can be written against it instead of against
+# the code that does the scanning.
+#
+# It is a path and not a copy on purpose: a copy is a second thing to keep
+# correct, and this one is evidence, not configuration.
+KRYOTO_410890_INTERFACES = frozenset({
+    b"STEAMAPPLIST_INTERFACE_VERSION001", b"STEAMAPPS_INTERFACE_VERSION007",
+    b"SteamClient017", b"STEAMCONTROLLER_INTERFACE_VERSION", b"SteamFriends015",
+    b"SteamGameServerStats001", b"SteamGameServer012",
+    b"STEAMHTMLSURFACE_INTERFACE_VERSION_003", b"STEAMHTTP_INTERFACE_VERSION002",
+    b"STEAMINVENTORY_INTERFACE_V001", b"SteamMatchMakingServers002",
+    b"SteamMatchMaking009", b"STEAMMUSIC_INTERFACE_VERSION001",
+    b"STEAMMUSICREMOTE_INTERFACE_VERSION001", b"SteamNetworking005",
+    b"STEAMREMOTESTORAGE_INTERFACE_VERSION012",
+    b"STEAMSCREENSHOTS_INTERFACE_VERSION002", b"STEAMUGC_INTERFACE_VERSION007",
+    b"SteamUser018", b"STEAMUSERSTATS_INTERFACE_VERSION011", b"SteamUtils007",
+    b"STEAMVIDEO_INTERFACE_V001", b"STEAMUNIFIEDMESSAGES_INTERFACE_VERSION001",
+})
+
+# The vendored template, read at run time rather than copied in here. It is a
+# *file on disk* that ships with the emulator, and a table in this module that
+# duplicated it would be a second copy to keep in step with an upstream release.
+# Read through `_template_interfaces()`.
+
+# **The date after which gbe_fork's own defaults are new enough on their own.**
+# Both published sources that address this use May 2016 as the line, and the
+# reason is that Valve's `steam_api.dll` carries a signature from before it and a
+# version token from after it, so a post-2016 DLL asks for interfaces a current
+# emulator already serves without being told. Below it, the game asks for
+# versions the emulator's defaults are newer than, and the answer is to pin.
+INTERFACES_NEEDED_BEFORE = (2016, 5, 1)
 
 # Copied out of the vendored steam_settings/ because they contain nothing
 # app-specific. Everything else in that directory is either an example or
@@ -129,18 +202,83 @@ def _retry_copy(src: Path | str, target: Path | str, description: str = "file",
 
 
 def scan_interfaces(dll: Path | str) -> list[str]:
-    """Interface names in a `steam_api` DLL: `SteamUser021`, `SteamUtils009`...
+    """Interface names in a `steam_api` DLL: `SteamUser018`, `SteamUtils007`...
 
     Read from the DLL rather than supplied by us, because the game's own copy is
     the authoritative statement of what it will ask for.
+
+    **Every prefix in `_INTERFACE_PREFIXES` is a string the DLL is known to
+    contain**, and the two naming conventions are not interchangeable: the core
+    nine are CamelCase and everything else is an ALL-CAPS macro name. A table of
+    the CamelCase names alone is the defect this docstring now spends more words
+    on than the function does: it produced nine entries where the game's own
+    published patch has twenty-three, and dropped UserStats entirely.
     """
     try:
         data = Path(dll).read_bytes()
     except OSError as exc:
         log.warn(f"could not read {dll} to scan interfaces: {exc}")
         return []
-    return sorted({m.group(1).decode("ascii", "replace")
-                   for m in INTERFACE_REGEX.finditer(data)})
+    found = {m.group(1) for m in INTERFACE_REGEX.finditer(data)}
+    if _CONTROLLER_REGEX.search(data) and not any(
+            token.startswith(_CONTROLLER_TOKEN) for token in found):
+        # Only when unversioned. A DLL that *does* carry digits has been matched
+        # above, and adding the bare token beside a versioned one would be two
+        # answers for one interface.
+        found.add(_CONTROLLER_TOKEN)
+    return sorted(token.decode("ascii", "replace") for token in found)
+
+
+def interfaces_for(dll: Path | str, *, force: bool = False) -> tuple[bool, str]:
+    """Should `steam_interfaces.txt` be written for this DLL, and why.
+
+    Returns `(write, reason)`. The reason is a sentence a run prints, because a
+    decision this consequential that cannot be argued with is the same defect as
+    a detection that reports without saying how it reached the answer.
+
+    **Write it when the DLL predates the emulator's own defaults, and not
+    otherwise.** gbe_fork carries a compiled-in table of the versions it can
+    serve, so for a current `steam_api.dll` the file is not needed at all and
+    writing one only gives the emulator a chance to be told something narrower
+    than it would have chosen. For an old one the game asks for versions the
+    defaults are newer than, and the answer is to pin.
+
+    **Fails open, and the direction matters.** No signature, no certificate
+    table, a truncated one, a DER walk that gives up: **write**. The two failure
+    modes are not symmetric -- writing an unnecessary file is a file gbe_fork
+    reads and honours, while failing to write a necessary one is a null pointer
+    inside the emulator -- so an unanswered question is answered the way that
+    cannot crash a game. That is the opposite of the download-side rule, where a
+    false positive leaves a folder with nothing in it, and both are right because
+    each side's false positive is the other's harmless outcome.
+
+    `force` is the operator's override, for a modern DLL whose game still will
+    not start: it writes the file unconditionally and says that is what it did.
+    """
+    if force:
+        return True, "written because it was asked for, not because the DLL's age called for it"
+    try:
+        import authtime
+        signed = authtime.signing_time(dll)
+    except Exception as exc:                       # noqa: BLE001
+        # Never fail a patch on a date. The question is an optimisation and an
+        # unanswered one is safe in the direction that is written above.
+        log.warn(f"could not read the signing time of {dll} ({exc}); writing "
+                 f"steam_interfaces.txt anyway, because not writing it is the "
+                 f"answer that can crash a game")
+        return True, "written because the DLL's signing time could not be read"
+    if signed is None:
+        return True, ("written because the DLL carries no readable signature, "
+                      "and an unsigned original is the case the file exists for")
+    before = signed < authtime.when(*INTERFACES_NEEDED_BEFORE)
+    if before:
+        return True, (f"written because the DLL was signed {signed.date()}, "
+                      f"before {INTERFACES_NEEDED_BEFORE[0]}-{INTERFACES_NEEDED_BEFORE[1]:02d}"
+                      f"-{INTERFACES_NEEDED_BEFORE[2]:02d}, and the emulator's "
+                      f"own defaults are newer than this game can ask for")
+    return False, (f"not written: the DLL was signed {signed.date()}, so the "
+                   f"emulator's own defaults already serve everything it asks "
+                   f"for, and a file here could only narrow them")
 
 
 def api_dlls(game_dir: Path | str) -> list[Path]:
@@ -205,8 +343,12 @@ def read_journal(game_dir: Path | str) -> dict:
 
 
 def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
-          emit=log.note) -> Result:
+          force_interfaces: bool = False, emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
+
+    `force_interfaces` writes `steam_interfaces.txt` even where the DLL's age
+    says it is unnecessary, and is the operator's way out of the age rule for a
+    modern game whose emulator defaults still do not reach what it asks for.
 
     A write outside the game directory comes back as a refusal carrying the
     sentence `safepath` wrote, not a traceback. The check raises from a few frames
@@ -214,7 +356,8 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     caller can read and act on.
     """
     try:
-        return _apply(game_dir, gbe=gbe, appid=appid, emit=emit)
+        return _apply(game_dir, gbe=gbe, appid=appid,
+                      force_interfaces=force_interfaces, emit=emit)
     except safepath.Outside as exc:
         return Result(False, str(exc))
 
@@ -339,7 +482,7 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
 
 
 def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
-           emit=log.note) -> Result:
+           force_interfaces: bool = False, emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
 
     `appid` is what the caller already knows about the title -- from the lua
@@ -434,19 +577,31 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     # same rule.** "Before the DLL is replaced" only holds on the first run. A
     # second `zaku fix` finds the target already replaced, scans *that*, and
     # writes the emulator's own interface list into the file that is supposed to
-    # describe the game -- 212 interfaces where the game's own DLL declares nine.
-    # The `.zaku.bak` beside it is Valve's, untouched, so it is the right thing to
-    # read. Found by running the tool twice on app 410890, where the first run
-    # wrote 9 and the second wrote 212.
-    interfaces: list[str] = []
+    # describe the game -- 212 interfaces where the game's own DLL declares
+    # twenty-three. The `.zaku.bak` beside it is Valve's, untouched, so it is the
+    # right thing to read. Found by running the tool twice on app 410890, where
+    # the first run wrote 9 and the second wrote 212.
+    #
+    # **And only when the DLL's age says the file is wanted.** See
+    # `interfaces_for`: gbe_fork serves a current `steam_api.dll` from its own
+    # compiled-in table, so writing a file there is not free -- it can only tell
+    # the emulator something narrower than it would have chosen for itself.
+    # App 410890 is on the other side of that line, signed 2015-07-25, and is
+    # precisely the case the file exists for.
     for target in targets:
         # What is *in* the target, or what was: a run that has already replaced it
         # must still describe the game rather than the emulator it just deployed.
         original = target.with_name(target.name + BACKUP_SUFFIX)
         scanned = original if original.is_file() else target
+        wanted, why = interfaces_for(scanned, force=force_interfaces)
+        if not wanted:
+            emit(f"steam_interfaces.txt {why}")
+            break
         interfaces = scan_interfaces(scanned)
         if not interfaces:
-            continue
+            emit(f"steam_interfaces.txt {why}, but {scanned.name} names no "
+                 f"interface version this can read, so nothing was written")
+            break
         for settings in settings_dirs:
             if settings.parent != target.parent:
                 continue
@@ -456,7 +611,8 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
              f"read from {scanned.name}"
              + (" (the game's own, from the backup)"
-                if scanned is not original else ""))
+                if scanned is not original else "")
+             + f"; {why}")
         break
 
     done: list[str] = []
@@ -503,6 +659,86 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     return Result(True,
                   f"applied gbe_fork to {len(done)} DLL(s): {', '.join(done)}",
                   changed=done)
+
+
+# **The file gbe_fork writes when it cannot bind an interface the game asked
+# for.** It is a string in `steam_api.dll` and `steam_api64.dll` -- found in the
+# vendored build by reading its printable strings -- and nothing in this
+# repository looked for it until 2026-10-17. It is the only signal the emulator
+# itself produces about a patch that is technically complete and functionally
+# short, which is exactly the class of defect `steam_interfaces.txt` turned out
+# to be: nine entries written where twenty-three were needed is a patch that
+# applies cleanly, reports success, and fails at the first call the game makes.
+MISSING_INTERFACE_FILE = "EMU_MISSING_INTERFACE.txt"
+
+
+def verify(game_dir: Path | str) -> list[str]:
+    """Problems with a deployed patch, or `[]` when there are none.
+
+    **Asks the question "is the patch whole?" rather than "did we write it?"**
+    -- the two are different, and the second is what every check before this one
+    asked. A settings directory can be created and the app id written into it and
+    the interface file omitted, and every one of those steps reports success;
+    only the third is a defect and only this can see it.
+
+    Three things, all checkable from the disk:
+
+    - every replaced DLL's directory holds a `steam_settings/` carrying the app
+      id, because gbe_fork reads them from its **own** directory and a DLL in a
+      subdirectory given a root-level settings directory is an emulator running
+      as appid 0 with achievements and cloud silently off;
+    - `steam_interfaces.txt`, where one was wanted, is non-empty and describes
+      something -- and where the game's own DLL calls for an interface the file
+      does not mention, that is named;
+    - no `EMU_MISSING_INTERFACE.txt` beside any replaced DLL, which is the
+      emulator saying so itself rather than this module inferring it.
+
+    Read-only. `[]` means "nothing wrong that can be seen from here", which is
+    not the same as "the game will start" -- a patch can be whole and the game
+    still need a redistributable. The return value is a list of sentences
+    because a caller prints them.
+    """
+    root = Path(game_dir)
+    problems: list[str] = []
+    if not root.is_dir():
+        return [f"{root} is not a directory"]
+
+    journal = read_journal(root)
+    replaced = [(name, name.rsplit("/", 1)[0] or ".")
+                for name, _backup in fixjournal.replacements(root)]
+    if not replaced and journal.get("gbe_dir") is None:
+        return problems          # nothing of ours here, nothing to complain about
+
+    for name, directory in replaced:
+        here = root / directory
+        settings = here / "steam_settings"
+        if not settings.is_dir():
+            problems.append(
+                f"{name}: no steam_settings/ beside it, so gbe_fork would load "
+                f"with no app id and no interface list")
+            continue
+        appid_file = settings / "steam_appid.txt"
+        declared = appid_of(root)
+        if not appid_file.is_file():
+            if declared:
+                problems.append(
+                    f"{name}: no steam_settings/steam_appid.txt; the emulator "
+                    f"falls back to the game root, so it will read {declared} "
+                    f"from there")
+            # No file and no declared id is the appid-0 case, which `apply`
+            # already warns about at the time. Not a problem with the patch.
+        elif not appid_file.read_text(encoding="utf-8", errors="replace").strip():
+            problems.append(
+                f"{name}: steam_settings/steam_appid.txt is empty, so the "
+                f"emulator runs as appid 0")
+
+        missing = here / MISSING_INTERFACE_FILE
+        if missing.is_file():
+            problems.append(
+                f"{name}: the emulator wrote {MISSING_INTERFACE_FILE} beside "
+                f"itself, which is how it says an interface this game asked for "
+                f"was not available -- {missing.read_text(errors='replace')[:200].strip() or 'no detail'}")
+    return problems
 
 
 def _place(source: Path, target: Path, root: Path, description: str,

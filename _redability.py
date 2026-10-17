@@ -78,7 +78,14 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                   # is not popped would be read against the copy already imported,
                   # and one that is popped but not *called* is the "nothing fired at
                   # all" case documented above.
-                  "plan", "zaku_check", "fetch", "cdn", "fix", "library"):
+                  "plan", "zaku_check", "fetch", "cdn", "fix", "library",
+                    # `goldberg` and `authtime` join it for the interface mutations.
+                    # `goldberg.py` holds the prefix table and the age gate, and
+                    # `authtime.py` is the DER walk that answers the date the gate
+                    # asks about; a mutation of either that is not popped is read
+                    # against the copy already imported, and reports "nothing fired
+                    # at all" -- which is what a check that cannot fail looks like.
+                    "goldberg", "authtime"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -125,7 +132,17 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._config_home_checks, "confighome"),
                         (zaku_check._library_checks, "library"),
                         (zaku_check._provider_checks, "provider"),
-                        (zaku_check._auto_checks, "auto")):
+                        (zaku_check._auto_checks, "auto"),
+                          # `steam_interfaces.txt`: which names a scan finds, and
+                          # whether the file is written at all. A seam of its own
+                          # because these are the checks that say whether a patch
+                          # is whole, and eleven titles were patched against a
+                          # list of nine interface versions for a week.
+                          (zaku_check._interface_checks, "interface"),
+                          # `main()` called twice in a process. The quiet flag it
+                          # leaked was invisible at a terminal and cost four
+                          # `fixes --fetch` checks their capture.
+                          (zaku_check._cli_reuse_checks, "clireuse")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -1939,7 +1956,134 @@ MUTATIONS = [
         "fetch.py",
         '        return lambda depot, manifest, key: ([], "no --out, so no manifest")',
         '        return lambda depot, manifest, key: ([], "")',
-        "no --out answers nothing, and says why",
+"no --out answers nothing, and says why",
+      ),
+
+    # ---- steam_interfaces.txt: the table, the gate, and the direction each
+    # failure goes.
+    #
+    # These exist because a nine-entry list shipped against three titles and a
+    # fourth, and nothing in the suite asked whether it was complete. Each of
+    # these removes or inverts one thing the file is built from.
+    (
+        "interfaces: the ALL-CAPS macro prefixes are dropped, so the scan is "
+        "back to the nine CamelCase names it used to find",
+        "goldberg.py",
+        '    b"STEAMUSERSTATS_INTERFACE_VERSION", b"STEAMAPPS_INTERFACE_VERSION",\n'
+        '    b"STEAMREMOTESTORAGE_INTERFACE_VERSION",\n'
+        '    b"STEAMSCREENSHOTS_INTERFACE_VERSION",\n'
+        '    b"STEAMHTTP_INTERFACE_VERSION",\n'
+        '    b"STEAMUNIFIEDMESSAGES_INTERFACE_VERSION",\n'
+        '    b"STEAMUGC_INTERFACE_VERSION", b"STEAMAPPLIST_INTERFACE_VERSION",\n'
+        '    b"STEAMMUSIC_INTERFACE_VERSION", b"STEAMMUSICREMOTE_INTERFACE_VERSION",',
+        '    b"SteamUserStats", b"SteamApps",\n'
+        '    b"SteamRemoteStorage", b"SteamScreenshots",\n'
+        '    b"SteamHTTP", b"SteamUnifiedMessages",\n'
+        '    b"SteamUGC", b"SteamAppList",\n'
+        '    b"SteamMusic", b"SteamMusicRemote",',
+        "reproduces that list exactly",
+    ),
+    (
+        "interfaces: the unversioned controller token is no longer added, "
+        "because the regex that reaches the other twenty-two cannot reach it",
+        "goldberg.py",
+        "        found.add(_CONTROLLER_TOKEN)",
+        "        pass",
+        "the unversioned controller token",
+    ),
+    (
+        "interfaces: the separator a few of the macro names end in is dropped "
+        "from their prefixes, so \\d{3} has nothing to follow",
+        "goldberg.py",
+        '    b"STEAMHTMLSURFACE_INTERFACE_VERSION_", b"STEAMINVENTORY_INTERFACE_V",\n'
+        '    b"STEAMVIDEO_INTERFACE_V",',
+        '    b"STEAMHTMLSURFACE_INTERFACE_VERSION", b"STEAMINVENTORY_INTERFACE_V",\n'
+        '    b"STEAMVIDEO_INTERFACE",',
+        "a name that ends in a separator is still found",
+    ),
+    (
+        "interfaces: the shorter prefix swallows the longer one, so "
+        "SteamMatchMakingServers stops being found",
+        "goldberg.py",
+        '    b"SteamMatchMakingServers", b"SteamNetworking",',
+        '    b"SteamMatchMakingXXX", b"SteamNetworking",',
+        "the longer of two prefixes",
+    ),
+    (
+        "interfaces: the age is compared the wrong way round, so a pre-2016 DLL "
+        "is left to the emulator's defaults and a current one is pinned",
+        "goldberg.py",
+        "    before = signed < authtime.when(*INTERFACES_NEEDED_BEFORE)",
+        "    before = signed > authtime.when(*INTERFACES_NEEDED_BEFORE)",
+        "a DLL signed before May 2016 writes the file",
+    ),
+    (
+        "interfaces: an unanswerable date now skips the file, which is the one "
+        "direction that cannot be recovered from at run time",
+        "goldberg.py",
+        '        return True, ("written because the DLL carries no readable signature, "\n'
+        '                      "and an unsigned original is the case the file exists for")',
+        '        return False, ("not written: the DLL carries no readable signature")',
+        "no signature at all writes the file",
+    ),
+    (
+        "interfaces: a date helper that raises is caught and the file skipped, "
+        "so a broken reader looks like a verdict",
+        "goldberg.py",
+        '        return True, "written because the DLL\'s signing time could not be read"',
+        '        return False, "not written: the DLL\'s signing time could not be read"',
+        "a date helper that raises still writes the file",
+    ),
+    (
+        "interfaces: --force-interfaces writes the file but reports a reason the "
+        "run did not act on, so the log says something untrue about its own "
+        "decision",
+        "goldberg.py",
+        '        return True, "written because it was asked for, not because the DLL\'s age called for it"',
+        '        return True, "written because the file is wanted"',
+        "says that is why",
+    ),
+    (
+        "authtime: a UTCTime is read as though its two-digit year were four, so "
+        "a 2015 signature is dated 1015 and read as ancient",
+        "authtime.py",
+        "            two = int(body[0:2])\n"
+        "            year, rest = (1900 + two if two >= 50 else 2000 + two), body[2:]",
+        "            year, rest = int(body[0:4]), body[4:]",
+        "a two-digit year is read as a UTCTime",
+    ),
+    (
+        "authtime: the signingTime is searched for inside the OID that names it, "
+        "where there is nothing but the nine bytes of the OID",
+        "authtime.py",
+        "                found = _time_value(data, value_at, value_end, depth + 1)",
+        "                found = _time_value(data, inner_at, inner_end, depth + 1)",
+        "a two-digit year is read as a UTCTime",
+    ),
+    (
+        "authtime: the certificate table is read from the wrong directory entry, "
+        "so a PE that carries one still reports no signature",
+        "authtime.py",
+        "    entry = optional + _DIRS_AT[magic] + _SECURITY_ENTRY * 8",
+        "    entry = optional + _DIRS_AT[magic] + 0 * 8",
+        "a two-digit year is read as a UTCTime",
+    ),
+    (
+        "interfaces: --force-interfaces parses and is then dropped on the way to "
+        "the emulator, which is the accepted-validated-and-dropped class this "
+        "repository has now recorded in five places",
+        "zakuro_cli.py",
+        "          force_interfaces=bool(getattr(args, \"force_interfaces\", False)),",
+        "          force_interfaces=False,",
+        "reaches the emulator's apply",
+    ),
+    (
+        "cli: a --quiet run leaves log's quiet flag set, so the next run in this "
+        "process drops every note it would have printed",
+        "zakuro_cli.py",
+        "        log.set_quiet(_was_quiet)",
+        "        pass",
+        "leaves log's quiet flag as it found it",
     ),
 ]
 

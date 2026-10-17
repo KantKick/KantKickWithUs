@@ -2418,8 +2418,13 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
         # Read with a default because `batch` builds the same object and its
         # parser has no such flag: there the appid comes from the lua package
         # per job, carried across by `_chain_fix`.
-        appid=int(getattr(args, "appid", 0) or 0),
-    )
+appid=int(getattr(args, "appid", 0) or 0),
+          # Read with a default for the same reason: `batch`'s parser has no such
+          # flag. It reaches the emulator through `goldberg.apply`, and it is the
+          # operator's way out of the age rule for a modern game whose emulator
+          # defaults still do not reach what it asks for.
+          force_interfaces=bool(getattr(args, "force_interfaces", False)),
+      )
 
 
 def _game_dirs(ctx: Context, arg_name: str) -> list[Path]:
@@ -4925,6 +4930,12 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-steamless", dest="no_steamless", action="store_true",
                    help="do NOT run Steamless, even if an executable is "
                         "SteamStub-packed. Everything else still happens")
+    p.add_argument("--force-interfaces", dest="force_interfaces",
+                   action="store_true",
+                   help="always write steam_settings/steam_interfaces.txt, even "
+                        "where the game's steam_api.dll is new enough for the "
+                        "emulator's own defaults. For a current game that still "
+                        "will not start")
     p.add_argument("--api-emulator", dest="legacy_api_emulator",
                    action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--steamless", dest="legacy_steamless",
@@ -5007,6 +5018,36 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not getattr(args, "func", None):
         parser.print_help()
         return 2
+
+    # **`log`'s quiet flag is saved and restored around the whole run.** It is
+    # global state, and a command that set it did not put it back -- so a second
+    # `main()` in the same process inherited `--quiet` from the first and every
+    # later `log.note` was dropped into nothing.
+    #
+    # Found by a check that calls `main()` twice, which is what makes this a
+    # defect rather than a curiosity: for a console user one run is one process
+    # and nothing follows. For a check, a library caller, or a test it means the
+    # second run is silently quieter than the first, and anything that captures
+    # the log after it captures an empty string. Four `fixes --fetch` checks were
+    # asserting on captured output and failing for this reason alone.
+    #
+    # The same shape as `jobs.JobManager._run` saving and restoring the sink.
+    _was_quiet = log.quiet()
+    try:
+        return _main(parsed_args=args, parser=parser, args_in=args_in)
+    finally:
+        log.set_quiet(_was_quiet)
+
+
+def _main(*, parsed_args, parser, args_in) -> int:
+    """The body of `main()`, past argument parsing and the quiet save.
+
+    Split out rather than wrapped in a `try`/`finally` inline because the command
+    body is three hundred lines and indenting all of it to reach one `finally`
+    would make the diff for this fix unreadable -- and an unreadable diff is how
+    the next change to `main()` quietly drops the restore.
+    """
+    args = parsed_args
 
     # The downloader's own log lines go through the job, so a queued run and a
     # foreground one produce the same text. Set here rather than in the command

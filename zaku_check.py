@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import sys as _sys
 import json
 import os
 import re
@@ -25,6 +26,7 @@ from pathlib import Path
 
 import acf as acf_mod
 import aes_check
+import authtime
 import batch as batch_mod
 import cdn
 import crackzip
@@ -2444,6 +2446,340 @@ def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
                str(_entries)[:160])
 
 
+def _interface_checks(record) -> None:
+    """`steam_interfaces.txt`: that it names what the game's DLL names, and that
+    it is only written when the DLL's age says it is wanted.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning that split
+    out `_platform_checks`: **a reset list prevents a stale module, it cannot
+    make an uncalled one run.** The driver calls `fixes_check`,
+    `buildinfo_check` and a handful of named seams, so a mutation of
+    `goldberg.py` aimed at this measured against a suite that never entered it
+    and reported NOT RED with nothing at all fired -- which is indistinguishable
+    from a check that cannot fail.
+
+    **The fixture is a real DLL's bytes, not a list written to suit the parser.**
+    `real_410890_api_rdata.txt` holds, verbatim and in file order, the printable
+    runs of app 410890's `steam_api.dll` that carry an interface token -- the
+    whole 186,560-byte file reduced to the 23 lines that matter, extracted by
+    the rule `bytes\\d+` of printable ASCII containing a token rather than by
+    anything in `goldberg.py`. So the check is a claim about those bytes.
+
+    **And the answer is pinned to a patch that works.** `KRYOTO_410890_INTERFACES`
+    is the `steam_interfaces.txt` shipped in a published, running crack of this
+    same title, transcribed from
+    `...\\Higurashi When They Cry Hou - Ch.2 Watanagashi - Kryoto\\steam_settings\\steam_interfaces.txt`.
+    Asserting equality with it is what stops the fixture and the table drifting
+    apart in a way that still agrees with itself -- which is the failure mode of
+    a fixture written from the code under test.
+    """
+    quiet = lambda *_a, **_k: None
+    fixture = Path(__file__).resolve().parent / "real_410890_api_rdata.txt"
+    want = {token.decode() for token in goldberg.KRYOTO_410890_INTERFACES}
+
+    record("interfaces: the real-DLL fixture is still the 23 interface versions "
+           "a published crack of app 410890 ships",
+           fixture.is_file()
+           and {line.strip() for line in fixture.read_text().splitlines() if line.strip()}
+           == want,
+           "fixture missing" if not fixture.is_file() else "fixture and published patch differ")
+
+    got = goldberg.scan_interfaces(fixture)
+    record("interfaces: a scan of the real DLL's bytes reproduces that list "
+           "exactly -- the ALL-CAPS macro names included",
+           got == sorted(want),
+           f"{len(got)} found, {len(want)} wanted; "
+           f"missing {sorted(want - set(got))}, extra {sorted(set(got) - want)}")
+
+    # **The defect, named.** Before 2026-10-17 `_INTERFACE_NAMES` held the
+    # CamelCase *interface names*, so `SteamUserStats\d{3}` found nothing and the
+    # file it produced for this title had nine entries and no UserStats at all.
+    # These three are the ones that cost the most, and they are asserted by name
+    # rather than by count, because a count is satisfied by the wrong thirteen.
+    record("interfaces: the ALL-CAPS macro names are found, where the "
+           "CamelCase table found none of them",
+           "STEAMUSERSTATS_INTERFACE_VERSION011" in got
+           and "STEAMAPPS_INTERFACE_VERSION007" in got
+           and "STEAMREMOTESTORAGE_INTERFACE_VERSION012" in got,
+           f"{len(got)} found")
+    record("interfaces: and the unversioned controller token, which \\d{3} "
+           "cannot reach because Valve never numbered it",
+           "STEAMCONTROLLER_INTERFACE_VERSION" in got, f"{len(got)} found")
+    record("interfaces: a name that ends in a separator is still found, which a "
+           "prefix without it would miss",
+           "STEAMHTMLSURFACE_INTERFACE_VERSION_003" in got
+           and "STEAMINVENTORY_INTERFACE_V001" in got, f"{len(got)} found")
+
+    # `SteamMatchMaking` is a prefix of `SteamMatchMakingServers`, so this is the
+    # one place the alternation order could quietly matter. `re` backtracks, and
+    # this says so rather than letting it be an assumption.
+    record("interfaces: the longer of two prefixes where one contains the other "
+           "is not swallowed by the shorter",
+           "SteamMatchMaking009" in got and "SteamMatchMakingServers002" in got,
+           f"{len(got)} found")
+
+    record("interfaces: a file that is not a DLL names nothing, rather than "
+           "crashing or inventing entries",
+           goldberg.scan_interfaces(fixture.parent / "README.md") == [])
+
+    # ---- the age gate, and the direction its failures go
+    #
+    # The fixture is a list of strings, so it has no certificate table and no
+    # signing time: the "cannot be answered" branch. That is the branch that
+    # matters most, because it is the one a real modern game hits if the DER walk
+    # gives up, and it has to answer *write*.
+    wrote, why = goldberg.interfaces_for(fixture)
+    record("interfaces: a file with no signature at all writes the file, because "
+           "not writing it is the answer that can crash a game",
+           wrote and "no readable signature" in why, why)
+
+    # **The branch where the date helper itself raises is unreachable through a
+    # real file** -- `authtime.signing_time` catches every way there is of not
+    # knowing. That is the point of it, and it is also why the branch can only be
+    # exercised by making the helper raise. Patched rather than skipped: a branch
+    # that cannot be reached cannot be checked, and an unchecked branch is the
+    # thing this repository has now recorded being wrong four separate times.
+    real_helper = authtime.signing_time
+    try:
+        def _gives_up(*_a, **_k):
+            raise RuntimeError("the date helper gave up")
+        authtime.signing_time = _gives_up
+        wrote, why = goldberg.interfaces_for(fixture)
+        record("interfaces: a date helper that raises still writes the file, and "
+               "says the date was unreadable rather than swallowing it",
+               wrote and "could not be read" in why, why)
+    finally:
+        authtime.signing_time = real_helper
+
+    wrote, why = goldberg.interfaces_for(fixture, force=True)
+    record("interfaces: --force-interfaces writes it and says that is why, rather "
+           "than pretending the age called for it",
+           wrote and "asked for" in why, why)
+
+    # A dated PE, built rather than borrowed: the certificate table and the
+    # signingTime are synthesised onto a *real* PE so the header walk is
+    # exercised too, which the one signed `steam_api.dll` on this host cannot do
+    # for both sides of the line. See `_signed_fixture`.
+    with tempfile.TemporaryDirectory(prefix="zaku-signed-") as _tmp:
+        _scratch = Path(_tmp)
+        for label, stamp, wanted in (
+                ("a DLL signed before May 2016 writes the file",
+                 "100101000000Z", True),
+                ("a DLL signed after May 2016 does not, because the emulator's "
+                 "own defaults already serve what it asks for",
+                 "20200101000000Z", False)):
+            made = _signed_fixture(stamp, _scratch)
+            got_wanted, got_why = goldberg.interfaces_for(made)
+            record(f"interfaces: {label}", got_wanted is wanted, got_why)
+        # **Two checks, not one, and neither reaches through a `None`.** A
+        # UTCTime and a GeneralizedTime are told apart by their DER *tag*, and a
+        # reader that guessed from the length read Valve's 2015 signature as the
+        # year 1507. That is the bug the pair pins, so each side is its own check
+        # -- and each asks "what came back" rather than dereferencing the answer,
+        # because a check that dies of the fault it is about is a check whose
+        # name the mutation driver cannot match, and an unmatched check cannot be
+        # shown red. That has now happened four times in this repository.
+        for stamp, wanted_year in (("100101000000Z", 2010),
+                                   ("20200101000000Z", 2020)):
+            try:
+                got_year = authtime.signing_time(
+                    _signed_fixture(stamp, _scratch)).year
+            except Exception as exc:                  # noqa: BLE001
+                got_year = f"{type(exc).__name__}: {exc}"
+            shape = ("a two-digit year is read as a UTCTime"
+                     if wanted_year == 2010 else
+                     "a four-digit year is read as a GeneralizedTime")
+            record(f"interfaces: {shape}, so {stamp} is the year {wanted_year}",
+                   got_year == wanted_year, f"got {got_year!r}")
+        record("interfaces: a certificate that parses to no date writes the file",
+               goldberg.interfaces_for(_signed_fixture("bogus", _scratch))[0] is True,
+               goldberg.interfaces_for(_signed_fixture("bogus", _scratch))[1])
+
+    # ---- the flag reaches its consumer, which is not the same as parsing
+    #
+    # `PLAN.md` records four separate incidents of a flag that was accepted,
+    # validated and dropped, and names the guard that would have caught them:
+    # **"the value reaches its consumer, not 'the flag parses'"**. So this drives
+    # `zaku fix --force-interfaces` through the real CLI and reads what the
+    # emulator was asked to do.
+    import zakuro_cli as _cli
+    _seen: list[bool] = []
+
+    def _spy(game_dir, **kwargs):
+        # Returns rather than raises: the claim is about what reached `apply`, and
+        # a spy that raised would make the run fail for a reason that has nothing
+        # to do with the claim.
+        _seen.append(bool(kwargs.get("force_interfaces")))
+        return goldberg.Result(True, "not deployed; the check only asked what "
+                                     "would be")
+    _real_apply = goldberg.apply
+    goldberg.apply = _spy
+    try:
+        _game = _fixture({"game.exe": "", "steam_api.dll": "not a pe"})
+        _cli.main(["fix", str(_game), "--force-interfaces", "--quiet"])
+        _cli.main(["fix", str(_game), "--quiet"])
+    except SystemExit:
+        pass
+    finally:
+        goldberg.apply = _real_apply
+    record("interfaces: --force-interfaces reaches the emulator's apply, and "
+           "its absence is the default rather than an accident",
+           _seen == [True, False], f"apply saw force_interfaces={_seen}")
+
+
+def _cli_reuse_checks(record) -> None:
+    """`main()` twice in one process: the second run is as loud as the first.
+
+    **A defect the CLI's own shape hid.** `log`'s quiet flag is global state and
+    `--quiet` set it without putting it back, so a second `main()` inherited it
+    and every later `log.note` went nowhere. For a person at a terminal that is
+    invisible -- one run is one process and nothing follows -- so it survived
+    until something called `main()` twice, which is what a check does.
+
+    It cost four `fixes --fetch` checks before it was found, all asserting on
+    captured output, all failing for this reason alone and for no other. That is
+    the shape of a defect that is invisible in production and expensive in a
+    suite, and the guard for it has to be the second call.
+
+    Self-contained, and a seam of its own so the driver can measure a mutation
+    aimed at it rather than reporting "nothing fired at all".
+    """
+    import io as _io
+    import zakuro_cli as _cli
+    import log as _log
+
+    _quiet_before = _log.quiet()
+    _game = _fixture({"game.exe": "", "steam_api.dll": "not a pe"})
+    # **Set a known starting point rather than comparing against whatever this
+    # inherited.** The first version of this compared to `_quiet_before`, and it
+    # passed under the mutation because the suite that calls this seam runs its
+    # other checks first and they leave the flag *set* -- so "unchanged" was true
+    # for a flag that had been wrong the whole time. A check that cannot fail is
+    # worse than no check, and this one could not.
+    _log.set_quiet(False)
+    try:
+        for flags in (["--quiet"], []):
+            try:
+                _cli.main(["fix", str(_game), *flags])
+            except SystemExit:
+                pass
+        after = _log.quiet()
+    finally:
+        _log.set_quiet(_quiet_before)
+    record("cli: a --quiet run leaves log's quiet flag as it found it, so the "
+           "next run in this process is not silently quieter than this one",
+           after is False,
+           f"quiet was set to False before the run, is {after} after it")
+
+    # And the observable consequence, which is what actually mattered: output
+    # captured after a quiet run has to contain the output, not nothing.
+    _real_stderr, _real_stdout = _sys.stderr, _sys.stdout
+    _buf = _io.StringIO()
+    try:
+        _sys.stderr = _sys.stdout = _buf
+        _log.note("after a --quiet run, this line must still be capturable")
+    finally:
+        _sys.stderr, _sys.stdout = _real_stderr, _real_stdout
+    record("cli: and a line logged after a --quiet run is still capturable, "
+           "which is what four fixes --fetch checks were asserting on",
+           "must still be capturable" in _buf.getvalue(),
+           repr(_buf.getvalue()[-80:]))
+
+
+def _pe_base() -> Path:
+    """A real PE from the vendored tree, to hang a certificate table off.
+
+    **Real rather than synthesised, because reading the certificate table *is*
+    half of what `authtime` does.** A hand-built PE would exercise the DER walk
+    and prove nothing about the header walk, and a fixture that proves nothing is
+    worse than none -- `PROJECT.md` rule 3 says a synthetic fixture is a
+    liability precisely when it is easy.
+
+    It is 9 MB, so three copies are ~27 MB of temp writes per run. Measured as
+    cheap against the alternative, which is a green check that means nothing.
+    """
+    for candidate in (Path(engines.gbe_dir()) / "steam_api64.dll",
+                      Path(engines.gbe_dir()) / "steam_api.dll"):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("no vendored steam_api*.dll to build a fixture from")
+
+
+def _signed_fixture(stamp: str, scratch: Path) -> Path:
+    """A copy of a real PE carrying a certificate table whose signingTime is `stamp`.
+
+    Synthesised rather than borrowed for both sides of the 2016 line, because the
+    repository has one real signed `steam_api.dll` and it is on a pre-2016 side.
+    The bytes are assembled from the same pieces `authtime` reads -- a
+    `WIN_CERTIFICATE` holding a `ContentInfo` holding an `Attribute` holding an
+    OID and the time -- so a fixture the reader cannot parse fails the check for
+    the right reason rather than for an accident of the encoding.
+
+    The PE around it is not synthesised; see `_pe_base`.
+    """
+    import struct as _struct
+
+    def _der(tag: int, body: bytes) -> bytes:
+        if len(body) < 0x80:
+            return bytes([tag, len(body)]) + body
+        length = len(body).to_bytes((len(body).bit_length() + 7) // 8, "big")
+        return bytes([tag, 0x80 | len(length)]) + length + body
+
+    oid = authtime._OID_SIGNING_TIME
+    if stamp == "bogus":
+        # A certificate that parses cleanly and holds no date at all. The case
+        # that must answer "write", because a DER walk that finds nothing and a
+        # DER walk that finds a non-time are the same answer.
+        attribute = _der(0x30, _der(0x06, oid) + _der(0x31, _der(0x04, b"\x01\x02\x03")))
+    else:
+        # **The tag follows the stamp, and it is the tag that says how to read
+        # it.** A four-digit year is a GeneralizedTime and a two-digit one is a
+        # UTCTime; tagging both as 0x17 makes the second unreadable, which is the
+        # exact mistake this fixture was built to catch being caught by itself.
+        tag = 0x18 if len(stamp.rstrip("Z")) == 14 else 0x17
+        attribute = _der(0x30, _der(0x06, oid) + _der(0x31, _der(tag, stamp.encode())))
+    signed_data = _der(0x30, _der(0x02, b"\x01") + _der(0x31, b"")
+                       + _der(0x30, attribute))
+    content = _der(0x30, _der(0x06, b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02")
+                   + _der(0xA0, signed_data))
+
+    out = scratch / f"signed-{stamp.replace('Z', '')}.dll"
+    shutil.copy2(_pe_base(), out)
+    blob = _der(0x30, content)
+    certificate = _struct.pack("<IHH", len(blob) + 8, 0x0200, 0x0002) + blob
+    offset = out.stat().st_size
+    with out.open("ab") as fh:
+        fh.write(certificate)
+    _retable(out, offset, len(certificate))
+    return out
+
+
+def _retable(pe: Path, offset: int, size: int) -> None:
+    """Point data directory 4 at `(offset, size)` in a PE already on disk."""
+    import struct as _struct
+    data = bytearray(pe.read_bytes())
+    if data[:2] != b"MZ":
+        raise ValueError(f"{pe} is not a PE")
+    e_lfanew = _struct.unpack_from("<I", data, 0x3C)[0]
+    optional = e_lfanew + 24
+    magic = _struct.unpack_from("<H", data, optional)[0]
+    if magic not in authtime._DIRS_AT:
+        raise ValueError(f"{pe}: optional-header magic {magic:#06x}")
+    entry = optional + authtime._DIRS_AT[magic] + 4 * 8
+    count_at = optional + authtime._COUNT_AT[magic]
+    if _struct.unpack_from("<I", data, count_at)[0] <= 4:
+        # No room for an entry 4 to point with, so make room: shift the rest of
+        # the directory array up by one and raise the count.
+        shift = 8
+        data[optional + authtime._DIRS_AT[magic] + shift:
+             optional + authtime._DIRS_AT[magic] + 2 * shift] = \
+            data[optional + authtime._DIRS_AT[magic]:
+                 optional + authtime._DIRS_AT[magic] + shift]
+        _struct.pack_into("<I", data, count_at, 5)
+    _struct.pack_into("<II", data, entry, offset, size)
+    pe.write_bytes(bytes(data))
+
+
 def _fetch_job_checks(record) -> None:
     """`fetch` under a bound job: phases, byte progress, and the queued stop.
 
@@ -4003,10 +4339,22 @@ def run() -> list[tuple[str, bool]]:
             str(outcomes[0].depots_failed))
     _record("get: a failed fetch is not a success", outcomes[0].ok is False)
 
-    # The job/phase/progress binding is checked in `_fetch_job_checks`, which the
+    # The job/phase/buffer binding is checked in `_fetch_job_checks`, which the
     # mutation driver calls directly. Called here too so `zaku get` owns its own
     # behaviour in the full suite.
     _fetch_job_checks(_record)
+
+    # `steam_interfaces.txt` -- which names are found, and whether the file is
+    # written at all -- is in `_interface_checks`, which the driver also calls
+    # directly. Same reasoning, and the same hazard: a mutation of `goldberg.py`
+    # or `authtime.py` aimed here is otherwise measured against a suite that
+    # never entered this code.
+    _interface_checks(_record)
+
+    # `main()` is callable twice in a process, and the second call is as loud as
+    # the first. See `_cli_reuse_checks`; it is a seam of its own because that is
+    # the only way to measure a mutation aimed at it.
+    _cli_reuse_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
