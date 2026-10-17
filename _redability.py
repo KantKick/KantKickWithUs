@@ -1633,6 +1633,47 @@ MUTATIONS = [
         "    if False:",
         "sidecar: a depot whose size cannot be read at all is reported",
     ),
+    # ---- the build record the `get` route never wrote, 2026-10-16
+    #
+    # Four mutations for one absent function, and the reason there are four is that
+    # the absence was silent: `fetch.run_one` wrote no record, so every check that
+    # read one passed by there being nothing to read. Each mutation removes exactly
+    # one of the things the function does, because "the check fails when the call is
+    # gone" is the only claim worth making about a guard written for a function
+    # that did not exist.
+    (
+        "get: the build record is not written, so nothing can verify this build",
+        "fetch.py",
+        "        written = buildinfo.write(Path(outcome.dest), record)",
+        "        written = Path(outcome.dest) / buildinfo.INFO_NAME",
+        "a clean run writes the build record",
+    ),
+    (
+        "get: the history line is not appended, so the page's Games panel stays "
+        "empty for everything the tool downloaded",
+        "fetch.py",
+        "        library.append(library.Entry.from_buildinfo(record))",
+        "        _dropped = library.Entry.from_buildinfo(record)",
+        "line of build history",
+    ),
+    (
+        "get: the record is written whether or not the run came out clean, so a "
+        "half-finished download leaves a file naming a build that is not all there",
+        "fetch.py",
+        "    if outcome.ok:\n        _write_record(appid, outcome, plan, resolution, "
+        "options, fetched)",
+        "    if True:\n        _write_record(appid, outcome, plan, resolution, "
+        "options, fetched)",
+        "half-finished run writes no record",
+    ),
+    (
+        "get: the manifest's own date is dropped, so the record says when it was "
+        "written instead of when the build was",
+        "fetch.py",
+        "    report[\"built\"] = dd.manifest_dates(result.all_lines or []).get(",
+        "    report[\"built\"] = dd.manifest_dates([]).get(",
+        "manifest's own date",
+    ),
 ]
 
 

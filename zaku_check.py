@@ -1709,20 +1709,16 @@ def _fetch_job_checks(record) -> None:
     measured = jobs_mod.Job(id="m", index=1, title="658620", appid=658620)
     total_at_start: list[int] = []
 
-    class _SizingResult:
-        ok = False
-        cancelled = False
-        code = 1
-        refused = ""
-        tail = ""
-        log_path = ""
-        argv: list = []
-        seconds = 0.1
-
     def _size_spy(appid, depot, dest, *, report=None, **kw):
         live = jobs_mod.current()
         total_at_start.append(live.total if live is not None else -1)
-        return _SizingResult()
+        # **The real result class, not a hand-rolled stand-in.** A local stub here
+        # carried seven of `DepotResult`'s fields and `_run_depot` grew two more
+        # reads since, which is the shape of problem this repository keeps
+        # meeting: the fixture stops looking like the thing and nothing says so.
+        # `DepotResult()`'s defaults are already a refused depot, which is what
+        # this check wants -- it is about the denominator, not about the result.
+        return dd_mod.DepotResult(appid=appid, code=1)
 
     token = jobs_mod.bind(measured)
     real_dd = dd_mod.download_depot
@@ -1946,6 +1942,214 @@ def _fetch_job_checks(record) -> None:
            and len(_tail) == jobs_mod.LOG_TAIL_LINES
            and _tail[-1] == f"line {jobs_mod.MAX_LOG_LINES + 39}",
            f"{_tail!r:.80}")
+
+    # ---- the build record, which this route did not write at all until now
+    #
+    # `fetch.run_one` wrote no `Zakuinfo.txt`, no `.zaku/build.json` and no line of
+    # build history, and it did so silently: `zaku get` and `zaku auto` are how a
+    # game arrives on this machine, so a folder fetched by either had nothing for
+    # `zaku verify` to check, nothing for the page's Games panel to list -- that
+    # panel reads `library.latest()` -- and nothing in `zaku library`. Only
+    # `zaku luatools` wrote one, and its loop does not come through here.
+    #
+    # Driven through `run_one` with the child and the census stubbed, because the
+    # claim being checked is "a clean run leaves a record", and a record assembled
+    # by calling `buildinfo.write` directly would pass whether or not `run_one`
+    # ever called it.
+    _lib_dir = _fixture({".keep": ""})
+    _saved_lib = os.environ.get("ZAKURO_LIBRARY_DIR")
+    os.environ["ZAKURO_LIBRARY_DIR"] = str(_lib_dir)
+    real_dl = dd_mod.download_depot
+    real_tally = cdn.tally
+
+    # The manifest line the real tool prints, and the one thing worth keeping from
+    # a successful run: the build's own date. `all_lines` carries every line rather
+    # than the 25-line tail precisely because this is the fact that never survives
+    # `tail`.
+    _BUILT = "10/06/2026 13:55:17"
+    _ON_DISK = 4194304
+    _OVER_WIRE = 3145728      # deliberately different: a compressed depot
+
+    def _good_depot(appid, depot, dest, *, report=None, **kw):
+        return dd_mod.DepotResult(
+            appid=appid, ok=True, depots=[depot.depot_id],
+            manifests={depot.depot_id: depot.manifest_id},
+            bytes_on_disk=_ON_DISK, transferred=_OVER_WIRE, seconds=0.5,
+            all_lines=[f"Manifest {depot.manifest_id} ({_BUILT})"],
+            tail=f"Manifest {depot.manifest_id} ({_BUILT})")
+
+    def _good_tally(depot_id, manifest_id, key_hex, dest, out="", **kw):
+        return {"depot": int(depot_id), "manifest": int(manifest_id),
+                "dir": str(dest), "source": "sidecar",
+                "files": 39, "verified": 39, "expected": 39,
+                "bytes": _ON_DISK, "expected_bytes": _ON_DISK,
+                "missing": [], "wrong": [], "empty": []}
+
+    _rec_opts = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": SIZED_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(_fixture({"out/.keep": ""})),
+        use_config_vdf=False, use_keydb=False, entitlement_mode="off",
+        dry_run=False, depotkey="ff" * 32,
+        depotdownloader=str(_fixture({"nope/DepotDownloaderMod.exe": ""})))
+    import buildinfo
+    dd_mod.download_depot = _good_depot
+    cdn.tally = _good_tally
+    try:
+        _clean = fetch_mod.run_one(658620, _rec_opts)
+    finally:
+        dd_mod.download_depot = real_dl
+        cdn.tally = real_tally
+
+    _dest = Path(_clean.dest) if _clean.dest else _fixture({})
+    record("get: a clean run writes the build record into the folder it filled",
+           _clean.ok and (_dest / "Zakuinfo.txt").is_file()
+           and (_dest / ".zaku" / "build.json").is_file(),
+           f"ok={_clean.ok} dest={_clean.dest}")
+    _rec = buildinfo.read(_dest) if (_dest / "Zakuinfo.txt").is_file() else None
+    record("get: and the record names the build it actually fetched, not the one "
+           "the package listed",
+           _rec is not None and _rec.appid == 658620
+           and [(d.depot_id, d.manifest_id) for d in _rec.depots]
+           == [(658621, int(REAL_MANIFEST_ID))],
+           str([(d.depot_id, d.manifest_id) for d in _rec.depots]) if _rec else "")
+    record("get: and it carries the manifest's own date, read from the output the "
+           "run already had",
+           _rec is not None and _rec.depots
+           and _rec.depots[0].built == _BUILT,
+           _rec.depots[0].built if _rec and _rec.depots else "")
+    # Two numbers, two questions. `size_on_disk` is what the folder needs,
+    # `transferred` is what the link carried; a record that reported only the
+    # first would make a compressed depot look like a 33% bandwidth saving was not
+    # available, and one that reported only the second would size a disk wrongly.
+    record("get: and it keeps on-disk and over-the-wire apart",
+           _rec is not None and _rec.size_on_disk == _ON_DISK
+           and _rec.transferred == _OVER_WIRE
+           and _rec.depots[0].size_on_disk == _ON_DISK,
+           f"disk={_rec.size_on_disk if _rec else None} "
+           f"wire={_rec.transferred if _rec else None}")
+    record("get: and where each depot's manifest came from",
+           _rec is not None and _rec.depots
+           and f"{REAL_MANIFEST_ID}.manifest" in _rec.depots[0].source,
+           _rec.depots[0].source if _rec and _rec.depots else "")
+    # The key origin by count, never by value -- so the record must carry neither the
+    # origin's key nor the key itself. The count is what answers "how did this run
+    # decrypt 3.4 GB"; the value is a credential and has no business in a file that
+    # gets copied out of the game and appended to a machine-wide history.
+    #
+    # **`lua`, not `--depotkey`.** `SIZED_LUA` carries its own key and the lua wins
+    # where the two disagree, which is the documented rule; passing a depotkey that
+    # is never used would have made this check describe the wrong thing while still
+    # coming back green.
+    record("get: and which sources the keys came from, as counts",
+           _rec is not None and _rec.key_origins == {"lua": 1},
+           str(_rec.key_origins if _rec else ""))
+    _secret = "cd" * 32
+    _on_disk = "\n".join(p.read_text(encoding="utf-8", errors="replace")
+                         for p in (_dest / "Zakuinfo.txt",
+                                   _dest / ".zaku" / "build.json")
+                         if p.is_file())
+    record("get: and no key value in the record it just wrote",
+           _secret not in _on_disk,
+           "the depot key appears in the record")
+    record("get: and the tool version, which is what the history line is for",
+           _rec is not None and bool(_rec.tool_version),
+           f"{_rec.tool_version!r}" if _rec else "")
+
+    # The history line, read back the way the page reads it.
+    try:
+        import library as library_mod
+        _rows = library_mod.read_all()
+        _history_ok = (len(_rows) == 1 and _rows[0].appid == 658620
+                       and _rows[0].dest == _clean.dest
+                       and bool(_rows[0].fetched_at))
+        _history_detail = (f"{len(_rows)} row(s): "
+                           + ", ".join(f"{r.appid}->{r.dest}" for r in _rows))
+    except Exception as exc:                              # noqa: BLE001
+        _history_ok, _history_detail = False, f"{type(exc).__name__}: {exc}"
+    record("get: and exactly one line of build history, which is what the page's "
+           "Games panel reads", _history_ok, _history_detail)
+
+    # A rehearsal writes nothing. `--dry-run` is the flag whose whole promise is
+    # that it moves no bytes and changes no disk, and a record is a disk change.
+    _dry_dest = _fixture({"out/.keep": ""})
+    _dry_opts = fetch_mod.Options(**{**_rec_opts.__dict__,
+                                     "out": str(_dry_dest), "dry_run": True})
+    _dry = fetch_mod.run_one(658620, _dry_opts)
+    _dry_written = list(Path(_dry_dest).rglob("Zakuinfo.txt"))
+    record("get: a rehearsal writes no record, because it changed no disk",
+           _dry.ok and not _dry_written, str(_dry_written))
+
+    # A run that failed writes no record, and that is the load-bearing half: a record
+    # is a claim about what is on disk and `verify` reads it as authority.
+    #
+    # **Two depots, one clean and one refused** -- because a run where nothing
+    # succeeded cannot tell the `outcome.ok` gate from the empty-entries guard
+    # inside `_write_record`. Both refuse to write, so removing either one changes
+    # nothing a check can see, and a mutation that removes the gate while the inner
+    # guard still catches it reports NOT RED with the check looking perfectly
+    # healthy. A partial run is the only state where they differ: `outcome.ok` is
+    # false with a real depot already fetched, so the gate is what stops the record
+    # and the inner guard has nothing to do.
+    _PARTIAL_LUA = (f'addappid(658620)\naddappid(658621,1,"{"cd" * 32}")\n'
+                    f'addappid(658622,1,"{"cd" * 32}")\n'
+                    f'setManifestid(658621,"{REAL_MANIFEST_ID}",4194304)\n'
+                    f'setManifestid(658622,"{REAL_MANIFEST_ID + 1}",4194304)\n')
+    _partial_dest = _fixture({"out/.keep": ""})
+    _partial_opts = fetch_mod.Options(**{**_rec_opts.__dict__,
+                                         "out": str(_partial_dest),
+                                         "keep_going": True})
+
+    def _partial_depot(appid, depot, dest, *, report=None, **kw):
+        if depot.depot_id == 658621:
+            return _good_depot(appid, depot, dest, report=report)
+        return dd_mod.DepotResult(appid=appid, ok=False, code=1,
+                                  refused="401", tail="401")
+
+    _partial_src = _fixture({"658620.lua": _PARTIAL_LUA,
+                             f"658621_{REAL_MANIFEST_ID}.manifest": "",
+                             f"658622_{REAL_MANIFEST_ID + 1}.manifest": ""})
+    _partial_opts.provider = str(_partial_src)
+    dd_mod.download_depot = _partial_depot
+    cdn.tally = _good_tally
+    try:
+        _partial = fetch_mod.run_one(658620, _partial_opts)
+    finally:
+        dd_mod.download_depot = real_dl
+        cdn.tally = real_tally
+    _partial_written = list(Path(_partial_dest).rglob("Zakuinfo.txt"))
+    record("get: a half-finished run writes no record, though one depot is there",
+           not _partial.ok and _partial.depots_ok == [658621]
+           and not _partial_written,
+           f"ok={_partial.ok} depots_ok={_partial.depots_ok} "
+           f"wrote={[p.name for p in _partial_written]}")
+
+    # And nothing at all: the whole run refused.
+    _fail_dest = _fixture({"out/.keep": ""})
+    _fail_opts = fetch_mod.Options(**{**_rec_opts.__dict__,
+                                      "out": str(_fail_dest)})
+    dd_mod.download_depot = lambda appid, depot, dest, **kw: dd_mod.DepotResult(
+        appid=appid, ok=False, code=1, refused="no depot key", tail="401")
+    try:
+        _failed = fetch_mod.run_one(658620, _fail_opts)
+    finally:
+        dd_mod.download_depot = real_dl
+    record("get: and a run whose every depot failed writes none either",
+           not _failed.ok and not list(Path(_fail_dest).rglob("Zakuinfo.txt")),
+           f"ok={_failed.ok} error={_failed.error!r}")
+    try:
+        import library as library_mod
+        record("get: and appends nothing to the history either",
+               len(library_mod.read_all()) == 1,
+               f"{len(library_mod.read_all())} line(s) after a failed run")
+    except Exception as exc:                              # noqa: BLE001
+        record("get: and appends nothing to the history either", False,
+               f"{type(exc).__name__}: {exc}")
+
+    if _saved_lib is None:
+        os.environ.pop("ZAKURO_LIBRARY_DIR", None)
+    else:
+        os.environ["ZAKURO_LIBRARY_DIR"] = _saved_lib
 
     # ---- the web front end
     #
@@ -2249,7 +2453,14 @@ def _fetch_job_checks(record) -> None:
         if report is not None:
             report(4096)
             report(8192)
-        return _FakeResult()
+        # The real class again, for the reason given above: this stub listed seven
+        # of `DepotResult`'s fields, and `_run_depot` reads `transferred` and
+        # `all_lines` as well, so a stub that is not the real thing fails on the
+        # fields it forgot rather than on the behaviour it exists to test.
+        return dd_mod.DepotResult(appid=appid, ok=True,
+                                  depots=[depot.depot_id],
+                                  manifests={depot.depot_id: depot.manifest_id},
+                                  bytes_on_disk=8192, seconds=0.1)
 
     plan = fetch_mod.build(
         _package(_fixture({"658620.lua": REAL_LUA,

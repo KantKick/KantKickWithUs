@@ -568,8 +568,8 @@ over a half-written directory. It is on by default for that reason;
 ## Which build is this? `Zakuinfo.txt`
 
 A depot directory has no name that says what it is. `C:\Games\app 3768760` is
-53 GiB of content and tells a reader nothing. So a successful `zaku luatools`
-writes the answer into the folder it just filled:
+53 GiB of content and tells a reader nothing. So a successful download writes the
+answer into the folder it just filled:
 
 ```
 007 First Light -- fetched by zakuro-cli 0.1.0
@@ -605,8 +605,16 @@ decide whether the run succeeded. Nothing reopens the log file; the next run of 
 same depot overwrites it.
 
 **Written only after a clean run.** A record is a claim about what is on disk, and
-one written after a partial fetch would name a build that is not there — read by
+one written after a partial fetch would name a build that is not there -- read by
 `zaku verify` as authority. A missing file says nothing and costs one re-download.
+
+**Every route writes it: `zaku luatools`, `zaku get` and `zaku auto` alike.** This
+section used to be true of `luatools` only, and said so in a way that read as a
+general property -- `fetch.run_one` called neither `buildinfo.write` nor
+`library.append`, so a game fetched by the command the page's own button runs left
+no record, no history line, and therefore nothing for the Games panel to list and
+nothing for `verify` to check. `CHANGELOG.md` 2026-10-16 has the measurement and the
+four things that were quietly not working.
 
 A machine-readable twin lives at `.zaku/build.json`, written first and atomically
 through a `.part`, because the text file is the one people edit and the JSON is the

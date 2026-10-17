@@ -48,14 +48,17 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import appinfo as appinfo_mod
+import buildinfo
 import cdn
 import depotdownloader as dd
 import entitlement
 import jobs as jobs_mod
 import keys as keys_mod
+import library
 import log
 import plan as plan_mod
 import provider as provider_mod
+import safepath
 import steamapi
 import steamcmd
 
@@ -510,6 +513,12 @@ def run_one(appid: int, options: Options, *, emit=None,
     _progress(job, 0, total)
     report = (lambda size: _progress(job, size, total or size)) if job else None
 
+    # Each depot's own report, keyed by depot id, and only for the depots that came
+    # back clean. This is what the build record is written from once the run
+    # finishes, so it is collected here rather than reconstructed afterwards from a
+    # log file the next run will overwrite.
+    fetched: dict[int, dict[str, Any]] = {}
+
     for row in plan.depots:
         if row.skipped:
             log.note(f"depot {row.depot_id}: skipped, {row.skipped_reason}")
@@ -565,6 +574,10 @@ def run_one(appid: int, options: Options, *, emit=None,
 
         if result["ok"]:
             outcome.depots_ok.append(row.depot_id)
+            # `source` is where the manifest came from -- the package's own
+            # sidecar, or the mirror -- which is the fact the record carries about
+            # it. Everything else in `result` is what the depot itself reported.
+            fetched[row.depot_id] = {**result, "source": manifest_source}
             log.note(f"depot {row.depot_id}: {result['files']} files, "
                      f"{human(result['bytes'])} in {result['seconds']:.1f}s")
             continue
@@ -621,6 +634,15 @@ def run_one(appid: int, options: Options, *, emit=None,
     else:
         log.note(f"left {target / '.DepotDownloader'} in place: the run did not "
                  f"finish, so the next attempt may want it")
+
+    # Which build this folder now holds. After the run has been decided and only
+    # if it succeeded, for the reason in `_write_record`: a record written over a
+    # half-finished download is read by `verify` as authority.
+    if outcome.ok:
+        _write_record(appid, outcome, plan, resolution, options, fetched)
+        log_event(journal, {"at": time.time(), "event": "record",
+                            "appid": appid, "dest": outcome.dest,
+                            "depots": list(outcome.depots_ok)})
 
     # After `outcome.ok` is settled, not before. Written earlier it always logged
     # `ok: false` -- the field's default, because at that point nothing had
@@ -964,6 +986,107 @@ def _write_keys(out_root: Path, plan: plan_mod.Plan, resolution, options,
     return secret
 
 
+def _write_record(appid: int, outcome: Outcome, plan: plan_mod.Plan,
+                  resolution: keys_mod.Resolution, options: Options,
+                  fetched: dict[int, dict[str, Any]]) -> None:
+    """Say which build this folder holds, in the folder and in the history.
+
+    **`Zakuinfo.txt` and one line of `library.jsonl`, from the fetch that
+    produced the bytes.** This function used not to exist, and its absence was a
+    silent failure on this whole route: `zaku get` and `zaku auto` are the primary
+    ways a game arrives, and neither wrote a build record, so a folder fetched by
+    either had nothing for `zaku verify` to check, nothing for the page's Games
+    panel to list -- that panel reads `library.latest()` -- and nothing in
+    `zaku library` to show. The record was written only by `zaku luatools`, whose
+    loop does not come through here.
+
+    **Only after a clean run, and only the depots that came back `ok`.** A record
+    is a claim about what is on disk; written after a partial fetch it would name a
+    build that is not there and be read by `verify` as authority. A missing file
+    says nothing and costs one re-download.
+
+    **Never fatal.** Same rule as the `luatools` half: a filesystem that will not
+    take the write must not turn a download that succeeded into a failed command.
+    Every failure is a warning naming the path, and the run still reports success,
+    because it did.
+
+    The sizes come from `cdn.tally` against what is on disk, not from a manifest
+    the fetch may not have parsed -- "the folder is 53 GiB" and "the manifest says
+    53 GiB" are different claims and only the first survives a resume. `transferred`
+    is what the downloader reported crossing the network, which is lower whenever
+    the depot is compressed; both numbers are kept because one answers "how much
+    room" and the other answers "how much bandwidth".
+    """
+    by_origin: dict[str, int] = {}
+    for origin in (resolution.origins or {}).values():
+        by_origin[origin] = by_origin.get(origin, 0) + 1
+
+    entries: list[buildinfo.DepotEntry] = []
+    transferred = 0
+    for row in plan.depots:
+        result = fetched.get(row.depot_id)
+        if result is None:
+            continue
+        transferred += int(result.get("transferred") or 0)
+        entries.append(buildinfo.DepotEntry(
+            depot_id=row.depot_id,
+            manifest_id=row.manifest_id,
+            # The sidecar's own header when the package carried one, else what the
+            # census measured -- the same precedence `luatools` uses, so the two
+            # routes produce records that can be read the same way.
+            size_on_disk=int(row.size_on_disk or result.get("bytes") or 0),
+            built=str(result.get("built") or ""),
+            # Empty, and correctly so: a depot's name comes from app info, which
+            # this route does not read unless `--app-info` was passed. A blank
+            # column says "not known", which is the truth; a guessed one would not
+            # be.
+            name="",
+            source=str(result.get("source") or ""),
+        ))
+    if not entries:
+        return
+
+    try:
+        from zakuro_cli import VERSION           # late: the CLI imports this module
+    except Exception:                             # noqa: BLE001
+        VERSION = ""
+    record = buildinfo.Record(
+        appid=appid,
+        name=outcome.name or plan.name or "",
+        branch=options.branch or appinfo_mod.DEFAULT_BRANCH,
+        # 0, and deliberately so: app info is not read on this route unless
+        # `--app-info` was passed, and a depot/manifest pair is the identity. See
+        # `buildinfo`'s note on why a buildid is not it.
+        buildid=0,
+        fetched_at=buildinfo.now(),
+        dest=outcome.dest,
+        depots=entries,
+        size_on_disk=outcome.bytes_on_disk,
+        transferred=transferred,
+        key_origins=by_origin,
+        tool_version=VERSION,
+    )
+    try:
+        written = buildinfo.write(Path(outcome.dest), record)
+    except (OSError, safepath.Outside) as exc:
+        log.warn(f"could not write the build record {outcome.dest}/"
+                 f"{buildinfo.INFO_NAME}: {exc}. The download is unaffected; "
+                 f"only the note saying which build it is.")
+        return
+    log.note(f"wrote {written.name}: {appid}, {len(entries)} depot(s), manifest "
+             + ", ".join(str(e.manifest_id) for e in entries[:4]))
+
+    # The folder-local record is the identity of the build; this is the history of
+    # the machine that fetched it, which is what the page's Games panel reads and
+    # what survives the folder being moved or deleted. Separate, and never above
+    # the line that writes the folder's own record.
+    try:
+        library.append(library.Entry.from_buildinfo(record))
+    except Exception as exc:                             # noqa: BLE001
+        log.warn(f"could not append to the build history: {type(exc).__name__}: "
+                 f"{exc}. The download and its own record are unaffected.")
+
+
 def _tool_name(options: Options) -> str:
     """The downloader's own name, for a message about the downloader.
 
@@ -1072,7 +1195,14 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
     report.update(ok=bool(result.ok), cancelled=bool(result.cancelled),
                   code=int(result.code), refused=result.refused,
                   argv=list(result.argv), log=result.log_path,
-                  seconds=round(result.seconds, 1))
+                  seconds=round(result.seconds, 1),
+                  transferred=int(result.transferred))
+    # The build's own date, read out of the lines already in memory rather than
+    # off the log file -- the next run of the same depot overwrites that, so a
+    # record built from it would be describing whatever ran last. See
+    # `depotdownloader.manifest_dates`, and `Zakuinfo.txt` for what it is for.
+    report["built"] = dd.manifest_dates(result.all_lines or []).get(
+        int(row.manifest_id or 0), "")
 
     if result.ok:
         # Counted from the manifest against the directory, not from the child's

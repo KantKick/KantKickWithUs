@@ -30,6 +30,112 @@ bar mutations, 8 web mutations and 7 from 2026-10-15 shown red.
 
 ---
 
+## 2026-10-16 - the download recorded nothing
+
+`zaku get` and `zaku auto` finished a download and left no trace of which build it
+had got. Found by reading, not by running -- and it had been true for the whole life
+of the `get` route.
+
+### What was missing
+
+No `Zakuinfo.txt`, no `.zaku/build.json`, and no line of build history. Measured
+rather than inferred: `buildinfo.write` is called from exactly one place in the
+tree (`zakuro_cli.py:1745`, inside `_write_build_info`), `_write_build_info` has
+exactly one call site (`zakuro_cli.py:2194`, inside `cmd_luatools`), and production
+`library.append` is called from that same function and from the page's manual Add
+button. `fetch.run_one` -- the whole of `zaku get`, and step 1 of `zaku auto` --
+called neither.
+
+So the primary route was the one route that could not say what it had downloaded.
+Four consequences, each of them a different feature quietly not working:
+
+| | |
+|---|---|
+| the page's **Games** panel | reads `library.latest()` (`zaku_webapp.py:623`), so a game fetched by the page's own "Run them all" button never appeared in it |
+| the page's **Verify** button | resolves through `_find_build_record`, found no record, and fell back to `load_appinfo` -- the steamcmd path. **The Verify button is dead on this machine because of this**, not instead of it |
+| `zaku library`, `zaku library --paths` | empty for every fetch the tool made on its primary path |
+| `zaku verify <appid>` | the same fallback: a folder carrying its own record could have been verified with no steamcmd at all, which is the fix recorded in the README backlog on 2026-10-15 |
+
+None of them raised. That is the shape this repository keeps meeting: a plausible,
+confident wrong answer rather than a traceback. The run reported success, printed
+its file count, and left nothing behind that could be asked about later.
+
+### What it writes, and where
+
+`fetch._write_record`, called from `run_one` after the run is decided. The folder
+gets `Zakuinfo.txt` and `.zaku/build.json`; the machine history gets one line. Same
+two writes `cmd_luatools` already made, from the same dataclass, so the two routes
+produce records that can be read the same way.
+
+**Only after a clean run, and only the depots that came back `ok`.** A record is a
+claim about what is on disk and `verify` reads it as authority; written over a
+half-finished download it names a build that is not there. A missing file says
+nothing and costs one re-download.
+
+**Never fatal.** A filesystem that will not take the write warns and the run still
+reports success, because it did -- the same rule the `luatools` half has always had.
+
+Two things it does **not** carry, both because this route does not read app info:
+`buildid` is 0 and each depot's name is blank. A blank column says "not known",
+which is the truth. A depot/manifest pair is the identity of a build; a `buildid`
+moves whenever a new build ships whether or not the bytes changed.
+
+Sizes are the census's, not a manifest's: `size_on_disk` is what `cdn.tally`
+measured against the directory, and `transferred` is what the downloader reported
+crossing the network. Both are kept, because one answers "how much disk" and the
+other answers "how much bandwidth", and a compressed depot makes them differ.
+
+### The manifest's own date, and where it came from
+
+`DepotEntry.built` is the most useful single fact about a fetch, and the fetch had
+nothing to put there: `_run_depot` read `result.tail`, which is 25 lines, and the
+date is printed near the top. `DepotResult` already carries `all_lines` for exactly
+this -- "the one fact worth keeping from a *successful* run never survives it" --
+and `depotdownloader.manifest_dates` already parses it. Two lines in `_run_depot`,
+both helpers already existing and both shared with the `luatools` route.
+
+### Three fixtures were pretending to be `DepotResult`
+
+Adding `transferred` and `all_lines` to what `_run_depot` reads broke two check
+fixtures, and both were hand-rolled classes listing seven of `DepotResult`'s
+fields. They had been drifting since fields were added, unnoticed, because nothing
+in them was ever compared with the real thing.
+
+Both are now `dd_mod.DepotResult(...)`. `DepotResult`'s defaults are already a
+refused depot, which is what both wanted, so the replacement was shorter than the
+stub and cannot drift again -- the fixture stops looking like the thing only when
+something stops being hand-written.
+
+### A mutation that proved nothing, and what it was telling us
+
+The fourth mutation -- remove the `if not entries: return` inside `_write_record`,
+so a failed run writes a record anyway -- reported **NOT RED, nothing fired at all**.
+Not a broken guard: **two** guards prevent that write, the `outcome.ok` gate at the
+call site and the empty-`entries` guard inside the function, and a run where
+nothing succeeded cannot tell them apart.
+
+The check was wrong, not the mutation. It now drives a **partial** run: two
+depots, one clean and one refused, so `outcome.ok` is false with a real depot
+already fetched. That is the only state where the gate is load-bearing and the
+inner guard has nothing to do, and with it the mutation goes red. Recorded because
+the second no-op mutation in three days is the habit worth having: a mutation that
+does nothing is usually a property of the code that is not the one being tested.
+
+The inner guard stays. It is not load-bearing today and it is not deletable
+without leaving a function that writes an empty record for a caller that passes a
+plan with nothing fetched in it -- but it is not the thing being tested either, and
+the comment says so.
+
+### Numbers
+
+`zaku_check` **1262 -> 1275**, `prep_check` 57, `selftest` 482, `manifest_check` 48.
+Two `zaku_check` failures are the host-dependent pair wanting
+`C:\Games\A Date with Death\ADatewithDeath.exe`, absent on this box, failing
+identically before and after. Four new mutations in `_redability.py`, **4 of 4
+shown red**.
+
+---
+
 ## 2026-10-15, last but one - a real download, a fourth title, and a defect the run found
 
 `zaku auto` has now moved bytes. Not a rehearsal, not a dry run.
