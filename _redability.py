@@ -1842,6 +1842,105 @@ MUTATIONS = [
         "                                            created, journal_root=root))",
         "none at a root that holds no Steamworks DLL",
     ),
+    (
+        "manifest: the root is dropped from the executable test, so the Unity "
+        "managed .dll under *_Data/Managed/ counts as a Windows executable and "
+        "the Linux depot is downloaded",
+        "plan.py",
+        '        return root and parts[0].endswith((".exe", ".dll"))',
+        '        return parts[-1].endswith((".exe", ".dll"))',
+        ".dll inside a .app is still not a Windows depot",
+    ),
+    (
+        "manifest: the target executable stops being required, so the first "
+        "path in the listing satisfies it -- which stops the test being about "
+        "the target at all",
+        "plan.py",
+        "        if not own and _own_executable(path, target):",
+        "        if not own:",
+        "and it is refused for a platform it holds nothing for",
+    ),
+    (
+        "manifest: .so leaves the Linux signature table, so the Linux depot of a "
+        "three-platform app is no longer recognisable as another platform's",
+        "plan.py",
+        '    "linux": (".so",),',
+        '    "linux": (),',
+        "the three real depots, for windows",
+    ),
+    (
+        "manifest: a *.app segment leaves the macOS table, so the reason stops "
+        "naming the bundle the 903 paths actually live in",
+        "plan.py",
+        '    "macos": (".app", ".bundle"),',
+        '    "macos": (".bundle",)',
+        "and the refusal names what it found",
+    ),
+    (
+        "manifest: a shape is foreign to every target including its own, so a "
+        "Linux depot is refused for Linux",
+        "plan.py",
+        "        if owner == target:\n            continue\n        for suffix in suffixes:",
+        "        for suffix in suffixes:",
+        "is linux's shape and a foreign one to the other two",
+    ),
+    (
+        "manifest: build_plan stops reaching the tier at all, which is what the "
+        "other five mutations here are measured past",
+        "plan.py",
+        "            elif listing is not None and row.manifest_id > 0:",
+        "            elif False:",
+        "the plan keeps the windows depot and refuses the other two",
+    ),
+    (
+        "manifest: the depot key is not handed to the listing, so every depot "
+        "with encrypted filenames is unreadable and therefore kept -- silently, "
+        "and for the reason the rule exists",
+        "plan.py",
+        '                    resolution.keys.get(entry, ""))',
+        '                    "")',
+        "the resolved key is what the lister is handed",
+    ),
+    (
+        "manifest: a listing that raised takes the depot down with it, so a "
+        "mirror having a bad minute removes depots from a download",
+        "plan.py",
+        '        return [], f"{type(exc).__name__}: {exc}"',
+        "        raise",
+        "a listing that raised does not take the depot with it",
+    ),
+    (
+        "manifest: the plan stops naming the depots whose manifest it could not "
+        "read, so 'kept' once again reads as a verdict rather than as an absence",
+        "plan.py",
+        "    if unread:\n        plan.notes.append(",
+        "    if False:\n        plan.notes.append(",
+        "and the plan says the platform rested on the name",
+    ),
+    (
+        "manifest: the listing hands back the entries rather than their paths, "
+        "so the rule is asked about FileEntry objects and matches nothing",
+        "fetch.py",
+        "        return [entry.path for entry in entries.values()], why",
+        "        return [entry for entry in entries.values()], why",
+        "a real manifest's paths come back from a sidecar",
+    ),
+    (
+        "manifest: the key is dropped on the way to the manifest, so the one "
+        "committed fixture with encrypted filenames reads as empty",
+        "fetch.py",
+        "        entries, why = cdn.read_manifest(depot, manifest, key_hex, out)",
+        '        entries, why = cdn.read_manifest(depot, manifest, "", out)',
+        "an encrypted-name manifest is read once the key is handed in",
+    ),
+    (
+        "manifest: the no-out answer stops saying why, so a library caller "
+        "cannot tell an absent destination from a depot that was weighed",
+        "fetch.py",
+        '        return lambda depot, manifest, key: ([], "no --out, so no manifest")',
+        '        return lambda depot, manifest, key: ([], "")',
+        "no --out answers nothing, and says why",
+    ),
 ]
 
 
@@ -1861,9 +1960,16 @@ def _clear_bytecode() -> None:
     cache = HERE / "__pycache__"
     if not cache.is_dir():
         return
+    # `plan`, `fetch`, `cdn` and `zaku_check` join the list for the same reason
+    # the rest of it exists: a stale `.pyc` is read instead of the mutated source
+    # and the mutation reports NOT RED for a reason that has nothing to do with
+    # the check. They were not here before the platform mutations, which were the
+    # first to mutate a module on the download path.
     for name in ("fixes_check", "gamefixes", "fixrecord", "fixapply", "fixjournal",
                  "batch", "zakuro_cli", "jobs", "safepath", "fixauth", "ryuufixes",
-                 "buildinfo", "buildinfo_check"):
+                 "buildinfo", "buildinfo_check",
+                 "plan", "fetch", "cdn", "zaku_check", "provider", "keys",
+                 "manifest_check", "appinfo", "luatools", "manifest"):
         for stale in cache.glob(f"{name}.*.pyc"):
             stale.unlink(missing_ok=True)
 
@@ -1885,33 +1991,21 @@ def main() -> int:
         return 0
 
     _clear_bytecode()
-    # `run_fixes_checks()` was called twice here as well -- once for the failures
-    # and again, in the f-string, only to get a count for the denominator. It
-    # runs every fixes check, so the printed total was costing a whole extra pass
-    # per run, and with it another 74 `zaku-fixes-*` and 30 `zaku-fix-*`
-    # directories into %TEMP%.
-    with zaku_scratch.scratch():
-        results = run_fixes_checks()
-        baseline = [n for n, ok in results if not ok]
-    print(f"baseline: {len(results) - len(baseline)} passed, "
-          f"{len(baseline)} failed")
-    if baseline:
-        for name in baseline:
-            print(f"  BASELINE FAIL {name}")
-        return 1
 
-    # **Each mutation is measured in its own process.** Re-importing in-process
-    # left `sys.modules`, `__pycache__` and the interpreter's own import caches
-    # as three channels through which one mutation could reach the next one's
-    # measurement; the clock-keyed `.pyc` was the one that actually fired. A
-    # subprocess has none of them, so the only thing a mutation can affect is
-    # the file it edited.
     import json
     import os
     import subprocess
     import time
 
-    # **Repair anything a killed run left behind, before measuring anything.**
+    # **Repair anything a killed run left behind, before the *baseline*, not just
+    # before the mutations.** It used to run after the baseline, and the two
+    # orders disagree about what the baseline is: a run killed at the tool
+    # timeout leaves a mutation applied, so the next run measured a mutated tree
+    # and reported three `gamefixes` failures that had nothing to do with the code
+    # under test -- the same failure `PLAN.md` 0.1 records for the *suite* runs,
+    # arriving here for the *driver*. A baseline is only a baseline against a
+    # tree that is not mid-mutation.
+    #
     # This is the half that makes the marker worth writing: a marker nobody
     # reads is litter. An abandoned one carries the original text, so the file
     # is put back exactly -- which is only possible because the marker is
@@ -1939,9 +2033,58 @@ def main() -> int:
         print(f"  REPAIRED {_victim.name} from an abandoned marker "
               f"({_info.get('label', '?')}, pid {_info.get('pid', '?')})")
 
+    # **`--only SUBSTRING`**, asked for by `PLAN.md` 0.1 since 2026-10-12 and
+    # still not there: the full run spawns one child per mutation and each child
+    # runs the whole fixes suite, so ~194 mutations is well over an hour and a
+    # tool timeout kills it halfway -- which is the original defect this file's
+    # marker was written for. A filter makes a subset runnable, which is what
+    # verifying one area's mutations before committing that area needs.
+    #
+    # **A filter that silently selects nothing is worse than no filter**, because
+    # "0 of 0 mutations went red" reads as a clean run. Selecting nothing is an
+    # error that names the substring and how many labels exist.
+    _only = None
+    if "--only" in sys.argv:
+        try:
+            _only = sys.argv[sys.argv.index("--only") + 1]
+        except IndexError:
+            print("  ** --only needs a substring to match against a label")
+            return 1
+    selected = MUTATIONS
+    if _only is not None:
+        selected = [m for m in MUTATIONS if _only in m[0]]
+        if not selected:
+            print(f"  ** --only {_only!r} matched none of {len(MUTATIONS)} "
+                  f"mutation labels")
+            return 1
+        print(f"--only {_only!r}: {len(selected)} of {len(MUTATIONS)} mutations")
+
+    # `run_fixes_checks()` was called twice here as well -- once for the failures
+    # and again, in the f-string, only to get a count for the denominator. It
+    # runs every fixes check, so the printed total was costing a whole extra pass
+    # per run, and with it another 74 `zaku-fixes-*` and 30 `zaku-fix-*`
+    # directories into %TEMP%.
+    with zaku_scratch.scratch():
+        results = run_fixes_checks()
+        baseline = [n for n, ok in results if not ok]
+    print(f"baseline: {len(results) - len(baseline)} passed, "
+          f"{len(baseline)} failed")
+    if baseline:
+        for name in baseline:
+            print(f"  BASELINE FAIL {name}")
+        return 1
+
+    # **Each mutation is measured in its own process.** Re-importing in-process
+    # left `sys.modules`, `__pycache__` and the interpreter's own import caches
+    # as three channels through which one mutation could reach the next one's
+    # measurement; the clock-keyed `.pyc` was the one that actually fired. A
+    # subprocess has none of them, so the only thing a mutation can affect is
+    # the file it edited. (`json`, `os`, `subprocess`, `time` and the repair
+    # loop that goes with them are imported above the baseline, not here.)
+
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     blind = 0
-    for label, filename, old, new, expect in MUTATIONS:
+    for label, filename, old, new, expect in selected:
         path = HERE / filename
         source = path.read_text(encoding="utf-8")
         if old not in source:
@@ -1973,6 +2116,7 @@ def main() -> int:
                         # after -- after, the good text is already gone.
                         "original": source}),
             encoding="utf-8")
+        dirty = False
         try:
             path.write_text(source.replace(old, new, 1), encoding="utf-8")
             _clear_bytecode()
@@ -1981,6 +2125,19 @@ def main() -> int:
                 capture_output=True, text=True, env=env, cwd=str(HERE),
                 timeout=600)
             fired = [line for line in done.stdout.splitlines() if line.strip()]
+        except BaseException as exc:                # noqa: BLE001
+            # A child that times out at 600 s, or dies on a signal, is *not* a
+            # measurement -- it is the absence of one. It used to fall through to
+            # the `finally`, which reported it as `RESTORE FAILED`, naming a
+            # restore that had in fact succeeded. That was wrong in the direction
+            # of blaming the tree, which is the one place this driver must not be
+            # wrong: a false "the tree is dirty" sends the next person to
+            # `git checkout` a tree that is fine.
+            print(f"  ** {label}: the measuring child did not return "
+                  f"({type(exc).__name__}: {exc})")
+            print("     this is not a measurement; the restore below is not "
+                  "what failed")
+            fired = []
         finally:
             path.write_text(source, encoding="utf-8")
             _clear_bytecode()
@@ -1990,14 +2147,24 @@ def main() -> int:
             # source -- which is how a mutation ends up reported as "fired the
             # wrong checks" when in truth it was never measured. An unverified
             # restore is the same class of problem as an unchecked guard.
+            #
+            # **A flag, not a `return` or a raise.** A `return` inside a `finally`
+            # discards whatever exception was in flight, so the one case that most
+            # needs saying -- "the restore did not take" -- was the one case that
+            # silenced whatever caused it, and it made CPython emit a
+            # SyntaxWarning about the code on every import.
             if path.read_text(encoding="utf-8") != source:
                 # **The marker stays.** The tree is dirty and this run is
                 # stopping; leaving the marker is how the next run learns that.
                 print(f"  ** RESTORE FAILED for {label}; the tree is dirty **")
                 print(f"     {path.name}.zaku-red left in place for the next run")
-                return 1
-            # Only now, with the restore verified, is the marker honest.
-            _marker.unlink(missing_ok=True)
+                dirty = True
+            else:
+                # Only now, with the restore verified, is the marker honest.
+                _marker.unlink(missing_ok=True)
+
+        if dirty:
+            return 1
 
         hit = [n for n in fired if expect in n]
         if hit:
@@ -2012,7 +2179,7 @@ def main() -> int:
                 print("       (nothing fired at all -- the check cannot fail)")
 
     print()
-    print(f"{len(MUTATIONS) - blind} of {len(MUTATIONS)} mutations went red")
+    print(f"{len(selected) - blind} of {len(selected)} mutations went red")
     return 1 if blind else 0
 
 
