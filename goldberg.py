@@ -605,15 +605,31 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
         for settings in settings_dirs:
             if settings.parent != target.parent:
                 continue
+            _written = _relative(settings / "steam_interfaces.txt", root)
             safepath.write_text(root, settings / "steam_interfaces.txt",
                                 "\n".join(interfaces) + "\n")
-            created.append(_relative(settings / "steam_interfaces.txt", root))
+            # **Deduplicated, because `steam_api.dll` and `steam_api64.dll` can
+            # share a directory** and the journal is a list of paths, not a list
+            # of writes.
+            if _written not in created:
+                created.append(_written)
         emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) "
              f"read from {scanned.name}"
              + (" (the game's own, from the backup)"
                 if scanned is not original else "")
              + f"; {why}")
-        break
+        # **No `break` here, and its absence is the fix.** This loop used to end
+        # on `break`, so with two DLLs only the *first* target's settings
+        # directory received the file -- while the comment above this block says
+        # "into every settings directory", because each holds a copy of the
+        # emulator that will read it. On app 410890 that meant the root
+        # `steam_settings/` got an app id and no interface list at all, and the
+        # game calls the root DLL first. The published patch of that title ships
+        # the file at both levels, which is how it was noticed: this is a
+        # patch that applies, reports success, passes `verify`, and fails at the
+        # first achievement the game asks for. Only the `not wanted` and
+        # `not interfaces` branches above break, and those are a decision about
+        # the file itself rather than about which directory it goes in.
 
     done: list[str] = []
     swapped: list[Path] = []
@@ -762,6 +778,33 @@ def verify(game_dir: Path | str) -> list[str]:
                     f"{name}: steam_settings/steam_interfaces.txt is empty, so "
                     f"the emulator serves no interfaces at all -- delete the file "
                     f"rather than leave it blank")
+
+            # **And an absent one, where the DLL's age says it is wanted.** This
+            # is the check that was missing for a week: `_apply` broke out of
+            # its interface loop after the first target, so with two DLLs only
+            # one settings directory got a file -- and `verify`, which only ever
+            # looked at a file that existed, called the result whole. Deciding
+            # whether the file is wanted means asking the age gate about *this*
+            # DLL, which is why it reads the backup beside it rather than
+            # trusting the journal or the presence of the other directory's copy.
+            backup = here / (name + BACKUP_SUFFIX)
+            if not interfaces.is_file() and backup.is_file():
+                # **Both** of `_apply`'s conditions, not one. It writes the file
+                # only when the age gate wants it *and* the game's own DLL names
+                # something this can read -- a file holding nothing is worse
+                # than no file. A `steam_api.dll` that is not really a PE names
+                # no interface at all, so nothing could have been written and
+                # that is not a fault in the patch. Mirroring the writer is the
+                # only way a checker can agree with it.
+                wanted, _why = interfaces_for(backup)
+                if wanted and scan_interfaces(backup):
+                    problems.append(
+                        f"{name}: {name}{BACKUP_SUFFIX} is old enough that "
+                        f"gbe_fork's own defaults are newer than this game can "
+                        f"ask for, and it names "
+                        f"{len(scan_interfaces(backup))} interface(s) -- and "
+                        f"there is no steam_interfaces.txt beside this DLL, so "
+                        f"it serves none")
 
         missing = here / MISSING_INTERFACE_FILE
         if missing.is_file():

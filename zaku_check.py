@@ -1,4 +1,4 @@
-"""Checks for the modules added alongside the CDN client.
+﻿"""Checks for the modules added alongside the CDN client.
 
 Same rules as `selftest.py`: offline, no Steam login, no external binaries. The
 CDN client cannot be tested against Valve, so what is tested here is the part
@@ -2824,6 +2824,64 @@ def _autopatch_checks(record) -> None:
            any("steam_interfaces.txt" in t for t in _blank),
            f"existed={_had}; {str(_blank)[:160]}")
 
+    # ---- **Every settings directory gets the file, not the first one.** Found
+    # by the 2026-10-17 acceptance run on app 410890: `_apply` ended its
+    # interface loop on `break`, so with two DLLs only the first target's
+    # settings directory received one. The root `steam_settings/` got an app id
+    # and no interface list, `verify` called the patch whole, and the published
+    # crack of the same title ships the file at both levels. A patch that applies,
+    # reports success, passes every check, and fails at the first achievement the
+    # game asks for is the exact class `steam_interfaces.txt` is about.
+    #
+    # The fixture is the repository's own copy of app 410890's DLL content --
+    # `real_410890_api_rdata.txt`, the printable runs of the real Valve file,
+    # committed. Preferred over a path on this machine because the folder under
+    # `zakuro-depots` holds **no** `.zaku.bak`: it was never patched by this
+    # tool, so pointing at it makes the check depend on a run that may not
+    # happen. The file carries no signature, so the age gate takes its
+    # fail-open branch and answers `write` -- which is the branch under test,
+    # since the defect is that a wanted file reached only one of two
+    # directories.
+    _real_dll = Path(__file__).resolve().parent / "real_410890_api_rdata.txt"
+    if not _real_dll.is_file():
+        record("autopatch: the app 410890 DLL content this fixture needs is "
+               "missing, so the check that every settings directory gets an "
+               "interface file is unmeasured", False, str(_real_dll))
+    else:
+        _both = _fixture({"game.exe": "", "Data/Plugins/.keep": ""})
+        for where in ("steam_api.dll", "Data/Plugins/steam_api.dll"):
+            safepath.copy(_real_dll, _both, _both / where)
+        _ap.game(_both, _ap.Options(appid=410890), emit=quiet)
+        _root_if = _both / "steam_settings/steam_interfaces.txt"
+        _deep_if = _both / "Data/Plugins/steam_settings/steam_interfaces.txt"
+        record("autopatch: steam_interfaces.txt lands in EVERY settings "
+               "directory, not just the first DLL's -- each holds a copy of the "
+               "emulator that will read it, and the game calls the root DLL first",
+               _root_if.is_file() and _deep_if.is_file()
+               and _root_if.read_text() == _deep_if.read_text(),
+               f"root={_root_if.is_file()} deep={_deep_if.is_file()}")
+        record("autopatch: and what is in it is the game's 23 interface "
+               "versions, from the backup, not the emulator's own",
+               len(_root_if.read_text().split()) == 23
+               and "STEAMUSERSTATS_INTERFACE_VERSION011"
+               in _root_if.read_text(),
+               f"{len(_root_if.read_text().split())} entries")
+
+    # And `verify` must call the first-half-only patch a fault rather than
+    # agreeing with it, which is what let the bug ship.
+    if _real_dll.is_file():
+        _half = _fixture({"game.exe": "", "Data/Plugins/.keep": ""})
+        for where in ("steam_api.dll", "Data/Plugins/steam_api.dll"):
+            safepath.copy(_real_dll, _half, _half / where)
+        _ap.game(_half, _ap.Options(appid=410890), emit=quiet)
+        (_half / "steam_settings/steam_interfaces.txt").unlink()
+        _caught = goldberg.verify(_half)
+        record("autopatch: verify calls a missing interface file a fault, "
+               "because the age gate says one is wanted here -- it looked only "
+               "at files that existed, and so agreed with a patch that had none",
+               any("steam_interfaces.txt" in t for t in _caught),
+               str(_caught)[:160])
+
     # ---- another patcher's receipt. The one refusal that is not about the game.
     # `_uses_the_other_one` delegates to `fixjournal`, which is also where
     # `zaku fix` gets its answer -- two definitions of "somebody else has been
@@ -4744,7 +4802,7 @@ def run() -> list[tuple[str, bool]]:
     # hand `None` on to be dereferenced. It used to: `fetch_package` returned
     # `Local(...).fetch(appid)` unguarded while the network path two lines below
     # checked, so `zaku plan 658621 --provider .\real_658621.manifest` died with
-    # `AttributeError: 'NoneType' object has no attribute 'parsed'` â€” a traceback,
+    # `AttributeError: 'NoneType' object has no attribute 'parsed'` Ã¢â‚¬â€ a traceback,
     # from a function whose whole job is to say which file it wanted and the three
     # places it looked. `Local.fetch` already logs the specific reason; this checks
     # that something acts on it.
@@ -6819,7 +6877,7 @@ def run() -> list[tuple[str, bool]]:
             "nothing needed" not in rendered, rendered)
     # `scan` describes; it does not hand back a command. It printed
     # `zaku fix <dir> --api-emulator` for as long as `fix` needed permission, and
-    # that flag is now an alias for nothing â€” so a suggestion naming it is one an
+    # that flag is now an alias for nothing Ã¢â‚¬â€ so a suggestion naming it is one an
     # operator has to decode. `fix` needs no permission, so there is nothing to
     # suggest; the evidence above is the whole output.
     _record("scan: it describes rather than issuing a command to run",
@@ -6899,7 +6957,7 @@ def run() -> list[tuple[str, bool]]:
     # **A glob, not the three exact names**, and that is the whole of the second
     # half of this guard. It matched `PROJECT.md` exactly, and the copies that
     # were actually sitting here for weeks were named `PROJECT.md.corrupt-1549`
-    # — the suffix a recovery tool adds. The guard passed on all three for the
+    # â€” the suffix a recovery tool adds. The guard passed on all three for the
     # entire time they were present, which is the failure it exists to prevent:
     # a stale duplicate that reads as current and is the file the next session
     # opens, held by nothing, with no `git checkout` behind it. A guard that

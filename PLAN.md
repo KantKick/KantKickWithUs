@@ -47,8 +47,9 @@ not sketched.
 | **Pack a patched game to send it on** | done | `zaku archive`. 6418 files, 121 MiB in, 86.5 MB out, 1.47:1 |
 | **Filter a lua download by platform** | done | `zaku luatools --os windows`. `fixes --fetch` had **no** filter at all |
 | **A folder the library has never seen** | done | a path box on the page; Add writes a library entry |
-| **The small patcher, and a check that the patch is whole** | done | `zaku autopatch`. 15 checks, 15 mutations; running them found two silent faults in `goldberg.verify` |
+| **The small patcher, and a check that the patch is whole** | done | `zaku autopatch`. 18 checks, 17 mutations; running them found two silent faults in `goldberg.verify` |
 | **Write the interface list the game's own DLL asks for** | done | `d4e77d2`. **9 where 23 were needed.** 2015-signed DLLs need the file; the age gate reads the certificate |
+| **Acceptance on app 410890, against the published crack** | done | re-fetched depot 410891 alone, autopatched, launched. **Identical to Kryoto**: alive 60 s, `AppId: 410890`, no `EMU_MISSING_INTERFACE.txt`, 15/15 same lines, 0 other errors |
 
 ### Verified round-trips
 

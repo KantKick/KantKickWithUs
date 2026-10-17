@@ -4,8 +4,8 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1928** across the three suites the docs name
-(`zaku_check` 1389, `prep_check` 57, `selftest` 482), **1976** with
+Repo: this directory. Tests: **1931** across the three suites the docs name
+(`zaku_check` 1392, `prep_check` 57, `selftest` 482), **1979** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
@@ -13,19 +13,20 @@ inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
 450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
-added on 2026-10-16 and the **15 added on 2026-10-17** for `zaku autopatch`,
+added on 2026-10-16 and the **17 added on 2026-10-17** for `zaku autopatch`,
 all shown red.
 
-Read off the 2026-10-17 run that committed `zaku autopatch`.
+Read off the 2026-10-17 runs that committed `zaku autopatch` and the app 410890
+acceptance.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> **1389**, across 2026-10-14,
+> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> **1392**, across 2026-10-14,
 > 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the 2026-10-14 ones guards
 > for `Job.fraction`, thirteen for the web front end, forty-one on the 2026-10-16
-> ones, **38 on 2026-10-17** for the manifest platform tier -- the last of which
-> is the only change so far that decides which depots a title downloads at all --
-> and **33 more the same day** for `zaku autopatch` and the two defects running
-> it found in `goldberg.verify`.
+> ones, **38 on 2026-10-17** for the manifest platform tier -- the only change so
+> far that decides which depots a title downloads at all -- and **36 more the
+> same day** for `zaku autopatch`, the two defects running it found in
+> `goldberg.verify`, and the third that the acceptance run found after that.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
@@ -35,7 +36,107 @@ Read off the 2026-10-17 run that committed `zaku autopatch`.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-17, latest - `zaku autopatch`, and two silent wrong answers in `verify`
+## 2026-10-17, latest - the acceptance run found a third one: the interface file reached one of two directories
+
+`Phase 4` is the only phase that proves anything. Everything before it is a check
+suite reasoning about fixtures, and this is the third bug in this area that only
+running the game found.
+
+### The bug
+
+`goldberg._apply`'s interface loop ended on `break`:
+
+```python
+    for target in targets:
+        ...
+        emit(f"steam_interfaces.txt: {len(interfaces)} interface(s) ...")
+        break
+```
+
+The comment directly above that block says the file goes **into every settings
+directory**, because each holds a copy of the emulator that will read it, and
+only the copy in the same directory as a DLL is the one that will be asked. The
+code did the opposite. With two replaced DLLs -- one at the game root, one in
+`HigurashiEp02_Data/Plugins/` -- only the **first** target's directory received
+a file.
+
+So on app 410890:
+
+| | appid | interfaces |
+|---|---|---|
+| `steam_settings/` | 410890 | **absent** |
+| `HigurashiEp02_Data/Plugins/steam_settings/` | 410890 | 23 |
+
+and the game loads the root DLL first. The patch applied cleanly, reported
+`1 of 1 patched`, exited 0, and **`verify` called it whole** -- because until
+this commit `verify` only ever looked at an interface file that *existed*, so an
+absent one was not a fault it could see. It would have failed at the first
+achievement the game asks for.
+
+**How it was found.** Not by a check -- 15 checks, 15 mutations, all green, on
+code carrying this bug. By diffing the result against the published crack of the
+same title, which ships `steam_interfaces.txt` at **both** levels (23 entries
+each). One directory against two is the whole finding.
+
+`verify` now asks the age gate about **that DLL's own backup** and mirrors
+`_apply`'s two conditions -- wanted *and* the DLL actually names something --
+because a checker that disagrees with its writer is worse than none.
+
+### The acceptance, on a tree downloaded rather than pruned
+
+`C:\Users\Mfree\zakuro-depots\Higurashi...` still carried the Linux and macOS
+depots, so patching it proved nothing. Re-fetched depot **410891 alone** through
+the platform filter, with `--no-config-vdf` and the lua copied out of
+`C:\Steam\config\stplug-in` first, so the run stands alone:
+
+```
+depot 410891: 868 files, 407.29 MiB in 54.3s
+depot 410892: skipped, named linux; not windows
+depot 410893: skipped, named osx; not windows
+app 410890: 1026 files, 505.45 MiB
+```
+
+No `HigurashiEp02.app`, no `.so`, no `.x86*`, and **no empty
+`Mono/x86*` or `Plugins/x86*`** -- the four directories that killed it by
+making Mono resolve `CSteamworks` to nothing.
+
+`zaku autopatch <staged> --appid 410890`, exit 0:
+
+```
+steam_interfaces.txt: 23 interface(s) read from steam_api.dll.zaku.bak;
+  written because the DLL was signed 2015-07-25, before 2016-05-01
+```
+
+Both levels, 23 entries, `STEAMUSERSTATS_INTERFACE_VERSION011` present, app id
+`410890` at both, both originals kept at 186,560 bytes. **Identical to
+Kryoto's published patch.**
+
+**Launch.** `HigurashiEp02.exe -logFile <path>`:
+
+| | ours | Kryoto (control) |
+|---|---|---|
+| alive after 60 s | yes | yes |
+| `Steamworks initialized. AppId: 410890` | yes | yes |
+| `EMU_MISSING_INTERFACE.txt` | none | none |
+| `SteamUserStats.GetAchievement failed` | **15** | **15** |
+| any other error in the log | 0 | 0 |
+
+**Behaviourally identical to a patch known to work.**
+
+### And one expectation in the plan that was wrong
+
+The plan predicted `SteamUserStats.GetAchievement failed` would be **gone**
+relative to Kryoto's log, and read that as "that is the interface list talking".
+It is not gone -- Kryoto produces all 15. The line is gbe_fork reporting that an
+achievement is **not registered**, and an emulated client with no Steam Partner
+data has none registered whatever patch you use. It is the open achievements
+item (`PLAN.md` §2), not a patch defect.
+
+Worth recording because the prediction was plausible, the plan was written
+before the control had ever been run, and **only running both settled it.** A
+prediction this specific would have been easy to report as a partial failure.
+
+## 2026-10-17 - `zaku autopatch`, and two silent wrong answers in `verify`
 
 `zaku fix` is a 320-line function carrying the whole pipeline and every nuance
 ever learned, and its `Outcome` has seventeen fields because a queue and a UI

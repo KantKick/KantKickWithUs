@@ -2233,6 +2233,27 @@ MUTATIONS = [
         "--force is the way past it",
     ),
     (
+        "autopatch: the interface loop ends after the first DLL, so with two of "
+        "them only one settings directory gets a steam_interfaces.txt -- the "
+        "comment above it says 'into every settings directory'. App 410890: the "
+        "root copy had an app id and no interface list, verify agreed, and the "
+        "published patch of that title ships it at both levels",
+        "goldberg.py",
+        "             + f\"; {why}\")\n        # **No `break` here, and its absence is the fix.**",
+        "             + f\"; {why}\")\n        break\n        # **No `break` here, and its absence is the fix.**",
+        "lands in EVERY settings",
+    ),
+    (
+        "verify: a wanted interface file that is absent is not reported, "
+        "because only files that exist are looked at -- so a patch with none "
+        "calls itself whole",
+        "goldberg.py",
+        "                if wanted and scan_interfaces(backup):",
+        "                if False:",
+        "verify calls a missing interface file a fault",
+    ),
+
+    (
         "autopatch: --force-interfaces parses and is then dropped on the way to "
         "the emulator, which is the accepted-validated-and-dropped class this "
         "repository has now recorded in six places",
