@@ -745,6 +745,60 @@ the listing arrives through an injected `listing` callable and `fetch.py` is the
 only thing that touches a disk or a socket. `zaku luatools --os` filters by depot
 **name** only and is unchanged.
 
+#### Known gap: a depot kept with *no* evidence is reported as one resting on a name
+
+The sentence above — "kept is never mistaken for a verdict" — is **not true when
+the package carries no depot names**, and Higurashi Ch.3 (app 472870) is the case
+that shows it. This is a live defect, found 2026-10-18 and **not yet fixed**; the
+plan is in [`HANDOVER.md`](HANDOVER.md).
+
+**What happened.** A package whose lua had no `addappid` name comments — the
+manifest ids were all there, the platform names were not — produced a plan that
+kept depots `472871`, `472872` (OSX) and `472873` (Linux), and all three were
+downloaded into the Windows tree: 1,822 files, ~1.35 GB, with `libsteam_api.so`
+sitting in `HigurashiEp03_Data/Plugins/x86`. It looked like a patcher failure and
+was not.
+
+**The third tier would have caught it, and this was checked rather than assumed.**
+Run against the exact manifests that run left in its cache:
+
+| depot | manifest verdict for `--os windows` |
+|---|---|
+| 472871 | kept (914 paths, ships `HigurashiEp03.exe`) |
+| 472872 | **skipped** — `manifest carries *.app/ and no windows executable` |
+| 472873 | **skipped** — `manifest carries .so and no windows executable` |
+
+The mirror carries all three manifests, `--out` has a non-empty default, and
+`fetch.build()` forwards the listing on every path. The tier was committed at
+14:26 local and the download ran 17:47–17:53 local the same day, so it existed
+and did not fire. **Why it did not fire is not established.** The leading
+hypothesis is that the manifest could not be decoded because no depot key was
+usable at plan time — the community key database is refused without
+`--allow-suspect-key`, an unreadable listing then fails open, and all three are
+kept. That is consistent with what a reproduction attempt prints, but it is a
+hypothesis and has not been confirmed against the original run's log.
+
+**The part that is confirmed is the reporting.** `plan.build_plan` collects every
+depot it could not weigh into one `unread` list and reports it as:
+
+> *N depot(s) kept with no readable manifest, so their platform rests on the depot
+> name alone*
+
+For a package with no depot names **there is no name to rest on**, and the message
+reads as reassurance when the tool in fact knew nothing. A depot kept with zero
+evidence is presented exactly like one positively confirmed, which is the failure
+mode the sentence two paragraphs above claims to prevent.
+
+The platform filter itself is not being changed — failing open is the right policy,
+because refusing a depot whose manifest cannot be read would break every first
+fetch of a depot the mirror does not carry. What is needed is that the plan says
+which tier decided each depot, and says something *different* when none did.
+
+**Until that is fixed**, when a plan keeps several content depots and the naming
+tiers had nothing to say, confirm the depot list before committing to the
+download: `zaku plan <app> --provider <pkg> --os windows`, then fetch the one you
+want with `--only <depot>`. That is what worked here.
+
 ### Downloading faster: `--cellid`, `--lancache`, `--max-downloads`
 
 DepotDownloaderMod **is** a SteamKit2 client — the same library LuaTools and

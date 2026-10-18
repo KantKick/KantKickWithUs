@@ -43,7 +43,95 @@ payload, the RUNE backend and the proxy DRM method.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-17, latest - RUNE, vendored and pinned; and `--restore` was broken on every delegated patch
+## 2026-10-18, latest - the downloader: a depot kept with no evidence is reported as one resting on a name
+
+**Not fixed. Investigation only, at the operator's instruction.** The RUNE work is
+below. Written here because this repository's rule is that a wrong answer found
+and not yet fixed is recorded, not left in a transcript.
+
+### The question
+
+Higurashi Ch.3 (app 472870) was reported as "the patcher did not work". It was not
+the patcher. The folder held **all three platform depots** — `472871` Windows,
+`472872` OSX, `472873` Linux, 1,822 files and ~1.35 GB — with `libsteam_api.so`
+sitting in `HigurashiEp03_Data/Plugins/x86` next to the game's `steam_api.dll`.
+Re-fetched from a lua that carries the name comments: one depot, 914 files, and it
+launches.
+
+### What was ruled out, by checking rather than assuming
+
+- **The platform filter is not missing a tier.** `platform_from_listing` is the
+  third tier (`4f01361`) and run against the exact manifests the bad run left in
+  `C:\Users\Mfree\zakuro-depots\.zaku\depotcache` it is correct:
+
+  | depot | verdict for `--os windows` |
+  |---|---|
+  | 472871 | kept — 914 paths, ships `HigurashiEp03.exe` |
+  | 472872 | **skipped** — `manifest carries *.app/ and no windows executable` |
+  | 472873 | **skipped** — `manifest carries .so and no windows executable` |
+
+- **The mirror is not the problem.** `luastools.luastools.xyz` serves all three
+  manifests; fetched 914 / 948 / 924 entries during this investigation.
+- **It was not disabled.** `fetch.build()` forwards `listing=manifest_listing(...)`
+  on every path, and `--out` defaults to `DEFAULT_ROOT`, so `listing` was not
+  `None` and the depot cache path was live.
+- **It existed.** Committed 14:26 local; the contaminated files were written
+  17:47–17:53 local the same day. Three and a half hours later, not before.
+- **The name tier had nothing to work with**, which is the proximate cause:
+  `build.json` records `name=` empty for all three depots, so the package's lua
+  carried manifest ids and no `addappid` name comments.
+
+### What is NOT established
+
+**Why the third tier did not fire.** Leading hypothesis: the manifest could not be
+decoded because no depot key was usable at plan time. The community key database
+is refused without `--allow-suspect-key`, `parse_manifest` then yields an empty
+listing, and the tier's documented fail-open keeps the depot. A reproduction
+attempt printed exactly that refusal:
+
+```
+!! depot 472872: the only candidate comes from the community key database,
+   which records no provenance. Not using it without --allow-suspect-key.
+```
+
+That is consistent, but it is a hypothesis. It has **not** been confirmed against
+the original run's log, and the in-memory reproduction did not complete — the
+harness refused on untrusted keys before reaching the platform decision. Anyone
+picking this up should check the original run output for those `!!` lines first;
+if they are there, this is a key-resolution ordering problem, not a filtering
+problem, and the two lead to very different fixes.
+
+### The defect that IS confirmed, and it is a reporting one
+
+`plan.build_plan` (`plan.py:744`) collects every depot it could not weigh into one
+`unread` list and reports it as:
+
+> *N depot(s) kept with no readable manifest, so their platform rests on the depot
+> name alone*
+
+**For a package with no depot names there is no name to rest on.** The message
+asserts evidence that does not exist, and it reads as reassurance at exactly the
+moment the tool knew nothing. A depot kept with zero evidence is presented exactly
+like one positively confirmed — which is the failure `README.md`'s manifest-tier
+section claims to prevent when it says "kept is never mistaken for a verdict".
+
+### Deliberately not changing
+
+The filter's **fail-open policy is correct and stays**. Refusing a depot whose
+manifest cannot be read would break every first fetch of a depot the mirror does
+not carry, and the cost asymmetry is the same one the existing docstring gives: a
+false negative puts a Linux depot in a Windows folder, a false positive leaves a
+folder with no game in it.
+
+The fix is that the plan should record **which tier decided each depot**, and say
+something visibly different when none did.
+
+### For the next session
+
+`HANDOVER.md` — findings, the confirmed defect, the open question, and a
+copy-pasteable prompt.
+
+## 2026-10-17 - RUNE, vendored and pinned; and `--restore` was broken on every delegated patch
 
 Three commits: `b6ae9e1` vendored payload, `f56b15a` RUNE backend, `b2ad2a1`
 proxy DRM method. The security review that preceded them found three real
