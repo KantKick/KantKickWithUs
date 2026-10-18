@@ -43,7 +43,155 @@ payload, the RUNE backend and the proxy DRM method.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-18, latest - the downloader: a depot kept with no evidence is reported as one resting on a name
+## 2026-10-18, latest - the patcher asks for nothing: an app id and a DLC list it finds itself
+
+**Give it an appid or a folder and it cracks. No other input.** That was the
+operator's specification, and the reason it was not already true is one sentence
+in the code:
+
+> `autopatch.Options`: *"Every field is a decision the caller makes rather than
+> one inferred from the game."*
+
+A true sentence, and the reason a patch needed a person in the loop for every
+title. Two things were being asked of that person, and both had been available
+from the folder the whole time.
+
+### `[app::dlcs]` was never populated, on any game, ever
+
+`goldberg.APP_CONFIG` carried a fixed template whose DLC section was
+`unlock_all = 0` and nothing else. The comment above it said the section "is
+populated from whatever the caller knows about the title", and **nothing in this
+repository populated it**. So every game this tool patched reported to itself
+that it had no downloadable content, and the operator's route to fixing that was
+to open `steam_settings/configs.app.ini` in a text editor, per game, by hand.
+
+Now generated from the store. The endpoint is the existing `steamapi` module --
+`appdetails` carries `dlc` inside the `basic` filter, which is the filter
+`app_details` already asks for and caches, so **the ids cost no request at all**
+on a machine that has looked the app up before. Measured: with
+`filters=basic,price_overview`, Portal 2 answers `"dlc":[323180]` and Stardew
+Valley `"dlc":[440820]`.
+
+**The store sends no names.** `dlc` is a bare id list whatever filters are asked
+for, so a name is a second lookup per DLC. Verified against the live endpoint
+rather than assumed, which is why `real_620_appdetails.json` is committed: the
+shape of that response is not ours to spell, and PROJECT.md rule 3 exists because
+twice it was.
+
+**A DLC whose name cannot be had is still written, with an empty name.** The entry
+is the fact that matters -- Goldberg reports the DLC either way -- and a *missing*
+row is what an operator reads as "this game has no DLC". Dropping it to look
+tidy is the wrong direction for the one file anyone would open to check.
+
+The row format is the emulator's, not ours: `vendor/gbe_fork/steam_settings/
+configs.app.ini` writes `# format: ID=name` above two worked examples, and this
+section is read by that project's parser. The empty case renders byte-identically
+to what the tool wrote before this change, which is asserted -- a rendering change
+that also changes an empty list is invisible to every other check.
+
+### The app id is inferred instead of demanded
+
+`goldberg.infer_appid` reads, in trust order: `steam_appid.txt` at the root, then
+under `steam_settings/`, then that folder's `appinfo.vdf`, then an `appid =` line
+in a `configs.app.ini` an earlier patch wrote, then our own `.zaku/build.json`,
+and last the Steam library manifest. Every reader already existed here.
+
+`appid_of` is untouched, because it answers a different question -- what the game
+*declares* -- and the deployment compares a declared id against a supplied one and
+refuses the disagreement. Merging them would have destroyed that check.
+
+**The library lookup matches on `installdir` and refuses otherwise.** A library
+holds a manifest for every game the account owns, so taking whichever one parsed
+first reports the wrong app -- and a wrong id is worse than no id, because
+everything downstream of it is then confidently about a different game. Measured
+on this host: `C:\Steam\steamapps\common` returns `(0, [])` rather than grabbing
+whichever of the nine manifests parsed first. A library holding exactly one game
+is the one case where a loose match is allowed, and that is now a check rather
+than an accident waiting for a later edit to widen it.
+
+`fix.py` delegates to `autopatch`'s two helpers rather than keeping a second copy.
+They are two commands over one folder, and a game that unlocks its DLC through
+one of them and not the other is a defect in the pair.
+
+### A DLC list that cannot be fetched never fails a patch
+
+It is an enrichment, so it cannot be a gate: refusing to patch a game because a
+list of extra *names* could not be fetched would make the patcher less reliable by
+being cleverer. A store that is down, slow, or answering nonsense yields `[]` and
+one line on the log. Same rule as every other place this tool declines to guess,
+and the same rule the downloader keeps about a depot it cannot weigh.
+
+### Both patchers, one behaviour
+
+`autopatch` and `fix` resolve once, before either deployment, and say where the
+id came from. **Printing the sources is the point**: a list of everything found is
+the difference between "we knew" and "we guessed", and it is why this is a
+function returning `(appid, sources)` rather than a call at the point of use.
+
+`fix` gains no RUNE fields. `autopatch` is already the command that owns them,
+which is the reason `cmd_autopatch`'s own docstring gives for existing beside
+`fix` rather than as a mode of it.
+
+### What it looks like now
+
+```
+$ zaku autopatch <folder>                     # a folder that declares nothing
+  app id 472870, from the build record this tool wrote
+  applied gbe_fork to 1 DLL(s): steam_api.dll
+
+$ zaku autopatch <folder> --appid 620         # one DLC, no hand-editing
+  app id 620, as asked for
+  1 DLC(s) for app 620: 323180
+  wrote steam_settings/steam_appid.txt = 620 (the game shipped none of its own)
+  applied gbe_fork to 1 DLL(s): steam_api.dll
+```
+
+`steam_settings/configs.app.ini` afterwards, which is the whole point:
+
+```
+[app::dlcs]
+unlock_all = 0
+323180=Portal 2 Soundtrack
+```
+
+### The checks, and what they are shown red by
+
+`_autocrack_checks`, a new seam registered in `run()` **and** in the `_redability`
+seam list -- an uncalled seam is indistinguishable from a check that cannot fail,
+which is written into the comments in both files already.
+
+23 checks, **offline**: the store is wrapped for the whole section and one check
+asserts nothing was fetched, because a suite that reaches the network reports on
+the weather rather than on the code.
+
+Four mutations, **4 of 4 red**:
+
+| mutation | goes red on |
+|---|---|
+| DLC rows computed then discarded -- the old template | `a DLC renders as ID=name` |
+| the store's `dlc` field not read | `the real store answer gives this game's DLC id` |
+| our own build record not consulted | `a folder that declares nothing is identified` |
+| library takes whichever manifest parsed first | `a library of several games yields no app id` |
+
+The last is the one worth keeping: it is the only failure in this change that
+looks exactly like success.
+
+Suites after it: `zaku_check` **1480** (1478 pass, the same two host-dependent
+failures), `prep_check` **57**, `selftest` **482**, `manifest_check` **48**.
+
+### Deliberately not changing
+
+**`unlock_all` stays `0`.** The emulator's own template documents `1` as "report
+all DLCs as unlocked" and suggests it for games that check for hidden DLC. That is
+a behaviour change nobody asked for, and a guess in a direction that is harder to
+notice being wrong. Declaring the DLCs that exist is the change that was asked
+for; this is not.
+
+**`crack_zip` is unchanged.** It patches a scratch copy and exports, which is a
+different question from identifying a game, and folding them together is a
+separate change.
+
+## 2026-10-18 - the downloader: a depot kept with no evidence is reported as one resting on a name
 
 **Not fixed. Investigation only, at the operator's instruction.** The RUNE work is
 below. Written here because this repository's rule is that a wrong answer found

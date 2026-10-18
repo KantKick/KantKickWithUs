@@ -33,6 +33,9 @@ import log
 import prep
 import safepath
 
+import appinfo
+import buildinfo
+
 BACKUP_SUFFIX = ".zaku.bak"
 
 # Interface version strings, for steam_interfaces.txt. Read out of the DLLs
@@ -134,10 +137,11 @@ GENERIC_CONFIG_FILES = ("configs.main.ini",)
 
 GENERIC_ASSET_DIRS = ("controller", "sounds", "fonts")
 
-# Written from the app id rather than copied. `[app::dlcs]` is populated from
-# whatever the caller knows about the title; an empty section is correct for a
-# game with no DLC, which is the common case and is a truthful answer rather
-# than a missing one.
+# Written from the app id rather than copied. `[app::dlcs]` is generated from
+# what the store lists for the title; an empty section is correct for a game with
+# no DLC, which is the common case and is a truthful answer rather than a missing
+# one. **It was previously never populated at all**, which made every patched
+# game report no DLC to the game -- see `dlc_lines`.
 APP_CONFIG = """\
 ; Written by zaku fix. Goldberg's per-application settings.
 [app::general]
@@ -146,7 +150,7 @@ branch_name = public
 
 [app::dlcs]
 unlock_all = 0
-
+{dlcs}
 [app::controller]
 steam_input = 0
 type = XBOX360
@@ -155,6 +159,35 @@ type = XBOX360
 create_default_dir = 0
 create_specific_dirs = 0
 """
+
+
+def dlc_lines(dlcs) -> str:
+    """`ID=name` rows for `[app::dlcs]`, each terminated, ready to drop into a slot.
+
+    **The spelling is the one the emulator's own template documents**, not one that
+    looked tidier. `vendor/gbe_fork/steam_settings/configs.app.ini` -- the file
+    Goldberg ships beside this one, and the only authority on its grammar -- writes
+    `# format: ID=name` above two worked examples. This section is read by another
+    project's parser, so its format is theirs.
+
+    Every row ends in a newline, so an empty list leaves the blank line the
+    template already had and a populated one does not run `[app::controller]` into
+    the last row.
+
+    Junk is dropped rather than written: an entry that is not a positive integer is
+    not a DLC, and a row the emulator cannot parse would cost it the whole file.
+    """
+    out = []
+    for entry in dlcs or ():
+        appid, name = entry if isinstance(entry, (tuple, list)) else (entry, "")
+        try:
+            number = int(appid)
+        except (TypeError, ValueError):
+            continue
+        if number <= 0:
+            continue
+        out.append(f"{number}={name or ''}\n")
+    return "".join(out)
 
 
 class Result:
@@ -333,6 +366,118 @@ def appid_of(game_dir: Path | str) -> int:
         return 0
 
 
+# A folder's own `appinfo.vdf` and `configs.app.ini` state the id in two
+# different vocabularies, and both shapes are read here rather than one of them
+# guessed at.
+_APPINFO_APPID = re.compile(r'"appid"\s+"(\d+)"')
+_INI_APPID = re.compile(r"^\s*appid\s*=\s*(\d+)", re.MULTILINE)
+
+
+def infer_appid(game_dir: Path | str) -> tuple[int, list[str]]:
+    """`(appid, sources)` -- what this folder proves about its app id, and from where.
+
+    `appid_of` answers a different and narrower question -- what does the game
+    *declare* -- and stays exactly as it is, because the deployment compares a
+    declared id against a supplied one and refuses the disagreement. This answers
+    what can be *established* about a folder that may declare nothing at all,
+    which is the ordinary case for a game this tool downloaded rather than one
+    Steam installed.
+
+    **Sources are collected, and the first that answers wins**, in this order:
+    `steam_appid.txt` at the root, then under `steam_settings/`, then that
+    folder's `appinfo.vdf`, then an `appid =` line in a `configs.app.ini` an
+    earlier patch already wrote, then our own `.zaku/build.json`, and last the
+    Steam library manifest. The order is trust, not convenience: a file the *game*
+    ships outranks a file *we* wrote, and our own record outranks nothing but is
+    the only source that survives a folder somebody else patched.
+
+    **The library lookup matches on `installdir` and not on "some manifest
+    exists".** A library holds a manifest for every game the account owns, so
+    taking whichever one parsed first reports the wrong app -- and that is worse
+    than reporting none, because everything downstream of a wrong id is then
+    confidently about a different game. A library holding exactly one game is the
+    one case where a loose match is allowed, and the reason says so.
+
+    **`(0, [...])` when nothing proves one**, and the sources come back anyway so
+    a caller can say what it looked at rather than just that it found nothing.
+    """
+    root = Path(game_dir)
+    found: list[str] = []
+    appid = 0
+
+    def record(value, source: str) -> bool:
+        nonlocal appid
+        try:
+            number = int(str(value).strip())
+        except (TypeError, ValueError):
+            return False
+        if number <= 0:
+            return False
+        if source not in found:
+            found.append(source)
+        if not appid:
+            appid = number
+        return True
+
+    def read(path: Path) -> str:
+        try:
+            return path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+
+    declared = appid_of(root)
+    if declared:
+        record(declared, "steam_appid.txt")
+
+    settings = root / "steam_settings"
+    if settings.is_dir():
+        nested = settings / "steam_appid.txt"
+        if nested.is_file():
+            record(read(nested), "steam_settings/steam_appid.txt")
+        for relative in (Path("appinfo.vdf"), Path("appcache") / "appinfo.vdf"):
+            vdf_file = settings / relative
+            if vdf_file.is_file():
+                match = _APPINFO_APPID.search(read(vdf_file))
+                if match:
+                    record(match.group(1), f"steam_settings/{relative.as_posix()}")
+        written = settings / "configs.app.ini"
+        if written.is_file():
+            match = _INI_APPID.search(read(written))
+            if match:
+                record(match.group(1), "steam_settings/configs.app.ini")
+
+    record_info = buildinfo.read(root)
+    if record_info is not None and getattr(record_info, "appid", 0):
+        record(record_info.appid, "the build record this tool wrote")
+
+    for parent in (root, *list(root.parents)[:4]):
+        steamapps = parent / "steamapps"
+        if not steamapps.is_dir():
+            continue
+        manifests = sorted(steamapps.glob("appmanifest_*.acf"))
+        wanted = root.name.strip().lower()
+        claimed = None
+        for acf in manifests:
+            try:
+                installed = appinfo.read_appmanifest(acf)
+            except Exception:                              # noqa: BLE001
+                continue
+            if installed and (installed.installdir or "").strip().lower() == wanted:
+                claimed = (acf.name, installed)
+                break
+        if claimed is not None:
+            record(claimed[1].appid, f"the library manifest {claimed[0]}")
+        elif len(manifests) == 1:
+            try:
+                only = appinfo.read_appmanifest(manifests[0])
+            except Exception:                              # noqa: BLE001
+                only = None
+            if only is not None and only.appid:
+                record(only.appid, f"the library's only game, {manifests[0].name}")
+        break
+    return appid, found
+
+
 def read_journal(game_dir: Path | str) -> dict:
     """The journal for a game, or an empty one. Never raises.
 
@@ -343,12 +488,18 @@ def read_journal(game_dir: Path | str) -> dict:
 
 
 def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
-          force_interfaces: bool = False, emit=log.note) -> Result:
+          force_interfaces: bool = False, dlcs=(), emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
 
     `force_interfaces` writes `steam_interfaces.txt` even where the DLL's age
     says it is unnecessary, and is the operator's way out of the age rule for a
     modern game whose emulator defaults still do not reach what it asks for.
+
+    `dlcs` is `(appid, name)` pairs for the game's downloadable content, rendered
+    into `configs.app.ini` by `dlc_lines`. **The caller resolves them**, and this
+    module asks for nothing: a deployment that went to the network for a DLC list
+    would be a deployment that can fail on a link, and the only thing the DLC
+    section changes is what the emulator reports -- never whether the patch lands.
 
     A write outside the game directory comes back as a refusal carrying the
     sentence `safepath` wrote, not a traceback. The check raises from a few frames
@@ -357,13 +508,14 @@ def apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     """
     try:
         return _apply(game_dir, gbe=gbe, appid=appid,
-                      force_interfaces=force_interfaces, emit=emit)
+                      force_interfaces=force_interfaces, dlcs=dlcs, emit=emit)
     except safepath.Outside as exc:
         return Result(False, str(exc))
 
 
 def _seed_settings(root: Path, source: Path, appid: int, emit,
-                   created: list[str], journal_root: Path | None = None) -> Path:
+                   created: list[str], journal_root: Path | None = None,
+                   dlcs=()) -> Path:
     """Create and fill `steam_settings/`, and settle the app id. Returns it.
 
     Shared by both deployments, and it has to be shared rather than copied: the
@@ -448,7 +600,8 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
     # steam_settings/steam_appid.txt is absent.
     app_config = settings / "configs.app.ini"
     if not app_config.exists():
-        safepath.write_text(root, app_config, APP_CONFIG)
+        safepath.write_text(root, app_config,
+                            APP_CONFIG.format(dlcs=dlc_lines(dlcs)))
         created.append(_relative(app_config, home))
 
     # The app id, in the three states it can be in. Only the middle one is new,
@@ -482,12 +635,15 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
 
 
 def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
-           force_interfaces: bool = False, emit=log.note) -> Result:
+           force_interfaces: bool = False, dlcs=(), emit=log.note) -> Result:
     """Put gbe_fork in `game_dir`. Idempotent.
 
     `appid` is what the caller already knows about the title -- from the lua
-    package that downloaded it, or `--appid`. It is only used when the game
-    declares none itself; see the write below.
+    package that downloaded it, `--appid`, or `infer_appid` on the folder itself.
+    It is only used when the game declares none itself; see the write below.
+
+    `dlcs` is threaded to `_seed_settings` untouched; see `apply` for why the
+    caller resolves it rather than this module.
 
     `emit` takes a message because the caller may want them in the run log as
     well as on the terminal, and a crack that prints to stdout is a crack whose
@@ -564,7 +720,8 @@ def _apply(game_dir: Path | str, *, gbe: Path | str = "", appid: int = 0,
     settings_dirs: list[Path] = []
     for directory in dict.fromkeys(target.parent for target in targets):
         settings_dirs.append(_seed_settings(directory, source, appid, emit,
-                                            created, journal_root=root))
+                                            created, journal_root=root,
+                                            dlcs=dlcs))
 
     # The interfaces file is regenerated from the game's own DLL every run, and
     # before the DLL is replaced -- scanning the copy we are about to overwrite
@@ -853,7 +1010,7 @@ def _place(source: Path, target: Path, root: Path, description: str,
 
 def apply_proxy(game_dir: Path | str = "", *, proxy: Path | str = "",
                 loader: Path | str = "", gbe: Path | str = "",
-                appid: int = 0, emit=log.note) -> Result:
+                appid: int = 0, dlcs=(), emit=log.note) -> Result:
     """Deploy the proxy path: no `steam_api` DLL exists, so load one in.
 
     The DLL swap above cannot help a game that ships no `steam_api*.dll`,
@@ -872,6 +1029,11 @@ def apply_proxy(game_dir: Path | str = "", *, proxy: Path | str = "",
     proxy that is never loaded, and it fails silently -- the proxy logs nothing
     and the game runs unpatched.
 
+    `dlcs` is the same `(appid, name)` list `apply` takes, for the same reason
+    and with the same reasoning: the caller resolves it, and the proxy deployment
+    ends up writing the same `configs.app.ini` through the same shared writer, so
+    a game reached this way gets its DLC section too rather than an empty one.
+
     Every write goes through `safepath` and into the shared journal, so `restore`
     is the same function it always was: a journal that lists what was created and
     what was replaced undoes both, with no code here for it.
@@ -883,14 +1045,14 @@ def apply_proxy(game_dir: Path | str = "", *, proxy: Path | str = "",
     """
     try:
         return _apply_proxy(game_dir, proxy=proxy, loader=loader, gbe=gbe,
-                            appid=appid, emit=emit)
+                            appid=appid, dlcs=dlcs, emit=emit)
     except safepath.Outside as exc:
         return Result(False, str(exc))
 
 
 def _apply_proxy(game_dir: Path | str, *, proxy: Path | str,
                  loader: Path | str, gbe: Path | str,
-                 appid: int, emit) -> Result:
+                 appid: int, dlcs=(), emit) -> Result:
     root = Path(game_dir)
     if not root.is_dir():
         return Result(False, f"{root} is not a directory")
@@ -1003,7 +1165,7 @@ def _apply_proxy(game_dir: Path | str, *, proxy: Path | str,
         # `steam_appid.txt` and writes its log. The journal is at the game root,
         # which is not that directory; see `_seed_settings`.
         _seed_settings(directory, client_root, appid, emit, created,
-                       journal_root=root)
+                       journal_root=root, dlcs=dlcs)
 
     for rel in replaced:
         fixjournal.note_replacement(root, rel, f"{rel}{BACKUP_SUFFIX}")

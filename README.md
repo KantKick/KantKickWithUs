@@ -1590,12 +1590,60 @@ they have a folder in front of them and want the emulator in it:
 
 ```
 detect (as a reporter, never as a gate)
+  -> settle the app id, and the DLC list, from the folder and the store
   -> swap every steam_api*.dll, keeping the original
   -> write steam_settings/ beside each one, carrying the app id
   -> write steam_interfaces.txt where the DLL's age calls for it
   -> ask whether the result is whole
   -> report
 ```
+
+**The app id is found, not asked for.** `--appid` still wins and is never
+second-guessed, but a folder that declares none is identified anyway, in trust
+order: `steam_appid.txt` at the root, then under `steam_settings/`, then that
+folder's `appinfo.vdf`, then an `appid =` line in a `configs.app.ini` an earlier
+patch wrote, then our own `.zaku/build.json`, and last the Steam library
+manifest. **Every source it used is printed**, which is the difference between
+"we knew" and "we guessed":
+
+```
+app id 472870, from the build record this tool wrote
+```
+
+The library lookup matches the manifest whose `installdir` is *this* folder. A
+library holds one manifest per installed game, so taking whichever parsed first
+reports the wrong app — and a wrong id is worse than no id, because everything
+downstream of it is then confidently about a different game. A library holding
+exactly one game is the only case where a loose match is allowed. With no id at
+all the run still patches and says so, because the id affects achievements, cloud
+and DLC, not whether the emulator loads.
+
+**`[app::dlcs]` is generated, which it never was.** Every patched game used to get
+a `configs.app.ini` whose DLC section held `unlock_all = 0` and nothing else —
+so the tool reported to every game it touched that it had no downloadable
+content, and the only route to fixing that was a text editor, per game. The list
+now comes from the store:
+
+```
+app id 620, as asked for
+1 DLC(s) for app 620: 323180
+```
+
+```
+[app::dlcs]
+unlock_all = 0
+323180=Portal 2 Soundtrack
+```
+
+The row format is the emulator's own (`# format: ID=name`, from the template
+`vendor/gbe_fork/steam_settings/configs.app.ini` ships), and a DLC whose name the
+store will not supply is written with an empty name rather than dropped — a
+missing row is what an operator reads as "this game has no DLC". **A store that is
+down yields no DLC section and no failure**: the list is an enrichment, and
+refusing to patch a game because a list of extra names could not be fetched would
+make this less reliable by being cleverer.
+
+`zaku fix` does the same two things, from the same two functions.
 
 **The last step is the one that did not exist before it.** `apply` reports what
 it did; this reports whether the result can work. Those are different questions

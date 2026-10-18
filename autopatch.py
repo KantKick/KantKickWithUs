@@ -176,6 +176,59 @@ def _uses_the_other_one(root: Path, zakuro_dir: str) -> list[tuple[str, str]]:
     return fixjournal.foreign_findings(root, zakuro_dir or None)
 
 
+def _resolve_appid(root: Path, supplied: int) -> tuple[int, list[str]]:
+    """The app id to patch with, and where it came from. `(appid, sources)`.
+
+    **What the operator supplied always wins**, and is never second-guessed --
+    `--appid` is the one piece of knowledge in this command that comes from a
+    person rather than a file, and a person who types an id has a reason.
+
+    Everything else is read off the folder by `goldberg.infer_appid`, which
+    returns every source it found rather than only the winning one, so the run
+    can print the rest. That list is the difference between "we knew" and "we
+    guessed", and printing it is the whole reason this is a function rather than
+    a call to `infer_appid` at the point of use.
+    """
+    if supplied:
+        return int(supplied), ["--appid"]
+    try:
+        appid, sources = goldberg.infer_appid(root)
+    except Exception:                                      # noqa: BLE001
+        # A folder nobody can read is still a folder worth patching, and the id
+        # is an enrichment. A reader that raises must not cost the whole run.
+        return 0, []
+    return int(appid or 0), list(sources)
+
+
+def _resolve_dlcs(appid: int, say) -> list:
+    """The DLC list for `appid`, or `[]` -- and it is never allowed to fail a run.
+
+    **No app id, no list, and that is a normal outcome** rather than an error: a
+    game with no DLC is the common case and the store answering nothing for a
+    title it has never heard of is a store's ordinary behaviour, not a fault.
+
+    A store that is down, slow, or answering nonsense therefore yields `[]` and
+    one line on the log saying so. The alternative -- refusing to patch a game
+    because a *list of extra names* could not be fetched -- would make the
+    patcher less reliable by being cleverer, which is the wrong direction for
+    every other reason it declines to guess.
+    """
+    if not appid:
+        return []
+    import steamapi                                         # noqa: PLC0415
+    try:
+        entries = steamapi.dlc_entries(int(appid))
+    except Exception as exc:                               # noqa: BLE001
+        say(f"  (no DLC list: the store did not answer -- {exc})")
+        return []
+    if not entries:
+        return []
+    say(f"{len(entries)} DLC(s) for app {appid}: "
+        + ", ".join(f"{one}" for one, _ in entries[:6])
+        + (f" and {len(entries) - 6} more" if len(entries) > 6 else ""))
+    return entries
+
+
 def game(directory: Path | str, options: Options | None = None,
          *, emit=log.note) -> Outcome:
     """Put gbe_fork in `directory`. Idempotent. Never raises for a game."""
@@ -183,6 +236,11 @@ def game(directory: Path | str, options: Options | None = None,
     root = Path(directory)
     opts = options or Options()
     out = Outcome(game=str(root))
+    # Bound before any early return, because `finish` reads them. What they hold
+    # at that point is what the operator asked for and nothing more, which is the
+    # honest answer for a run that refused before looking.
+    appid = int(opts.appid or 0)
+    dlcs: list = []
 
     def say(message: str) -> None:
         out.log.append(message)
@@ -195,7 +253,9 @@ def game(directory: Path | str, options: Options | None = None,
         out.detail = detail
         out.reason = reason
         out.seconds = time.time() - started
-        out.appid = goldberg.appid_of(root) or opts.appid
+        # What the emulator ended up with: the folder's own file if it has one,
+        # otherwise the id this run resolved and wrote beside the DLL.
+        out.appid = goldberg.appid_of(root) or appid
         return out
 
     if not root.is_dir():
@@ -214,6 +274,25 @@ def game(directory: Path | str, options: Options | None = None,
     if foreign and opts.force:
         say(f"continuing over another patcher's work as asked: "
             + ", ".join(path for _, path in foreign[:4]))
+
+    # **Settle the app id before anything is written, and say where it came
+    # from.** The operator naming one is the normal case and needs no help; a
+    # folder that ships none is the case this exists for, and the answer is in
+    # files already sitting in that folder. Resolved here rather than inside
+    # `goldberg` so that the store is consulted by the *command*, and a library
+    # with no network still patches -- the DLC list is an enrichment and cannot
+    # be a gate, or a game that needs no DLC would fail to patch on a bad link.
+    appid, sources = _resolve_appid(root, opts.appid)
+    if appid:
+        if opts.appid:
+            say(f"app id {appid}, as asked for")
+        else:
+            say(f"app id {appid}, from {sources[0]}"
+                + (f" (also: {', '.join(sources[1:])})" if len(sources) > 1 else ""))
+    else:
+        say("no app id anywhere: the emulator will run as appid 0. Pass --appid "
+            "if this game has DLC, achievements or cloud saves.")
+    dlcs = _resolve_dlcs(appid, say)
 
     # **A reporter, not a gate.** Its verdict is printed and used for nothing
     # else. It has said "nothing needed" about a game that could not start, and
@@ -259,20 +338,21 @@ def game(directory: Path | str, options: Options | None = None,
             + ", ".join(t.name for t in targets))
         for directory in where:
             say(f"  would write steam_settings/ in {directory}"
-                + (f", carrying app id {goldberg.appid_of(root) or opts.appid}"
-                   if (goldberg.appid_of(root) or opts.appid) else
-                   " (no app id known; the emulator would run as appid 0)"))
+                + (f", carrying app id {appid}" if appid
+                   else " (no app id known; the emulator would run as appid 0)")
+                + (f" and {len(dlcs)} DLC row(s)" if dlcs else ""))
         say("dry run: nothing was written.")
         return finish(DRY_RUN, True,
                       detail=f"would replace {len(targets)} DLL(s)")
 
     try:
         if opts.patcher == PATCHER_ZAKURO:
-            result = _patch_with_zakuro_tool(root, opts, emit=emit)
+            result = _patch_with_zakuro_tool(root, opts, appid=appid, dlcs=dlcs,
+                                         emit=emit)
         else:
-            result = goldberg.apply(root, gbe=str(source), appid=opts.appid,
+            result = goldberg.apply(root, gbe=str(source), appid=appid,
                                     force_interfaces=opts.force_interfaces,
-                                    emit=emit)
+                                    dlcs=dlcs, emit=emit)
     except safepath.Outside as exc:
         return finish(FAILED_STATE, False, reason=str(exc))
     say(result.message)
@@ -305,7 +385,8 @@ def game(directory: Path | str, options: Options | None = None,
     return finish(PATCHED, True, detail=result.message)
 
 
-def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Result:
+def _patch_with_zakuro_tool(root: Path, opts: Options, *, appid: int = 0,
+                            dlcs=(), emit) -> goldberg.Result:
     """`zakuro-tool` does the swap; this module finishes it.
 
     Five steps and the order is the whole point, because each one repairs
@@ -330,12 +411,16 @@ def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Resu
     **A delegation that fails is not retried with our own patcher.** The caller
     asked for a specific tool; quietly producing a different patch would make the
     report a lie about what ran.
+
+    `appid` and `dlcs` are handed in rather than re-derived, because the caller
+    already settled both against this exact folder and resolving them twice would
+    be two chances to disagree with itself.
     """
     import zakurotool as _zt               # noqa: PLC0415 - only when asked for
 
     delegated = _zt.patch(root, tool=opts.zakuro_dir,
                           gbe=opts.gbe_dir or engines.gbe_dir(),
-                          appid=opts.appid, backend=opts.backend,
+                          appid=appid, backend=opts.backend,
                           rune_profile=opts.rune_profile,
                           rune_drm=opts.rune_drm, rune_mode=opts.rune_mode,
                           emit=emit)
@@ -364,8 +449,8 @@ def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Resu
     # Valve's file rather than the emulator's -- which is the whole reason the
     # adoption happens before this line rather than after it.
     return goldberg.apply(root, gbe=opts.gbe_dir or engines.gbe_dir(),
-                          appid=opts.appid,
-                          force_interfaces=opts.force_interfaces, emit=emit)
+                           appid=appid, dlcs=dlcs,
+                           force_interfaces=opts.force_interfaces, emit=emit)
 
 
 def crack_zip(directory: Path | str, out_path: Path | str,

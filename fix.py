@@ -255,12 +255,17 @@ def game(directory: Path | str, options: Options | None = None,
     started = time.time()
     root = Path(directory)
     out = Outcome(game=str(root))
+    # Bound before any early return, because `finish` reads them. What they hold
+    # at that point is the operator's own `--appid` and nothing else.
+    appid = int(opts.appid or 0)
+    dlcs: list = []
 
     def say(message: str) -> None:
         out.log.append(message)
         emit(message)
 
-    def finish(state: str, ok: bool, detail: str = "", reason: str = "") -> Outcome:
+    def finish(state: str, ok: bool, detail: str = "",
+               reason: str = "") -> Outcome:
         out.state = state
         out.ok = ok
         out.detail = detail
@@ -272,9 +277,8 @@ def game(directory: Path | str, options: Options | None = None,
         # What is in effect, not just what was on disk: a game that shipped no
         # `steam_appid.txt` and was given one reports that number here, so an
         # outcome never says appid 0 for a game that is not running as 0.
-        out.appid = goldberg.appid_of(root) or int(opts.appid or 0)
+        out.appid = goldberg.appid_of(root) or appid
         return out
-
     if not root.is_dir():
         return finish(FAILED_STATE, False, reason=f"{root} is not a directory")
 
@@ -309,6 +313,28 @@ def game(directory: Path | str, options: Options | None = None,
     if out.foreign and opts.force:
         say(f"! continuing over another patcher's work as asked: "
             + ", ".join(path for _, path in out.foreign[:4]))
+
+    # **Settle the app id and the DLC list once, here, before either
+    # deployment.** Both deployments below write the same `configs.app.ini`
+    # through the same shared writer, so resolving at the point of use would mean
+    # two code paths that can disagree with each other about the same folder --
+    # and the disagreement would only show up as a game that unlocks its DLC in
+    # one deployment and not the other.
+    #
+    # After the foreign-patcher check because that check can refuse the whole run,
+    # and a store lookup on the way to a refusal is a lookup nobody wanted.
+    appid, appid_sources = _resolve_appid(root, opts.appid)
+    if appid:
+        if opts.appid:
+            say(f"app id {appid}, as asked for")
+        else:
+            say(f"app id {appid}, from {appid_sources[0]}"
+                + (f" (also: {', '.join(appid_sources[1:])})"
+                   if len(appid_sources) > 1 else ""))
+    else:
+        say("no app id anywhere: the emulator will run as appid 0. Pass --appid "
+            "if this game has DLC, achievements or cloud saves.")
+    dlcs = _resolve_dlcs(appid, say)
 
     _phase("detecting what needs fixing")
     report = prep.scan(root)
@@ -529,9 +555,9 @@ def game(directory: Path | str, options: Options | None = None,
                 f"looks clean. Deploying to it.")
         _phase("applying gbe_fork")
         say("applying gbe_fork")
-        result = goldberg.apply(root, gbe=opts.gbe_dir, appid=opts.appid,
+        result = goldberg.apply(root, gbe=opts.gbe_dir, appid=appid,
                                 force_interfaces=opts.force_interfaces,
-                                emit=emit)
+                                dlcs=dlcs, emit=emit)
         say(result.message)
         if not result:
             return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
@@ -581,7 +607,7 @@ def game(directory: Path | str, options: Options | None = None,
                              f"used ({proxy_name}) rather than the DLL swap")
             _phase("deploying the proxy")
             result = goldberg.apply_proxy(root, gbe=opts.gbe_dir,
-                                          appid=opts.appid, emit=emit)
+                                          appid=appid, dlcs=dlcs, emit=emit)
             say(result.message)
             if not result:
                 return finish(FAILED_STATE, False, detail=join_and(out.unpacked),
@@ -667,6 +693,24 @@ def _steamstub_proxy(root: Path, report: prep.Scan, opts: Options, *,
 
 def _verbs(report: prep.Scan, opts: Options) -> list[str]:
     return _plan(report, opts)
+
+
+# **Delegated rather than copied.** `zaku fix` and `zaku autopatch` are two
+# commands over one folder and they must not come to disagree about what that
+# folder is -- a game that unlocks its DLC through one of them and not the other
+# is a defect in the *pair*, and there is no version of a second copy of this
+# logic that cannot eventually drift from the first. The importer is inside the
+# body rather than at the top because `autopatch` is the small command and this
+# is the large one, and the dependency therefore runs the way the existing
+# `_patch_with_zakuro_tool` import does -- on use, not on load.
+def _resolve_appid(root: Path, supplied: int) -> tuple[int, list[str]]:
+    import autopatch                                        # noqa: PLC0415
+    return autopatch._resolve_appid(root, supplied)
+
+
+def _resolve_dlcs(appid: int, say) -> list:
+    import autopatch                                        # noqa: PLC0415
+    return autopatch._resolve_dlcs(appid, say)
 
 
 def _proxy_name(report: prep.Scan) -> str:

@@ -27,7 +27,9 @@ from pathlib import Path
 import acf as acf_mod
 import aes_check
 import authtime
+import autopatch as autopatch_mod
 import batch as batch_mod
+import buildinfo as buildinfo_mod
 import cdn
 import crackzip
 import depotkeys as depotkeys_mod
@@ -43,6 +45,7 @@ import keys as keys_mod
 import log as log_mod
 import prep
 import safepath
+import steamapi as steamapi_mod
 import steamless_unpack
 import luatools
 import manifest as manifest_mod
@@ -1017,6 +1020,255 @@ def _platform_checks(record) -> None:
             f"manifest cache ({len(_replayed)} of 3 present, no network)",
             len(_replayed) == 3 and not _wrong, "; ".join(_wrong)[:96]
             or "absent on this host; the committed fixture above is the guard")
+
+
+# =====================================================================  autocrack
+
+def _autocrack_checks(record) -> None:
+    """The patcher with nothing to ask about: an app id, a DLC list, no operator.
+
+    Split out of `run()` for `_redability.py`, on that file's own reasoning: **a
+    reset list prevents a stale module, it cannot make an uncalled one run**, and
+    five mutations aimed at `plan.os_matches` once reported NOT RED with "nothing
+    fired at all" because the driver never entered the code they were aimed at.
+
+    **What this exists to stop.** Before it, `autopatch.Options` said in its own
+    docstring that "every field is a decision the caller makes rather than one
+    inferred from the game" -- which is a true sentence and the reason a patch
+    needed a person in the loop for every title: the app id came from `--appid`,
+    and `[app::dlcs]` was a fixed template holding nothing but `unlock_all = 0`,
+    so no game this tool patched ever reported a DLC to itself. Both are fixed,
+    and both are checked here without a network, a Steam login, or a real game.
+
+    The store fixture is a **real** `appdetails` response for Portal 2 committed
+    as `real_620_appdetails.json`, because the shape of that endpoint is not ours
+    to spell and a fixture written to match the parser would pass for the wrong
+    reason -- which is PROJECT.md rule 3, learned twice the hard way.
+    """
+    _record = record
+
+    # ---------------------------------------------------------------- DLC rows
+    # The format is the emulator's, not ours: `vendor/gbe_fork/steam_settings/
+    # configs.app.ini` writes `# format: ID=name` above two worked examples, and
+    # this section is read by that project's parser.
+    _record("autocrack: a DLC renders as ID=name",
+            goldberg.dlc_lines([(323180, "Portal 2 Soundtrack")])
+            == "323180=Portal 2 Soundtrack\n",
+            repr(goldberg.dlc_lines([(323180, "Portal 2 Soundtrack")])))
+    _record("autocrack: no DLC renders as nothing at all",
+            goldberg.dlc_lines([]) == "",
+            repr(goldberg.dlc_lines([])))
+    # **The one this exists for.** A row with no name is still a row. Dropping it
+    # to look tidy leaves a file that reads as "this game has no DLC", which is
+    # the wrong answer written down in the one file an operator would open.
+    _record("autocrack: a DLC whose name is unknown is still written",
+            goldberg.dlc_lines([(1234, "")]) == "1234=\n",
+            repr(goldberg.dlc_lines([(1234, "")])))
+    _record("autocrack: junk entries are dropped rather than written",
+            goldberg.dlc_lines([(0, "no"), (-5, "no"), ("x", "no"),
+                                (1234, "yes")]) == "1234=yes\n",
+            repr(goldberg.dlc_lines([(0, "no"), (-5, "no"), ("x", "no"),
+                                     (1234, "yes")])))
+    _record("autocrack: a bare id with no name pair still renders",
+            goldberg.dlc_lines([1234]) == "1234=\n",
+            repr(goldberg.dlc_lines([1234])))
+
+    _body = goldberg.APP_CONFIG.format(
+        dlcs=goldberg.dlc_lines([(323180, "Portal 2 Soundtrack")]))
+    _section = _body.split("[app::dlcs]")[1].split("[app::controller]")[0]
+    _record("autocrack: the rows land inside [app::dlcs] and nowhere else",
+            "323180=Portal 2 Soundtrack" in _section
+            and "323180" not in _body.split("[app::dlcs]")[0],
+            _section.strip())
+
+    # **Byte-identical to what the tool wrote before this change** when there are
+    # no DLCs. A rendering change that also changes an empty list is a rendering
+    # change nobody asked for, and it is invisible to every other check here.
+    _empty = goldberg.APP_CONFIG.format(dlcs=goldberg.dlc_lines([]))
+    _record("autocrack: a game with no DLC gets the file it always got",
+            "unlock_all = 0\n\n[app::controller]" in _empty,
+            repr(_empty.split("unlock_all")[1][:40]))
+
+    # ------------------------------------------------------------- the store
+    # Driven from the committed real response, so this is offline and the shape
+    # is the endpoint's rather than ours.
+    _saved = steamapi_mod._details_cache.get(620)
+    _saved_dlc = steamapi_mod._details_cache.get(323180)
+    _asked: list[str] = []
+    _real_get_json = steamapi_mod._get_json
+
+    def _counting_get_json(url, timeout=steamapi_mod.TIMEOUT):
+        _asked.append(url)
+        return _real_get_json(url, timeout=timeout)
+
+    # **This seam is offline, and that is a property worth guarding rather than
+    # hoping for.** A check suite that reaches the network passes when the link is
+    # up and fails when it is not, so it reports on the weather; a committed
+    # fixture and a seeded cache mean the answers here are the same on a plane as
+    # on a desk. The store is wrapped for the whole section, so if a future edit
+    # adds a lookup the cache cannot satisfy this is the check that says so.
+    steamapi_mod._get_json = _counting_get_json
+    try:
+        steamapi_mod._details_cache[620] = steamapi_mod.store_app_from(
+            json.loads((Path(__file__).with_name("real_620_appdetails.json"))
+                       .read_text(encoding="utf-8")), 620)
+        # **The name is a second lookup, and it may not be had.** `None` in the
+        # cache is a real store answer -- most ids 404 -- so this is the state
+        # where a name genuinely is unavailable, with nothing invented to stand
+        # in for it.
+        steamapi_mod._details_cache[323180] = None
+        _record("autocrack: the real store answer gives this game's DLC id",
+                steamapi_mod.dlc_ids(620) == [323180],
+                str(steamapi_mod.dlc_ids(620)))
+        _record("autocrack: a DLC whose name the store does not send still "
+                "gets a row, with an empty name",
+                steamapi_mod.dlc_entries(620) == [(323180, "")],
+                str(steamapi_mod.dlc_entries(620)))
+        # A title the store has never heard of is `[]`, not an exception: that is
+        # the common case for a game with no DLC and must not read as a failure.
+        steamapi_mod._details_cache[999999999] = None
+        _record("autocrack: a title the store does not know gives no DLC and "
+                "does not raise",
+                steamapi_mod.dlc_ids(999999999) == [],
+                str(steamapi_mod.dlc_ids(999999999)))
+        _record("autocrack: nothing in this seam asks the store for anything",
+                not _asked, f"{len(_asked)} request(s): {_asked[:2]}")
+    finally:
+        steamapi_mod._get_json = _real_get_json
+        for _key, _value in ((620, _saved), (323180, _saved_dlc)):
+            if _value is None:
+                steamapi_mod._details_cache.pop(_key, None)
+            else:
+                steamapi_mod._details_cache[_key] = _value
+        steamapi_mod._details_cache.pop(999999999, None)
+
+    # ------------------------------------------------------- the app id chain
+    # A folder carrying only a build record -- the contaminated-tree shape from
+    # the Ch.3 investigation, which is a game that declares nothing at all.
+    _bare = _fixture({"game/.keep": "", "game/.zaku/.keep": ""})
+    buildinfo_mod.write(_bare / "game", buildinfo_mod.Record(
+        appid=472870, name="Higurashi When They Cry Hou - Ch.3 Tatarigoroshi"))
+    _record("autocrack: a folder that declares nothing is identified from the "
+            "build record this tool wrote",
+            goldberg.infer_appid(_bare / "game")[0] == 472870,
+            str(goldberg.infer_appid(_bare / "game")))
+
+    # Every source, each on its own, because the chain is the claim.
+    for _files, _want, _label in (
+            ({"steam_appid.txt": "220\n"}, 220, "steam_appid.txt at the root"),
+            ({"steam_settings/steam_appid.txt": "400\n"}, 400,
+             "steam_appid.txt under steam_settings"),
+            ({"steam_settings/appinfo.vdf": '"AppState"\n{\n\t"appid"\t"620"\n}\n'},
+             620, "the folder's own appinfo.vdf"),
+            ({"steam_settings/configs.app.ini": "[app::general]\nappid = 413150\n"},
+             413150, "a configs.app.ini an earlier patch wrote"),
+    ):
+        _one = _fixture({f"game/{_name}": _text
+                         for _name, _text in _files.items()})
+        _got, _src = goldberg.infer_appid(_one / "game")
+        _record(f"autocrack: the app id comes from {_label}", _got == _want,
+                f"{_got} from {_src}")
+
+    # **The game's own file outranks everything, and that is the order the chain
+    # is built on.** Two sources disagreeing is the case where order matters, so
+    # it is the case a check has to make.
+    _clash = _fixture({"game/steam_appid.txt": "220\n",
+                       "game/.zaku/build.json": json.dumps(
+                           {"version": 1, "appid": 620, "name": "Other"})})
+    _record("autocrack: a file the game ships outranks one this tool wrote",
+            goldberg.infer_appid(_clash / "game")[0] == 220,
+            str(goldberg.infer_appid(_clash / "game")))
+
+    # ---- the library, and the guard that is the whole reason it is careful
+    def _acf(appid: int, name: str, installdir: str) -> str:
+        return ('"AppState"\n{\n\t"appid"\t"%d"\n\t"name"\t"%s"\n'
+                '\t"installdir"\t"%s"\n\t"StateFlags"\t"4"\n}\n'
+                % (appid, name, installdir))
+
+    # A library that holds one game and this folder is it.
+    _solo = _fixture({
+        "Steam/steamapps/common/Solo Game/.keep": "",
+        "Steam/steamapps/appmanifest_105600.acf":
+            _acf(105600, "Terraria", "Solo Game"),
+    })
+    _record("autocrack: a folder Steam installed is identified from the library "
+            "manifest that claims it",
+            goldberg.infer_appid(_solo / "Steam" / "steamapps" / "common"
+                                 / "Solo Game")[0] == 105600,
+            str(goldberg.infer_appid(_solo / "Steam" / "steamapps" / "common"
+                                     / "Solo Game")))
+
+    # **The guard, and the reason it exists.** A library holds a manifest for
+    # every game the account owns. Taking whichever one parsed first reports the
+    # wrong app, and a wrong id is worse than none because everything downstream
+    # of it is then confidently about a different game. The folder here is claimed
+    # by *no* manifest and the library holds three, so the loose single-game
+    # fallback is not available either -- the only honest answer is none.
+    _many = _fixture({
+        "Steam/steamapps/common/Unclaimed Game/.keep": "",
+        "Steam/steamapps/appmanifest_105600.acf":
+            _acf(105600, "Terraria", "Terraria"),
+        "Steam/steamapps/appmanifest_400.acf": _acf(400, "Portal", "Portal"),
+        "Steam/steamapps/appmanifest_620.acf": _acf(620, "Portal 2", "Portal 2"),
+    })
+    _record("autocrack: a library of several games yields no app id rather than "
+            "the wrong one",
+            goldberg.infer_appid(_many / "Steam" / "steamapps" / "common"
+                                 / "Unclaimed Game") == (0, []),
+            str(goldberg.infer_appid(_many / "Steam" / "steamapps" / "common"
+                                     / "Unclaimed Game")))
+
+    # A library holding exactly one game is the one case where a loose match is
+    # allowed -- allowed on purpose, and said here so it cannot become an
+    # accident by a later edit that widens the rule.
+    _only = _fixture({
+        "Steam/steamapps/common/Unclaimed Game/.keep": "",
+        "Steam/steamapps/appmanifest_105600.acf":
+            _acf(105600, "Terraria", "Terraria"),
+    })
+    _record("autocrack: a library holding exactly one game is allowed to answer "
+            "for a folder no manifest names",
+            goldberg.infer_appid(_only / "Steam" / "steamapps" / "common"
+                                 / "Unclaimed Game")[0] == 105600,
+            str(goldberg.infer_appid(_only / "Steam" / "steamapps" / "common"
+                                     / "Unclaimed Game")))
+
+    # `steamapps/common` itself is not a game and no manifest claims it.
+    _common = _fixture({
+        "Steam/steamapps/common/.keep": "",
+        "Steam/steamapps/appmanifest_105600.acf":
+            _acf(105600, "Terraria", "Solo Game"),
+        "Steam/steamapps/appmanifest_400.acf": _acf(400, "Portal", "Portal"),
+    })
+    _record("autocrack: a directory no manifest claims is not identified",
+            goldberg.infer_appid(_common / "Steam" / "steamapps" / "common")[0] == 0,
+            str(goldberg.infer_appid(_common / "Steam" / "steamapps" / "common")))
+
+    _record("autocrack: a folder nothing can identify says so with 0, not by "
+            "raising",
+            goldberg.infer_appid(_fixture({})) == (0, []),
+            str(goldberg.infer_appid(_fixture({}))))
+
+    # ------------------------------------------------------- end to end, both
+    # The property the operator asked for: give it a folder and it cracks, with
+    # the DLC section filled in. `zaku_check` already builds patched fixtures for
+    # `goldberg`, so this reuses that shape rather than inventing a game.
+    _gbe = engines.gbe_dir()
+    if Path(_gbe).is_dir():
+        _live = _fixture({"steam_api64.dll": "x"})
+        _res = goldberg.apply(_live, gbe=str(_gbe), appid=620,
+                              dlcs=[(323180, "Portal 2 Soundtrack")],
+                              emit=lambda *a, **k: None)
+        _written = (_live / "steam_settings" / "configs.app.ini")
+        _record("autocrack: patching writes the DLC into the game's own "
+                "configs.app.ini",
+                bool(_res) and _written.is_file()
+                and "323180=Portal 2 Soundtrack" in _written.read_text(
+                    encoding="utf-8"),
+                f"{_res} / {_written.is_file()}")
+    else:
+        _record("autocrack: patching writes the DLC into the game's own "
+                "configs.app.ini [needs a vendored gbe_fork]", False)
 
 
 def _wait_for_phase(job, ready) -> bool:
@@ -5050,6 +5302,14 @@ def run() -> list[tuple[str, bool]]:
     # payload, an occupied slot, an unreadable executable -- and each of those is
     # a refusal that a seam sharing a fixture could not state.
     _steamstub_checks(_record)
+
+    # The patcher with nothing to ask about: an app id and a DLC list resolved
+    # from the folder and the store, so `autopatch` and `fix` need an operator in
+    # the loop for no title. Its own seam because the claims are about *absence*
+    # -- a folder that declares nothing, a library that must yield no id, a DLC
+    # whose name does not exist -- and a seam sharing a fixture with the patching
+    # seams could not state an absence it had set up itself.
+    _autocrack_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched

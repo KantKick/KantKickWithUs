@@ -162,7 +162,15 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           (zaku_check._rune_backend_checks, "runebackend"),
                           # `zaku fix --drm steamstub`: the proxy deployment, and
                           # the ways it must decline rather than write.
-                          (zaku_check._steamstub_checks, "steamstub")):
+                          (zaku_check._steamstub_checks, "steamstub"),
+                          # The patcher with nothing to ask about: an app id and a
+                          # DLC list read off the folder and the store. Its own
+                          # seam because every claim in it is about an absence --
+                          # a folder that declares nothing, a library that must
+                          # yield no id, a DLC whose name is not there -- and a
+                          # seam sharing a fixture with the patching seams cannot
+                          # state an absence it laid out itself.
+                          (zaku_check._autocrack_checks, "autocrack")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -222,6 +230,55 @@ MUTATIONS = [
         '        return False, f"named {theirs[0][1]}; not {target}"',
         '        return False, f"named {theirs[0][0]}; not {target}"',
         "a bracketed tag is reported as itself",
+    ),
+    # ---- the automatic patcher: four claims, four guards, four probes.
+    #
+    # Each mutation below is aimed at the *decision*, not at a helper's spelling,
+    # because the guard that matters is the outcome and a mutation that only
+    # renames a message would pass for the right reason. Two of them are here for
+    # a reason worth writing down rather than working out again:
+    #
+    # - The DLC section was a fixed template holding `unlock_all = 0` and nothing
+    #   else, so every game this tool patched reported no DLC to itself. That is
+    #   the fault `_autocrack_checks` exists for, and it was invisible because
+    #   nothing asserted the section had contents.
+    # - The appid chain's last step has to *refuse*. A library holds a manifest
+    #   for every game the account owns, so the mutation that takes "whichever
+    #   parsed first" produces a perfectly plausible id for a different game --
+    #   which is worse than none, and is the one failure here where a green run
+    #   would have looked like success.
+    (
+        "autocrack: the DLC rows are computed and then thrown away, which is "
+        "what the fixed `unlock_all = 0` template looked like",
+        "goldberg.py",
+        '        out.append(f"{number}={name or \'\'}\\n")',
+        "        pass  # mutated: the row is computed and discarded",
+        "a DLC renders as ID=name",
+    ),
+    (
+        "autocrack: the store's `dlc` field is not read, so no game ever reports "
+        "its downloadable content again",
+        "steamapi.py",
+        '    raw = info.extra.get("dlc")',
+        "    raw = None  # mutated: the store's dlc field is ignored",
+        "the real store answer gives this game's DLC id",
+    ),
+    (
+        "autocrack: our own build record is not consulted, so a folder that "
+        "declares no app id is identified as appid 0",
+        "goldberg.py",
+        "    record_info = buildinfo.read(root)",
+        "    record_info = None  # mutated: the build record is not consulted",
+        "a folder that declares nothing is identified",
+    ),
+    (
+        "autocrack: the library lookup takes whichever manifest parsed first, so "
+        "a folder is confidently reported as whichever game it was not -- the one "
+        "failure here that looks exactly like success",
+        "goldberg.py",
+        "        elif len(manifests) == 1:",
+        "        elif manifests:  # mutated: any manifest will do",
+        "a library of several games yields no app id",
     ),
     (
         "fixrecord: the prefix is no longer stripped off the EXPECTED digest, so "

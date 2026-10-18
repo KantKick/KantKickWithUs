@@ -135,6 +135,36 @@ def _entry_for(data: dict[str, Any], appid: int) -> dict[str, Any] | None:
     return found[0] if found else None
 
 
+def store_app_from(data: dict[str, Any], appid: int) -> "StoreApp | None":
+    """One `StoreApp` out of a decoded `appdetails` payload. No cache, no request.
+
+    Split out of `app_details` so a **captured** response can be replayed: the
+    endpoint's shape is not ours to spell, and a check that builds its own payload
+    proves only that the parser agrees with itself. `real_620_appdetails.json` is
+    a real Portal 2 answer and this is what reads it.
+
+    `None` for a payload the store declined, which is not an error -- the caller
+    decides whether "unknown" matters.
+    """
+    if not isinstance(data, dict):
+        return None
+    entry = _entry_for(data, appid)
+    body = entry.get("data") if entry else None
+    if not isinstance(body, dict):
+        return None
+    overview = body.get("price_overview") or {}
+    return StoreApp(
+        # steam_appid is the id the store says this entry really is,
+        # which is not always the one that was asked for.
+        appid=int(body.get("steam_appid") or appid),
+        name=body.get("name") or "",
+        type=body.get("type", "") or "",
+        is_free=bool(overview.get("is_free") or body.get("is_free")),
+        developers=[str(d) for d in (body.get("developers") or [])],
+        extra=body,
+    )
+
+
 def app_details(appid: int) -> StoreApp | None:
     """What the store says about one app, or None if it does not know it."""
     try:
@@ -144,25 +174,65 @@ def app_details(appid: int) -> StoreApp | None:
     if appid in _details_cache:
         return _details_cache[appid]
     data = _get_json(f"{APPDETAILS}?appids={appid}&filters=basic,price_overview")
-    info: StoreApp | None = None
-    if data:
-        entry = _entry_for(data, appid)
-        body = entry.get("data") if entry else None
-        if isinstance(body, dict):
-            overview = body.get("price_overview") or {}
-            info = StoreApp(
-                # steam_appid is the id the store says this entry really is,
-                # which is not always the one that was asked for.
-                appid=int(body.get("steam_appid") or appid),
-                name=body.get("name") or "",
-                type=body.get("type", "") or "",
-                is_free=bool(overview.get("is_free")
-                             or body.get("is_free")),
-                developers=[str(d) for d in (body.get("developers") or [])],
-                extra=body,
-            )
+    info = store_app_from(data or {}, appid)
     _details_cache[appid] = info
     return info
+
+
+def dlc_ids(appid: int) -> list[int]:
+    """The DLC app ids the store lists for this app, in the order it lists them.
+
+    **Free, because the answer is already in hand.** `appdetails` carries `dlc`
+    inside the `basic` filter, which is the filter `app_details` already asks for
+    and caches -- so this costs no request at all on a machine that has looked
+    the app up before, and exactly one on one that has not. Checked against two
+    real titles rather than assumed: with `filters=basic,price_overview`, Portal 2
+    (620) answers `"dlc":[323180]` and Stardew Valley (413150) `"dlc":[440820]`.
+
+    **Ids only, because the store sends no names.** A DLC arrives as a bare
+    number whatever filters are asked for -- `dlc` is `[{"id":..,"name":..}]` in
+    some clients and here it is `[323180]` in all of them -- so `dlc_entries` has
+    to ask about each DLC separately. That is why this is a list of ints and the
+    two are separate functions: the ids are cheap, the names are not.
+
+    A title the store answers `success: false` for has no entry here, which is an
+    answer and not a failure: `[]`, like every title with no DLC.
+    """
+    info = app_details(int(appid))
+    if info is None:
+        return []
+    raw = info.extra.get("dlc")
+    if not isinstance(raw, list):
+        return []
+    out: list[int] = []
+    for value in raw:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        if number > 0 and number not in out:
+            out.append(number)
+    return out
+
+
+def dlc_entries(appid: int) -> list[tuple[int, str]]:
+    """`(dlc_appid, name)` for every DLC, in the store's order.
+
+    **A name that cannot be had is empty, and the row is still written.** The
+    entry is the fact that matters -- Goldberg reports the DLC to the game
+    either way, and a row that is merely unnamed still unlocks it -- whereas a
+    *missing* row is read by an operator as "this game has no DLC", which is the
+    wrong answer written down in the one file they would open to check. Dropping
+    it to look tidy is the wrong direction for this one.
+
+    The names come from `app_details`, so they are cached like everything else and
+    a game with thirty DLCs costs one request per DLC once, and none after.
+    """
+    out: list[tuple[int, str]] = []
+    for dlc in dlc_ids(appid):
+        info = app_details(dlc)
+        out.append((dlc, (info.name if info is not None else "") or ""))
+    return out
 
 
 def is_valid_game_candidate(appid: int | str) -> bool:

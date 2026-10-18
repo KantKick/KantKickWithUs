@@ -148,11 +148,29 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1954 checks across those three suites, 2002 with `manifest_check` added** - no
+**2019 checks across those three suites, 2067 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Corrected again on 2026-10-16, which makes the **sixth**, and the one where the
-> cause was not a stale copy at all: **nobody had written this figure down since
+> Corrected again on 2026-10-18, which makes the **seventh**. `zaku_check` was
+> **1480** (1478 pass, and the same two host-dependent failures that fail on a
+> clean tree), `prep_check` **57**, `selftest` **482**, `manifest_check` **48** -
+> read off the runs that added the automatic patcher, not carried forward. The
+> previous line said **1954 / 2002** with `zaku_check` at **1415**, so the figure
+> had aged **by 65** and nobody had written it down since 2026-10-16.
+>
+> That is the same failure as the sixth, the fifth, the fourth and the third, and
+> the defence is the one that has never worked: read it off the run, put the
+> per-suite numbers beside it, and **date the line**. A figure with no date
+> beside it is indistinguishable from one that is current - the last paragraph of
+> the sixth correction says exactly this, and it aged anyway, which is worth
+> noticing on its own.
+>
+> Also worth recording because it is the part that usually goes wrong: **the
+> count was not off because of arithmetic, it was off because nobody re-ran
+> anything.** 65 checks landed across the sessions that closed out 2026-10-17 and
+> were never added up, and the two host-dependent failures are still counted in
+> the total rather than subtracted, which is deliberate - a check that fails
+> because a game is not installed is still a check this suite runs.
 > 2026-10-15.** It said 1776 / 1824 (`zaku_check` 1237), the 2026-10-15 session's own
 > log ends at **1262**, and everything between those two numbers was checks that
 > landed and were never added up. Thirty-seven of the fifty-two that went missing
