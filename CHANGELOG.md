@@ -4,8 +4,8 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1948** across the three suites the docs name
-(`zaku_check` 1409, `prep_check` 57, `selftest` 482), **1996** with
+Repo: this directory. Tests: **1954** across the three suites the docs name
+(`zaku_check` 1415, `prep_check` 57, `selftest` 482), **2002** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
@@ -13,20 +13,21 @@ inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
 450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
-added on 2026-10-16 and the **17 added on 2026-10-17** for `zaku autopatch`
+added on 2026-10-16 and the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, all shown red.
 
 Read off the 2026-10-17 runs that committed `zaku autopatch`, the app 410890
-acceptance, and the `zakuro-tool` delegation.
+acceptance, the `zakuro-tool` delegation, and the crack export.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> 1392 -> **1409**, across
+> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> 1392 -> 1409 -> **1415**,
+> across
 > 2026-10-14, 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the
 > 2026-10-14 ones guards for `Job.fraction`, thirteen for the web front end,
 > forty-one on the 2026-10-16 ones, **38 on 2026-10-17** for the manifest
 > platform tier -- the only change so far that decides which depots a title
-> downloads at all -- and **53 more the same day** for `zaku autopatch`, the
-> three defects running it found, and the delegation.
+> downloads at all -- and **59 more the same day** for `zaku autopatch`, the
+> three defects running it found, the delegation, and the crack export.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was

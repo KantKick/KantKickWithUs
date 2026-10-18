@@ -46,8 +46,10 @@ imports no Steam API at all.
 
 from __future__ import annotations
 
+import shutil
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import engines
@@ -320,6 +322,138 @@ def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Resu
     return goldberg.apply(root, gbe=opts.gbe_dir or engines.gbe_dir(),
                           appid=opts.appid,
                           force_interfaces=opts.force_interfaces, emit=emit)
+
+
+def crack_zip(directory: Path | str, out_path: Path | str,
+              options: Options | None = None, *, emit=log.note) -> Outcome:
+    """A crack for a game that must not be touched. Ported from RUNEAutoCracker.
+
+    `zaku crack` packages the patch of a folder that has **already been patched**,
+    which means something had to patch it first. `RUNEAutoCracker` has a mode
+    this does not: copy what matters to a scratch directory, patch the copy, zip
+    the copy's delta, throw the copy away, and leave the real install exactly as
+    it was found. That is the only way to produce a crack for a game you are not
+    allowed to write to, and it is worth having.
+
+    **What is copied, and why so little.** Not the game -- Higurashi is 505 MiB
+    and a Unity title is measured in gigabytes, and none of it is part of a crack.
+    Everything the patch reads or replaces: the Steamworks API DLLs at any depth,
+    every executable (detection reads them), the game's own `steam_appid.txt`,
+    and any `steam_settings/` already present. Relative paths are preserved, so a
+    DLL's placement -- which decides which copy a Unity plugin actually loads --
+    survives. Copying the whole tree would also copy the answer to "is this
+    folder already patched" and make the question unaskable.
+
+    **The scratch directory is per-run and removed even on failure.** Leaving a
+    patched copy of a game behind is how a "temporary" directory becomes the
+    second install nobody remembers making.
+
+    **A refusal rather than a guess** when the folder holds no DLL: the same
+    answer `game()` gives, naming the command that serves that shape, because a
+    zip containing nothing is a zip that looks like a crack.
+    """
+    import crackzip as crackzip_mod         # noqa: PLC0415 - only when asked
+    import zaku_scratch                     # noqa: PLC0415
+
+    started = time.time()
+    root = Path(directory)
+    opts = options or Options()
+    out = Outcome(game=str(root))
+
+    def say(message: str) -> None:
+        out.log.append(message)
+        emit(message)
+
+    def finish(state: str, ok: bool, detail: str = "", reason: str = "") -> Outcome:
+        out.state = state
+        out.ok = ok
+        out.detail = detail
+        out.reason = reason
+        out.seconds = time.time() - started
+        out.appid = goldberg.appid_of(root) or opts.appid
+        return out
+
+    if not root.is_dir():
+        return finish(FAILED_STATE, False, reason=f"{root} is not a directory")
+
+    targets = goldberg.api_dlls(root)
+    if not targets:
+        return finish(FAILED_STATE, False,
+                      reason=f"no steam_api.dll or steam_api64.dll anywhere under "
+                             f"{root}, so there is nothing to package.\n"
+                             f"  A game that reaches Steamworks without shipping "
+                             f"one needs the emulated client loaded through a "
+                             f"proxy, which is a different deployment:\n"
+                             f"    zaku fix \"{root}\"")
+
+    wanted = _stage_set(root, targets)
+    say(f"staging {len(wanted)} file(s) from {root} -- the Steamworks DLLs, the "
+        f"executables for detection, and the app id; not the game itself")
+
+    with zaku_scratch.scratch() as scratch:
+        stage = Path(scratch) / "crack"
+        copied = 0
+        for relative in sorted(wanted):
+            source = root / relative
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copy2(source, target)
+                copied += 1
+            except OSError as exc:
+                return finish(FAILED_STATE, False,
+                              reason=f"could not stage {relative}: {exc}")
+        say(f"staged {copied} file(s) to {stage}")
+
+        if opts.dry_run:
+            say("dry run: the staged copy was not patched and nothing was "
+                "written.")
+            return finish(DRY_RUN, True, detail=f"would stage {copied} file(s)")
+
+        patched = game(stage, opts, emit=emit)
+        out.state, out.ok = patched.state, patched.ok
+        out.detected = patched.detected
+        out.emulated = list(patched.emulated)
+        if not patched.ok:
+            return finish(patched.state, False, detail=patched.detail,
+                          reason=patched.reason)
+
+        built, message = crackzip_mod.build(stage, out_path, emit=emit)
+        if not built:
+            return finish(FAILED_STATE, False, detail=message, reason=message)
+        destination = Path(out_path)
+        size = destination.stat().st_size if destination.is_file() else 0
+        with zipfile.ZipFile(destination) as archive:
+            entries = len(archive.namelist())
+        say(f"wrote {destination} -- {entries} entr(ies), {size:,} bytes")
+        return finish(PATCHED, True,
+                      detail=f"packaged {entries} file(s) into {destination}")
+    # `zaku_scratch` removes the directory here, patched or not.
+
+
+def _stage_set(root: Path, targets: list[Path]) -> set[str]:
+    """The relative paths a crack needs, and nothing else.
+
+    **Executables are included for detection, not for shipping.** `prep.scan`
+    reads them to decide what it is looking at, and a stage with no executable in
+    it would report "nothing needed" and look like a game that needs no patch.
+    They are copied into the scratch directory and deleted with it; `crackzip`
+    derives the zip from the journal, and the journal never mentions an
+    executable this tool did not replace.
+    """
+    wanted: set[str] = set()
+    for target in targets:
+        wanted.add(target.relative_to(root).as_posix())
+    for pattern in ("*.exe", "steam_appid.txt"):
+        for item in root.rglob(pattern):
+            if item.is_file():
+                wanted.add(item.relative_to(root).as_posix())
+    for settings in root.rglob("steam_settings"):
+        if settings.is_dir():
+            for item in settings.rglob("*"):
+                if item.is_file():
+                    wanted.add(item.relative_to(root).as_posix())
+    return wanted
 
 
 def summarise(outcomes: list[Outcome]) -> int:

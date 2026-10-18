@@ -2586,6 +2586,25 @@ def cmd_autopatch(ctx: Context) -> int:
     as_json = bool(getattr(ctx.args, "json", False))
     emit = (lambda *_a, **_k: None) if quiet else log.note
 
+    _to_zip = (getattr(ctx.args, "to_zip", "") or "").strip()
+    if _to_zip:
+        # **Before `many`, and that ordering is the whole feature.** This branch
+        # exists so the game is never written to, so calling `many` first -- which
+        # patches the real folder -- would defeat it silently: the zip would come
+        # out right and the install would come out modified.
+        #
+        # One zip, so one directory. A `--to-zip` naming one path cannot serve
+        # several games: the names would collide and the second would overwrite
+        # the first, which is how a "share my patch" step ships the wrong title.
+        if len(directories) > 1:
+            log.warn("--to-zip names one file, so it takes one game directory; "
+                     f"{len(directories)} were given. Run it once per game.")
+            return 2
+        one = autopatch_mod.crack_zip(directories[0], _to_zip, options,
+                                      emit=emit)
+        autopatch_mod.emit_outcome(one)
+        return 0 if one.ok else 1
+
     outcomes = autopatch_mod.many(
         directories, options, emit=emit,
         max_running=int(getattr(ctx.args, "max_running", 0) or 0))
@@ -5094,6 +5113,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         f"{autopatch_mod.DEFAULT_PARALLEL})")
     p.add_argument("--dry-run", action="store_true",
                    help="say what would be written, and stop")
+    p.add_argument("--to-zip", default="", metavar="ZIP",
+                   help="write a crack for this game WITHOUT touching it: the "
+                        "Steamworks DLLs, the executables and the app id are "
+                        "copied to a scratch directory, the copy is patched, the "
+                        "copy is zipped and the copy is deleted. For a game you "
+                        "are not allowed to write to. From RUNEAutoCracker, "
+                        "which has this mode and `zaku crack` did not")
     p.add_argument("--quiet", action="store_true",
                    help="print the outcome only, not the per-file narration")
     p.add_argument("--json", action="store_true",

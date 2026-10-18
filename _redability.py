@@ -147,7 +147,9 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # The delegation, `zaku autopatch --patcher
                           # zakuro-tool`: the search, the argument line, the
                           # adoption, the scrub, the order of the repair.
-                          (zaku_check._zakurotool_checks, "zakurotool")):
+                          (zaku_check._zakurotool_checks, "zakurotool"),
+                          # A crack for a game that is never written to.
+                          (zaku_check._crack_export_checks, "crackexport")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -2105,8 +2107,8 @@ MUTATIONS = [
         "autopatch: --dry-run stops honouring --dry-run and patches the folder, "
         "which is a flag accepted, validated, and discarded",
         "autopatch.py",
-        "    if opts.dry_run:",
-        "    if False:",
+        '    if opts.dry_run:\n        where = sorted({str(t.parent.relative_to(root)) or "." for t in targets})',
+        '    if False:\n        where = sorted({str(t.parent.relative_to(root)) or "." for t in targets})',
         "--dry-run reports what it would do",
     ),
     (
@@ -2376,6 +2378,58 @@ MUTATIONS = [
         "        force_interfaces=False,",
         "reaches the emulator's apply through the real parser",
     ),
+    # ---- `autopatch --to-zip`: a crack for a game that is never written to.
+    (
+        "crack export: the export patches the REAL folder instead of the staged "
+        "copy, so it writes a game and reports a clean zip -- which is the whole "
+        "defect the flag exists to avoid",
+        "autopatch.py",
+        "        patched = game(stage, opts, emit=emit)",
+        "        patched = game(root, opts, emit=emit)",
+        "without touching the game",
+    ),
+    (
+        "crack export: the staged copy is kept instead of being thrown away, so "
+        "a patched second copy of the game stays on the disk for ever",
+        "autopatch.py",
+        "    with zaku_scratch.scratch() as scratch:",
+        "    import contextlib\n"
+        "    with contextlib.nullcontext(Path(root).parent / 'zaku-crack-stage') as scratch:",
+        "staged copy is gone",
+    ),
+    (
+        "crack export: a folder with no steam_api DLL is packaged anyway, "
+        "producing a zip that looks like a crack and contains no patch",
+        "autopatch.py",
+        "    targets = goldberg.api_dlls(root)\n"
+        "    if not targets:\n"
+        "        return finish(FAILED_STATE, False,\n"
+        '                      reason=f"no steam_api.dll or steam_api64.dll anywhere under "',
+        "    targets = goldberg.api_dlls(root)\n"
+        "    if False:\n"
+        "        return finish(FAILED_STATE, False,\n"
+        '                      reason=f"no steam_api.dll or steam_api64.dll anywhere under "',
+        "no steam_api DLL is refused",
+    ),
+    (
+        "crack export: --dry-run stops honouring --dry-run, so a rehearsal "
+        "patches the staged copy and writes a zip",
+        "autopatch.py",
+        "        if opts.dry_run:\n            say(\"dry run: the staged copy was not patched and nothing was \"\n"
+        '                "written.")\n            return finish(DRY_RUN, True, detail=f"would stage {copied} file(s)")',
+        "        if False:\n            say(\"dry run: the staged copy was not patched and nothing was \"\n"
+        '                "written.")\n            return finish(DRY_RUN, True, detail=f"would stage {copied} file(s)")',
+        "--dry-run stages nothing it keeps",
+    ),
+    (
+        "crack export: the whole game is staged instead of the few files a patch "
+        "needs, which is 505 MiB of copying to produce a 1.3 MB zip",
+        "autopatch.py",
+        "    wanted = _stage_set(root, targets)",
+        "    wanted = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}",
+        "only what the patch reads or replaces is staged",
+    ),
+
 ]
 
 

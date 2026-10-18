@@ -1575,6 +1575,36 @@ game that could not start — `03ea88f` — and the reason it is safe to print a
 unsafe to obey is that a Mono title using Steamworks.NET imports no Steam API
 at all.
 
+### `--to-zip`: a crack for a game you may not write to
+
+```
+zaku autopatch "<game dir>" --appid 410890 --to-zip "crack.zip"
+```
+
+`zaku crack` packages the patch of a folder that has **already been patched**,
+so producing a crack always meant writing to the game first. This does not:
+the Steamworks DLLs at any depth, the executables (detection reads them), the
+game's own `steam_appid.txt` and any `steam_settings/` are copied to a scratch
+directory, **the copy** is patched, **the copy** is zipped by `crackzip` from
+the copy's journal, and the scratch directory is removed.
+
+Four files on Higurashi rather than 1,009. Relative paths are preserved, so a
+DLL's placement survives — and placement decides which copy of a Unity plugin's
+`steam_api.dll` actually loads. Staging the whole tree would also stage the
+answer to "is this folder already patched", which makes the question unaskable.
+
+Measured: **1,009 files / 530,014,583 bytes before and after**, no
+`steam_settings/`, no `.zaku.bak`, and a 79-entry zip that unzipped over the
+same clean game launches and reports `Steamworks initialized. AppId: 410890`.
+
+From [RUNEAutoCracker](https://github.com/Mush-iii/RUNEAutoCracker), which has
+this mode and this tool did not. Its other three ideas are documented and
+**deliberately not taken**: a self-updating emulator download (this tool vendors
+gbe_fork so a crack works when the network does not), a `SHELL32.dll` import
+rewrite for the `steamclient` profile, and a SteamStub patcher delivered as a
+`winmm.dll` — the last two ship in that project's release archive and not in its
+repository.
+
 `Outcome` has **ten** fields against `fix`'s seventeen. The ones carrying
 structure for a program — `journal_state`, `foreign`, `unverified`, `notes` —
 are sentences in `detail` and `reason` here, and a caller wanting them should

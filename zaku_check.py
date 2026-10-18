@@ -5028,6 +5028,11 @@ def run() -> list[tuple[str, bool]]:
     # without `zakuro-tool` installed: every check in it runs against a stub.
     _zakurotool_checks(_record)
 
+    # A crack for a game that is never written to. Its own seam, because the
+    # claim is about the ABSENCE of writes and a check sharing a fixture with
+    # the patching seams could not measure it.
+    _crack_export_checks(_record)
+
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
     # `depotdownloader.py` and the run died at WinError 193 several steps later.
@@ -8541,6 +8546,124 @@ def run() -> list[tuple[str, bool]]:
     buildinfo_check._checks(_record)
 
     return list(CHECKS)
+
+
+
+def _crack_export_checks(record) -> None:
+    """`autopatch --to-zip`: a crack for a game that must not be written to.
+
+    Ported from RUNEAutoCracker's staging mode, which `zaku crack` did not have:
+    `crackzip.build` packages the patch of a folder that has **already been
+    patched**, so producing a crack always meant writing to the game first.
+
+    Four claims, each of which fails in a way only a behaviour test sees:
+
+    - **the real install is byte-identical afterwards.** Not "no new files" --
+      *identical*, sizes included, because the alternative writes a patched copy
+      of the game somewhere on the disk and reports success.
+    - **the staged copy is gone**, patched or not. A scratch directory that
+      survives a failure is how a second install nobody remembers gets made.
+    - **the zip is a crack and not the game.** It is built by `crackzip` from the
+      journal, and it must not carry the executables that were staged only so
+      detection had something to read.
+    - **a folder with nothing to package is refused**, not zipped empty.
+    """
+    quiet = lambda *_a, **_k: None
+    import autopatch as _ap
+
+    _tree = _fixture({"game.exe": "", "Data/Plugins/.keep": "",
+                      "steam_appid.txt": "410890\n",
+                      "big-asset.bin": "x" * 4096})
+    _gbe = Path(engines.gbe_dir())
+    for where in ("steam_api.dll", "Data/Plugins/steam_api.dll"):
+        safepath.copy(_gbe / Path(where).name, _tree, _tree / where)
+
+    def snapshot() -> dict[str, int]:
+        return {p.relative_to(_tree).as_posix(): p.stat().st_size
+                for p in sorted(_tree.rglob("*")) if p.is_file()}
+
+    _before = snapshot()
+    _zip = _tree.parent / "crack-export.zip"
+    _out = _ap.crack_zip(_tree, _zip, _ap.Options(appid=410890), emit=quiet)
+
+    record("crack export: it writes a crack for a game without touching the game "
+           "-- the folder is byte-identical afterwards, not merely un-grew",
+           _out.ok and snapshot() == _before,
+           f"{_out.state}; added="
+           f"{sorted(set(snapshot()) - set(_before))}")
+    # **The stage path, read out of the run's own log.** `zaku_scratch.scratch`
+    # removes its root in a `finally`, so the stage is gone by the time this
+    # runs -- but "gone" has to be asserted about *this* run's directory, and the
+    # obvious way to do that -- globbing `%TEMP%` for `.zaku-fix.json` -- is wrong:
+    # it finds the journals of every other fixture in the suite and fails on
+    # files it never made. The log names the directory, so the log is the witness.
+    _staged = [line for line in _out.log if "staged" in line and " to " in line]
+    _stage_path = Path(_staged[-1].rsplit(" to ", 1)[1].strip()) if _staged else None
+    record("crack export: and the staged copy is gone -- asserted against the "
+           "directory this run named, so no patched second copy of the game is "
+           "left on the disk",
+           bool(_stage_path) and not _stage_path.exists()
+           and not _stage_path.parent.exists(),
+           f"log said {_staged[-1][-60:] if _staged else 'nothing'}")
+
+    with zipfile.ZipFile(_zip) as _archive:
+        _names = set(_archive.namelist())
+    record("crack export: the zip holds the patch and not the game -- the swapped "
+           "DLLs, their settings and the manifest, and none of the executables "
+           "staged only so detection had something to read",
+           _zip.is_file() and "game.exe" not in _names
+           and "big-asset.bin" not in _names
+           and any(n.endswith("steam_settings/steam_appid.txt") for n in _names)
+           and any(n.endswith("steam_api.dll") for n in _names),
+           f"{sorted(_names)[:6]}")
+
+    # A folder with nothing to package is refused, not zipped empty.
+    _nothing = _fixture({"game.exe": ""})
+    _empty_zip = _nothing.parent / "empty.zip"
+    _refused = _ap.crack_zip(_nothing, _empty_zip, _ap.Options(appid=1),
+                             emit=quiet)
+    # **Staging is what distinguishes this from the inner refusal.**
+    # `game()` refuses a DLL-less tree too, and with the same words, so an
+    # outer refusal that fell through to staging and patching the copy still
+    # produced `FAILED_STATE` and a reason naming `zaku fix` -- this check
+    # passed on a mutation meant to remove the outer refusal. What is
+    # observable is the log: the outer refusal happens **before** staging.
+    _refusal_log = "\n".join(_refused.log)
+    record("crack export: a folder with no steam_api DLL is refused before "
+           "anything is staged, and names `zaku fix`, rather than writing a "
+           "zip that looks like a crack",
+           _refused.state == _ap.FAILED_STATE and not _refused.ok
+           and "zaku fix" in _refused.reason
+           and "staging" not in _refusal_log
+           and not _empty_zip.exists(),
+           f"{_refused.state}; staged={'staging' in _refusal_log}")
+
+    # `--dry-run` stages, patches nothing, and writes no zip.
+    _zip2 = _tree.parent / "rehearsal.zip"
+    _rehearsed = _ap.crack_zip(_tree, _zip2,
+                               _ap.Options(appid=410890, dry_run=True),
+                               emit=quiet)
+    record("crack export: --dry-run stages nothing it keeps and writes no zip, "
+           "which is a different state from patched",
+           _rehearsed.state == _ap.DRY_RUN and not _zip2.exists()
+           and snapshot() == _before,
+           f"{_rehearsed.state}; zip={_zip2.exists()}")
+
+    # **The staging set is small and excludes the game.** Higurashi is 505 MiB;
+    # copying it to produce a 1.3 MB zip is not a staging policy, it is a bug
+    # with a scratch directory.
+    # **Off the log, not off the helper.** This called `_stage_set` directly,
+    # which is why a mutation of the *call site* changed nothing it could see:
+    # the helper still returned four paths. What `crack_zip` did is on its own
+    # log, and the fixture carries a `big-asset.bin` that must not be in it.
+    _count = [line for line in _out.log if line.startswith("staging ")]
+    _staged_n = _count[-1].split()[1] if _count else "?"
+    record("crack export: only what the patch reads or replaces is staged -- "
+           "the two API DLLs, the executable for detection and the app id -- "
+           "and not the game's own assets, which would be 505 MiB of copying "
+           "to make a 1.3 MB zip",
+           _staged_n == "4",
+           f"log said {_count[-1] if _count else 'nothing'}")
 
 
 if __name__ == "__main__":
