@@ -5045,6 +5045,12 @@ def run() -> list[tuple[str, bool]]:
     # the one part of this that cannot be exercised on a fixture.
     _rune_backend_checks(_record)
 
+    # `zaku fix --drm steamstub`: the proxy deployment. Its own seam because the
+    # claim is about which file lands where and about the declines -- a drifted
+    # payload, an occupied slot, an unreadable executable -- and each of those is
+    # a refusal that a seam sharing a fixture could not state.
+    _steamstub_checks(_record)
+
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
     # `depotdownloader.py` and the run died at WinError 193 several steps later.
@@ -8875,6 +8881,156 @@ def _rune_backend_checks(record) -> None:
            _refused.returncode == 2 and "only applies to" in _seen
            and "Nothing was written" in _seen,
            f"exit {_refused.returncode}; {_seen[-120:]!r}")
+
+
+def _steamstub_checks(record) -> None:
+    """`zaku fix --drm steamstub`: the proxy, and the three ways it must decline.
+
+    Split out for `_redability.py`, for the same reason as every other seam
+    here. The deploy is a file copy out of the vendored payload, so the claims
+    are all about *which* file, *where* it lands, and what happens when it
+    should not happen at all.
+
+    The two methods are not two qualities of one thing, and that is what these
+    check: Steamless rewrites the executable, the proxy does not. So:
+
+    - **the vendored bytes are deployed under `winmm.dll`, and the executable is
+      byte-identical afterwards.** The slot name is not the file's own name,
+      because the stub resolves the import by name and a DLL called
+      `steamstub_x64.dll` is a file nothing loads.
+    - **the bitness decides which one**, from the file itself rather than from a
+      detection report, because the choice is about this executable.
+    - **a `winmm.dll` that is not ours is refused.** It is usually the game's
+      own audio or input library; replacing it to remove a DRM trades a working
+      game for an unreadable one.
+    - **a drifted payload refuses.** The delegated RUNE path would have
+      re-downloaded the missing bytes at exactly this moment.
+    """
+    import steamstub_proxy as _sp
+    import rune as _rune
+    import fix as _fix
+
+    quiet = lambda *_a, **_k: None
+
+    # ---- the deploy itself, on a 32-bit fixture (machine 0x14c).
+    _tree = _fixture({"game.exe": ""})
+    (_tree / "game.exe").write_bytes(_packed_ish_pe())
+    _before = (_tree / "game.exe").read_bytes()
+    _r = _sp.deploy(_tree / "game.exe", game_dir=_tree, emit=quiet)
+    _dest = _tree / _sp.DEPLOY_NAME
+    record("steamstub: the proxy is deployed as winmm.dll beside the executable -- "
+           "the name the stub resolves, not the vendored file's own name",
+           _r.ok and _dest.is_file(), f"ok={_r.ok}: {_r.message}")
+    record("steamstub: and it is the vendored bytes, so the payload is pinned "
+           "rather than fetched",
+           _dest.is_file()
+           and _dest.read_bytes() == _rune.payload(
+               _sp.STUB_PROFILE, _sp.STUB_FILES[False]).read_bytes(),
+           "deployed file differs from the pinned payload")
+    record("steamstub: and the executable is byte-identical afterwards, which is "
+           "the whole reason to have this method -- Steamless rewrites it",
+           (_tree / "game.exe").read_bytes() == _before,
+           "the executable changed")
+
+    # ---- bitness picks the file, read from the executable itself.
+    record("steamstub: an i386 executable gets the 32-bit patcher",
+           _sp.bitness(_tree / "game.exe") is False,
+           f"bitness said {_sp.bitness(_tree / 'game.exe')}")
+    _x64 = bytearray(_packed_ish_pe())
+    import struct as _struct
+    _struct.pack_into("<H", _x64, 0x84, 0x8664)          # machine: amd64
+    (_tree / "x64.exe").write_bytes(bytes(_x64))
+    record("steamstub: an amd64 executable gets the 64-bit patcher",
+           _sp.bitness(_tree / "x64.exe") is True,
+           f"bitness said {_sp.bitness(_tree / 'x64.exe')}")
+    (_tree / "junk.bin").write_bytes(b"not a pe at all")
+    record("steamstub: and something unreadable is not guessed at, because "
+           "deploying the wrong bitness silently would patch nothing",
+           _sp.bitness(_tree / "junk.bin") is None,
+           f"bitness said {_sp.bitness(_tree / 'junk.bin')}")
+
+    # ---- re-running is a decline, not a second copy or a failure.
+    _again = _sp.deploy(_tree / "game.exe", game_dir=_tree, emit=quiet)
+    record("steamstub: deploying again declines rather than failing, and does "
+           "not write a second file",
+           _again.declined and not _again.ok and _dest.is_file(),
+           f"ok={_again.ok} declined={_again.declined}: {_again.message}")
+
+    # ---- and restore removes it, because it was journalled as created.
+    _rest = goldberg.restore(_tree, emit=quiet)
+    record("steamstub: --restore deletes the proxy, which is a delete and not a "
+           "put-back, because nothing was replaced",
+           _rest.ok and not _dest.is_file(),
+           f"ok={_rest.ok}: {_rest.message[:100]}")
+
+    # ---- a winmm.dll that is not ours.
+    _taken = _fixture({"game.exe": ""})
+    (_taken / "game.exe").write_bytes(_packed_ish_pe())
+    (_taken / _sp.DEPLOY_NAME).write_text("the game's own audio library")
+    _ref = _sp.deploy(_taken / "game.exe", game_dir=_taken, emit=quiet)
+    record("steamstub: a winmm.dll that this tool did not put there is refused "
+           "rather than replaced -- it is usually the game's own, and the message "
+           "names the method that does not need the slot",
+           not _ref.ok and _ref.declined
+           and "was not replaced" in _ref.message
+           and "steamless" in _ref.message
+           and (_taken / _sp.DEPLOY_NAME).read_text()
+           == "the game's own audio library",
+           f"ok={_ref.ok}: {_ref.message[:120]}")
+
+    # ---- a drifted payload. **Through `deploy`, not through `rune.complete`.**
+    # The first draft of this check called the helper directly and passed with
+    # the guard inside `deploy` deleted -- the same mistake
+    # `_crack_export_checks` documents, where measuring a helper instead of the
+    # call site is what let a broken call go unseen. A mutation of `deploy`'s own
+    # refusal has to be observable here, so the refusal is stubbed and the
+    # function's own response to it is what is asserted.
+    _drifted = _fixture({"game.exe": ""})
+    (_drifted / "game.exe").write_bytes(_packed_ish_pe())
+    _real_complete = _rune.complete
+    _rune.complete = lambda *a, **k: (False, "stubbed: 2 pinned files have "
+                                             "drifted")
+    try:
+        _drift_result = _sp.deploy(_drifted / "game.exe", game_dir=_drifted,
+                                   emit=quiet)
+    finally:
+        _rune.complete = _real_complete
+    record("steamstub: a payload that does not verify stops the deploy, and "
+           "nothing is written -- the delegated RUNE path would have downloaded "
+           "the missing bytes at exactly this moment",
+           not _drift_result.ok
+           and "nothing was fetched" in _drift_result.message
+           and not (_drifted / _sp.DEPLOY_NAME).exists(),
+           f"ok={_drift_result.ok}: {_drift_result.message[:110]}; "
+           f"winmm.dll written: {(_drifted / _sp.DEPLOY_NAME).exists()}")
+
+    # ---- the plan names the method. `_plan` is called directly with a stand-in
+    # report rather than through the CLI, because `prep.scan_exe` will not read
+    # `_packed_ish_pe` -- its optional-header magic is at the wrong offset, so
+    # `report.packed` comes back empty and both methods plan nothing. The claim is
+    # about which line `_plan` emits, and a report with one packed executable in
+    # it states that more directly than fixing the shared PE fixture would.
+    import types as _types
+
+    _fake_exe = _fixture({"game.exe": ""})
+    _entry = _types.SimpleNamespace(path=_fake_exe / "game.exe",
+                                    variant="32-bit", readable=True)
+    _report = _types.SimpleNamespace(packed=[_entry], exes=[_entry],
+                                     wants_api=False, wants_client=False,
+                                     api_files=[])
+    _opts_default = _fix.Options()
+    _opts_proxy = _fix.Options(drm="steamstub")
+    _sa = " ".join(_fix._plan(_report, _opts_default))
+    _sb = " ".join(_fix._plan(_report, _opts_proxy))
+    record("steamstub: the dry-run plan names the method the run would use, so a "
+           "plan cannot describe a run that then does something else",
+           "unpack" in _sa and "winmm.dll" not in _sa
+           and "winmm.dll" in _sb and "unpack" not in _sb,
+           f"default: {_sa[:90]!r}; proxy: {_sb[:90]!r}")
+    record("steamstub: and the plan says the executable is not rewritten, so the "
+           "difference between the methods is visible before anything happens",
+           "not rewritten" in _sb,
+           f"proxy plan: {_sb[:120]!r}")
 
 
 def _rune_checks(record) -> None:

@@ -2231,7 +2231,7 @@ def cmd_scan(ctx: Context) -> int:
     **It used to also print the command that would do the work.** That was the
     point of the command when `fix` needed permission: the scan's job was to find
     out what was needed and hand back the invocation. It does not any more, and
-    keeping the two together made a read-only inspection read like a menu â€” so
+    keeping the two together made a read-only inspection read like a menu Ã¢â‚¬â€ so
     the evidence is here and the decision is the operator's.
 
     The exit code is unchanged and still means "something was found", because that
@@ -2398,6 +2398,10 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
     args = ctx.args
     no_emulator = bool(getattr(args, "no_emulator", False))
     no_steamless = bool(getattr(args, "no_steamless", False))
+    # Read through `getattr` like the rest, because `fix` is built by `batch` and
+    # by tests that do not go through this parser at all, and an attribute error
+    # here would be a crash in a path that has nothing to do with DRM method.
+    drm = getattr(args, "drm", "") or "steamless"
     # The env fallback is here rather than in `fix.Options`, because a default is
     # a decision a caller makes and `batch` builds this object too -- reading the
     # environment inside the library would make the same object mean two different
@@ -2407,6 +2411,7 @@ def _fix_options(ctx: Context) -> "fix_mod.Options":
     return fix_mod.Options(
         api_emulator=not no_emulator,
         steamless=not no_steamless,
+        drm=drm,
         restore=args.restore,
         dry_run=args.dry_run,
         gbe_dir=args.gbe_dir,
@@ -3018,7 +3023,7 @@ def cmd_fixes(ctx: Context) -> int:
             raise SystemExit("`--ryuu` needs a game: zaku fixes <appid> --ryuu")
         return _ryuu_for_appid(ctx, as_json)
 
-    # â”€â”€ what is applied in a directory. No network, so it runs first and alone.
+    # Ã¢â€â‚¬Ã¢â€â‚¬ what is applied in a directory. No network, so it runs first and alone.
     if getattr(ctx.args, "applied", False):
         directory = Path(query)
         if not directory.is_dir():
@@ -3040,7 +3045,7 @@ def cmd_fixes(ctx: Context) -> int:
         return 1 if any(a.state == fixrecord.STATE_APPLIED
                         or a.state == fixrecord.STATE_DRIFTED for a in found) else 0
 
-    # â”€â”€ a browse. Needs the catalogue, and the catalogue is the whole catalogue.
+    # Ã¢â€â‚¬Ã¢â€â‚¬ a browse. Needs the catalogue, and the catalogue is the whole catalogue.
     if tag or search or not query:
         try:
             catalogue = gamefixes.listings()
@@ -3079,7 +3084,7 @@ def cmd_fixes(ctx: Context) -> int:
                       f"{game.fix_count} fix(es)", file=sys.stderr)
         return 1 if rows else 0
 
-    # â”€â”€ one title, asked of the server.
+    # Ã¢â€â‚¬Ã¢â€â‚¬ one title, asked of the server.
     try:
         target = gamefixes.resolve(query)
         if not target.appid:
@@ -3096,7 +3101,7 @@ def cmd_fixes(ctx: Context) -> int:
     label = f"{target.name} (app {target.appid})" if target.name \
         else f"app {target.appid}"
 
-    # â”€â”€ the whole workflow in one command, in the only order that works.
+    # Ã¢â€â‚¬Ã¢â€â‚¬ the whole workflow in one command, in the only order that works.
     if getattr(ctx.args, "fetch", False):
         out_dir = Path(getattr(ctx.args, "out", "") or DEFAULT_ROOT)
         return _fetch_one_fix(ctx, target, found, out_dir)
@@ -5067,6 +5072,14 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--no-steamless", dest="no_steamless", action="store_true",
                    help="do NOT run Steamless, even if an executable is "
                         "SteamStub-packed. Everything else still happens")
+    p.add_argument("--drm", dest="drm", default="steamless",
+                   choices=["steamless", "steamstub"], metavar="METHOD",
+                   help="how to remove SteamStub. `steamless` (default) "
+                        "rewrites the executable and keeps a backup to undo it; "
+                        "`steamstub` deploys a proxy winmm.dll from the "
+                        "vendored RUNE payload and leaves the executable "
+                        "byte-identical, so nothing needs backing up. Ignored "
+                        "with --no-steamless")
     p.add_argument("--force-interfaces", dest="force_interfaces",
                    action="store_true",
                    help="always write steam_settings/steam_interfaces.txt, even "

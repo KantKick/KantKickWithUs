@@ -351,6 +351,7 @@ def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Resu
         # success. So the delegation is adopted and then judged by RUNE's own
         # rules, and nothing else touches the folder.
         problems = _zt.verify_rune(root, profile=opts.rune_profile, emit=emit)
+        _zt.note_rune_config_created(root, emit=emit)
         if problems:
             return goldberg.Result(False, "RUNE deployed, but the result is "
                                            "not whole: " + "; ".join(problems),

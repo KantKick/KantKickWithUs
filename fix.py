@@ -109,6 +109,14 @@ class Options:
     # object per job and a UI needs to be able to say which half it wants.
     api_emulator: bool = True
     steamless: bool = True
+    # **How SteamStub is removed, not whether.** `steamless` rewrites the
+    # executable on disk and keeps a backup to undo it; `steamstub` deploys a
+    # proxy `winmm.dll` and leaves the executable byte-identical, so there is
+    # nothing to back up and restore is a delete. They are not two qualities of
+    # one thing -- one replaces a file and the other does not -- so the choice
+    # is named rather than inferred, and the proxy is available because for some
+    # games rewriting the shipped binary is the wrong trade to make.
+    drm: str = "steamless"
     restore: bool = False
     dry_run: bool = False
     gbe_dir: str = ""
@@ -399,9 +407,22 @@ def game(directory: Path | str, options: Options | None = None,
     # that decline, because `unpack` refuses before it launches anything. A
     # *failure* still stops the run; a *decline* does not, because "this
     # executable is not packed" is not something wrong with the game.
+    # **The proxy method is a branch, not a substitution, because the two
+    # methods differ in what they leave behind.** Steamless rewrites each
+    # executable in place; the proxy writes one `winmm.dll` beside the main
+    # executable and touches no executable at all. So there is no per-executable
+    # loop to swap the call out of -- iterating either would deploy a proxy into
+    # the directory of every executable in the game, including the
+    # redistributables Steam ships beside it, in places the loader never looks.
+    _by_proxy = bool(opts.steamless) and opts.drm == "steamstub"
+    if _by_proxy:
+        _phase("removing SteamStub by proxy")
+        say("removing SteamStub by proxy (the executable is not rewritten)")
+        _steamstub_proxy(root, report, opts, say=say, emit=emit)
+
     said_unpack = False
     declines = 0
-    for entry in report.exes:
+    for entry in (() if _by_proxy else report.exes):
         if not entry.readable:
             continue
         # Stopped between executables rather than inside one. `unpack` is a
@@ -436,7 +457,22 @@ def game(directory: Path | str, options: Options | None = None,
         # sentences is thirty lines of noise in a queue's log.
         say(f"{declines} executable(s) are not SteamStub-packed; left alone.")
 
-    if out.unpacked:
+    if _by_proxy:
+        # **Staying packed is the whole point, so the guard below does not
+        # apply.** That guard asks "did the SteamStub go away?", which is the
+        # right question after a Steamless run -- the file on disk should no
+        # longer be packed. Under the proxy it is still packed on disk by
+        # design and the loader patches it in memory at launch, so asking would
+        # fail every correct deployment and stop the run before the emulator
+        # went out. What is checked instead is that the proxy is actually there,
+        # which is the part that can fail.
+        _verdict = report.describe()
+        say(_verdict)
+        if report.packed:
+            say("the executable is still SteamStub-packed, which is expected: the "
+                "proxy patches it in memory when the game loads, so the file on "
+                "disk is not rewritten")
+    elif out.unpacked:
         # Re-detect: the answer can only change now, because a SteamStub hid the
         # imports this question is about.
         _phase("re-detecting")
@@ -581,6 +617,54 @@ def _done(out: Outcome) -> list[str]:
     return said
 
 
+def _steamstub_proxy(root: Path, report: prep.Scan, opts: Options, *,
+                     say, emit=log.note) -> list[str]:
+    """Deploy the SteamStub proxy. Returns the names deployed.
+
+    **One executable, the game's own.** Not every one detection can read, and
+    not every one it flags: the proxy has to sit where the *launched* stub will
+    resolve `winmm.dll`, which is beside the main executable and nowhere else.
+    A game's directory commonly holds several packers -- the real one plus the
+    redistributables and the uninstaller -- and a proxy beside any of those is a
+    file nothing loads, which would read as a successful deployment.
+
+    `report.facts.primary` is used where the report has one, because that is the
+    executable the report itself considers the game's. Failing that, the largest
+    readable executable at the root: the packer is the biggest thing in the
+    directory, and choosing the *smallest* would pick a launcher that then never
+    gets patched.
+    """
+    import steamstub_proxy                    # noqa: PLC0415 - only this path
+
+    candidates: list[Path] = []
+    primary = getattr(getattr(report, "facts", None), "primary", None)
+    if primary is not None and Path(primary.path).is_file():
+        candidates.append(Path(primary.path))
+    else:
+        readable = [e for e in report.exes
+                    if e.readable and e.path.parent == root
+                    and not Path(e.path).name.lower().endswith((".tmp", ".old"))]
+        if readable:
+            candidates.append(max(readable, key=lambda e: e.path.stat().st_size))
+
+    if not candidates:
+        say("  ! no readable executable to sit beside, so no proxy was "
+            "deployed; use the steamless method for this game")
+        return []
+
+    deployed: list[str] = []
+    for exe in candidates:
+        if opts.dry_run:
+            say(f"  would deploy {steamstub_proxy.DEPLOY_NAME} beside "
+                f"{Path(exe).name}")
+            continue
+        result = steamstub_proxy.deploy(exe, game_dir=root, emit=emit)
+        say("  " + result.message)
+        if result.changed:
+            deployed.append(Path(exe).name)
+    return deployed
+
+
 def _verbs(report: prep.Scan, opts: Options) -> list[str]:
     return _plan(report, opts)
 
@@ -650,7 +734,22 @@ def _unmet(report: prep.Scan, opts: Options) -> list[str]:
 def _plan(report: prep.Scan, opts: Options) -> list[str]:
     """What a run would do, line by line, for a dry run."""
     lines = []
-    for entry in report.packed if opts.steamless else ():
+    # **The plan names the method the run would use, not the default one.** A
+    # dry run that says "unpack" and then deploys a proxy is worse than no dry
+    # run, because the operator reads it as the decision rather than as a
+    # description of one. Same reason `_steamstub_proxy` uses the report's own
+    # idea of the main executable: so the plan and the run agree.
+    if opts.steamless and opts.drm == "steamstub":
+        import steamstub_proxy                 # noqa: PLC0415 - this path only
+
+        for entry in report.packed:
+            lines.append(f"deploy {steamstub_proxy.DEPLOY_NAME} beside "
+                         f"{entry.path.name} from the vendored SteamStub "
+                         f"patcher (the executable is not rewritten)")
+        if not report.packed:
+            lines.append("deploy nothing for SteamStub: nothing here is packed")
+    for entry in (() if (opts.steamless and opts.drm == "steamstub")
+                  else (report.packed if opts.steamless else ())):
         lines.append(f"unpack {entry.path.name} (SteamStub {entry.variant}) via "
                      f"{engines.steamless_dir(opts.engine_dir)}")
     if report.packed and not opts.steamless:

@@ -123,6 +123,12 @@ _LADDER_FIX = (
     # Unpacking a packed executable is minutes of work and reports no bytes at
     # all, so it is given a wide span of its own rather than a point.
     ("unpacking *", 0.30),
+    # `zaku fix --drm steamstub`. Its own rung rather than sharing "unpacking",
+    # because the two methods do different work at very different costs: this one
+    # copies a 300 KB DLL and never rewrites an executable, so giving it the
+    # span reserved for minutes of unpacking would leave the bar crawling while a
+    # copy finishes.
+    ("removing SteamStub by proxy", 0.34),
     ("re-detecting", 0.62),
     ("applying gbe_fork", 0.72),
     ("deploying the proxy", 0.90),

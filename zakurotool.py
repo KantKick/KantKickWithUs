@@ -437,6 +437,54 @@ def verify_rune(game_dir: Path | str, *, profile: str = "",
     return problems
 
 
+def note_rune_config_created(game_dir: Path | str, *,
+                             emit=log.note) -> list[str]:
+    """Journal each `steam_emu.ini` RUNE created, so `--restore` removes it.
+
+    **Without this, restoring a RUNE patch leaves a folder that cannot be
+    patched again.** `steam_emu.ini` is RUNE's configuration and it is not
+    adopted -- there is no game original to adopt -- so nothing recorded that we
+    had put it there. `zaku fix` then sees it on the next run, reports "another
+    patcher has been here", and refuses without `--force`: the operator restores
+    a game, patches it again, and is told to force a patch against a patch that
+    is no longer there.
+
+    The signal is a `steam_emu.ini` with no `steam_emu.ini.rne` beside it. RUNE
+    backs its own config up on every pass after the first, so on a clean game --
+    where it created the file -- there is nothing to have backed up, and that is
+    the case this records. Where the `.rne` exists, the game may have shipped
+    the file and it is left alone for the operator to restore themselves.
+
+    Journalled as *created* rather than as a replacement: there was no file here,
+    so undoing it is a delete and there is nothing to put back.
+    """
+    root = Path(game_dir)
+    created: list[str] = []
+    for item in sorted(root.rglob("steam_emu.ini")):
+        if not item.is_file():
+            continue
+        if item.with_name("steam_emu.ini" + RUNE_SUFFIX).exists():
+            continue
+        # **The relative path, not the bare file name.** `fixjournal` keys on
+        # paths relative to the game root, so recording "steam_emu.ini" twice
+        # would restore the one at the root and leave the copy under
+        # `HigurashiEp03_Data/Plugins/` behind -- which is the copy the game
+        # actually loads.
+        created.append(_relative(item, root))
+    if created:
+        fixjournal_note_created(root, created)
+        emit(f"journalled {len(created)} RUNE config file(s) as created, so "
+             f"--restore removes them: " + ", ".join(created))
+    return created
+
+
+def fixjournal_note_created(root: Path, names: list[str]) -> None:
+    """`fixjournal.record(created=...)`, imported here to keep the import local."""
+    import fixjournal                      # noqa: PLC0415
+
+    fixjournal.record(root, created=names)
+
+
 def adopt_originals(game_dir: Path | str, *,
                     suffixes: "tuple[str, ...]" = ORIGINAL_SUFFIXES,
                     emit=log.note) -> list[str]:

@@ -159,7 +159,10 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # The RUNE backend through `autopatch`: the argument
                           # line, the refusals, and the two things it must not do
                           # to a RUNE patch.
-                          (zaku_check._rune_backend_checks, "runebackend")):
+                          (zaku_check._rune_backend_checks, "runebackend"),
+                          # `zaku fix --drm steamstub`: the proxy deployment, and
+                          # the ways it must decline rather than write.
+                          (zaku_check._steamstub_checks, "steamstub")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
