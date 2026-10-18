@@ -1,0 +1,78 @@
+{
+  "name": "rune-emu",
+  "vendored_at": "2026-10-17",
+  "source": "C:/Users/Mfree/OneDrive/Documents/zakuro-tool/RUNEAutoCracker/rune",
+  "upstream_versions": {
+    "rune_emu": "1.0.1.72",
+    "steakclient": "1.0.1.61",
+    "steamclient": "1.0.1.53",
+    "steamstub": "1"
+  },
+  "why": "Vendored, never fetched. RUNE updates its payload over the network from a manifest that supplies both the download URL and the expected sha256, so the check proves the download was not corrupted rather than that it is what the author published; and its self-updater downloads an executable and runs it with nothing tying those bytes to anything. A crack has to work when the network does not and when upstream moves.",
+  "files": {
+    "emu/steam_api.dll": {
+      "sha256": "f21bd0a0b2fd38580c72a89b1bc6cf417544a63edad31addc919f31211e207e3",
+      "bytes": 924824
+    },
+    "emu/steam_api64.dll": {
+      "sha256": "5413f30f7871145351dc2bec908174dbc6e740e9b7e99290982b498c58a12728",
+      "bytes": 1068696
+    },
+    "emu/steam_emu.ini": {
+      "sha256": "b7b3573373703f6a1a5934af99224bd87d361c96e5a2b54b0bf56138149f251c",
+      "bytes": 230
+    },
+    "steakclient/steak_emu.ini": {
+      "sha256": "b7b3573373703f6a1a5934af99224bd87d361c96e5a2b54b0bf56138149f251c",
+      "bytes": 230
+    },
+    "steakclient/steakclient64.dll": {
+      "sha256": "e97de618bc1518890d40d80de8f76128f4f47bb36fe15305c329087f28a3a517",
+      "bytes": 917656
+    },
+    "steakclient/winmm.dll": {
+      "sha256": "dc09723385da311155753fd97fe09d5b31c6cc20ff068e3051fd5163fdb8ca46",
+      "bytes": 569344
+    },
+    "Steam stub patcher/steamstub_x32.dll": {
+      "sha256": "5945185a244eb2edaa7f07eeadadc7f483ef53587027e964847b5ee88b12f749",
+      "bytes": 240640
+    },
+    "Steam stub patcher/steamstub_x64.dll": {
+      "sha256": "d31ef07613b553e76eb89e4a9350877d4653fc13eced1f0ee4a5b039e0eb4c2a",
+      "bytes": 300544
+    },
+    "steamclient/x64/GameOverlayRenderer64.dll": {
+      "sha256": "2b250df1300a3575f7f2892a30dceb854dd2fcc07aba3e392886b634fb19bc9f",
+      "bytes": 1544992
+    },
+    "steamclient/x64/rune64.dll": {
+      "sha256": "056156ab1da26259bc6075e18db532dc1ca6477e3a64342c2d172930c4d45b71",
+      "bytes": 133408
+    },
+    "steamclient/x64/steam_emu.ini": {
+      "sha256": "b7b3573373703f6a1a5934af99224bd87d361c96e5a2b54b0bf56138149f251c",
+      "bytes": 230
+    },
+    "steamclient/x64/steamclient64.dll": {
+      "sha256": "00248ea97103e8f7e72daca2dab39bb53c7641b4b0e01c06c5094764bcfbe7b3",
+      "bytes": 354400
+    },
+    "steamclient/x86/GameOverlayRenderer.dll": {
+      "sha256": "ad143640b71a36b45dadbe1b68096e9ca6e4fd0af69b6e3e50b90ea98bab5700",
+      "bytes": 1309472
+    },
+    "steamclient/x86/rune.dll": {
+      "sha256": "382a95940910172335a3f6356671e3cf6e514ec95b98faf5d943b23870164afc",
+      "bytes": 106272
+    },
+    "steamclient/x86/steam_emu.ini": {
+      "sha256": "b7b3573373703f6a1a5934af99224bd87d361c96e5a2b54b0bf56138149f251c",
+      "bytes": 230
+    },
+    "steamclient/x86/steamclient.dll": {
+      "sha256": "f94fd644c3a30593443b04e18d37a4e4d355f6d7adf5fbe704e004883772c81c",
+      "bytes": 299104
+    }
+  }
+}

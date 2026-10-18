@@ -3422,6 +3422,8 @@ def cmd_fixapply(ctx: Context) -> int:
 def cmd_tools(ctx: Context) -> int:
     """Report on, or install, the external binaries."""
     action = ctx.args.action
+    if action == "manifest":
+        return _tools_manifest(ctx)
     if action == "install":
         step("installing")
         st = tools_mod.install_all(
@@ -3442,6 +3444,46 @@ def cmd_tools(ctx: Context) -> int:
         log.warn(problem)
     ctx.emit(st.to_dict())
     return 1 if st.problems else 0
+
+
+def _tools_manifest(ctx: Context) -> int:
+    """`zaku tools manifest` -- what is vendored, and whether it has drifted.
+
+    **The inverse of an updater, and that is the whole idea.** RUNE keeps its
+    payload current by downloading it, from a manifest that supplies both the
+    URL and the expected hash, and then downloads and *runs* a separate
+    `Updater.exe` with nothing tying those bytes to anything. This reports
+    whether the committed bytes are the committed bytes, over no network at all,
+    so a swapped or truncated payload is a visible diff rather than a surprise
+    in the middle of patching a game.
+
+    `1` when something has drifted, because that is a thing to look at rather
+    than a thing to be reported and ignored -- and a manifest that has never been
+    written is drift too, since the alternative to hashing is deploying whatever
+    happens to be in the folder.
+    """
+    import rune as rune_mod                       # noqa: PLC0415 - this action
+
+    step("vendored payload")
+    for line in rune_mod.describe():
+        log.say(line)
+    drift = rune_mod.verify()
+    log.say("")
+    if drift:
+        log.warn(f"{len(drift)} file(s) do not match the pinned manifest:")
+        for item in drift:
+            log.warn("  " + item.describe())
+    else:
+        log.say("every vendored file matches its pinned sha256")
+    as_json = bool(getattr(ctx.args, "json", False))
+    payload = {"drift": [d.to_dict() for d in drift],
+               "profiles": {p: rune_mod.complete(p)[1]
+                            for p in sorted(rune_mod.PROFILES)},
+               "ok": not drift}
+    if as_json:
+        json.dump(payload, sys.stdout, indent=2, default=str)
+        sys.stdout.write("\n")
+    return 1 if drift else 0
 
 
 def _ids_from_arg(text: str) -> list[int]:
@@ -4884,7 +4926,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
 
     p = sub.add_parser("tools", parents=[out], help="install or report on tools")
     p.add_argument("action", nargs="?", default="status",
-                   choices=["status", "install"])
+                   choices=["status", "install", "manifest"])
     p.add_argument("--force", action="store_true", help="re-fetch even if present")
     p.add_argument("--no-steamcmd", action="store_true")
     p.add_argument("--no-depotdownloader", action="store_true")

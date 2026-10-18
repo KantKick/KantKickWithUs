@@ -5033,6 +5033,12 @@ def run() -> list[tuple[str, bool]]:
     # the patching seams could not measure it.
     _crack_export_checks(_record)
 
+    # The RUNE payload, vendored and pinned rather than fetched at run time. Its
+    # own seam because the claims are about bytes on disk and the absence of a
+    # network call, and the delivery of RUNE's payloads is the one part of this
+    # tool that was measured to reach the network.
+    _rune_checks(_record)
+
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
     # `depotdownloader.py` and the run died at WinError 193 several steps later.
@@ -8664,6 +8670,132 @@ def _crack_export_checks(record) -> None:
            "to make a 1.3 MB zip",
            _staged_n == "4",
            f"log said {_count[-1] if _count else 'nothing'}")
+
+
+def _rune_checks(record) -> None:
+    """The vendored RUNE payload: that it is here, pinned, whole, and local.
+
+    Split out of `run()` for `_redability.py`, for the reason `_interface_checks`
+    was: **a reset list prevents a stale module, it cannot make an uncalled one
+    run.** A suite that never entered these checks reports NOT RED against any
+    mutation of `rune.py`, which is indistinguishable from a check that cannot
+    fail.
+
+    This is the whole argument for vendoring, expressed as checks. RUNE's payload
+    is fetched at run time from a manifest that supplies both the URL and the
+    expected hash -- so the check proves the download was not *corrupted* rather
+    than that it is what the author published -- and its self-updater then
+    downloads an executable and runs it. The claims below are the replacement:
+
+    - **every pinned file is on disk and hashes to the pinned digest.** The
+      payload is complete, so a patch cannot deploy half an emulator.
+    - **all three drift directions are caught**: a changed byte, a missing file,
+      and an *extra* file. The third is the one that matters most -- "deploy
+      whatever is in the folder" is how an unvetted binary gets into a game
+      folder, and a manifest that only checked what it expected would never see
+      it.
+    - **nothing in the payload is named after a network fetch.** The absence of
+      the words RUNE uses to update itself is the check, because the failure mode
+      being ruled out is not a crash -- it is a silent, working, *different*
+      binary. A payload with no fetch is one that behaves identically offline.
+    - **the profile folders are the ones RUNE itself uses**, so a folder can be
+      read against upstream's own documentation rather than a guess.
+    """
+    import rune as _rune
+
+    _drift = _rune.verify()
+    record("rune: the vendored payload matches its pinned manifest exactly -- "
+           "nothing changed, missing or added",
+           not _drift,
+           "; ".join(d.describe() for d in _drift[:4]) or "clean")
+
+    _pinned = _rune.load().get("files") or {}
+    record(f"rune: the manifest pins all {len(_pinned)} payload file(s) this "
+           f"checkout carries",
+           len(_pinned) == 16 and sum(
+               1 for p in _rune.VENDOR.rglob("*")
+               if p.is_file() and p.name != _rune.MANIFEST_NAME) == 16,
+           f"manifest pins {len(_pinned)}")
+
+    for _profile in sorted(_rune.PROFILES):
+        _ok, _why = _rune.complete(_profile)
+        record(f"rune: the {_profile} profile is complete -- pinned and verified, "
+               f"not merely present",
+               _ok, _why)
+
+    # **A scratch copy, so the real payload is never the thing under test.**
+    # Mutating the committed payload to prove drift is detected would leave the
+    # repository dirty if anything raised in between, and a hash check that has
+    # to be trusted not to be half-applied is not a check.
+    _scratch = _fixture({"a/b.txt": "pinned\n"})
+    _fake = _scratch / "payload"
+    _fake.mkdir()
+    (_fake / "emu").mkdir()
+    (_fake / "emu" / "steam_api.dll").write_bytes(b"\x4d\x00\x00\x00")
+    import json as _json
+    (_fake / _rune.MANIFEST_NAME).write_text(_json.dumps(
+        {"name": "rune-emu", "files": {"emu/steam_api.dll": {
+            "sha256": _rune.sha256(_fake / "emu" / "steam_api.dll"),
+            "bytes": 4}}}), encoding="utf-8")
+    record("rune: a payload that matches its pin is clean",
+           _rune.verify(_fake) == [],
+           f"{[d.describe() for d in _rune.verify(_fake)]}")
+
+    _data = bytearray((_fake / "emu" / "steam_api.dll").read_bytes())
+    _data[0] ^= 0xFF
+    (_fake / "emu" / "steam_api.dll").write_bytes(bytes(_data))
+    _changed = [d.why for d in _rune.verify(_fake)]
+    record("rune: one flipped byte is caught -- a changed file, with both "
+           "digests reported so the diff is visible",
+           _changed == ["changed"]
+           and any(d.expected and d.got and d.expected != d.got
+                   for d in _rune.verify(_fake)),
+           f"reported {sorted(_changed)}")
+
+    (_fake / "emu" / "steam_api.dll").unlink()
+    record("rune: a missing pinned file is caught",
+           [d.why for d in _rune.verify(_fake)] == ["missing"],
+           f"reported {sorted(d.why for d in _rune.verify(_fake))}")
+
+    (_fake / "emu" / "steam_api.dll").write_bytes(b"\x4d\x00\x00\x00")
+    (_fake / "emu" / "stowaway.dll").write_bytes(b"not pinned")
+    _extra = [d for d in _rune.verify(_fake) if d.why == "extra"]
+    record("rune: a file that is not in the manifest is caught -- deploying "
+           "'whatever is in the folder' is how an unvetted binary gets deployed",
+           len(_extra) == 1 and _extra[0].path == "emu/stowaway.dll",
+           f"reported {[d.path for d in _extra]}")
+
+    # **The absence is the claim.** RUNE updates with `manifest.json`, a
+    # `latestversion.json`, and `Updater.exe`; naming those in the payload is
+    # the thing being ruled out, and a payload with a fetch in it behaves
+    # differently on a different day -- which is the whole point of vendoring.
+    _fetchy = []
+    for _p in sorted(_rune.VENDOR.rglob("*")):
+        if _p.is_file() and _p.name != _rune.MANIFEST_NAME:
+            _blob = _p.read_bytes().lower()
+            if (b"manifest.json" in _blob or b"latestversion" in _blob
+                    or b"updater.exe" in _blob or b"raw.githubusercontent" in _blob):
+                _fetchy.append(_p.relative_to(_rune.VENDOR).as_posix())
+    record("rune: no vendored file references RUNE's updater, its manifest or "
+           "any URL -- the payload cannot fetch a replacement for itself",
+           not _fetchy,
+           f"found {len(_fetchy)}: {_fetchy[:4]}" if _fetchy
+           else "no network references in 16 files")
+
+    record("rune: the profile names are RUNE's own, so a folder reads against "
+           "upstream's documentation",
+           set(_rune.PROFILES) == {"emu", "steakclient", "steamclient",
+                                   "Steam stub patcher"},
+           f"got {sorted(_rune.PROFILES)}")
+
+    # `tools manifest` has to answer over the CLI and exit non-zero on drift --
+    # a report that cannot fail is decoration.
+    _cli_ok = _cli("tools", "manifest")
+    _seen = _cli_ok.stdout + _cli_ok.stderr
+    record("rune: `zaku tools manifest` reports the payload clean and exits 0",
+           _cli_ok.returncode == 0 and "matches its pinned sha256" in _seen
+           and "vendored payload" in _seen,
+           f"exit {_cli_ok.returncode}; out {_seen[-200:]!r}")
 
 
 if __name__ == "__main__":

@@ -149,7 +149,13 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # adoption, the scrub, the order of the repair.
                           (zaku_check._zakurotool_checks, "zakurotool"),
                           # A crack for a game that is never written to.
-                          (zaku_check._crack_export_checks, "crackexport")):
+                          (zaku_check._crack_export_checks, "crackexport"),
+                          # The vendored RUNE payload: pinned, whole, and unable to
+                          # fetch a replacement for itself. Its own seam because
+                          # the claims are about bytes on disk -- a mutation that
+                          # stops the hash check cannot be seen by a seam whose
+                          # fixture never hashes anything.
+                          (zaku_check._rune_checks, "rune")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
