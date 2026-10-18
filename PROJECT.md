@@ -53,6 +53,8 @@ spacebunny/
     ├── zaku_webapp.py the browser front end; stdlib-only, drives the CLI
     ├── autopatch.py   the small patcher: swap, settings, and a whole-ness check
     ├── zakurotool.py  the `zakuro-tool` deployment backend, and the repair after it
+    ├── rune.py        the vendored RUNE payload: pinned, hashed, never fetched
+    ├── steamstub_proxy.py SteamStub removal by proxy; the executable is not rewritten
     ├── authtime.py    a PE signing date, for the interface-file age gate
     ├── static/        one self-contained index.html. No CDN, no build step
     ├── zaku-ui.cmd    app-mode launcher: same page, same backend, one code path
@@ -65,7 +67,7 @@ spacebunny/
     ├── _redability.py reverts each fix in turn to prove its check can go red
     ├── zaku_scratch.py one temporary directory per run, removed at the end
     ├── loader/        coldloader.c + build.py — our one engine, built from source
-    ├── vendor/        steamless/ + gbe_fork/ + coldloader_proxy/ + loader/, committed
+    ├── vendor/        steamless/ + gbe_fork/ + rune/ + coldloader_proxy/ + loader/, committed
     └── *.py           every module; see `README.md` § Layout
 ```
 

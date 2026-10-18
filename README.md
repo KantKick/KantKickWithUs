@@ -1499,6 +1499,12 @@ every title regardless of what Steamless actually did.
 A stale `.unpacked.exe` from an interrupted run is deleted before invoking
 Steamless, so "did Steamless write a file" means something.
 
+**There is a second method, and it is not a second setting.** `zaku fix --drm
+steamstub` deploys a proxy `winmm.dll` beside the main executable and leaves
+every executable **byte-identical**, so `--restore` is a delete rather than a
+put-back. Everything above about Steamless still applies to the default; see
+`--drm steamstub` under `zaku autopatch` below for the one that does not.
+
 ### The journal
 
 `zaku fix` writes `<game>/.zaku-fix.json` recording every file it created and
@@ -1516,6 +1522,8 @@ operations is a journal for one of them.
 zaku autopatch "<game dir>" [<dir> ...] [--appid N] [--force-interfaces]
                             [--restore] [--force] [--max-running N]
                             [--dry-run] [--quiet] [--json]
+                            [--patcher zaku|zakuro-tool] [--zakuro-dir DIR]
+                            [--backend rune] [--rune-profile ...] [--rune-drm ...]
 ```
 
 `zaku fix` is the careful one: it detects, it negotiates with whatever else has
@@ -1598,12 +1606,86 @@ Measured: **1,009 files / 530,014,583 bytes before and after**, no
 same clean game launches and reports `Steamworks initialized. AppId: 410890`.
 
 From [RUNEAutoCracker](https://github.com/Mush-iii/RUNEAutoCracker), which has
-this mode and this tool did not. Its other three ideas are documented and
-**deliberately not taken**: a self-updating emulator download (this tool vendors
-gbe_fork so a crack works when the network does not), a `SHELL32.dll` import
-rewrite for the `steamclient` profile, and a SteamStub patcher delivered as a
-`winmm.dll` — the last two ship in that project's release archive and not in its
-repository.
+this mode and this tool did not.
+
+**The self-updating emulator download is still deliberately not taken**, and the
+reason has not changed: this tool vendors its payloads so a crack works when the
+network does not and when upstream moves. The other two ideas — a `SHELL32.dll`
+import rewrite for the `steamclient` profile, and a SteamStub patcher delivered
+as a `winmm.dll` — used to be listed as unavailable because they ship in that
+project's release archive and not in its repository. **They are vendored now**,
+pinned by hash, and reachable: see `--backend rune` and `--drm steamstub` below.
+
+### `--patcher zakuro-tool --backend rune`
+
+```
+zaku autopatch "<game dir>" --appid 472870 \
+    --patcher zakuro-tool --backend rune [--rune-profile regular|steakclient|steamclient]
+                           [--rune-drm steamless|steamstub] [--rune-mode crack|crackonly|both]
+```
+
+Deploys RUNE instead of gbe_fork, from the **vendored, hash-pinned** payload.
+Three things about it are not obvious:
+
+- **A RUNE flag without `--patcher zakuro-tool` is refused**, not ignored. Those
+  flags belong to `zakuro-tool`'s command line; accepted and dropped they would
+  report a RUNE patch and produce a gbe_fork one.
+- **A drifted payload refuses, and nothing is fetched to fix it.** Delegating
+  with a truncated payload would be repaired from the network by the tool on the
+  other side, at the moment of use. `rune.ready()` runs first.
+- **gbe_fork's three post-steps are skipped**, because they are gbe_fork's
+  questions. The scrub deletes `steam_emu.ini`, which *is* RUNE's
+  configuration; `apply` would replace RUNE's DLLs with gbe_fork's; `verify`
+  reports a correct RUNE patch as broken because it has no `steam_settings/`.
+  `verify_rune` asks RUNE's own question instead.
+
+RUNE keeps originals under its own `.rne`, and replaces the extension rather
+than appending to the name — both adopted into this tool's journal so
+`zaku fix --restore` works on a RUNE patch.
+
+Measured on Higurashi Ch.3 (app 472870): `AppId=472870`, `UserName=RUNE`,
+reaches `TitleScreen`, 16 `GetAchievement failed` and no other errors, alive at
+50 s, and the deployed DLL's sha256 matches the pinned payload.
+
+### `zaku tools manifest` — is the vendored payload still what it was
+
+```
+zaku tools manifest [--json]
+```
+
+Reports every vendored file against its pinned sha256, over **no network at
+all**, and exits 1 on drift. This is the inverse of an updater, which is the
+point: RUNE's own manifest supplies both the URL and the expected hash from the
+same origin, so its check proves a download was not *corrupted* rather than that
+it is what the author published, and its self-updater then downloads an
+executable and runs it.
+
+All three drift directions are caught, and the third matters most: a file that
+is **not** in the manifest. "Deploy whatever is in the folder" is how an
+unvetted binary gets into a game, and a manifest that only checked what it
+expected would never see it.
+
+### `zaku fix --drm steamstub` — remove SteamStub without touching the game
+
+```
+zaku fix "<game dir>" [--drm steamless|steamstub] [--dry-run]
+```
+
+Two methods that are not two settings of one thing, because they leave different
+things behind:
+
+| | `steamless` (default) | `steamstub` |
+|---|---|---|
+| the executable | **rewritten** on disk | **byte-identical** |
+| how | decrypts and replaces it | the stub loader already imports `winmm.dll`; the patcher is deployed under that name and patches in memory at load |
+| `--restore` | a put-back from a backup | **a delete** |
+
+It is a branch in `fix.py`, not a swapped call: iterating the per-executable
+loop would deploy a proxy into the directory of every executable in a game,
+including the redistributables Steam ships beside it, in places the loader never
+looks. A `winmm.dll` that this tool did not put there is **refused** rather
+than replaced — it is usually the game's own audio or input library — and the
+refusal names the method that does not need the slot.
 
 `Outcome` has **ten** fields against `fix`'s seventeen. The ones carrying
 structure for a program — `journal_state`, `foreign`, `unverified`, `notes` —

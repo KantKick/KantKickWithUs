@@ -1,11 +1,11 @@
 # CHANGELOG.md
 
-Per-commit record. `git log` has the subjects; **this has the findings** — the
+Per-commit record. `git log` has the subjects; **this has the findings** â€” the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1954** across the three suites the docs name
-(`zaku_check` 1415, `prep_check` 57, `selftest` 482), **2002** with
+Repo: this directory. Tests: **2042** across the three suites the docs name
+(`zaku_check` 1455, `prep_check` 57, `selftest` 482), **2042** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
@@ -13,31 +13,137 @@ inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
 450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
-added on 2026-10-16 and the **22 added on 2026-10-17** for `zaku autopatch`
-and its delegation, all shown red.
+added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
+and its delegation, and the **7 added the same day** for the vendored RUNE
+payload, the RUNE backend and the proxy DRM method, all shown red.
 
 Read off the 2026-10-17 runs that committed `zaku autopatch`, the app 410890
-acceptance, the `zakuro-tool` delegation, and the crack export.
+acceptance, the `zakuro-tool` delegation, the crack export, the vendored RUNE
+payload, the RUNE backend and the proxy DRM method.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> 1392 -> 1409 -> **1415**,
+> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> 1392 -> 1409 -> 1415 ->
+> 1428 -> **1455**,
 > across
 > 2026-10-14, 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the
 > 2026-10-14 ones guards for `Job.fraction`, thirteen for the web front end,
 > forty-one on the 2026-10-16 ones, **38 on 2026-10-17** for the manifest
 > platform tier -- the only change so far that decides which depots a title
 > downloads at all -- and **59 more the same day** for `zaku autopatch`, the
-> three defects running it found, the delegation, and the crack export.
+> three defects running it found, the delegation, and the crack export, then
+> **13** for the vendored RUNE payload and **14** for the RUNE backend and the
+> proxy DRM method -- which is where --restore on a delegated patch turned out to
+> have been broken since the delegation landed.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
 > written and it aged in all four documents in step, because none of them had been
-> touched — which is a different failure from the four-file disagreement the
+> touched â€” which is a different failure from the four-file disagreement the
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-17, latest - `zaku autopatch --patcher zakuro-tool`, and what it does to the tree on its own
+## 2026-10-17, latest - RUNE, vendored and pinned; and `--restore` was broken on every delegated patch
+
+Three commits: `b6ae9e1` vendored payload, `f56b15a` RUNE backend, `b2ad2a1`
+proxy DRM method. The security review that preceded them found three real
+risks in RUNE and no obfuscation, persistence, exfiltration or registry work.
+
+### The payload is committed, and that is the decision
+
+RUNE keeps itself current over the network. `manifest.json` names both the
+download URL and the expected `sha256`, and both arrive from the same origin,
+so the check proves the download was not *corrupted* rather than that it is
+what the author published. Its self-updater is the sharper edge: it downloads
+an executable and runs it, with nothing tying those bytes to the version that
+was advertised.
+
+So the 16 payload files (7.77 MB, four profiles) are committed with a per-file
+digest manifest, and `rune.verify()` compares disk against it. `rune.py` has
+no network call, deliberately. The useful half of an updater with none of the
+rest: a swapped or truncated binary is a visible diff instead of a surprise in
+the middle of patching a game.
+
+### What went wrong
+
+**The delegated path would have quietly re-downloaded the payload.**
+`zakuro-tool`'s RUNE code calls `repair_missing_components`, which fetches any
+payload folder it finds missing or empty. A drifted payload handed to it is
+repaired from upstream at exactly the moment it is used -- the precise fetch
+this work exists to prevent, arriving through the back door. `rune.ready()`
+runs first and a drift is a refusal that says nothing was fetched. **The
+guarantee is ours rather than a property of the other tool's CLI**, because a
+CLI's behaviour can change and a guard in the caller cannot.
+
+**RUNE ignores `--original-suffix`.** It writes `steam_api.rne` whatever the
+flag says, so adoption -- which looked for `.zakuro.orig` -- found nothing, and
+the patch was left with no backup at all. Found by running it.
+
+**RUNE replaces the extension rather than appending to the name.** Trimming
+`.rne` from `steam_api.rne` yields `steam_api`, so adoption produced
+`steam_api.zaku.bak`: the right bytes under a name that is not the game's.
+
+**`--restore` was broken on every delegated patch, since `86a19a8`.**
+`adopt_originals` passed the backup as both the replaced name and the backup,
+and appended the suffix a second time, so every delegated journal pointed at
+`steam_api.dll.zaku.bak.zaku.bak` -- a file that does not exist. `zaku fix
+--restore` reported *"restored 0 path(s), 2 problem(s)"* every time, and the
+suite stayed green because the checks **counted journal entries and never
+asked whether one could be used**. A green count is not a working undo. Found
+by restoring a real game, not by a test.
+
+**Restoring a RUNE patch left its `steam_emu.ini` behind**, so the next `zaku
+fix` saw *"another patcher has been here"* and refused without `--force` on a
+game that no longer had a patch on it. The operator restores, patches again,
+and is told to force a patch against a patch that is not there.
+
+**`scrub_foreign_settings` silently stopped scrubbing.** Written as
+`backend != BACKEND_NATIVE` against an empty `Options.backend` default, the
+empty string took the RUNE branch and returned early -- so 69 KB of another
+game's `achievements.json` reached the disk in a green run. The check is "did
+anyone ask for RUNE", not "is this exactly `native`".
+
+**`bitness()` read one byte of a two-byte field.** The PE machine field is
+two bytes; reading `head[4]` compares `0x64` against `0x8664`, so **every
+64-bit executable came out x86** and would have been given the 32-bit patcher
+while reporting success.
+
+**One check passed with the guard it was written for deleted.** The
+payload-drift refusal was first checked by calling `rune.complete()` directly,
+which is green whether or not `deploy()` consults it. The same mistake
+`_crack_export_checks` documents. It is now stubbed and `deploy()`'s own
+response asserted; the mutation is red.
+
+### The measurement
+
+Higurashi Ch.3 (app 472870, depot 472871 only, 914 files), RUNE backend:
+
+- `Steamworks initialized`, `AppId=472870`, `UserName=RUNE`
+- reached `TitleScreen`, 16 `GetAchievement failed`, **no other errors**
+- alive at 50 s, no `EMU_MISSING_INTERFACE.txt`, no `steam_settings/` anywhere
+- the deployed DLL's sha256 matches the pinned payload, so the vendored bytes
+  are demonstrably the bytes that ran
+- patch then restore: **4 paths**, both DLLs back to Valve's 186,560 bytes and
+  both config files gone
+
+**Ch.3 was never a patcher problem.** The folder that failed had all three
+platform depots -- `472872` OSX and `472873` Linux alongside the Windows one --
+with `libsteam_api.so` sitting in `Plugins/x86`. The filter was always
+correct; the package that produced that folder carried a lua without the name
+comments, so there was no platform evidence to filter on. Re-fetched with a
+lua that has them: one depot, and it runs.
+
+### Mutations
+
+Four probed on `steamstub_proxy.py` -- the bitness compare, the occupied-slot
+refusal, the payload-drift refusal, and `ok=False` on refusal -- all red. Three
+on `rune.py` -- the hash compare, the missing-file direction, the extra-file
+direction -- all red. The extra-file direction is the one that matters: a
+manifest that only checked what it expected would not see a file someone
+dropped into the payload folder, and "deploy whatever is in there" is how an
+unvetted binary gets into a game.
+
+## 2026-10-17 - `zaku autopatch --patcher zakuro-tool`, and what it does to the tree on its own
 
 The operator has a patcher that works on titles this one does not, so it is
 wired in as a selectable backend. **It is not the default**, and the reason is
@@ -233,7 +339,7 @@ relative to Kryoto's log, and read that as "that is the interface list talking".
 It is not gone -- Kryoto produces all 15. The line is gbe_fork reporting that an
 achievement is **not registered**, and an emulated client with no Steam Partner
 data has none registered whatever patch you use. It is the open achievements
-item (`PLAN.md` §2), not a patch defect.
+item (`PLAN.md` Â§2), not a patch defect.
 
 Worth recording because the prediction was plausible, the plan was written
 before the control had ever been run, and **only running both settled it.** A
@@ -256,13 +362,13 @@ before it did.
 Deliberately absent, each naming `zaku fix` in its refusal: the proxy
 deployment, Steamless, restore, negotiation with another patcher's work. A tree
 holding no `steam_api` DLL says so, says which shape needs which command, and
-exits 1 — it does not write `steam_settings/` into a tree with no DLL to read
+exits 1 â€” it does not write `steam_settings/` into a tree with no DLL to read
 it, which is app 2835570's shape: `state: patched`, `detail: nothing to do`,
 zero files written.
 
 ### Two defects in `goldberg.verify`, both found by running it
 
-`verify` shipped in `d4e77d2` and had **never been executed** — the 15 checks
+`verify` shipped in `d4e77d2` and had **never been executed** â€” the 15 checks
 that exercise it are what this commit adds, and they went red on the first run.
 
 **A replaced DLL at the game root was resolved to a directory that cannot
@@ -273,26 +379,26 @@ name.rsplit("/", 1)[0] or "."
 ```
 
 A DLL at the game root is journalled as a bare `steam_api.dll`, and
-`"steam_api.dll".rsplit("/", 1)` is `["steam_api.dll"]` — the **whole name**,
+`"steam_api.dll".rsplit("/", 1)` is `["steam_api.dll"]` â€” the **whole name**,
 not a directory. So `verify` looked for `steam_settings/` *inside a file*,
 found nothing, and reported every root-level patch as having no settings at all
 while they were sitting in the right place. `rpartition("/")[0]` is the fix.
 
 **It is silent, and it is silent in the direction that matters.** The message
-is a confident sentence — "no steam_settings/ beside it, so gbe_fork would load
-with no app id and no interface list" — about a patch that is fine. A subdirectory
+is a confident sentence â€” "no steam_settings/ beside it, so gbe_fork would load
+with no app id and no interface list" â€” about a patch that is fine. A subdirectory
 replacement had always been right, which is why it took a fixture holding a DLL
 at the root *and* one in a subdirectory to show it.
 
 **A missing settings directory ended the loop for that DLL**, via `continue`,
 so a folder missing its settings also hid the emulator's own
 `EMU_MISSING_INTERFACE.txt` sitting right beside them. A patch with two faults
-reported one — and the one it reported was the one already known. Every question
+reported one â€” and the one it reported was the one already known. Every question
 is now asked of every replacement.
 
 **And the docstring promised a check the code did not have.** It said
 `steam_interfaces.txt` is "non-empty and describes something"; nothing tested it.
-A file holding nothing is *worse* than no file — gbe_fork reads it, finds no
+A file holding nothing is *worse* than no file â€” gbe_fork reads it, finds no
 interface to serve, and does not fall back to its compiled-in table once the file
 is there.
 
@@ -303,7 +409,7 @@ useful half of rule 1.
 
 **"Only the DLLs at the game root are swapped"** was aimed at `autopatch.py`'s
 `targets = goldberg.api_dlls(root)`. `autopatch` **delegates** the swap to
-`goldberg.apply`, which re-scans for itself — so narrowing `autopatch`'s own
+`goldberg.apply`, which re-scans for itself â€” so narrowing `autopatch`'s own
 list changed the dry-run message and nothing else, and the count came back from
 the second scan. Re-aimed at `goldberg.py:509`.
 
@@ -926,13 +1032,13 @@ would still be a real game was chosen: the full package is six depots and about
 |---|---|
 | downloaded | 6419 files, 126,714,659 bytes, one depot |
 | patched | gbe_fork into `steam_api64.dll`, 16 interfaces read from it |
-| restored | `zaku fix --restore` -> **byte-identical**, `DCFAA13A…67799` |
-| re-run | straight to patching, **no re-fetch** — the disk matched the manifest |
+| restored | `zaku fix --restore` -> **byte-identical**, `DCFAA13Aâ€¦67799` |
+| re-run | straight to patching, **no re-fetch** â€” the disk matched the manifest |
 | reproduced | 6419 files, 126,714,659 bytes, exactly the first run |
 
 **It is the Mono case again, and the detection is what made that possible.**
 `Baba Is You.exe (x64); nothing needed` followed by *a Steamworks API is
-present and no executable imports it, so something loads it by name* — the
+present and no executable imports it, so something loads it by name* â€” the
 verdict `03ea88f` added after app 4019220 was reported "nothing". A plain import
 scan would have called this clean and shipped a game that cannot start.
 
@@ -947,8 +1053,8 @@ restore removed the journal and the backup rather than leaving them behind.
 OSError: [WinError 193] %1 is not a valid Win32 application
 ```
 
-with a Python traceback. **`auto` is unaffected** — it downloads without app
-info — but anything that needs app info is dead on this machine.
+with a Python traceback. **`auto` is unaffected** â€” it downloads without app
+info â€” but anything that needs app info is dead on this machine.
 
 The cause is specific. `ctx.steamcmd_exe` falls back to
 `tools.steamcmd_install_dir()` = `~/.local/share/zakuro-cli/steamcmd`, and that
@@ -956,8 +1062,8 @@ directory holds a **Linux** steamcmd: `steamcmd.sh` and `linux32/steamcmd`, whos
 first four bytes are `7F 45 4C 46` (ELF). Neither is a Win32 application, so
 `CreateProcess` on it is `WinError 193`.
 
-`steamcmd.py`'s own search list — `~/.steam/steamcmd/steamcmd.sh`,
-`~/.local/share/Steam/steamcmd.sh`, `/usr/local/bin/steamcmd`, and three more —
+`steamcmd.py`'s own search list â€” `~/.steam/steamcmd/steamcmd.sh`,
+`~/.local/share/Steam/steamcmd.sh`, `/usr/local/bin/steamcmd`, and three more â€”
 **does not include that directory at all**, and would have raised the named
 `SteamCmdMissing` with the sentence "install it, or point `--steamcmd` /
 `ZC_STEAMCMD` at it". So the two modules disagree about where steamcmd lives,
@@ -972,7 +1078,7 @@ Two things to fix, and they are different sizes:
 2. **The two modules should agree on the install directory.** `tools` installs
    to `~/.local/share/zakuro-cli/steamcmd`; `steamcmd` does not look there. And
    a *Linux* steamcmd installed on a Windows host is itself the thing to notice
-   — `zaku tools` should not report that install as done.
+   â€” `zaku tools` should not report that install as done.
 
 **`PROJECT.md`'s claim that steamcmd is "ready" is false on this machine**, and
 has been for some time. That is the sixth measured fact in these documents to be
@@ -980,7 +1086,7 @@ carried forward rather than re-read, and the same class as the four disagreeing
 check counts above.
 
 Not fixed here. It was found by running the tool, it is recorded, and it is
-`verify`'s problem rather than `auto`'s — which is why the run that found it
+`verify`'s problem rather than `auto`'s â€” which is why the run that found it
 still passed.
 
 ---
@@ -995,7 +1101,7 @@ several gigabytes apart.
 
 `load_config` maps a config file's `root` onto the dest **`out`**, and
 `build_parser` applies that default to every parser it builds. "Every parser"
-means the top-level one and every parent from `shared()` — **not** a subparser
+means the top-level one and every parent from `shared()` â€” **not** a subparser
 created straight with `sub.add_parser`.
 
 `web` declared `--root`, a name the injection does not use, so the configured
@@ -1003,8 +1109,8 @@ value never reached it. And even after the rename it would not have: the
 subparser was never in `made`, so nothing applied the config to it. Both had to
 be true for the root to be ignored.
 
-Fixed by giving `web` the `out` parent — which also brings `--max-running`, the
-cap the page's **RHYTHM** dial already reports — and registering the subparser
+Fixed by giving `web` the `out` parent â€” which also brings `--max-running`, the
+cap the page's **RHYTHM** dial already reports â€” and registering the subparser
 so the injection applies. `--root` is gone; it was added a day ago and never
 shipped.
 
@@ -1031,13 +1137,13 @@ state = failed
 ```
 
 Refusing per job rather than at startup is also what lets the page *show* the
-refusal instead of refusing to exist. And the flag is wired to answer it —
-`--allow-in-steam-library` is in the `auto` table — with a guard asserting it
+refusal instead of refusing to exist. And the flag is wired to answer it â€”
+`--allow-in-steam-library` is in the `auto` table â€” with a guard asserting it
 changes the outcome rather than being a checkbox for nothing.
 
 ### `--max-running` would have been accepted and dropped
 
-Inheriting the `out` parent gave `web` a `--max-running` it had no code for —
+Inheriting the `out` parent gave `web` a `--max-running` it had no code for â€”
 the exact class this repository has now recorded four times. `Server` takes the
 cap and hands it to `JobManager`, and a guard asserts it arrives, because a dial
 reporting a number nothing sets is a dial reporting fiction.
@@ -1045,7 +1151,7 @@ reporting a number nothing sets is a dial reporting fiction.
 ### One guard crashed the suite instead of going red
 
 Removing `library`'s deliberate `set_defaults(out="")` does not make the dest
-wrong — it makes it **absent**, since `out` is not declared on the `out` parent.
+wrong â€” it makes it **absent**, since `out` is not declared on the `out` parent.
 The first version of that check reached for `.out` unguarded and raised
 `AttributeError` mid-run, taking the whole suite with it. That is the same
 lesson the `KeyError: 'log'` mutation recorded, and a mutation that kills the
@@ -1057,11 +1163,11 @@ suite proves nothing about the guard: it now uses `getattr` and reports
 | mutation | red |
 |---|---|
 | `made.append(p)` removed from `web` | `web --out is '~/zakuro-depots', not the configured C:/Games` |
-| `JobManager(max_running)` → `JobManager()` | `Server(max_running=7) reports 2` |
-| `library`'s `set_defaults(out="")` tidied away | `library has no `out` dest at all` — after the fix, red rather than fatal |
-| `web`'s exemption from the up-front guard removed | `zaku web` **exits 1** on this machine's own root — run, not asserted |
+| `JobManager(max_running)` â†’ `JobManager()` | `Server(max_running=7) reports 2` |
+| `library`'s `set_defaults(out="")` tidied away | `library has no `out` dest at all` â€” after the fix, red rather than fatal |
+| `web`'s exemption from the up-front guard removed | `zaku web` **exits 1** on this machine's own root â€” run, not asserted |
 
-Verified: **zaku_check 1237, prep_check 57, selftest 482, manifest_check 48** —
+Verified: **zaku_check 1237, prep_check 57, selftest 482, manifest_check 48** â€”
 1776 across the three, 1824 with `manifest_check`. The two failures are the
 host-dependent pair wanting `C:\Games\A Date with Death`.
 
@@ -1072,23 +1178,23 @@ host-dependent pair wanting `C:\Games\A Date with Death`.
 The previous entry removed an `auto` kind from the page rather than commit one
 that could not run. This puts the pipeline back where it can be tested.
 
-**`zaku auto <app id or game name>`** — download, patch, apply the title's fix,
+**`zaku auto <app id or game name>`** â€” download, patch, apply the title's fix,
 in that order:
 
-1. `zaku get <appid> --out <root>` — the package's depots, from the provider
-2. `zaku fix <dest> --api-emulator` — answer the Steamworks API
-3. `zaku fixapply <dest> --from <zip>` — the title's own fix, if it has one
+1. `zaku get <appid> --out <root>` â€” the package's depots, from the provider
+2. `zaku fix <dest> --api-emulator` â€” answer the Steamworks API
+3. `zaku fixapply <dest> --from <zip>` â€” the title's own fix, if it has one
 
 The order is the content of the command. Step 3 is last because a fix is a third
-party's answer to a problem that is not Steam DRM — OnlineFix, Rockstar,
-voices38 — so it goes on top of the emulator rather than instead of it. LuaTools'
+party's answer to a problem that is not Steam DRM â€” OnlineFix, Rockstar,
+voices38 â€” so it goes on top of the emulator rather than instead of it. LuaTools'
 own client draws the same line: `CanDownloadFix => GameInstalled && !IsApplied`,
 while a `manifest` slot does not ask.
 
 ### The package path, not the manifest path
 
 `zaku batch` is the other way to do all three and it goes through manifests,
-which are anonymous — and an anonymous manifest request for a title you do not
+which are anonymous â€” and an anonymous manifest request for a title you do not
 own returns **401**, reported per job, which is the ceiling on `batch` for most
 of what anybody would type into this command. `zaku get` asks a provider for the
 package by app id instead. Both keys are configured on this machine and
@@ -1118,7 +1224,7 @@ precedence rather than re-deciding it.
 ### The flag guard caught the author a third time
 
 `--validate` went into the `auto` table. `get` and `auto` spell it
-`--no-validate` — validation is on unless turned off — so the flag does not
+`--no-validate` â€” validation is on unless turned off â€” so the flag does not
 exist. **Third time the parser-parity guard has caught one of these, and the
 second time it has caught me rather than the port source.** The general guard
 went red on it before the new one had a chance to.
@@ -1127,10 +1233,10 @@ went red on it before the new one had a chance to.
 
 | guard | mutation |
 |---|---|
-| `auto` is the composed command and takes a name | verb put back to `batch` → red, plus two more |
-| every flag `auto` can send, the command takes | `--validate` put back → red |
-| every kind names a verb whose positional is declared | a kind with an undeclared verb → red |
-| the verb that reads a file would refuse an app id | `read_apps` accepts one → red, **and the parser guard stayed green** |
+| `auto` is the composed command and takes a name | verb put back to `batch` â†’ red, plus two more |
+| every flag `auto` can send, the command takes | `--validate` put back â†’ red |
+| every kind names a verb whose positional is declared | a kind with an undeclared verb â†’ red |
+| the verb that reads a file would refuse an app id | `read_apps` accepts one â†’ red, **and the parser guard stayed green** |
 
 The first entry is the one worth keeping. `["batch", "4019220", "--fix"]` is a
 well-formed argv, and the parser guard went on saying so through every one of
@@ -1151,7 +1257,7 @@ POST /api/jobs {"kind":"auto","target":"Hollow Knight", ...}
   state=done
 ```
 
-A rehearsal, so nothing was written — but every step of the chain ran, the name
+A rehearsal, so nothing was written â€” but every step of the chain ran, the name
 resolved through the store, the package came back from the provider, the plan
 was built from it, and Ryuu was consulted and answered *no fix for this game* as
 the answer it is rather than a failure. `zaku auto 3768760 --dry-run
@@ -1163,7 +1269,7 @@ route is new and this project has found a real bug on each of the last three
 titles only by moving bytes; that is the next thing to do and it wants a title
 and a depot list agreed first.
 
-Verified: **zaku_check 1232, prep_check 57, selftest 482, manifest_check 48** —
+Verified: **zaku_check 1232, prep_check 57, selftest 482, manifest_check 48** â€”
 1771 across the three, 1819 with `manifest_check`. The two failures are the
 host-dependent pair wanting `C:\Games\A Date with Death`.
 
@@ -1177,20 +1283,20 @@ in the file, green under its own guard, for the whole of that entry.
 ### What lands
 
 - **A package is posted raw.** `.lua`, `.manifest` or the `<appid>.zip`, with
-  the name in the query string — no multipart parser, because a package is
+  the name in the query string â€” no multipart parser, because a package is
   kilobytes and `fetch()` can post a `File` as a body directly. It lands in
   `<root>/packages/` rather than a temp directory, because it is the thing the
   operator gave us and the next run will be pointed at it again. The filename is
   reduced to its last component before it is joined, which is the whole of the
-  containment. `MAX_UPLOAD_BYTES` is 8 MB — generous by two orders of magnitude,
+  containment. `MAX_UPLOAD_BYTES` is 8 MB â€” generous by two orders of magnitude,
   and there to stop this route being a way to write something large onto the disk
   from a web page, not because a real package needs the room.
 - **`luatools` and `verify` are kinds.** `verify` is `zaku verify <appid>`,
   offered per row and deliberately still offered when the folder is gone: that is
   exactly when it is worth knowing whether the library record lies.
 - **`subject` on every kind, and `FOLDER_KINDS`.** `subject` is the thing the
-  target names — a folder that exists on this machine, an app id that does not,
-  a package — and it is what lets the page offer the right actions per row
+  target names â€” a folder that exists on this machine, an app id that does not,
+  a package â€” and it is what lets the page offer the right actions per row
   without knowing the difference in JavaScript.
 
 ### The automatic mode did not work, and its guard said it did
@@ -1204,7 +1310,7 @@ the app id over as a filename and every run died on
 cannot read the app list 4019220: [Errno 2] No such file or directory
 ```
 
-which is not even the same error twice — the web layer reports the job as
+which is not even the same error twice â€” the web layer reports the job as
 failed, and the page shows a button that did nothing.
 
 **The guard was structurally incapable of seeing it.** The check parses every
@@ -1215,14 +1321,14 @@ parser checks that a command line is *shaped* right. It cannot check that the
 command means the same thing by the string the page handed it.
 
 This is the third time this repository has recorded the same fault at a
-different altitude — `--slot`, `--login`, then `batch.Options.extra` — and the
+different altitude â€” `--slot`, `--login`, then `batch.Options.extra` â€” and the
 first time the thing dropped was a **positional** rather than a flag. It is worth
 naming in the form it actually takes: *a check on the shape of a command is a
 check on the shape of a string.*
 
 So the table is now explicit. `zaku_check` holds what each verb reads its
 positional as, a kind naming a verb outside that table fails, and the one verb in
-it whose positional is an existing file — `batch` — is asked, through its own
+it whose positional is an existing file â€” `batch` â€” is asked, through its own
 `read_apps`, whether it would take an app id. It refuses, by name, and that
 refusal is the bug the old guard reported green over.
 
@@ -1230,20 +1336,20 @@ Both new guards were shown red by mutation, which is rule 1:
 
 | mutation | red |
 |---|---|
-| `read_apps` accepts a bare app id | `web: and the verb that reads a file really would refuse an app id` — **and the parser guard stayed green**, which is the point |
+| `read_apps` accepts a bare app id | `web: and the verb that reads a file really would refuse an app id` â€” **and the parser guard stayed green**, which is the point |
 | a kind names a verb with no declared positional | `web: every kind names a verb...` |
 
 ### Why the mode is coming back as a sequence rather than a command
 
-`zaku get <appid> --provider ryuu` is the path that was actually proven — app
+`zaku get <appid> --provider ryuu` is the path that was actually proven â€” app
 4019220, two depots, 2.40 GiB, exit 0, 288 files against manifest
-`4927832881993919989` — and it takes an app id. But `fetch.Options` has no `fix`
+`4927832881993919989` â€” and it takes an app id. But `fetch.Options` has no `fix`
 field, so the patch and the fix are not one command with it, and `zaku batch` is
 the command that does both and reads a file. Neither existing command is the
 thing the page needs.
 
 So it composes: resolve, then download the package, then patch, then apply the
-fix — each step its own command with its own parser, driven the way
+fix â€” each step its own command with its own parser, driven the way
 `fixes --fetch` already composes through `_sub_args`. That reuses a mechanism
 this repository has and writes no second pipeline. `fetch.fetch_package` takes
 an app id and fetches from the provider API, and `steamapi.resolve` already
@@ -1255,23 +1361,23 @@ CLI's own precedence rather than re-deciding it.
 ### Next, in the order it should be done
 
 1. **The automatic mode, as above.** Compose it, and exercise it against a real
-   download — which is the only thing that has ever found anything on the last
+   download â€” which is the only thing that has ever found anything on the last
    three titles.
 2. **The UI ignores the configured root.** `load_config` maps `config["root"]` to
    `--out`, and this machine's config says `C:/Games`; `zaku web` declares
    `--root` instead, so the injection misses and `_argv` hardcodes `--out` to
    `~/zakuro-depots`. The UI would download somewhere that was not configured,
-   and `guard_destination` — the guard that exists to protect a Steam library —
+   and `guard_destination` â€” the guard that exists to protect a Steam library â€”
    would never get a chance to fire, because it is not the place being written.
 3. **A run cannot be pointed at a folder the library has never seen.** Every row
    on the left comes from `library.latest()`, so a game nobody has fetched is
    not listed and there is no way to type a path. It makes `scan` useful on this
-   machine before anything is downloaded at all — `zaku scan --all-under
+   machine before anything is downloaded at all â€” `zaku scan --all-under
    "C:\Games"` already works and the page cannot reach it.
 4. **`--allow-in-steam-library` is a refusal with no control.** The refusal
    carries a `code` (`fdf03e0`) and the page can name which one it was; what it
    cannot do is offer the flag.
-5. **The archiver** (`PLAN.md` 0.3 item 4). Read `uc_archiver.py` first — it
+5. **The archiver** (`PLAN.md` 0.3 item 4). Read `uc_archiver.py` first â€” it
    already has one, and 2026-10-12 recorded calling it new code without reading
    it as a correction.
 6. **The `_redability.py` `.bak` marker**, which has been open since the
@@ -1287,14 +1393,14 @@ Windows; the event-stream token in a query string is accepted and recorded in
 in `JobManager` stays, because the cap is 2 and a browser submits a handful, so
 the cost is not yet real.
 
-Verified: **zaku_check 1230, prep_check 57, selftest 482, manifest_check 48** —
+Verified: **zaku_check 1230, prep_check 57, selftest 482, manifest_check 48** â€”
 1768 across the three, 1816 with `manifest_check`. The two failures are the
 host-dependent pair wanting `C:\Games\A Date with Death`, which is not on this
 machine. **`zaku web` was run and the page was rendered.** The package route has
 not been exercised against a real package either, for the same reason.
 
 The check-count figures in `PROJECT.md` and `PLAN.md` were **four different
-numbers** when this entry was started — 1189, 1226, 1193, 1229 — for the same
+numbers** when this entry was started â€” 1189, 1226, 1193, 1229 â€” for the same
 count on the same day. That is the fifth time a total in these documents has
 been carried forward rather than read off a run, and the repository already
 warns about it in four places. The numbers above were read off the runs; the
@@ -1421,7 +1527,7 @@ was never addressed, because a directory that is created and removed leaves
 nothing behind to measure.
 
 So: **`_connect()` now opens the live database in place, read-only, and the copy
-is gone** — along with `mkdtemp`, `copy2`, `rmtree`, the `FILES` constant and the
+is gone** â€” along with `mkdtemp`, `copy2`, `rmtree`, the `FILES` constant and the
 temp directory's share of `main`'s `finally`. Nothing is written on any path.
 
 ### The copy was paying for two guarantees that `mode=ro` provides for free
@@ -1433,13 +1539,13 @@ the **open mode**, not of copying:
 
 - `mode=ro` sets `SQLITE_OPEN_READONLY`, so the refusal to write is enforced by
   SQLite's pager rather than by this script being careful. A copy was never
-  stronger — it was the same guarantee implemented with 2 GB of disk I/O.
+  stronger â€” it was the same guarantee implemented with 2 GB of disk I/O.
 - The file is in WAL mode, and **a WAL reader never blocks the writer**. The
   read-only connection takes a shared read mark that opencode already shares
   with every other reader of this database.
 
 **Reading in place is also strictly more correct.** The `-wal` holds recent
-writes, so a copy taken mid-write can miss them — the old docstring warned about
+writes, so a copy taken mid-write can miss them â€” the old docstring warned about
 this in the case where the `-wal` was *not* copied, and the copy it recommended
 had the same race for free.
 
@@ -1457,12 +1563,12 @@ cannot cover, a `-shm` present but not openable read/write.
 | check | result |
 |---|---|
 | `python convos.py` wall clock | **0.14 s**, including interpreter start |
-| newest session listed | the session running at that moment — **live WAL content, not stale** |
-| `ses_eecd16c04ffeKDxV1dgVPXPjmu` | **389 messages, 163 with text** — matches the ground truth recorded in `PROJECT.md`, via `--user-turns` |
-| `opencode.db-shm` mtime across runs | **unchanged** — the reader is not writing even the shared-memory index |
+| newest session listed | the session running at that moment â€” **live WAL content, not stale** |
+| `ses_eecd16c04ffeKDxV1dgVPXPjmu` | **389 messages, 163 with text** â€” matches the ground truth recorded in `PROJECT.md`, via `--user-turns` |
+| `opencode.db-shm` mtime across runs | **unchanged** â€” the reader is not writing even the shared-memory index |
 | `opencode-convos-*` in `%TEMP%` after | **0** |
 | first URI forced to fail | falls through to `readonly_shm=1`, still reads 147 sessions |
-| both URIs fail | `SystemExit` naming the path and the SQLite error — **no silent fallback copy** |
+| both URIs fail | `SystemExit` naming the path and the SQLite error â€” **no silent fallback copy** |
 
 That last row is the deliberate change in behaviour. There is no fallback path:
 if the database cannot be read read-only, `convos.py` says so instead of quietly
@@ -1607,15 +1713,15 @@ nobody looked (`exists: null`, not `false`).
 
 ---
 
-## 2026-10-12 — a sidecar from another game rode along in the download
+## 2026-10-12 â€” a sidecar from another game rode along in the download
 
 `zaku luatools 1574820.lua` queued **007 First Light's 53.36 GiB** into an Until
 Then download, and quoted `estimated_bytes: 7,192,224,328` for it.
 
 ```
 depot 3768761 manifest 88787727931606958 (from the .manifest file)
-manifest_files -> downloader:  3768761 -> …\Downloads\3768761_88787727931606958.manifest
-estimated bytes: 7,192,224,328          ← 6.70 GiB, for a run that would move 60
+manifest_files -> downloader:  3768761 -> â€¦\Downloads\3768761_88787727931606958.manifest
+estimated bytes: 7,192,224,328          â† 6.70 GiB, for a run that would move 60
 ```
 
 `_read_package_dir` adopts **every** `.manifest` in a directory, and `_sidecars`
@@ -1624,13 +1730,13 @@ is the wrong invariant: it checks a sidecar's *contents match its name*, and
 `3768761_88787727931606958.manifest` genuinely is depot 3768761 manifest
 88787727931606958. It is a valid sidecar for a different game.
 
-**This is `46e3dd5` again** — *"naming `4019220.lua` in a folder that also held
-`1481080.lua` downloaded app 1481080"* — except the fix was only ever applied to
+**This is `46e3dd5` again** â€” *"naming `4019220.lua` in a folder that also held
+`1481080.lua` downloaded app 1481080"* â€” except the fix was only ever applied to
 **luas**, never to **sidecars**, and the operator's `Downloads` folder holds
 twelve packages in one directory.
 
 The fix: a sidecar must be for a depot the lua pins. `None` when there is no lua,
-which is not the same as an empty set — a manifest-only package has nothing to
+which is not the same as an empty set â€” a manifest-only package has nothing to
 pin against and refusing it would break the one shape that works without one.
 The stray is **dropped with a warning naming the file**, not refused, because a
 stray in a folder of packages should not stop a download that is otherwise
@@ -1639,7 +1745,7 @@ exactly what was asked for.
 ### The estimate was wrong in the same place, one layer down
 
 `plan.sizes` comes from the lua's *optional* third argument to `setManifestid`,
-so a depot the lua pins without sizing it came out as **0** — while still being
+so a depot the lua pins without sizing it came out as **0** â€” while still being
 downloaded at its full weight. The `or` fallback only fired when the lua total was
 zero *overall*. `_free_space_check` passed on a number wrong by 53 GiB, which is
 worse than no check because it reads as one.
@@ -1651,13 +1757,13 @@ unaccounted for rather than counted as zero, so the figure is a stated floor.
 
 | mutation | why it fired nothing |
 |---|---|
-| the message loses what was wrong | it shortened a trailing sentence the check never read — **a mutation that does not do what its label says** |
+| the message loses what was wrong | it shortened a trailing sentence the check never read â€” **a mutation that does not do what its label says** |
 | a missing lua becomes an empty pin set | the check passed `None` by hand, so the *call site* was never measured |
 | a depot the lua cannot size is quoted as zero | **the check re-implemented the sizing loop instead of calling it** |
 
 The third is the one that matters. It is `PROJECT.md` rule 1 verbatim: a check
 that exercises its own copy of the logic is a check of its own arithmetic, and a
-mutation aimed at the real code finds "nothing fired at all" — which is
+mutation aimed at the real code finds "nothing fired at all" â€” which is
 indistinguishable from a blind check, and which this repo has twice mistaken for a
 rigorous suite. The loop is now `_estimate_total()`, a function, precisely so the
 check can call the real thing.
@@ -1674,22 +1780,22 @@ variable. **81 seconds**, 1.73 GiB.
 | | |
 |---|---|
 | token | the stored `luatools` session, read and used |
-| lua | fetched from lua.tools — pins depot 1716751 and 2215261 |
+| lua | fetched from lua.tools â€” pins depot 1716751 and 2215261 |
 | manifests | both fetched anonymously from the mirror; **1716751's filenames are encrypted** and decrypted with the lua's key |
 | download | 1.73 GiB on disk, 1.33 GiB over the wire, **anonymous, no ownership** |
 | fix | applied, **5/5 files verified by SHA-256 against the record** |
-| record | `manifests: [8165522866240271784, 8728998230970056898]` — exactly what `Zakuinfo.txt` holds |
+| record | `manifests: [8165522866240271784, 8728998230970056898]` â€” exactly what `Zakuinfo.txt` holds |
 | **the game** | **launches**: `Scott Pilgrim Vs The World`, 693 MB working set, 8.66 s CPU after 12 s |
 
 That is the seam proved. Every link had been proven separately and the join had
 not been run; now it has, on a title this account does not own.
 
 **A shape worth recording.** `zaku scan` on the patched tree says *"an api
-emulator, loaded by name"* — `steam_api64.dll` is sitting in the root and nothing
+emulator, loaded by name"* â€” `steam_api64.dll` is sitting in the root and nothing
 imports it. The fix does **not** replace it: its five files are `dbdata.dll`,
 `Scott.exe`, `uplay_r2_loader64.dll`, `uplay_r2.ini`, `voices38.dll`. So the
 crack neutralises Steamworks by patching the executable, and a `zaku fix` over
-the top would be redundant at best. Not acted on — that is a judgement about
+the top would be redundant at best. Not acted on â€” that is a judgement about
 whether to *refuse*, and it is recorded rather than assumed.
 
 Checks: zaku_check 1107 (2 pre-existing, want a game this machine does not have),
@@ -1698,12 +1804,12 @@ prep_check 57, selftest 482, manifest_check 48. Mutations 125/125 red, baseline
 
 ---
 
-## 2026-10-11 — `zaku auth luatools`: a fix from lua.tools, with no hand-picked archive
+## 2026-10-11 â€” `zaku auth luatools`: a fix from lua.tools, with no hand-picked archive
 
 `zaku fixes --fetch` needed three things the operator did not have: a lua.tools
 token, a manifest-slot lua, and the fix archive. The last two it could fetch. The
 first it could not get, so the whole route was only reachable with `--from` and
-`--for-lua` pointed at files already on disk — which is how app 3768760 was
+`--for-lua` pointed at files already on disk â€” which is how app 3768760 was
 finished on the morning of the 11th, by hand.
 
 ### The route, from the source rather than from notes
@@ -1716,7 +1822,7 @@ finished on the morning of the 11th, by hand.
       {"type":"magiclink","token_hash":"<token>"}
       -> {access_token, refresh_token, expires_in}
 
-The anon key is a public client value — `AppConfig.cs` says so itself, and notes
+The anon key is a public client value â€” `AppConfig.cs` says so itself, and notes
 it ships in the lua.tools web bundle. It identifies the project; it is not a
 credential.
 
@@ -1732,17 +1838,17 @@ The obvious implementation is to make `gamefixes.env_token()` fall back to the
 stored session. It was designed that way, and it is wrong for a reason worth
 writing down: `gamefixes` is guest-first and its checks assert guest behaviour,
 so a file read inside it means **a signed-in machine and a signed-out one behave
-differently** — the one shape this repo treats as its worst failure, a suite
+differently** â€” the one shape this repo treats as its worst failure, a suite
 that is only green while signed out.
 
 The token was already resolved once per run and passed down as a parameter
-(`zakuro_cli.py:2498`, `fixapply.from_download(token=…)`), so the store lookup
+(`zakuro_cli.py:2498`, `fixapply.from_download(token=â€¦)`), so the store lookup
 belongs in `fixauth.lua_token()` and the two call sites. `gamefixes.env_token()`
 stays an environment read and nothing else, and there is a check that says so
-**behaviourally** — with a populated store on disk, `env_token()` must still
+**behaviourally** â€” with a populated store on disk, `env_token()` must still
 answer guest.
 
-### The hazard was real, and it happened anyway — in the tests
+### The hazard was real, and it happened anyway â€” in the tests
 
 Five checks broke the moment `lua_token()` reached the CLI, and not because the
 code was wrong. They asserted guest refusals, and this machine now has a stored
@@ -1753,15 +1859,15 @@ to be running as.
 
 ### The defect a rehearsal found by being run
 
-`--fetch --dry-run` **fetched both fix slots anyway** — 217 MB and two of the
-service's 25/day — while its own help promised "rehearse the whole workflow …
+`--fetch --dry-run` **fetched both fix slots anyway** â€” 217 MB and two of the
+service's 25/day â€” while its own help promised "rehearse the whole workflow â€¦
 and stop". The gate existed; it was in `cmd_luatools`, which is the *third*
 step, so the lua and the zip were already down by the time the rehearsal
 stopped. Every name it needs comes from the catalogue, so the whole thing is
 answerable without the bytes.
 
 **And the suite was pinning the bug.** Two checks proved "the manifest slot is
-fetched" *by running a rehearsal* — which was only possible because a rehearsal
+fetched" *by running a rehearsal* â€” which was only possible because a rehearsal
 fetched. A check that can only pass through a bug stops guarding the moment the
 bug is fixed, so that harness now runs the way the real command runs, with no
 `--dry-run`, and `cmd_fixapply` stubbed alongside `cmd_luatools`.
@@ -1770,9 +1876,9 @@ bug is fixed, so that harness now runs the way the real command runs, with no
 
 Including the three that matter most:
 
-- `gamefixes.env_token` grows the store lookup that was kept out of it — the
+- `gamefixes.env_token` grows the store lookup that was kept out of it â€” the
   purity invariant, falsified.
-- the rehearsal stops gating the fix slots — the 217 MB defect, re-armed.
+- the rehearsal stops gating the fix slots â€” the 217 MB defect, re-armed.
 - an expired session with nothing to renew it is returned as a bearer anyway, so
   the service answers 401 and the refusal blames the token rather than the
   missing refresh.
@@ -1780,7 +1886,7 @@ Including the three that matter most:
 One of the ten was NOT RED twice before it was: it **crashed** instead of
 failing, because removing the code normalisation makes the fixture seven
 characters and the length guard refuses it first. That is the batch-crash
-signature — "nothing fired at all" is indistinguishable from a blind check, and
+signature â€” "nothing fired at all" is indistinguishable from a blind check, and
 this file has twice mistaken it for one. The check now catches the refusal and
 reports a verdict, including "no". The other was an `expect` string still
 pointing at the old location after the token resolver moved.
@@ -1800,7 +1906,7 @@ made twice. `zaku_check` now prints **1072**.
 
 **And the previous revision's `1679` was wrong in a new way: it counted two
 suites twice.** It added `aes_check` 47 and `buildinfo_check` 147 to a total that
-already contained them — `zaku_check.run()` calls `aes_check.run()` and
+already contained them â€” `zaku_check.run()` calls `aes_check.run()` and
 `buildinfo_check._checks(_record)` itself, so those 194 are *inside* the 1036 and
 were being added on top. `manifest_check` 48 is the only one of the three that is
 genuinely additional. This is the first correction here that is not a carried
@@ -1808,14 +1914,14 @@ forward total: it needed the arithmetic to be wrong, not just stale.
 
 ---
 
-## 2026-10-11 — `os_matches` matched none of the real depot names
+## 2026-10-11 â€” `os_matches` matched none of the real depot names
 
 `plan.PLATFORM_TAGS` held SFF's **bracketed** tags (`[win]`, `[macos]`), and
 `os_matches` fell through to *"no oslist and no platform tag; kept"* for
-everything else. A lua.tools package tags its depots `(windows)`, `(macos)` — so
+everything else. A lua.tools package tags its depots `(windows)`, `(macos)` â€” so
 every depot in every package was kept, and `--os windows` fetched the macOS half.
 `PLAN.md` recorded this as measured at 1.22 GiB, in a table row marked *Correct,
-not a bug — the conservative direction*. The conservative direction was correct;
+not a bug â€” the conservative direction*. The conservative direction was correct;
 leaving the matcher unable to see a single real tag was not, and it had been
 sitting there the whole time.
 
@@ -1831,8 +1937,8 @@ Disco Elysium English Win64  NEEDY GIRL OVERDOSE Win   Mac - App
 Higurashi Watanagashi OSX Depot   Linux - Launch Overrides   Depot Linux
 ```
 
-**Seven packages carry a base depot plus a Windows, a macOS and a Linux one** —
-1034940, 1451940, 410890, 472870, 526490, 577480, 632470 — and before this
+**Seven packages carry a base depot plus a Windows, a macOS and a Linux one** â€”
+1034940, 1451940, 410890, 472870, 526490, 577480, 632470 â€” and before this
 change all four of every one of them were kept. `214490` (Alien: Isolation) is
 the widest: 16 macOS and Linux depots that `--os windows` was downloading.
 309 names, 198 tagged, **111 carrying no platform word at all**.
@@ -1843,8 +1949,8 @@ the widest: 16 macOS and Linux depots that `--os windows` was downloading.
 tag. A bare word cannot, so the bare vocabulary is a **separate table** consulted
 only after the bracketed one finds nothing, and matched against tokens from
 `re.findall(r"[a-z0-9]+", name)`. Tokenizing on non-alphanumerics is what makes
-`data_windows_lang_en` a Windows depot while `data_lang_en` — sitting right beside
-it in the same package — stays a language depot and is kept.
+`data_windows_lang_en` a Windows depot while `data_lang_en` â€” sitting right beside
+it in the same package â€” stays a language depot and is kept.
 
 Asking the bracketed tier first is what keeps every existing answer byte-identical
 and keeps its reason string unchanged, so all six pre-existing `os_matches` checks
@@ -1856,7 +1962,7 @@ still pass with the same wording.
 one risk in a change like this, so it is the thing the guards are about. Every
 real depot name carrying no platform word must still be kept, under every target.
 Checked two ways: against a fixture copied verbatim out of the packages
-(PROJECT.md rule 3 — the shape comes from the data, not from the matcher), and by
+(PROJECT.md rule 3 â€” the shape comes from the data, not from the matcher), and by
 replaying all 309 live names. **Zero untagged names are dropped, under any
 target.** Every base, content, language and redist depot keeps.
 
@@ -1868,8 +1974,8 @@ first four went NOT RED with *nothing fired at all*.
 That is the `_redability` driver running `fixes_check._checks` and
 `buildinfo_check._checks` and nothing else: `zaku_check.run()` holds the other
 1072 checks and was never entered, so a `plan.py` mutation passed against a module
-that was never re-read. Its own comments give the rule twice over — *a reset list
-prevents a stale module; it cannot make an uncalled one run* — and the fix is the
+that was never re-read. Its own comments give the rule twice over â€” *a reset list
+prevents a stale module; it cannot make an uncalled one run* â€” and the fix is the
 second half: `zaku_check._platform_checks` is now a named seam called by both
 `run()` and the driver, with `plan` and `zaku_check` on the reset list.
 
@@ -1889,8 +1995,8 @@ skip from `named [linux]; not windows` to `named linux; not windows`. The existi
 check asserted only that the depot was *skipped*, not what it said, so the suite
 stayed green and the message got less specific.
 
-A reason is the output of this function — `PLAN.md` is explicit that a plan has to
-show its work — and this one is what a human reads to decide whether a depot was
+A reason is the output of this function â€” `PLAN.md` is explicit that a plan has to
+show its work â€” and this one is what a human reads to decide whether a depot was
 skipped for the right reason. There is now a check pinning the exact string, and a
 sixth mutation that swaps the tag for the platform name so the check is shown red
 against it rather than assumed.
@@ -1898,7 +2004,7 @@ against it rather than assumed.
 ### The BOM incident, reproduced by the person who wrote it down
 
 Four numbers had to move across four documents, and they were moved with
-`Set-Content -Encoding UTF8` in PowerShell 5.1 — **which writes a BOM**. That is
+`Set-Content -Encoding UTF8` in PowerShell 5.1 â€” **which writes a BOM**. That is
 the exact failure `PROJECT.md` records for 2026-10-08, where a bad PowerShell edit
 cost a day and the text was only recoverable out of opencode's own database
 because nothing tracked it.
@@ -1911,16 +2017,16 @@ byte-level check on any file PowerShell has rewritten, whatever git says.**
 
 Checks: 44 new, all of them `os:`. The driver runs `fixes_check` 144,
 `buildinfo_check` 147 and the new `zaku_check._platform_checks` 44, so its
-baseline is 335 where it was 291. Mutations: 6 new, 103 → 109, all red.
+baseline is 335 where it was 291. Mutations: 6 new, 103 â†’ 109, all red.
 
 (That `fixes_check` figure is **144**, not the 147 the 2026-10-10 entry below
-claims for `135 → 147`. Measured from the run, like every other number here; the
+claims for `135 â†’ 147`. Measured from the run, like every other number here; the
 historical entry is left as written rather than retrofitted, but it should not be
 relied on.)
 
 ---
 
-## 2026-10-10 — two flags that were heard and ignored
+## 2026-10-10 â€” two flags that were heard and ignored
 
 Both were found by reading the source after the previous session ended, not by a
 failing check. Neither had a check at all, which is the point: nothing in the
@@ -1936,7 +2042,7 @@ argv = ["luatools", str(lua), "--out", str(out_dir), "--app", str(appid)]
 ```
 
 and `cmd_luatools` decides whether to log in by reading `ctx.args.login`. **The
-argv never set it, and the `fixes` parser had no way to set it** — it took no
+argv never set it, and the `fixes` parser had no way to set it** â€” it took no
 auth flags and `set_defaults(auth=False)`. So every composed download ran
 anonymous, and a depot needing an app access token failed with the same 401 as
 one needing no login at all. Diagnosed from the symptom in the previous session
@@ -1947,7 +2053,7 @@ The credentials were never the problem: `Credentials.read()` already finds
 sitting there unused.
 
 **Fixed by forwarding `--login`, and only `--login`.** The password is
-deliberately *not* forwarded — `ctx.creds` already carries it and `_sub_args`
+deliberately *not* forwarded â€” `ctx.creds` already carries it and `_sub_args`
 leaves `ctx` alone, so nothing needs to cross, and an argv is the sort of thing
 that ends up in a log line or a process table. There is a check that reads the
 argv that was really built and asserts the credential value is absent from it.
@@ -1970,11 +2076,11 @@ call site.
 
 The first version of the parser check asserted that `--login` parses. **It does
 not fail when the auth group is removed**, because `--login` is declared directly
-on the subparser and keeps working — the mutation took away `--steam-user` and
+on the subparser and keeps working â€” the mutation took away `--steam-user` and
 `--steam-pass`, which is what `main()` actually reads. That check went NOT RED
 against the exact fault it was written for.
 
-The second version asserted `hasattr(parsed, "steam_user")` and *did* go red —
+The second version asserted `hasattr(parsed, "steam_user")` and *did* go red â€”
 but for the wrong reason, which was worse. It passed `--steam-pass <sentinel>`
 on the command line, so when the group was gone argparse rejected the unknown
 flag, `parse_args` called `sys.exit`, and the whole check batch died. The driver
@@ -1986,7 +2092,7 @@ The third version searches for the sentinel by *value* rather than relying on a
 flag existing, and seeds `ctx.creds` directly. All five mutations now go red,
 each naming the check that fired.
 
-Checks: 12 new, 135 → 147. Mutations: 5 new, 98 → 103, all red.
+Checks: 12 new, 135 â†’ 147. Mutations: 5 new, 98 â†’ 103, all red.
 
 ### The counts in these documents were wrong again
 
@@ -1997,13 +2103,13 @@ a run, with the per-suite numbers beside the total so it can be checked.
 
 ---
 
-## 2026-10-09, last — the manifest file, which is why app 3768760 could not be installed
+## 2026-10-09, last â€” the manifest file, which is why app 3768760 could not be installed
 
 ### The premise that was wrong for most of the session
 
 Both halves of a LuaTools download were in hand and it still would not run. The lua at
 `config/stplug-in/3768760.lua` named depot `3768761` manifest
-`7322178669849310269`; the depot key `8284c5e8…` was in the fallback database. Depot
+`7322178669849310269`; the depot key `8284c5e8â€¦` was in the fallback database. Depot
 Downloader answered:
 
 ```
@@ -2023,13 +2129,13 @@ names a *manifest request code*, which I had read past twice.
 
 ### The fix is twenty lines, and it is a fetch
 
-`-manifestfile` skips the code lookup entirely — DepotDownloaderMod documents the
+`-manifestfile` skips the code lookup entirely â€” DepotDownloaderMod documents the
 requirement as "This Tool require a manifest file to work Due to GetManifestRequestCode
 Verification". And the listing is public: `manifest.luastools.xyz` serves
 `3768761/7322178669849310269` anonymously, 2,361,849 bytes, verified against the
 requested ids.
 
-`_plan_from_lua` only ever looked for a `.manifest` **beside the lua** — something the
+`_plan_from_lua` only ever looked for a `.manifest` **beside the lua** â€” something the
 user might already have shipped. Nobody thought to go and get one, so the run always
 fell through to the by-number path and always 401'd. `_manifest_sidecar` fetches it,
 caches it under `<out>/.zaku/`, and hands it to the downloader.
@@ -2037,8 +2143,8 @@ caches it under `<out>/.zaku/`, and hands it to the downloader.
 ### The same fix had to be made twice, and the check was green throughout
 
 The first pass went into `_plan_from_lua`, which is `zaku depots --source`. Its check
-passed. **`zaku luatools` resolves a lua by a different function entirely** — and that
-is the one `zaku fixes --fetch` actually calls — so it still asked Steam by number and
+passed. **`zaku luatools` resolves a lua by a different function entirely** â€” and that
+is the one `zaku fixes --fetch` actually calls â€” so it still asked Steam by number and
 still 401'd, with every check reporting green.
 
 The unit passed and the feature was broken, because "the helper works" and "the command
@@ -2058,11 +2164,11 @@ After the second pass, against the real lua and the real mirror:
 no 3768761_7322178669849310269.manifest beside the lua; fetching the manifest
 listing for depot 3768761 manifest 7322178669849310269 rather than asking Steam
 for it, which needs an entitlement this session may not have
-manifest listing: 2,361,849 bytes from https://manifest.luastools.xyz/m/…
+manifest listing: 2,361,849 bytes from https://manifest.luastools.xyz/m/â€¦
     3768761_7322178669849310269.manifest: 53.25 GiB on disk
 ```
 
-**53.25 GiB** — and that is the fix's build, which is the whole point. There is now a
+**53.25 GiB** â€” and that is the fix's build, which is the whole point. There is now a
 check that drives `cmd_luatools` end to end rather than the helper, for the same
 reason.
 
@@ -2088,7 +2194,7 @@ with it.
 Steam's wording for a declined token is `Insufficient privileges to get access token`,
 which sends an operator looking for something to buy. Once a manifest file *is* in hand
 the manifest request code was never asked for, so the credential being declined is the
-**app access token** — which a manifest file does not supply and which `-apptoken`
+**app access token** â€” which a manifest file does not supply and which `-apptoken`
 exists to provide. `depotdownloader.refused_a_credential` draws that line, and it is
 narrower than `refused` on purpose: a bad depot key is a different problem with a
 different answer, and a network fault is neither.
@@ -2098,7 +2204,7 @@ different answer, and a network fault is neither.
 Three of the new checks reported NOT RED with `CRASH` as the reason, and all three were
 my fault rather than the code's: a `fetch_manifest` stub returning `None` makes the
 caller fail unpacking it, and a check that raises is **indistinguishable in the output**
-from a check that cannot fail — which is the exact failure this file exists to catch.
+from a check that cannot fail â€” which is the exact failure this file exists to catch.
 The stubs now return valid manifests and record calls instead of exploding, and the
 fallback checks bind their results to defaults before the call rather than unpacking it
 after.
@@ -2110,25 +2216,25 @@ fixture parsed cleanly as **depot 0, manifest 0**. It verified nothing and looke
 correct. Field numbers are now `manifest`'s own constants and the section payload is the
 bare field run.
 
-`buildinfo_check` 119 → **135**. `_redability` 89 → **98**, all red, baseline 279.
+`buildinfo_check` 119 â†’ **135**. `_redability` 89 â†’ **98**, all red, baseline 279.
 
 ---
 
-## 2026-10-09, later still — `zaku fixes --fetch`, and the batch hole behind it
+## 2026-10-09, later still â€” `zaku fixes --fetch`, and the batch hole behind it
 
 ### The batch route had no guard on it
 
 `build_mismatch` found the fix's lua in three places: the `--for-lua` path, one
 beside the archive, and any `*.lua` in the game directory. **`fixapply.from_download`
 satisfied none of them.** It downloaded a fix into a temp directory, so there was no
-lua beside the archive, and the game folder had none either — so it applied a fix built
+lua beside the archive, and the game folder had none either â€” so it applied a fix built
 for one manifest onto whatever build `zaku batch` had just downloaded, and reported
 success. The identical crash, through the one command the guard could not see.
 
 It now fetches `SLOT_MANIFEST` as well as `SLOT_FIX`, keeps the lua in a parseable
 name, and hands it to the apply as `for_lua`. LuaTools names the manifest slot after
 the fix, which is a `.zip` as often as not, so a saved file of that name is not a lua
-`read_lua` can parse — `fixapply.manifest_slot_name` normalises it.
+`read_lua` can parse â€” `fixapply.manifest_slot_name` normalises it.
 
 **What went wrong:** the check was written against `apply_zip`'s callers, and
 `from_download` was never one of them until the bug was already live. Three of the
@@ -2142,35 +2248,35 @@ for` and carried on, on the reasoning that an unchecked apply beats no apply. **
 does not**: it is the crash this function exists to prevent, reached again one line
 later. It refuses now, and the reason says so.
 
-The distinction that carries meaning is one already computed — `has_slot(SLOT_MANIFEST)`
-— and it is exactly the right one. A fix with no manifest slot was never checkable and
+The distinction that carries meaning is one already computed â€” `has_slot(SLOT_MANIFEST)`
+â€” and it is exactly the right one. A fix with no manifest slot was never checkable and
 is not made worse by saying so; Ryuu's archives have none and still apply. A fix with
 one that could not be retrieved is precisely the case where proceeding is guessing.
 
-### `zaku fixes --fetch` — the three commands, in the order that matters
+### `zaku fixes --fetch` â€” the three commands, in the order that matters
 
 lua, then the build it names, then the zip. LuaTools' own order. Every input can come
 from disk or the service, and only the service needs a token, so a machine with no
-token can still do the whole thing for any title whose lua it already has — which is
+token can still do the whole thing for any title whose lua it already has â€” which is
 the common case, since LuaTools installs that lua as part of using the fix at all.
 
 ### Two defects the checks found, both in code written the same session
 
 **The dry-run block discarded the apply's exit code.** A rehearsal that found a real
-problem — a refusal, a mismatch — still exited 0, which is the one thing a rehearsal
+problem â€” a refusal, a mismatch â€” still exited 0, which is the one thing a rehearsal
 exists to catch. It returns the apply's code now.
 
 **Four rehearsals shared one output directory, and that hid the guard above.** The
 first left its destination folder behind, so every later one took the "the game folder
 exists, go ahead and apply" branch. A mutation that forced that branch on the *first*
 run changed nothing, because by then it was what happened anyway. Each rehearsal gets
-its own directory now — which is the isolation every check in that batch wanted and
+its own directory now â€” which is the isolation every check in that batch wanted and
 did not have.
 
 ### The token routes had no coverage at all
 
 `gamefixes.download` is stubbed rather than called, so the token branches are exercised
-offline and can assert **which slot was asked for** — the part that matters, and the
+offline and can assert **which slot was asked for** â€” the part that matters, and the
 part the live service could only demonstrate by not working. The stub creates the
 parent directory before writing, because the real one does and a stricter stub is not
 a stricter test.
@@ -2180,11 +2286,11 @@ code's: one set `lua = None` and blew up three lines later rather than changing
 behaviour, the other matched a line with the wrong indentation. A mutation that crashes
 is not a mutation.
 
-`buildinfo_check` 100 → **119**. `_redability` 79 → **89**, all red.
+`buildinfo_check` 100 â†’ **119**. `_redability` 79 â†’ **89**, all red.
 
 ---
 
-## 2026-10-09, later — Ryuu's fixes, which have no API
+## 2026-10-09, later â€” Ryuu's fixes, which have no API
 
 007 First Light has a published fix. It is on `generator.ryuu.lol`, there is no
 JSON endpoint for it, and the catalogue is scraped.
@@ -2226,7 +2332,7 @@ replaced**, and `zaku fixes <dir> --applied` read the record back as
 
 **A 220 MB archive was written to a file named after the output directory.**
 `fetch` asked `out.is_dir()` about a path that had not been created yet, so it
-answered no, took the path as the *filename*, and wrote it — while the command
+answered no, took the path as the *filename*, and wrote it â€” while the command
 reported "1 fix archive(s)" and printed a `zaku fixapply` line pointing at the
 file. Found by looking for the file the command claimed to have written. The
 caller now says which it meant (`dest_is_dir`), because a path that does not
@@ -2246,7 +2352,7 @@ fixes; the count the page declares caught both. That cross-check is now the
 guard, and it is why the parser refuses rather than returning an empty catalogue.
 
 **Two of the three page-shape refusals are unremovable one at a time.** They are
-mutually redundant — measured, not assumed — so a mutation aimed at any single
+mutually redundant â€” measured, not assumed â€” so a mutation aimed at any single
 one of them reported NOT RED, correctly: the other two still refused. The
 redundancy stays (three independent refusals for "this is not the page" is a
 good trade) and `ryuufixes.STRICT` was added so one edit can take all three
@@ -2259,7 +2365,7 @@ defects, and the visible failure needed all three.
 
 **A depot-first lua was read as its own depot.** `read_lua` passed no appid, so
 the guess "the first `addappid` is the app" named depot `3768761` the app and
-then skipped that depot's key line as if it were the app's — the same shape as
+then skipped that depot's key line as if it were the app's â€” the same shape as
 the 2415010 case documented in the README. The run printed
 `app 3768761` and `1 depot(s) have no key from the lua`: a false statement about a
 file whose entire purpose is to carry a key. `appid` is now threaded through
@@ -2267,8 +2373,8 @@ file whose entire purpose is to carry a key. `appid` is now threaded through
 
 **Threading it was not enough.** `zaku luatools <file>.lua` with no `--app` still
 printed `app 3768761`, because the CLI did not know the app id either and there
-was no path from the filename. LuaTools names a package `<appid>.lua` — that is
-where the zip it serves got its name — so a purely numeric stem is now the app id
+was no path from the filename. LuaTools names a package `<appid>.lua` â€” that is
+where the zip it serves got its name â€” so a purely numeric stem is now the app id
 by convention, used only when the caller passed nothing and the guess would
 otherwise be taken. A stem that is not a number changes nothing.
 
@@ -2290,7 +2396,7 @@ depot that wrote nothing this run and legitimately completed an earlier one.
 
 Three of these were mutually masking, and that is worth recording: the scratch-only
 directory was answered correctly by *either* guard alone, so a mutation of one was
-invisible until a case was added that isolates it — scratch-holding-a-file for the
+invisible until a case was added that isolates it â€” scratch-holding-a-file for the
 name-skip, our-own-empty-directory for the descent. Six mutations here reported
 NOT RED first, and five of the six were a check pointing at the wrong neighbour,
 not a check that could not fail.
@@ -2302,7 +2408,7 @@ repo carries no dependencies. Reported rather than skipped, because "Ryuu has a
 fix for this game" and "this tool can use it" are different claims.
 
 **DPAPI.** The `%AppData%\LuaToolsGui\auth.dat` route was designed, written down
-in `PLAN.md`, and then **declined at the operator's instruction** — it means
+in `PLAN.md`, and then **declined at the operator's instruction** â€” it means
 lifting a session token out of another application's credential store. Nothing
 in `fixauth.py` opens it, and a check asserts the module contains no DPAPI call
 and no `%APPDATA%` read, tokenising the source so the docstring that *describes*
@@ -2310,12 +2416,12 @@ the declined route does not count as one.
 
 ### Verification
 
-zaku_check **836 → 889** (+53). prep_check 57, selftest 477, unchanged. The two
+zaku_check **836 â†’ 889** (+53). prep_check 57, selftest 477, unchanged. The two
 zaku_check failures are pre-existing and host-dependent.
 
-`_redability.py` **35 → 60** mutations, **60 of 60 red**, baseline 144. Six of the
+`_redability.py` **35 â†’ 60** mutations, **60 of 60 red**, baseline 144. Six of the
 new ones are the `done: 0 B` defects below reproduced as mutations. `fixauth`,
-`ryuufixes` and `luatools` are on **both** module reset lists — a module left off
+`ryuufixes` and `luatools` are on **both** module reset lists â€” a module left off
 either one makes every mutation against it blind, which the previous session
 found the hard way. **wrong `expect` substrings** naming a check that had not
 fired, one was a **check that tested the matchers instead of the assembly**, and
@@ -2324,7 +2430,7 @@ the mutation.
 
 ---
 
-## 2026-10-09, later still — the build is now written down, and the crash explained
+## 2026-10-09, later still â€” the build is now written down, and the crash explained
 
 Same operator, same title, a re-download that had to be planned before it was run.
 Four things: the crash had a cause, the loader had a bug that hid it, the folder now
@@ -2338,7 +2444,7 @@ fiction.
 `zaku fix` then `zaku fixapply`, in the documented order, on app 3768760. The game
 crashed on launch with nothing in any log. The first conclusion was that `zaku fix`
 and the crack were both providing a Steam API, because `zaku fix` deploys more than
-`steam_api64.dll` — the coldloader path adds `coldloader.dll`, an emulated
+`steam_api64.dll` â€” the coldloader path adds `coldloader.dll`, an emulated
 `steamclient64.dll` and a proxy, none of which the fix touches, so all of them
 survived the overwrite.
 
@@ -2351,7 +2457,7 @@ Fault offset:        0x000000000c9fd01c   identical on every launch
 ```
 
 Seven events in thirty days, all from `C:\zaku-test\app 3768760`, none from a known-good
-copy — and **the fault offset was the same whether or not `zaku fix` had been
+copy â€” and **the fault offset was the same whether or not `zaku fix` had been
 deployed**. A cause identical with and without the thing blamed for it is not that
 cause. That check stays, because the arrangement is genuinely bad and genuinely
 detectable, but it did not prevent this and the previous entry said it did.
@@ -2363,7 +2469,7 @@ The game *data* was not:
 | file | working copy | the download | |
 |---|---|---|---|
 | `Runtime/chunk0.rpkg` | 20,668,252,289 | 23,151,713,232 | differs, +2.5 GB |
-| `Runtime/chunk1.rpkg` | 35,784,061,267 | 33,558,329,077 | differs, −2.2 GB |
+| `Runtime/chunk1.rpkg` | 35,784,061,267 | 33,558,329,077 | differs, âˆ’2.2 GB |
 | `Runtime/packagedefinition.txt` | 35,284 | 35,284 | same |
 
 **A fix is built for one build, and this one was built for a build older than the
@@ -2371,7 +2477,7 @@ manifest the download package pinned.** Which brings the real defect, below.
 
 ### The manifest slot was never fetched, so the fix's own build was never known
 
-A lua.tools fix has **two independent slots** — LuaTools' own `FixesViewModel` gates
+A lua.tools fix has **two independent slots** â€” LuaTools' own `FixesViewModel` gates
 them separately: `CanDownloadManifest => HasManifest && ...` and
 `CanDownloadFix => HasFix && GameInstalled && !IsApplied`. The manifest slot is a lua
 pinning the exact manifests the fix was cut against; LuaTools installs it to
@@ -2382,18 +2488,18 @@ Two luas were on that machine and they disagreed:
 
 | lua | pins |
 |---|---|
-| `Downloads\3768760.lua` — a generated download package | `88787727931606958` |
-| `Steam\config\stplug-in\3768760.lua` — the fix's own slot | `7322178669849310269` |
+| `Downloads\3768760.lua` â€” a generated download package | `88787727931606958` |
+| `Steam\config\stplug-in\3768760.lua` â€” the fix's own slot | `7322178669849310269` |
 
 Confirmed byte-for-byte: manifest `7322178669849310269` lists `chunk0.rpkg` at
-20,668,252,289 and `chunk1.rpkg` at 35,784,061,267 — the working copy exactly, and 73
+20,668,252,289 and `chunk1.rpkg` at 35,784,061,267 â€” the working copy exactly, and 73
 files as the working copy has.
 
 **`SLOT_MANIFEST` was defined, handled, tested and mutated, and requested by nothing.**
 `gamefixes.download` has exactly one caller in the repository and it passes
 `SLOT_FIX`. So `zaku` could fetch a crack with no way to know which build it belonged
-to, and `Fix.title` — a Steam build id, `23388781` here, which LuaTools passes into
-its own install job — was *"displayed and never matched on"*.
+to, and `Fix.title` â€” a Steam build id, `23388781` here, which LuaTools passes into
+its own install job â€” was *"displayed and never matched on"*.
 
 Three changes, all token-free:
 
@@ -2402,7 +2508,7 @@ Three changes, all token-free:
    never guessed.
 2. **`zaku fixapply --for-lua`** compares the lua's pinned manifests against the
    folder's `Zakuinfo.txt` and refuses on a mismatch, naming the fetch. **No lua is
-   not a mismatch** — Ryuu publishes archives with no manifest slot.
+   not a mismatch** â€” Ryuu publishes archives with no manifest slot.
 3. **`fixrecord` gained `manifests`** (RECORD_VERSION 2), filled from the folder's own
    record at apply time, so `zaku fixes --applied` reports which build a fix went
    onto. Older records read with it empty, which means "not known".
@@ -2424,24 +2530,24 @@ above survived as long as it did.
 
 `zaku-loader.log` showed four launches all reaching `loaded steamclient64.dll --
 done`, every one logging `SteamAppId=3768760 read from` followed by **nothing**.
-That reads as "read from nowhere" and sent the diagnosis after the appid — which
+That reads as "read from nowhere" and sent the diagnosis after the appid â€” which
 was in fact correct.
 
 `zaku_read_appid` took a `const wchar_t **found`, pointed it at `path`, a
 `wchar_t[512]` declared **inside the loop body**, and returned. The caller logged a
 dead stack frame. It had never shown, because on the machine it was written on that
 frame still held the path, so the README's sample output shows a correct-looking
-line — luck, not a passing test, and undefined behaviour that could equally have
+line â€” luck, not a passing test, and undefined behaviour that could equally have
 printed a plausible wrong path. The path is copied into caller-owned storage now,
 and the DLL is rebuilt by `loader/build.py` from the source beside it.
 
 **There was no acceptance test, which is why it survived.** There is now one: a
 host process loads the built DLL against a fixture and reads the log back. Against
 the pre-fix source, built from `HEAD`, it scores **2 of 4** and reproduces the empty
-path exactly. Against the fix, **4 of 4** — root `steam_appid.txt`,
+path exactly. Against the fix, **4 of 4** â€” root `steam_appid.txt`,
 `steam_settings/steam_appid.txt`, no file, and a file holding no digits.
 
-### `Zakuinfo.txt` — which build is in this folder
+### `Zakuinfo.txt` â€” which build is in this folder
 
 `C:\Games\app 3768760` is 53 GiB of content that says nothing about what it is.
 A clean `zaku luatools` now writes `Zakuinfo.txt` into the folder it filled, with a
@@ -2452,7 +2558,7 @@ machine-readable `.zaku/build.json` beside it.
 nothing on this route fetches app info unless `--public` was passed.
 
 **The date is free and exact.** DepotDownloaderMod prints
-`Manifest 88787727931606958 (10/06/2026 13:55:17)` — the manifest's own timestamp —
+`Manifest 88787727931606958 (10/06/2026 13:55:17)` â€” the manifest's own timestamp â€”
 and nothing was reading it. For 007 First Light that is the build's date, and it
 costs nothing because the output is already in memory to decide whether the run
 succeeded. It is scraped from the in-memory lines, never from the log file, which
@@ -2462,7 +2568,7 @@ Three things this cost a bug each, all found by the checks rather than by readin
 
 - **`DepotResult.to_dict()` has no `depot_id` key.** The first version keyed the
   results by it, so every lookup missed and the record was written with no transfer
-  total and no measured size — while looking entirely correct.
+  total and no measured size â€” while looking entirely correct.
 - **`resolved` is not the fetched list.** It also carries the depots that were named
   and then skipped, and the record listed four depots for a two-depot fetch.
 - **`Zakuinfo.txt` would have made every re-run a resume.** It is a file at the game
@@ -2472,8 +2578,8 @@ Three things this cost a bug each, all found by the checks rather than by readin
 ### `zaku verify` checks the folder, not the store
 
 It derived every manifest from current Steam app info, which answers *"is this
-folder still current?"*. For an archival download — the entire reason this tool pins
-manifests — verifying an older build compared it against a manifest it was never
+folder still current?"*. For an archival download â€” the entire reason this tool pins
+manifests â€” verifying an older build compared it against a manifest it was never
 fetched from and reported the result as though it were about the bytes on disk. It
 reads the record first now and verifies what is there.
 
@@ -2486,14 +2592,14 @@ name.
 ### Three flags that were accepted and did nothing
 
 Asked for a faster download route through Steam. **DepotDownloaderMod is SteamKit2**
-— the same library LuaTools and BetterSteamTools use, the same CDN, the same keys —
+â€” the same library LuaTools and BetterSteamTools use, the same CDN, the same keys â€”
 so there was no faster route to switch to, and SteamCMD's `app_update` cannot
 address a depot or a manifest id at all. What was missing was three settings the
 installed build already had:
 
 - `--cellid` and `--lancache` existed in the binary and were declared on `depots`
-  alone. `download_depot` had **no `extra` parameter**, so `luatools` and `get` —
-  the routes that do the most downloading — could not reach either flag even once
+  alone. `download_depot` had **no `extra` parameter**, so `luatools` and `get` â€”
+  the routes that do the most downloading â€” could not reach either flag even once
   declared.
 - `zaku batch` declared `--cellid` and `--lancache` and **silently dropped all
   eleven of its DepotDownloader flags**, which read them from `ctx.args` and had no
@@ -2502,47 +2608,47 @@ installed build already had:
 - `--cellid` had **no validation**, so `--cellid abc` reached the subprocess.
 
 **And the premise was measured before anything was built.** One 53.36 GiB fetch ran
-at **320–425 Mbps** — 54,456,030,224 bytes in roughly eighteen minutes, from the
+at **320â€“425 Mbps** â€” 54,456,030,224 bytes in roughly eighteen minutes, from the
 staging timestamps. That is most of what the connection carries; the whole remaining
 headroom is about 2x. `-lancache` is the one transformative setting here and only on
 a *re*-download.
 
 ### Verification
 
-zaku_check **889 → 961** (+72). prep_check 57, selftest **477 → 482** (+5). The two
+zaku_check **889 â†’ 961** (+72). prep_check 57, selftest **477 â†’ 482** (+5). The two
 zaku_check failures remain pre-existing and host-dependent.
 
-`_redability.py` **60 → 72** mutations, **72 of 72 red**, baseline 216. `buildinfo`
+`_redability.py` **60 â†’ 72** mutations, **72 of 72 red**, baseline 216. `buildinfo`
 and `buildinfo_check` are on **both** reset lists, and the driver now calls
-**both check modules** — which is the part that was missed first.
+**both check modules** â€” which is the part that was missed first.
 
 **Eleven mutations reported NOT RED with a perfectly correct reset list**, because
 popping a module from `sys.modules` prevents a *stale* one and cannot make an
 *uncalled* one run: the driver called `fixes_check._checks` and nothing else, so the
 new checks never executed and there was nothing for a mutation to fail. A reset list
 prevents staleness; calling the module is a separate half. Both are needed, and the
-symptom of having only one is "nothing fired at all" — indistinguishable, from the
+symptom of having only one is "nothing fired at all" â€” indistinguishable, from the
 output, from a check that genuinely cannot fail.
 
 Four more were NOT RED after that, and every one was a real defect in the check
 rather than the code:
 
-- **"no `.part` file is left behind" cannot detect a non-atomic write** — a direct
+- **"no `.part` file is left behind" cannot detect a non-atomic write** â€” a direct
   write leaves none either. It now watches `Path.write_text` and asserts a `.part`
   path was written at all.
 - **The `Already have manifest N for depot D.` guard was the anchor, not the
   pattern.** With `.match()`, no mutation of the pattern could demonstrate the guard
   worked, because the line does not begin with "Manifest" at all. `manifest_dates`
-  now `search`es and the parentheses carry the guard — which is also more robust,
+  now `search`es and the parentheses carry the guard â€” which is also more robust,
   since the tool indents some of its output by two spaces.
 - **The malformed-record cases "broke" a record by overwriting the JSON while
   leaving a good text copy beside it**, so `read` correctly returned the copy and
   four checks failed. The test's fault, not the code's.
-- **Two mutations targeted code that was not the guard** — `--cellid`'s
+- **Two mutations targeted code that was not the guard** â€” `--cellid`'s
   `isdigit`, and an `except` clause whose removal could not raise.
 
-`fakestack.py` learned to print the two lines the real tool prints — the manifest's
-date and the compressed transfer — because a stand-in that omits them cannot
+`fakestack.py` learned to print the two lines the real tool prints â€” the manifest's
+date and the compressed transfer â€” because a stand-in that omits them cannot
 exercise anything that reads them. The `luatools` end-to-end now asserts the record
 is written by the real command; every unit check of this feature would have passed
 with the call to `buildinfo.write` deleted from `cmd_luatools`.
@@ -2557,7 +2663,7 @@ head of this section. Three things shipped against the real cause, all token-fre
 - `zaku fixapply --for-lua` refuses a fix applied over a build its lua does not name
 - `fixrecord` records which build a fix went onto
 
-zaku_check **961 → 989** (+28), selftest 482, prep_check 57. `_redability.py` **72 →
+zaku_check **961 â†’ 989** (+28), selftest 482, prep_check 57. `_redability.py` **72 â†’
 79** mutations, **79 of 79 red**, baseline 244.
 
 **Adding the build field surfaced a second parser of the same shape.** `read()` and
@@ -2574,7 +2680,7 @@ Two of this batch's mutations reported NOT RED first, and both were the test's f
   folder's build outright, which is the failure that would miss a real mismatch.
 - **The DLC-superset fixture was not a superset.** Its extra depot had no
   `setManifestid`, so it never entered `plan.depots` and the case exercised nothing.
-  With one, `ours == theirs` fails where `ours <= theirs` passes — which is the
+  With one, `ours == theirs` fails where `ours <= theirs` passes â€” which is the
   distinction the check exists to make.
 
 And one was a check naming the wrong neighbour, the same mistake as earlier in this
@@ -2591,7 +2697,7 @@ download queue. It is a **fourth** thing the tool does, not a mode of `zaku fix`
 
 ### What it is, and where it sits
 
-A lua.tools fix is a per-game bundle for problems Steam never carried — OnlineFix,
+A lua.tools fix is a per-game bundle for problems Steam never carried â€” OnlineFix,
 Rockstar, Ubisoft, SteamTools Achievements Fix, Denuvo, voices38. So it runs
 **after** the patch, never instead of it, and where the two overlap the fix wins.
 That overlap is measurable rather than theoretical: the reference implementation's
@@ -2600,19 +2706,19 @@ own record for app 2161700 lists six `steam_api64.dll` replacements and nine
 overwriting the fix's own build seconds later.
 
 **Verified against a real prior apply by the other implementation.** Ground truth
-is on disk — `%APPDATA%\LuaToolsGui\applied-fixes.json` names app 2161700, fix
-`a761a38f-…`, 16 files, applied 2026-09-20, and the game's own `.luatools-fix/`
+is on disk â€” `%APPDATA%\LuaToolsGui\applied-fixes.json` names app 2161700, fix
+`a761a38f-â€¦`, 16 files, applied 2026-09-20, and the game's own `.luatools-fix/`
 tree holds the pre-fix originals as `.bak`:
 
 | | |
 |---|---|
 | the six `.bak` originals, rebuilt and hashed | **6/6** match the record's `hashBefore` |
 | the ten post-fix files, written and hashed | **10/10** match the record's `hashAfter` |
-| added/replaced split across all 16 paths | **10 / 6** — the record's own split |
-| `steam_appid.txt` | ours `1f2c24ec…8744`, the record's `hashAfter`, byte for byte |
+| added/replaced split across all 16 paths | **10 / 6** â€” the record's own split |
+| `steam_appid.txt` | ours `1f2c24ecâ€¦8744`, the record's `hashAfter`, byte for byte |
 
-Six of the sixteen post-fix binaries are no longer on this host — Steam replaced
-them since the apply — so their post-fix side is not compared. Everything that
+Six of the sixteen post-fix binaries are no longer on this host â€” Steam replaced
+them since the apply â€” so their post-fix side is not compared. Everything that
 can be compared, is.
 
 ### Three defects found while finishing it
@@ -2620,15 +2726,15 @@ can be compared, is.
 **`fixes_applied` named fixes that were never touched.** `batch._chain_fixes`
 built the list from the catalogue's fixes rather than from the ids the writer
 returned, so `--json` reported a fix as applied that `_apply_game_fixes` had just
-skipped for having no `fix` slot. The printed line was honest — it named the skip
-— and the machine-readable field beside it was not, which is the arrangement
+skipped for having no `fix` slot. The printed line was honest â€” it named the skip
+â€” and the machine-readable field beside it was not, which is the arrangement
 `PROJECT.md` rule 2 calls the serious kind of wrong. The fix changes the injected
 callable's contract to return `(phrase, applied_ids)`. **It had no check at all**,
 which is the other half of the finding: `_chain_checks` exists now and holds ten.
 
 **`_redability.py` reported verdicts that depended on the clock.** CPython keys a
 `.pyc` on the source's mtime *truncated to whole seconds* plus its size, so
-mutate-and-restore inside one second restores the size — and if a `__pycache__`
+mutate-and-restore inside one second restores the size â€” and if a `__pycache__`
 entry carries that same second, the import reads the stale bytecode instead of
 the file on disk. `hasManifest is ignored` came back NOT RED about **one run in
 four** while going red every time it was measured on its own; the other 34
@@ -2640,7 +2746,7 @@ hear.
 
 **A documentation guard that could not see its own subject.** The env guard
 requires a *string literal* in `os.environ.get(...)`, which is the right
-constraint — a constant is invisible to it, and the mutation that reads
+constraint â€” a constant is invisible to it, and the mutation that reads
 `os.environ.get(ENV_TOKEN, "")` defeats it. The first cut at this feature passed
 that constant and so slipped past a guard it should have reddened.
 
@@ -2664,7 +2770,7 @@ that constant and so slipped past a guard it should have reddened.
 - **A restore for `fixapply`.** One-way, by decision: no backups, no revert. That
   is argued in `fixapply`'s docstring and in the README, and it is also the thing
   most likely to be regretted. The record carries no `hash_before` for the same
-  reason — with no backup and no restore it would be a claim nothing could check,
+  reason â€” with no backup and no restore it would be a claim nothing could check,
   which is worse than absent. `hash_after` is there so `--applied` can tell a game
   update from a hand-edit.
 - **`manifest`-only fixes applied.** They carry no files to drop in, so they are
@@ -2674,7 +2780,7 @@ that constant and so slipped past a guard it should have reddened.
 
 ## 2026-10-08, later
 
-### `be3f57b` — docs: three files were corrupted by an edit, and nothing tracked them
+### `be3f57b` â€” docs: three files were corrupted by an edit, and nothing tracked them
 
 **What happened.** A commit-message fix at 15:49 went through PowerShell with
 an array that had been flattened, so `$p[0]` was one character and
@@ -2683,9 +2789,9 @@ an array that had been flattened, so `$p[0]` was one character and
 
 | | |
 |---|---|
-| every capital `S` in `PLAN.md` | → lowercase `t` — `Steam` → `tteam`, `SHA-1` → `tHA-1`, `Status` → `ttatus`, `PLATFORM_TAGS` → `PLATFORM_TAGt` |
-| every capital `T` in `CHANGELOG.md` | → lowercase `e` — `The` → `ehe` (×77), `Tests` → `eests`, `UTF-8` → `UeF-8`, `PROJECT.md` → `PROJECe.md` |
-| all three | read as cp1252 and written back with a BOM, so every `—` became `â€"` and every `→` became `â†’` |
+| every capital `S` in `PLAN.md` | â†’ lowercase `t` â€” `Steam` â†’ `tteam`, `SHA-1` â†’ `tHA-1`, `Status` â†’ `ttatus`, `PLATFORM_TAGS` â†’ `PLATFORM_TAGt` |
+| every capital `T` in `CHANGELOG.md` | â†’ lowercase `e` â€” `The` â†’ `ehe` (Ã—77), `Tests` â†’ `eests`, `UTF-8` â†’ `UeF-8`, `PROJECT.md` â†’ `PROJECe.md` |
+| all three | read as cp1252 and written back with a BOM, so every `â€”` became `Ã¢â‚¬"` and every `â†’` became `Ã¢â€ â€™` |
 
 `PROJECT.md` took the encoding damage and no substitution, which is worth
 stating because the interrupted session's own note claimed otherwise: it
@@ -2705,7 +2811,7 @@ rather than guessed: 23 word forms over 41 occurrences in `PLAN.md`, 28 over
 
 **Where the map came from, and the two entries it could not have got right.**
 The obvious source is this repository's own history, which is exactly what was
-not available — and the next best thing was opencode's SQLite database, which
+not available â€” and the next best thing was opencode's SQLite database, which
 holds every `read` tool output a previous session produced. 36,362 parts dated
 before the corruption gave a 519,268-token vocabulary; a token absent from it
 whose one-character fix is present is damaged, and a token present in it is
@@ -2732,7 +2838,7 @@ achievement identifier into the file that argues names must not be invented.
 Every environment variable restored was checked against the code that reads
 it, in both directions: `ZY_STEAM_ROOT`, `ZC_STEAM_CONFIG_VDF`, `ZC_DDM_TOOLS`
 and `ZY_CONNECTIONS` all appear in `zaku/`, and `ZC_REAL_CONNECTIONS` appears
-nowhere — which is the point `9442306` makes, that it is documented and read by
+nowhere â€” which is the point `9442306` makes, that it is documented and read by
 nothing. A restoration that made the docs name a variable the code reads would
 have been the wrong repair.
 
@@ -2750,7 +2856,7 @@ failures. An edit made in a copy and never copied back leaves the repository a
 version behind with nothing to say so; an edit made in the copy reads as
 current, and it is the file the next session opens. So the guard checks that
 the three are here, that no copy of them is one directory up, and that
-`PROJECT.md` no longer makes the claim that put them there — the last one
+`PROJECT.md` no longer makes the claim that put them there â€” the last one
 because the sentence is what sends a reader to the wrong file, not the layout.
 
 *Revert evidence, all three at once:* renaming `CHANGELOG.md` aside, dropping
@@ -2759,7 +2865,7 @@ exactly **3 checks** red, each naming its own cause; `628 passed, 3 failed`.
 
 *Also corrected here:* `PROJECT.md` claimed **1261 checks** immediately after
 naming three suites which total 1166. Both numbers were true and neither said
-which was which — a total is only meaningful next to what it totals. The line
+which was which â€” a total is only meaningful next to what it totals. The line
 now gives both, and both were re-derived from real runs rather than from the
 numbers the interrupted edit left behind: `zaku_check` 628, `prep_check` 61,
 `selftest` 477, `aes_check` 47, `manifest_check` 48.
@@ -2770,12 +2876,12 @@ possible at all only because a tool this repository does not own happens to
 keep a verbatim record of what it read. Neither of those is a good reason to
 leave documents untracked.
 
-zaku_check 628 → 631.
+zaku_check 628 â†’ 631.
 
 ### The proxy path, end to end
 
 Eleven commits after that one, and the shape of them is worth naming before the
-detail: **six of them are the proxy path** — detect which name a game would be
+detail: **six of them are the proxy path** â€” detect which name a game would be
 loaded under, prove the proxy can forward what this machine has, write our own
 loader, deploy it, and prove the whole thing on a real title by launching it. The
 other five are corrections the work exposed, and two of those came from *running*
@@ -2795,10 +2901,10 @@ the game rather than from reading anything.
 | `c05533c` | **deploy the proxy path when there is no `steam_api` DLL to replace** |
 | `ad7602c` | crack-only zip: the patch without the 3.65 GB |
 
-### `a0a7c0f` — a game with no `steam_api` DLL was told it was being deployed
+### `a0a7c0f` â€” a game with no `steam_api` DLL was told it was being deployed
 
 `fix` printed `Deploying anyway`, and then deployed nothing. The three messages in
-a row — the note, the verb list, and the outcome's `detail: nothing to do` — were
+a row â€” the note, the verb list, and the outcome's `detail: nothing to do` â€” were
 all true and none of them was about the same action.
 
 The cause was structural: `goldberg.apply` works by *replacing* an existing
@@ -2806,8 +2912,8 @@ The cause was structural: `goldberg.apply` works by *replacing* an existing
 real Ren'Py game (app 2835570): `state: patched`, `detail: nothing to do`, **zero
 files written**, and an exit code agreeing with the least useful of the three.
 
-This is the same species as `03ea88f` six commits earlier — a false *negative*
-presented as a result — reached from the other end. The fix was to stop claiming
+This is the same species as `03ea88f` six commits earlier â€” a false *negative*
+presented as a result â€” reached from the other end. The fix was to stop claiming
 the deployment, and to say what was missing instead. What it did **not** do was
 stop: the answer to "there is nothing to swap" turned out to be "there is another
 way to deploy", which took six more commits and is the rest of this section.
@@ -2815,15 +2921,15 @@ way to deploy", which took six more commits and is the rest of this section.
 *Revert evidence:* three checks, one per message in the run's output, so the
 narration cannot agree with itself and disagree with the outcome.
 
-### `777586c` — a proxy that forwards nothing must be refused, not used
+### `777586c` â€” a proxy that forwards nothing must be refused, not used
 
 `proxy_gaps` measured the answer and `proxy_ready` asserted on marker exports.
 Nothing consumed the measurement, because a strict rule would have refused the
 engine that ships: the 32-bit proxy is missing twelve exports, all WOW64 thunk
 entry points.
 
-So the rule had to be written, and the obvious form — a hardcoded set of the
-twelve — is the worse answer twice over. It pins today's Windows build, and it
+So the rule had to be written, and the obvious form â€” a hardcoded set of the
+twelve â€” is the worse answer twice over. It pins today's Windows build, and it
 keeps passing if a proxy build loses `mciSendString` while still lacking all
 twelve.
 
@@ -2843,21 +2949,21 @@ its meanings is a licence to deploy: `proxy_gaps` (the raw measurement),
 measured).
 
 *Revert evidence, three mutations run separately so none masks another:* ignoring
-which DLL is native → 3 red, including the readiness check that is the point;
-`proxy_ready` not consulting coverage → 1 red; a fresh cache key per call → 1 red.
+which DLL is native â†’ 3 red, including the readiness check that is the point;
+`proxy_ready` not consulting coverage â†’ 1 red; a fresh cache key per call â†’ 1 red.
 
 The first version of the cache check **could not fail**: it watched the cache's own
 key count, and corrupting a file changes its mtime and size, so a *correct* cache
 re-reads rather than serving the stale entry. It asserts the identity of the
 returned set now, and says why that is white-box.
 
-### `4f8a4ea` — BGI's deployment name is readable while it is still packed
+### `4f8a4ea` â€” BGI's deployment name is readable while it is still packed
 
 This repository's history contains a conclusion that a packed binary hides its
 imports. That is why `prep` was believed unable to say anything about a packed
 title before the unpack, and why the proxy path was scheduled after the unpack.
 
-**It hides its strings** — that is what the bind section is for — **and its import
+**It hides its strings** â€” that is what the bind section is for â€” **and its import
 table reads fine.** `BGI.exe`, SteamStub 3.1, on disk right now: 14 imported DLLs
 and 8 `winmm` functions. So the name a proxy would be deployed under is knowable
 before the unpack, not after it. That is now a check rather than a claim, because
@@ -2865,20 +2971,20 @@ the wrong version of it is already in this repository's history.
 
 `prep.proxy_target` raises rather than returning nothing when a game imports
 neither candidate, and the refusal names both and what the executable actually
-imports — `A Date with Death` is the real fixture for it, and needs nothing at
+imports â€” `A Date with Death` is the real fixture for it, and needs nothing at
 all.
 
-*Revert evidence:* preference order reversed → 2 red; refusal replaced by an empty
-string → 5 red, including the real title.
+*Revert evidence:* preference order reversed â†’ 2 red; refusal replaced by an empty
+string â†’ 5 red, including the real title.
 
-### `1747920` — the loader is ours, and it is source
+### `1747920` â€” the loader is ours, and it is source
 
 `vendor/coldloader_proxy` is somebody else's binary. `loader/coldloader.c` is not,
 and it is the only engine here whose source can be read, changed and rebuilt.
 
 The file name is the interface: the proxy hardcodes `coldloader.dll` and joins it
 against its own directory, so a loader called anything else is never loaded and
-fails **silently** — the proxy logs "Failed to load library" nowhere, carries on
+fails **silently** â€” the proxy logs "Failed to load library" nowhere, carries on
 forwarding `winmm`, and the game starts behaving as unpatched.
 
 It imports `kernel32` and nothing else, which is the claim `/MT` exists to
@@ -2888,7 +2994,7 @@ nothing to do with the crack. *Revert evidence at the build rather than in the
 check:* rebuilt with `/MD`, four checks go red and the DLLs drop from 85 KB to
 9.7 KB. Mutating the check would only have proved the check can be edited.
 
-`DllMain` starts one thread and returns — `LoadLibrary` from inside `DllMain` runs
+`DllMain` starts one thread and returns â€” `LoadLibrary` from inside `DllMain` runs
 under the loader lock and is the documented way to deadlock a process.
 
 **No registry writes, no watchdog, no overlay, no `TerminateProcess`.** Upstream
@@ -2899,18 +3005,18 @@ turned out to have no `advapi32.h` anywhere, which made the choice concrete rath
 than theoretical: keeping them would have meant hand-declaring Win32 prototypes in
 a DLL injected into somebody's game.
 
-### `c05533c` — the proxy path, and the acceptance test that found two bugs
+### `c05533c` â€” the proxy path, and the acceptance test that found two bugs
 
 `goldberg.apply_proxy` deploys beside the executable: the proxy under whichever of
 `winmm`/`version` the executable imports, our `coldloader.dll`, and the emulated
 `steamclient`. Every write through `safepath`, everything in the shared journal, so
 `restore` is the function it always was.
 
-**A `steam_api` DLL in the tree is the swap; none is the proxy. Never both** — two
+**A `steam_api` DLL in the tree is the swap; none is the proxy. Never both** â€” two
 emulators in one process would both answer the same calls, and the loser is
 whichever loaded second.
 
-**The acceptance test passed**, staged to a copy of the real install — 2053 files,
+**The acceptance test passed**, staged to a copy of the real install â€” 2053 files,
 3.65 GiB:
 
 ```
@@ -2926,12 +3032,12 @@ Restore: 2053 files before, 2053 after, **0 added, 0 removed, 0 changed** on siz
 **Two bugs, neither findable by reading the loader:**
 
 1. The log was UTF-16 with no BOM, so `type` and `Get-Content` rendered it as one
-   character per NUL. Now a BOM on creation — UTF-16 rather than UTF-8 because a
+   character per NUL. Now a BOM on creation â€” UTF-16 rather than UTF-8 because a
    game directory can have a Japanese path in it.
 
 2. `steam_appid.txt` is written by Python, so it is ASCII. The loader read it into
    a `wchar_t` buffer as though it were UTF-16, packing eight bytes into four wide
-   characters — so `SteamAppId` was set to four garbage characters. **The log line
+   characters â€” so `SteamAppId` was set to four garbage characters. **The log line
    came out looking right**, because the mangled bytes happened to be printable:
    the environment variable was wrong and the log agreed with it. Now parsed as
    bytes, digits accepted, anything else refused.
@@ -2939,17 +3045,17 @@ Restore: 2053 files before, 2053 after, **0 added, 0 removed, 0 changed** on siz
 **C14 and C17 are answered by that run.** The emulated client loaded, the game
 stayed up, and **nothing wrote a single registry value**. So the HKCU values are
 not load-bearing for this title and the watchdog that undoes them has nothing to
-undo — which is why neither was written.
+undo â€” which is why neither was written.
 
-*Revert evidence:* no coverage refusal → 2 red; overwrite instead of backing up →
+*Revert evidence:* no coverage refusal â†’ 2 red; overwrite instead of backing up â†’
 2 red, including the restore, because the game's own `winmm.dll` could not be put
-back; deploy at the game root → 1 red; swap and proxy together → 1 red.
+back; deploy at the game root â†’ 1 red; swap and proxy together â†’ 1 red.
 
 The first pass of the second of those **crashed the suite** rather than failing
 it: a check reading a backup with `read_bytes()` raises when the backup is absent,
 and a crashed suite reports nothing at all.
 
-### `ad7602c` — the patch without the 3.65 GB
+### `ad7602c` â€” the patch without the 3.65 GB
 
 `zaku crack` packages a patched game from the same journal `zaku fix --restore`
 reads, so the two cannot disagree about what is ours. Verified on the real title:
@@ -2964,7 +3070,7 @@ Three bugs, all found by running it:
 - **A directory entry means the whole tree.** Seeding gbe_fork's
   `controller/glyphs/`, `fonts/` and `sounds/` is *one* entry covering 34 files.
   The zip was byte-perfect on every file it had and silently missing the overlay
-  sounds — the worst shape a packaging bug can take, because it looks complete.
+  sounds â€” the worst shape a packaging bug can take, because it looks complete.
 - **The game's own packed executable shipped in the zip.**
   `BGI.exe.steamstub.bak` is in the journal because Steamless *created* it.
   `created` means "we made this file"; it does not mean "this file is part of the
@@ -2974,15 +3080,15 @@ Also: every entry was labelled as replacing a file the game had shipped, which
 made the manifest a wall of false claims.
 
 *Revert evidence:* inferring the file list from the filesystem instead of reading
-the journal → 1 red, naming the game's own data file in the archive.
+the journal â†’ 1 red, naming the game's own data file in the archive.
 
 ---
 
 ## 2026-10-08
 
 One finding, in six commits, and it was not found by reading the code. It was
-found by **running the tool against the second title** — app 4019220,
-Dressmaker, a Unity/Mono game using Steamworks.NET — which is exactly what
+found by **running the tool against the second title** â€” app 4019220,
+Dressmaker, a Unity/Mono game using Steamworks.NET â€” which is exactly what
 `PROJECT.md` rule 3 says a synthetic fixture cannot give you. Nine of the twelve
 previous findings came from reading; this one came from the tool disagreeing with
 a game on disk.
@@ -2997,9 +3103,9 @@ Dressmaker.exe (x64) imports   GetProcAddress, LoadLibraryExW
 zaku scan                    ->  "nothing", exit 0
 ```
 
-while the install ships Valve's own `steam_api64.dll` — 317,080 bytes, exactly
+while the install ships Valve's own `steam_api64.dll` â€” 317,080 bytes, exactly
 the size `Steamworks.NET.txt` records, strings naming
-`Software\Valve\Steam\ActiveProcess` — and the game logs
+`Software\Valve\Steam\ActiveProcess` â€” and the game logs
 `Steam initialized as gse orca` the moment it is swapped.
 
 **A confident wrong answer about a game that cannot start.** The thirteenth
@@ -3015,13 +3121,13 @@ left the tool saying "nothing needed".
 | `ee87555` | find the Steam API without asking the detector first |
 | `8f485fa` | deploy without detection backing it, and say so |
 | `97a6b1c` | the journal holds a path, not a bare name |
-| `03ea88f` | **an API nothing imports is not "nothing needed"** — detection itself |
+| `03ea88f` | **an API nothing imports is not "nothing needed"** â€” detection itself |
 | `0e3f6bd` | a restore is not a patch, and the CLI said it was |
 | `7c7e621` | docs: four ways into Steamworks, and what 4019220 does to the achievements plan |
-| `7efe0c0` | **safepath** — where a write may land, decided rather than hoped |
+| `7efe0c0` | **safepath** â€” where a write may land, decided rather than hoped |
 | `264a80c` | **stop guessing where Steam is** |
 
-### `7efe0c0` — safepath: decide where a write may land
+### `7efe0c0` â€” safepath: decide where a write may land
 
 Every write in the patch half went wherever the code writing it happened to be
 pointing. `zaku fix` had never been seen to write outside its directory, and that
@@ -3029,8 +3135,8 @@ was luck rather than a property: the check that would have made it a property di
 not exist, and **a check every caller has to remember is a check that is forgotten
 exactly once.**
 
-Containment is resolved paths, never string prefixes —
-`C:\Games\Evil2`.startswith(`C:\Games\Evil`) is true — and `resolve()` also
+Containment is resolved paths, never string prefixes â€”
+`C:\Games\Evil2`.startswith(`C:\Games\Evil`) is true â€” and `resolve()` also
 collapses junctions, so a game folder that is a link elsewhere is judged on where
 it really points.
 
@@ -3058,17 +3164,17 @@ run rather than one release.
 path. A loader writing `HKCU\Software\Valve\Steam\...` is outside every directory
 boundary in the world and this check cannot see it.
 
-*Revert evidence.* Containment by string prefix → **12 red**, three of them
-asserting a sibling game was left untouched — the writes really did land next
-door. `require` stops refusing → **10 red**. The CWD fault kills the suite, so it
-is shown by hand: the guard's own expression goes `True → False`.
+*Revert evidence.* Containment by string prefix â†’ **12 red**, three of them
+asserting a sibling game was left untouched â€” the writes really did land next
+door. `require` stops refusing â†’ **10 red**. The CWD fault kills the suite, so it
+is shown by hand: the guard's own expression goes `True â†’ False`.
 
 One thing left unproved on purpose: `fixjournal.write` is checked, but its path
 is built from `game_dir` and cannot escape, so no fault reaches it. Defence in
 depth with no test, and it says so rather than borrowing a guard from a
 neighbour.
 
-### `264a80c` — stop guessing where Steam is
+### `264a80c` â€” stop guessing where Steam is
 
 **Steam was installed the whole time.** `C:\Steam`, 39,544-byte
 `config.vdf`, 11 real ACFs, running. Three modules searched for it and all three
@@ -3082,7 +3188,7 @@ reader schema-first.
 absence**, and this file used it as exactly that.
 
 Gone: all three guess lists. What is left is a flag taking a path. `--entitlement`
-now defaults to **`off`** rather than `auto` — `on` *writes a lua into the Steam
+now defaults to **`off`** rather than `auto` â€” `on` *writes a lua into the Steam
 directory*, so a guess list was a list of places this tool may act on somebody's
 Steam, chosen by guessing. Depot keys are per-account anyway, so consulting one
 made behaviour depend on who is logged in where.
@@ -3093,23 +3199,23 @@ writes into a directory is exactly what the boundary was built for.
 
 The guard is textual and **scoped**, and explains itself: `_steam_places_in` uses
 `tokenize` to skip comments and keep string literals, and fired on *its own
-docstring* in the first version — a guard that gets argued with rather than obeyed,
+docstring* in the first version â€” a guard that gets argued with rather than obeyed,
 so it was fixed rather than argued with. It deliberately does not cover
 `steamcmd.py`/`engines.py`, which locate the **steamcmd tool** and write nothing;
 the first version flagged `steamcmd.py` for `/opt/steamcmd`, which is correct
 behaviour and a wrong guard, and conflating where the client is with where the
 tool is is the same shape as the bug it was written to prevent.
 
-*Revert evidence.* A hardcoded path returns → **2 red**, naming module and path.
-`--entitlement` back to `auto` → **1 red**. `acf` guesses again → **2 red**.
+*Revert evidence.* A hardcoded path returns â†’ **2 red**, naming module and path.
+`--entitlement` back to `auto` â†’ **1 red**. `acf` guesses again â†’ **2 red**.
 
-zaku_check 533 → 560.
+zaku_check 533 â†’ 560.
 
-### `03ea88f` — prep: a Steamworks API nothing imports is not "nothing needed"
+### `03ea88f` â€” prep: a Steamworks API nothing imports is not "nothing needed"
 
 The one that mattered, and it is the last of the seven because it is the
 *reporting* half. `ee87555` made `fix` find and swap the DLL and `8f485fa` made
-it deploy without being told to — so the patch worked while `zaku scan`, the
+it deploy without being told to â€” so the patch worked while `zaku scan`, the
 command an operator uses to find out what needs doing, still reported:
 
     Dressmaker: 2 executable(s), 0 unreadable -- nothing
@@ -3121,16 +3227,16 @@ with exit code 0. Fixing what is *done* is not the same as fixing what is
 `prep.scan` walked `*.exe` only and read PE import tables only. That is one of
 four ways a game reaches Steamworks:
 
-1. an import in the exe — the one title we had proved
+1. an import in the exe â€” the one title we had proved
 2. an import in a native plugin DLL
-3. a managed P/Invoke — Steamworks.NET
+3. a managed P/Invoke â€” Steamworks.NET
 4. `LoadLibrary` + `GetProcAddress` by name
 
 `Scan` now carries a second channel. `needs_api` stays per-file imports (proof);
 `api_by_name` is a Steamworks DLL in the tree with no import behind it (evidence,
 named as such). The verdict becomes **"an api emulator, loaded by name"**, and
 the per-executable line says **"imports no Steam API"** instead of "nothing
-needed" — because "nothing needed" is a claim about the game, and here it is
+needed" â€” because "nothing needed" is a claim about the game, and here it is
 false.
 
 The asymmetry is why presence is read at all: the false positive is an inert
@@ -3148,17 +3254,17 @@ evidence turns **8** checks red with the symptom `nothing` verbatim; the
 steamclient channel **1**; `steam_settings/` counting as evidence **2**; the
 name list broadened past the two exact names **3**; the rendering saying
 "nothing needed" again **1**; the by-name block not rendered **1**.
-prep_check 49 → 61, zaku_check 516 → 530.
+prep_check 49 â†’ 61, zaku_check 516 â†’ 530.
 
 **One guard written here was deleted rather than kept.** A `.zaku.bak` check,
 which could not fail: a backup ends in `.bak` and never matched the name
 allowlist, so it passed under the exact fault it was written for. Replaced with
-the invariant that *can* fail — only `steam_api.dll` and `steam_api64.dll` are
-collected, not a `steam_api*.dll` glob — which goes red when the list is widened
+the invariant that *can* fail â€” only `steam_api.dll` and `steam_api64.dll` are
+collected, not a `steam_api*.dll` glob â€” which goes red when the list is widened
 to include `steam_api96.dll`. A guard that cannot fail is worse than no guard,
 and writing one and then deleting it is the cost of finding that out.
 
-### `0e3f6bd` — fix: a restore is not a patch, and the CLI said it was
+### `0e3f6bd` â€” fix: a restore is not a patch, and the CLI said it was
 
 `zaku fix --restore` that succeeded ended with `Launch it. `zaku fix <dir>
 --restore` undoes everything above.` Advice about an event that had already
@@ -3166,15 +3272,15 @@ happened, from the command that had just undone it.
 
 `finish(PATCHED, ...)` means "this worked", and a successful restore is a
 success. `cmd_fix` was testing `state == PATCHED` to decide whether the run had
-done anything — a different question. The exit code was right throughout; only
+done anything â€” a different question. The exit code was right throughout; only
 the sentence was not.
 
 **What these guards cannot show is stated in the commit.** They drive
 `fix.game`, not `cmd_fix`, so they hold whatever the CLI's print condition says,
 and reverting that condition leaves all three green. Pinning the rendered
 sentence needs a seam `cmd_fix` does not have yet. What the three do earn is the
-distinguishing fact — a restore changes nothing, a patch reports what it changed
-— which is what the condition reads.
+distinguishing fact â€” a restore changes nothing, a patch reports what it changed
+â€” which is what the condition reads.
 
 ### The five before them
 
@@ -3182,29 +3288,29 @@ All four `goldberg`/`fix` commits are the same bug in four places, and the order
 is the point: each one closed a hole the previous one had exposed, and none of
 them was the hole that made `scan` lie.
 
-- **`df013ca`** — a depot does not always ship `steam_appid.txt`. DRAMAtical's
+- **`df013ca`** â€” a depot does not always ship `steam_appid.txt`. DRAMAtical's
   does, 1481081 is SHA-1-verified against it, and "the depot ships it" was
   written into a comment as though it were a property of the format. Dressmaker's
   does not, so the emulator ran as **appid 0** and achievements, cloud and DLC
   silently did nothing. `fix.Options.appid` is new; `batch` carries `job.appid`
   across with `dataclasses.replace`, because two games in one queue must not
   inherit each other's appid.
-- **`ee87555`** — containment and discovery were the same rule, which makes
+- **`ee87555`** â€” containment and discovery were the same rule, which makes
   detection load-bearing for *discovery*: a blind spot became an unpatchable game
   rather than a loud failure. Replaced by `prep`'s own structural rule, which
   `03ea88f` then reused.
-- **`8f485fa`** — the gate on `--api-emulator` was `verdict == "nothing"`, so it
+- **`8f485fa`** â€” the gate on `--api-emulator` was `verdict == "nothing"`, so it
   printed *"Nothing to do. If this game still will not start, the problem is not
   a Steamworks API or SteamStub."* The gate was never load-bearing (the emulated
   DLL is inert until loaded), so it moved from the apply to the claim:
   `Outcome.unverified`, its own field, because a queue or a UI has to tell
   "deployed, nothing established this game wants Steamworks" from "patched,
   detection agreed".
-- **`97a6b1c`** — the journal held a bare name; the backup is beside the DLL in
+- **`97a6b1c`** â€” the journal held a bare name; the backup is beside the DLL in
   `Game_Data/Plugins/x86_64/`, so `--restore` reported *"backup
   steam_api64.dll.zaku.bak is missing"* and left the emulator in place. Both
   earlier round-trips had their DLL at the root, where a basename and a path are
-  the same string — the same shape as `ee87555`, one layer down.
+  the same string â€” the same shape as `ee87555`, one layer down.
 
 ### Measured on the title, not inferred
 
@@ -3215,7 +3321,7 @@ acceptance test in `PLAN.md` had the wrong file count:
   "an api emulator, loaded by name", and suggests the flag.
 - `zaku fix --api-emulator --appid 4019220` replaces that DLL **in place** and
   leaves Valve's at `steam_api64.dll.zaku.bak`.
-- **The game launches**, and its own log says `Steam initialized as gse orca` —
+- **The game launches**, and its own log says `Steam initialized as gse orca` â€”
   at appid 4019220 and at appid 0. That line is the emulator's, reached through
   a managed P/Invoke.
 - `--restore` leaves **288/288** files SHA-1 matching manifest
@@ -3261,7 +3367,7 @@ a real title to get there.
 The eleventh is the more serious of the two, and its direction is worth stating
 plainly: **it failed closed, and pointed at the operator's files.**
 
-### `46e3dd5` — provider: a named lua wins, and the reason it was not chosen is said
+### `46e3dd5` â€” provider: a named lua wins, and the reason it was not chosen is said
 
 `zaku get 4019220 --provider C:\Users\Mfree\Downloads\4019220.lua` downloaded
 app **1481080**. 4.77 GiB of a different game, into a folder named for the app
@@ -3304,7 +3410,7 @@ and the suite dies rather than reporting.
 
 zaku_check 464 -> 472.
 
-### `b278ba2` — cdn: read `filenames_encrypted` instead of guessing it by trial order
+### `b278ba2` â€” cdn: read `filenames_encrypted` instead of guessing it by trial order
 
 The same download, once the right package was used, reported **287 files absent**
 on a complete, byte-exact install: 288 files and 1,274,241,991 bytes on disk
@@ -3358,7 +3464,7 @@ manifest_check 37 -> 48.
 **`plan.PLATFORM_TAGS` does not match the names lua.tools writes.** The table
 holds SFF's bracketed forms (`[win]`, `[macos]`); a lua.tools package tags its
 depots `(windows)`, `(macos)`. So `os_matches` finds neither "ours" nor "theirs"
-and returns *"no oslist and no platform tag; kept"* — which is the documented
+and returns *"no oslist and no platform tag; kept"* â€” which is the documented
 conservative answer and is **not a bug**. The cost is that `--os windows` fetched
 1.22 GiB of macOS content it did not need.
 
@@ -3374,7 +3480,7 @@ Nine findings from a read-through, in four commits. The first three share a caus
 and the rest do not; that split is the useful part of it.
 
 **There is no `config.vdf` on the machine this project was built on.** Steam is not
-installed — `AppData\Local/Steam` holds only `htmlcache` and `local.vdf`, there is no
+installed â€” `AppData\Local/Steam` holds only `htmlcache` and `local.vdf`, there is no
 `config/` directory, and `C:\Games\steamapps` is empty. Session
 `ses_ef73f6de3ffeGHQx7Wnw` recorded the consequence at the time: *"No Steam locally,
 so let me get the binary KeyValues layout from the authoritative parser (SteamKit2)"*.
@@ -3399,11 +3505,11 @@ naming: **a code path that cannot be exercised in the development environment is
 code path whose fixtures get written to agree with the code.** Two of the four
 commits below existed only because that happened.
 
-### `95cdfbd` — depotkeys: read Steam's actual lowercase `depots`
+### `95cdfbd` â€” depotkeys: read Steam's actual lowercase `depots`
 
 `depotkeys.from_config_vdf` compared the depot table's node name to a capitalised
 `"Depots"`. Steam writes `depots`. So on a machine with Steam installed, `zaku
-luatools` — which resolves through this module — found **no keys at all** and said
+luatools` â€” which resolves through this module â€” found **no keys at all** and said
 
     <path> (binary) held no depot keys
 
@@ -3411,7 +3517,7 @@ which reads as a statement about the account rather than as a failed match. An
 account owning nothing and a parser that matched nothing produce the same sentence.
 
 **The tests could not have caught it.** Both `config.vdf` fixtures in `selftest.py`
-were spelled `Depots` — matching the comparison rather than the client. Every
+were spelled `Depots` â€” matching the comparison rather than the client. Every
 assertion passed against a fixture built to agree with the code under test. This is
 the lesson already recorded for `keys.py` ("A synthetic fixture would have been built
 to pass"), arriving a second time in the sibling module doing the same job, which is
@@ -3424,19 +3530,19 @@ account.
 
 *Revert evidence:* reverting the comparison turns **6 checks** red and reproduces
 the real symptom verbatim. The new capitalised-spelling check stays green under that
-revert, which is what it is for. selftest 474 → 477.
+revert, which is what it is for. selftest 474 â†’ 477.
 
-### `e336b43` — plan: let `--config-vdf` reach the plan, and stop discarding the reason
+### `e336b43` â€” plan: let `--config-vdf` reach the plan, and stop discarding the reason
 
 Two bugs, one cause: the plan under-reports what it can resolve, then throws away the
 explanation.
 
 `plan.build_plan` had no `config_vdf` parameter and hardcoded `config_vdf=""`, and
-`fetch.build` forwarded `use_config_vdf` but not the path — so the operator's named
+`fetch.build` forwarded `use_config_vdf` but not the path â€” so the operator's named
 file was consulted only by the *second* resolution in `run_one`. **`--dry-run` was
 therefore not a rehearsal**: it planned from the default search while the real run
 used the named file, so it could report depots as blocked for want of a key the run
-then went and found. It failed in the direction that matters — the rehearsal said
+then went and found. It failed in the direction that matters â€” the rehearsal said
 *no*, the run said *yes*.
 
 And this line, which ran on every single invocation:
@@ -3444,51 +3550,51 @@ And this line, which ran on every single invocation:
     plan.notes.extend(resolution.config_vdf_error.split("; ")[:0] or [])
 
 `[:0]` is `[]`, and `[] or []` is `[]`. `keys.py` sets `config_vdf_error` whenever no
-`config.vdf` is found — on a box with no Steam that is *every* run — and that message
+`config.vdf` is found â€” on a box with no Steam that is *every* run â€” and that message
 is what carries the hint to pass `--config-vdf`. So the tool was silently discarding
 the advice to use the very flag that, per the paragraph above, did not work here
 anyway.
 
 *Revert evidence:* `config_vdf=""` turns **2 checks** red (the guard reports
 `missing`, the real symptom); restoring the `[:0]` line on its own turns exactly
-**1** red with `notes == []`. Each guard pins its own fix. zaku_check 437 → 440.
+**1** red with `notes == []`. Each guard pins its own fix. zaku_check 437 â†’ 440.
 
-### `aa33fb3` — fetch: a stopped run reports 130, which it never did before
+### `aa33fb3` â€” fetch: a stopped run reports 130, which it never did before
 
 `STOPPED = 130` was defined, documented in the module docstring and in the README's
 exit-code table, and **returned by nothing**. A stop was recorded only as
-`"; stopped"` appended to `Outcome.note` — prose no summariser can read. Ctrl-C
+`"; stopped"` appended to `Outcome.note` â€” prose no summariser can read. Ctrl-C
 during a download reported `3`, *nothing was fetchable*, for a run that had fetched
 gigabytes.
 
 A stop is neither a failure nor a success and the difference is the one that matters:
 in a batch, "re-run these" versus "these are done"; for one run, "press Ctrl-C again"
 versus "re-verify 3 GB you already have". So it is a field now, set in both places a
-stop lands — between depots, and inside one, where DepotDownloaderMod reports a
+stop lands â€” between depots, and inside one, where DepotDownloaderMod reports a
 cancelled child as `ok: False` and a Ctrl-C was reaching `depots_failed` looking
 exactly like a corrupt depot. A genuine failure still outranks a stop.
 
 **And the guard that should have caught it could not.** `zaku_check.py` asserted that
 five *constants* were distinct. That stayed green for the whole life of the suite
-while the behaviour was absent. It is kept — it is cheap and true — and eight
+while the behaviour was absent. It is kept â€” it is cheap and true â€” and eight
 behavioural checks now sit beside it.
 
 Found while writing them: `summarise` never looked at `depots_failed` at all, only at
-`o.error`. `run_one` always sets `error`, so the path was unreachable from the CLI —
+`o.error`. `run_one` always sets `error`, so the path was unreachable from the CLI â€”
 but `summarise` *reads* `Outcome`s rather than producing them, and this contract
 exists so a UI can build one and call it. Such a caller would have been told `3`,
 nothing was fetchable, about a run that fetched something and lost it.
 
 *Revert evidence:* disabling the branch turns **3 checks** red and leaves "exit codes
-are distinct" green — which is the argument for adding them. zaku_check 440 → 448.
+are distinct" green â€” which is the argument for adding them. zaku_check 440 â†’ 448.
 
-### `c20697c` — five small fixes, and the README claims they falsified
+### `c20697c` â€” five small fixes, and the README claims they falsified
 
 Each found by reading rather than by a failing check, which is why none had a guard.
 
 - **`--connections` did nothing.** Parsed, stored in `Options.connections`, never
   forwarded. The operator set a number and watched the default speed with no way to
-  tell. It and `--max-threads` are one knob — both reach `-max-downloads` — so
+  tell. It and `--max-threads` are one knob â€” both reach `-max-downloads` â€” so
   `fetch.thread_limit` resolves them, `--max-threads` wins, and the run says which it
   used, on the plan so a dry run shows it. Making that possible needed `0` to mean
   "not asked"; `env_connections()` returned `DEFAULT_CONNECTIONS`, which made "asked
@@ -3496,13 +3602,13 @@ Each found by reading rather than by a failing check, which is why none had a gu
 - **`steamless_unpack.restore` hardcoded `"\\"`.** Correct on Windows; on a POSIX host
   `steam_settings/configs.app.ini` became a filename containing a backslash, never
   existed, and was swallowed by `if not path.exists(): continue`. `goldberg.restore`
-  already used `os.sep`. **This is the one guard that cannot be shown red on Windows** —
-  the bug is POSIX-only — so it asserts the invariant and the check says so rather
+  already used `os.sep`. **This is the one guard that cannot be shown red on Windows** â€”
+  the bug is POSIX-only â€” so it asserts the invariant and the check says so rather
   than dressing it up as a demonstrated failure.
 - **The unpack success message always said "clean."** It read
   `after.verdict if hasattr(after, 'verdict') else 'clean'`; `after` is an
   `ExeReport` and `verdict` is a `Scan` attribute, so the guard always took the else.
-- **A dead guard in `_chain_fix`.** `job.state == jobs_mod.FAILED` can never be true —
+- **A dead guard in `_chain_fix`.** `job.state == jobs_mod.FAILED` can never be true â€”
   `JobManager._run` sets RUNNING before calling `work()`. It read like protection that
   was not there.
 - **`Plan.refused` was documented as populated and never assigned**, serialised into
@@ -3511,12 +3617,12 @@ Each found by reading rather than by a failing check, which is why none had a gu
   been asked yet".
 
 *Revert evidence:* the three `--connections` pieces turn **5 checks** red together;
-re-adding `refused` to `to_dict` turns **1** red. zaku_check 448 → 458.
+re-adding `refused` to `to_dict` turns **1** red. zaku_check 448 â†’ 458.
 
-### `d1800ef` — fetch: a local provider that yields no package refuses, not crashes
+### `d1800ef` â€” fetch: a local provider that yields no package refuses, not crashes
 
 The tenth finding, and the only one that came from *running* the tool rather than
-reading it — the smoke test after the four commits above is what turned it up.
+reading it â€” the smoke test after the four commits above is what turned it up.
 
 `fetch_package` had two paths. The network one checked `package is None` and raised
 a sentence naming the provider. The local one returned
@@ -3532,39 +3638,39 @@ file it wanted and the three places it looked, in a module that deliberately use
 `SystemExit` as the channel for anything the operator should read.
 
 `Local.fetch` returns `None` from five branches and logs the specific reason in each
-— "does not exist", "is not a lua, a manifest or a zip", a bad zip, a traversal, a
+â€” "does not exist", "is not a lua, a manifest or a zip", a bad zip, a traversal, a
 manifest whose name will not parse. The operator already had the reason on screen.
 What was missing was anything acting on it.
 
 The easiest way in is a `.manifest` renamed in transit: `real_658621.manifest` does
 not parse as `<depot>_<manifest>.manifest`, so it is "not a lua, a manifest or a zip"
-— and that is the fixture `manifest_check.py` itself uses.
+â€” and that is the fixture `manifest_check.py` itself uses.
 
 *Guards, three:* a refusal rather than a crash, naming both the path and the appid,
 and a control that a good provider still returns a package. Pointed at the **file**,
-not the directory holding it — a directory always yields a package, so `Local.fetch`
+not the directory holding it â€” a directory always yields a package, so `Local.fetch`
 never returns `None` for one and the guards would have passed with the fix reverted
 while testing nothing. The `95cdfbd` trap again, one level up.
 
-**And `_raises_text` was catching `Exception`, not `BaseException`** — so it returned
+**And `_raises_text` was catching `Exception`, not `BaseException`** â€” so it returned
 `""` for every `SystemExit` this repo raises on purpose, and the guards failed
 against working code. A helper whose job is checking that a refusal is *named* was
 blind to the mechanism this codebase refuses with.
 
 *Revert evidence:* removing the guard turns exactly **2 checks** red.
 
-zaku_check 458 → 461.
+zaku_check 458 â†’ 461.
 
-### `9442306` — docs: make the Environment table true, and the guard that keeps it true
+### `9442306` â€” docs: make the Environment table true, and the guard that keeps it true
 
 The Environment table named `ZC_CONNECTIONS` and `ZC_REAL_CONNECTIONS`. **Neither
 is read by anything.** The variable `--connections` actually consults is
-`ZY_CONNECTIONS`, undocumented — along with six others: `ZY_KEYDB`, `ZY_LIBRARY`,
+`ZY_CONNECTIONS`, undocumented â€” along with six others: `ZY_KEYDB`, `ZY_LIBRARY`,
 `ZY_STEAM_ROOT`, `ZC_STEAM_CONFIG_VDF`, `ZC_DDM_TOOLS`, `ZC_STEAM_GUARD_CODE`.
 
 A flag that silently does nothing and a variable nothing reads look identical from
 outside: both are a setting that does not take effect. This session found both in the
-same subsystem — and an earlier commit in it carried `ZC_CONNECTIONS` forward into a
+same subsystem â€” and an earlier commit in it carried `ZC_CONNECTIONS` forward into a
 rewritten README row, making a wrong entry more confidently worded rather than less.
 
 The table gained a statement of what each prefix means. There was none, and its
@@ -3572,59 +3678,59 @@ absence is why two names drifted apart without anyone noticing they belonged to
 different families.
 
 **The prose was also wrong in kind, not just naming.** It described those two
-variables as halves of one mechanism — "run one thing and they are the same". They
+variables as halves of one mechanism â€” "run one thing and they are the same". They
 are not: `parallel`'s budget is real but only ever set programmatically, through
 `set_budget`, while the per-download number reaches DepotDownloaderMod's
 `-max-downloads` and never touches it.
 
 **`prep.py` promised an exit code it never returned.** The docstring said "2 when it
-cannot tell"; `main` returns 0 or 1 and always did. The condition is real — the
-`unreadable` count, files that would not parse as PE — but a two-code script cannot
+cannot tell"; `main` returns 0 or 1 and always did. The condition is real â€” the
+`unreadable` count, files that would not parse as PE â€” but a two-code script cannot
 express it without lying in the direction that matters, since the whole point of the
 count is that an unreadable file is not a clean result. Now points at `zaku scan`,
 where `cmd_scan` returns 2 for exactly that.
 
 *Corrected while writing it:* a first draft said `zaku scan` returns 2 for "an
-unreadable path in a `--list`". It does not — `unreadable` sums over the scanned
+unreadable path in a `--list`". It does not â€” `unreadable` sums over the scanned
 directories' unparseable executables, and a bad `--list` raises `SystemExit`. Read
 `cmd_scan` before settling the wording rather than after.
 
 **Guard added**, three checks: every variable the source reads appears in `README.md`;
 the table's *rows* list no variable nothing reads; the test scaffolding stays out.
 The second is scoped to rows rather than the section because this entry's own prose
-names both offenders on purpose — the first attempt checked the whole section and
+names both offenders on purpose â€” the first attempt checked the whole section and
 failed on exactly that.
 
 *Revert evidence, both directions:* renaming the variable the code reads turns **2**
 red and the guard names it with its location; adding a row for a variable nothing
 reads turns **1** red.
 
-zaku_check 461 → 464. No behaviour change.
+zaku_check 461 â†’ 464. No behaviour change.
 
 ---
 
 ## 2026-10-06
 
-### `eb92cad` — zaku prep: detect SteamStub from the decoded header, not the pattern
+### `eb92cad` â€” zaku prep: detect SteamStub from the decoded header, not the pattern
 
 **What changed.** `prep.py` decides SteamStub presence from the **decoded header
 magic** (`0xC0DEC0DE` for 3.0, `0xC0DEC0DF` for 3.1), not from a byte pattern.
 
-**Why.** The v3.x signature starts `E8 00 00 00 00` — `call $+5`, the get-EIP
+**Why.** The v3.x signature starts `E8 00 00 00 00` â€” `call $+5`, the get-EIP
 idiom every position-independent prologue emits. `BGI.exe` has that exact 30-byte
 sequence at `.bind+0x310`, **inside 129,680 bytes of the BGI engine's own packed
 asset data**. The pattern alone had called it SteamStub 3.0. The pattern now only
 *selects a candidate*; the header must validate.
 
 **Wrong answer this replaced.** An earlier conclusion in this repo's history was
-that `BGI.exe` carried no Steam references at all — no `steam_api` import, and no
-`steam`/`appid`/`valve` string in ASCII or UTF-16 — and therefore that its launch
+that `BGI.exe` carried no Steam references at all â€” no `steam_api` import, and no
+`steam`/`appid`/`valve` string in ASCII or UTF-16 â€” and therefore that its launch
 failure had nothing to do with Steam. **The string scan was the reason.** A
 SteamStub resolves everything at runtime through `GetProcAddress`, so a static
 scan finds nothing in *any* SteamStub binary. Structural detection is the only
 kind that works.
 
-### `e3f498b` — zaku fix: answer the Steamworks API with gbe_fork
+### `e3f498b` â€” zaku fix: answer the Steamworks API with gbe_fork
 
 The api-emulator half, built against DRAMAtical Murder.
 
@@ -3635,7 +3741,7 @@ The api-emulator half, built against DRAMAtical Murder.
    a **69 KB `achievements.json` belonging to *The Dishwasher***, and a
    `configs.app.ini` declaring DLCs `1234=DLCNAME` and `56789=...` and pointing
    cloud saves at `publisher_name/some_game`. Copying it wholesale gives a crack
-   that looks right and behaves wrongly — and a wrong `steam_appid.txt` under
+   that looks right and behaves wrongly â€” and a wrong `steam_appid.txt` under
    `steam_settings/` **outranks** the one at the game root, so the game reports
    itself as app 1337 and every appid-dependent call breaks while nothing else
    looks wrong. Fixed by seeding an explicit **allowlist** (`configs.main.ini`
@@ -3643,7 +3749,7 @@ The api-emulator half, built against DRAMAtical Murder.
    `configs.app.ini` ourselves.
 
 2. **SFF's `restore()` would have corrupted this game.** It deletes
-   `steam_appid.txt` as part of undoing a crack — but **depot `1481081` ships its
+   `steam_appid.txt` as part of undoing a crack â€” but **depot `1481081` ships its
    own `steam_appid.txt`** (7 bytes, SHA-1 verified in the manifest). Undoing would
    leave the game one file short of what the manifest describes. Replaced with a
    **journal** of exactly what was touched, so a file we never mentioned cannot be
@@ -3651,15 +3757,15 @@ The api-emulator half, built against DRAMAtical Murder.
 
 **How the reference build was validated.** SHA-1 against manifest
 `4643713096940209872` for all 16 depot files: **15 identical, 1 differing**
-(`steam_appid.txt`, 8 bytes vs 7 — a trailing newline), plus 4 files the patch
+(`steam_appid.txt`, 8 bytes vs 7 â€” a trailing newline), plus 4 files the patch
 added (`SOVEREIGN.dll`, `SOVEREIGN.ini`, `winmm.dll`, `achievements/`). So the
-reference crack **replaced nothing** — it leaves Valve's `steam_api.dll` in place
-and proxies above it via `winmm.dll` → `SOVEREIGN.dll`. Goldberg does the
+reference crack **replaced nothing** â€” it leaves Valve's `steam_api.dll` in place
+and proxies above it via `winmm.dll` â†’ `SOVEREIGN.dll`. Goldberg does the
 opposite. Consequence: **the reference cannot validate our approach by
 comparison**; only "it launches and makes API calls" counts.
 
 **Mistake made and corrected.** The first comparison reported *all 16 files
-differing* — which was wrong. Same size, different hash across every file including
+differing* â€” which was wrong. Same size, different hash across every file including
 `Manual.pdf` and the `.npk` blobs is the signature of an **encrypted** depot (AES
 is length-preserving), and the manifest `sha` covers the ciphertext. Worse, the
 hashing itself was wrong: I hashed with SHA-256 and compared against a **SHA-1**
@@ -3670,32 +3776,32 @@ verifier and use `cdn.tally`, which hashes in chunks and is already tested.
 **Compatibility verified properly.** The executable imports **8** functions from
 `steam_api.dll` (it resolves every interface through `SteamInternal_CreateInterface`
 at runtime and imports nothing else). All 8 are exported by both vendored gbe_fork
-builds — 1,265 names each. Two names gbe_fork lacks
+builds â€” 1,265 names each. Two names gbe_fork lacks
 (`SteamAPI_ISteamController_ShowAnalogActionOrigins`, `...ShowDigitalActionOrigins`)
 are never reached. The first export-table parse here was written with **ten
 skipped fields instead of eight** and returned nothing without raising; see
 `432740e`, where it became a tested method.
 
-### `c341445` — zaku fix: unpack Valve's SteamStub with the vendored Steamless
+### `c341445` â€” zaku fix: unpack Valve's SteamStub with the vendored Steamless
 
 **Three findings, each of which had quietly broken the thing it concerned:**
 
-1. **Steamless writes `{filename}.unpacked.exe`** — `BGI.exe` becomes
+1. **Steamless writes `{filename}.unpacked.exe`** â€” `BGI.exe` becomes
    `BGI.exe.unpacked.exe`, extension included. The natural spelling,
    `{stem}.unpacked.exe`, never appears. **This is invisible when wrong**: the
    unpack succeeds, the expected file is absent, and the caller concludes
    Steamless failed. The tool this was ported from makes exactly this mistake, so
    its unpack step reports failure for every title regardless of what Steamless
-   did. Settled by running the binary on a scratch copy — the string table was no
+   did. Settled by running the binary on a scratch copy â€” the string table was no
    help, and the first guess from it was wrong in the other direction.
 
 2. **`prep.py game.exe` reported `0 executable(s), no executables`** for a binary
    that *was* SteamStub-packed, because `scan()` returned an empty result for
    anything that was not a directory. Exit code was non-zero, but the text is a
-   confident wrong answer — the one thing this module exists to avoid saying.
+   confident wrong answer â€” the one thing this module exists to avoid saying.
 
 3. **`--restore` was unreachable.** `cmd_fix` returned early on "nothing to do"
-   *before* the restore branch — and a successfully-fixed game is exactly the state
+   *before* the restore branch â€” and a successfully-fixed game is exactly the state
    where detection says nothing is needed. So restore could never run on the only
    case it exists for.
 
@@ -3705,24 +3811,24 @@ restore looked for the wrong file and could not undo the unpack. Each replaced
 file is now paired with the name of its own backup; an unpaired name from an older
 journal resolves by probing the disk rather than guessing.
 
-**Verified.** On a staged 3.65 GiB copy of the 658620 install: SteamStub 3.1 →
+**Verified.** On a staged 3.65 GiB copy of the 658620 install: SteamStub 3.1 â†’
 clean, no `.bind`, no `steam_api` import, and after `--restore` the directory was
 byte-identical to the untouched original. The 5 missing `.arc` files and the
-patched `data01000.arc` in that install are **pre-existing** — confirmed by
+patched `data01000.arc` in that install are **pre-existing** â€” confirmed by
 running the same audit on the original.
 
 **And the payoff was proved to the user:** the unpacked BGI launches with Steam
-**not running**. It previously could not. The install's `.text` is encrypted —
-**entropy 7.9998** against 6.5967 for the unpacked binary, same 921,600 bytes — so
+**not running**. It previously could not. The install's `.text` is encrypted â€”
+**entropy 7.9998** against 6.5967 for the unpacked binary, same 921,600 bytes â€” so
 "it opens from Steam" was always the DRM *working*, not its absence.
 
-### `0947161` — prep: stop calling a steamclient game clean
+### `0947161` â€” prep: stop calling a steamclient game clean
 
 A game linking `steamclient.dll` directly needs something answering the API just as
 much as one linking `steam_api.dll`; there is simply no shipped DLL to swap.
 
 **The bug:** `needs_nothing` did not look at `steamclient` at all, so such a game
-was reported **"nothing needed"** — a wrong answer, with an exit code, about a
+was reported **"nothing needed"** â€” a wrong answer, with an exit code, about a
 game that will not start. Reverting the fix produces the whole thing on one line:
 
 ```
@@ -3731,14 +3837,14 @@ DLL swap; nothing needed
 ```
 
 `goldberg.apply` also no longer answers with *"no steam_api DLLs found, so there is
-no Steamworks API here to answer"* — true, and read as "nothing to do here".
+no Steamworks API here to answer"* â€” true, and read as "nothing to do here".
 
 **Scope deliberately limited to detection.** 0 of the 41 executables in a real
 library import `steamclient`, so writing the ~150-line apply mode would be work in
 the other direction. The DLLs sit unused in `vendor/gbe_fork/` and the README says
 so, so it does not read as an oversight.
 
-### `0980bf4` — fix.py: the patch half as a function
+### `0980bf4` â€” fix.py: the patch half as a function
 
 `zaku fix` did its work inline in a `cmd_*` function, so only argparse could call
 it. It moved into `fix.py`, deliberately mirroring `fetch.py`:
@@ -3752,10 +3858,10 @@ fetch.summarise(outcomes)          fix.summarise(outcomes)
 
 **Real bug found by a check, not by reading:** a directory with no readable
 executable fell through to `finish(PATCHED, ...)` carrying the detail *"nothing to
-do"* — claiming a patch that never happened. In a queue that is how a mistyped path
+do"* â€” claiming a patch that never happened. In a queue that is how a mistyped path
 hides itself. Three checks pin it.
 
-### `9673338` — zaku scan
+### `9673338` â€” zaku scan
 
 Detection was only reachable as `python prep.py`, a script with its own argument
 parsing and its own exit codes. Now a subcommand, and it gains the one thing the
@@ -3767,10 +3873,10 @@ game needing something this tool cannot deploy gets **no** suggested command,
 because printing an invocation that would refuse is an instruction that cannot be
 followed.
 
-### `1361d9b` — gamedirs: fix and scan several games at once
+### `1361d9b` â€” gamedirs: fix and scan several games at once
 
 The concurrency already existed: `jobs.JobManager` is a thread pool and
-`batch.Display` renders a live table from any `Job` — **neither mentions an app id
+`batch.Display` renders a live table from any `Job` â€” **neither mentions an app id
 anywhere**, so both transferred as they are.
 
 **Two of the three guards were broken on first writing, and both failed
@@ -3780,23 +3886,23 @@ silently:**
   never matches. So an inner game's directory went straight through to be written
   by two jobs. Reversing the comparison fails two checks.
 - `under()` used `rglob`, which walks the whole tree before anything can prune it
-  — contradicting its own docstring. It now claims a directory only if it holds a
+  â€” contradicting its own docstring. It now claims a directory only if it holds a
   `.exe` **directly**, and does not descend into anything it has claimed.
 
 **Found by running it:** a patched game still reports `an api emulator`, and always
-will — detection answers *"what does this game import"*, never *"what has been done
+will â€” detection answers *"what does this game import"*, never *"what has been done
 to it"*, and the import table is not what changes. `scan` now reports whether a
 journal is present, which is the only record of the difference. Without that, a
 queue over a library would keep claiming to fix games it has already fixed.
 
-### `faf21ec` — batch --fix: download a game and patch it in one job
+### `faf21ec` â€” batch --fix: download a game and patch it in one job
 
 The hook already existed: `_work_depots` records the destination at
 `job.payload["dest"]`.
 
 **The design decision:** the two halves of a job are counted **separately**. A
 download that succeeded and a patch that failed is a real, common outcome, and one
-field cannot hold it honestly — `state = failed` tells the operator their download
+field cannot hold it honestly â€” `state = failed` tells the operator their download
 is gone; `state = done` tells them the game works. So `state` stays the download's
 answer and `fix_state` is the patch's:
 
@@ -3809,15 +3915,15 @@ answer and `fix_state` is the patch's:
 **A patch failure can never cost a download.** It runs after the download finishes,
 never before and never instead of it; a patch that fails *or raises* is recorded
 while the line still reads as a successful download with "; patching did not
-finish" after it. A failed download is never patched — checked by counting calls
+finish" after it. A failed download is never patched â€” checked by counting calls
 to a stub.
 
-### `432740e` — the engines prove themselves, and PeFile gains exports()
+### `432740e` â€” the engines prove themselves, and PeFile gains exports()
 
 **Presence is not readiness.** `Steamless.CLI.exe` is a .NET Framework 4.5.2
 executable: on a host without the runtime it is a file that exists and cannot
 start, and `is_file()` says ok. So it is run with `--help` and the **banner** is
-checked — the banner, not the exit code, because `--help` exits 1 on success and 1
+checked â€” the banner, not the exit code, because `--help` exits 1 on success and 1
 on failure, which is exactly the code that cannot be read as an answer.
 
 `gbe_ready` asks the DLLs to **prove they export `SteamAPI_Init`** rather than
@@ -3826,18 +3932,18 @@ an existence check cannot see.
 
 **`prep.PeFile.exports()`** answers a question this repo had settled by hand and
 got wrong. The export directory has ten fields before the name array; skipping
-eight parses without raising and returns nothing at all — which is why the gbe_fork
+eight parses without raising and returns nothing at all â€” which is why the gbe_fork
 compatibility question went unanswered for a while. It now reads the export
 **table** (a `SteamAPI_Init` string in a resource is not an answer to "is this
 exported") and returns `[]` for a malformed directory rather than raising, because
-the caller reads that as "does not export SteamAPI_Init" and refuses the DLL — the
+the caller reads that as "does not export SteamAPI_Init" and refuses the DLL â€” the
 same conclusion as a traceback, delivered as a sentence.
 
-### `2b96112` — README: `--all-under` finds directories, not games
+### `2b96112` â€” README: `--all-under` finds directories, not games
 
 Over a real library it reports 12 directories, **11 of them vcredist folders**.
 They all come back `nothing needed` so it is harmless, but no attempt is made to
-guess which of those is a real install — a wrong guess that skips a genuine game
+guess which of those is a real install â€” a wrong guess that skips a genuine game
 would be worse than one extra folder in the list.
 
 ---
@@ -3846,11 +3952,11 @@ would be worse than one extra folder in the list.
 
 | | |
 |---|---|
-| **Achievements** | **Not ready to build, and `PLAN.md` §1 is wrong.** On 4019220 not one of the 32 names is in the game exe — a Unity/Mono title keeps them in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets` — and not one matches `ACH_\d+`. So the feature as specified would return zero for this title and report success. The 32 names, display names, descriptions and `hidden` flags are in `SOVEREIGN.ini` at `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` as ground truth. Needs a design decision before code. |
+| **Achievements** | **Not ready to build, and `PLAN.md` Â§1 is wrong.** On 4019220 not one of the 32 names is in the game exe â€” a Unity/Mono title keeps them in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets` â€” and not one matches `ACH_\d+`. So the feature as specified would return zero for this title and report success. The 32 names, display names, descriptions and `hidden` flags are in `SOVEREIGN.ini` at `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` as ground truth. Needs a design decision before code. |
 | **Appid from a library** | `zaku fix --all-under` could resolve an appid from `appmanifest_<appid>.acf` and does not. Blocked on a real `.acf` fixture; `acf.py` refuses to fabricate one and there is no Steam library here to capture one from. |
 | **A rendering guard for `cmd_fix`** | The three restore guards drive `fix.game`, not the CLI's print condition, so they cannot catch a revert of it. Needs an output-capture seam. |
 | **ColdClient apply** | Detection only. Build when a title to test it against exists. |
-| **DLC** | `[app::dlcs]` written but **never executed** — DRAMAtical has no DLC. |
-| **UI** | Library contract is in place. `fix.many` does not yet expose `Job` objects for live progress or take a `cancel` callable — probably the first thing to change. |
+| **DLC** | `[app::dlcs]` written but **never executed** â€” DRAMAtical has no DLC. |
+| **UI** | Library contract is in place. `fix.many` does not yet expose `Job` objects for live progress or take a `cancel` callable â€” probably the first thing to change. |
 | **Linux** | Goldberg path is portable. Steamless is Windows-only and says so. |
 | **Generality** | The Goldberg path is now proven on **two** titles, and the second one found a blind spot that four earlier commits had to be written to close. That is the shape to expect from the next one. |
