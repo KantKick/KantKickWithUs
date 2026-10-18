@@ -42,6 +42,27 @@ PROFILES = {
     "Steam stub patcher": "SteamStub removal by proxy, no unpacking",
 }
 
+# **RUNE's own profile names, as its CLI spells them, against the folder each
+# one deploys from.** `regular` is RUNE's name for what it calls `rune_emu` in
+# its manifest and keeps in a folder called `emu`; the mapping is spelled out
+# here because the two names differ and a guess between them deploys the wrong
+# files while reporting success.
+PROFILE_DIRS = {
+    "regular": "emu",
+    "steakclient": "steakclient",
+    "steamclient": "steamclient",
+}
+PROFILE_DEFAULT = "regular"
+DRM_METHODS = ("steamless", "steamstub")
+# The one DRM method that is not a Steamless run: the proxy patcher RUNE ships
+# beside the profiles. Named as a folder because it is vendored as one.
+DRM_DIRS = {"steamstub": "Steam stub patcher"}
+
+# RUNE refuses this pair too (its `INCOMPATIBLE_PROFILE_DRM`): Steakclient
+# deploys `winmm.dll`, which only works once Steamless has removed the stub, so
+# asking for both means the second silently undoes the first.
+INCOMPATIBLE = (("steakclient", "steamstub"),)
+
 
 class Drift:
     """One payload file that is not what the manifest says."""
@@ -190,3 +211,55 @@ def complete(profile: str, root: Path | str = "") -> tuple[bool, str]:
         return False, (f"{len(names) - len(wanted)} of {len(names)} pinned "
                        f"file(s) under {prefix!r} have drifted")
     return True, f"{len(names)} pinned file(s) verified under {prefix!r}"
+
+
+def vendor_root() -> Path:
+    """The folder to hand `zakuro-tool` as `--rune-dir`.
+
+    RUNE's components are addressed relative to a RUNEAutoCracker root as
+    `rune/emu`, `rune/steakclient`, `steamless/Steamless.CLI.exe` -- so the
+    argument is *this* repo's `vendor/`, not `vendor/rune`. Pointing it at the
+    wrong level produces a "no such payload" that reads like an install
+    problem, so the level is this one function's whole job.
+    """
+    return HERE / "vendor"
+
+
+def ready(profile: str = PROFILE_DEFAULT, drm: str = "steamless",
+          root: Path | str = "") -> tuple[bool, str]:
+    """May this be deployed at all? `(answer, why)`.
+
+    **This is the interlock that makes the no-fetch rule ours.** Asked before a
+    delegation and not after, because the tool on the other side has a
+    `repair_missing_components` that re-downloads any folder it finds missing or
+    empty, and that is exactly the silent fetch this module exists to prevent.
+    Our payload is complete, so that repair has nothing to do -- but a
+    *truncated* payload would be handed to it, and it would quietly go and get
+    the missing bytes from upstream.
+
+    So the check runs first and refuses. A payload that has drifted is a thing
+    to re-vendor, never a thing to go and fix over the network.
+    """
+    base = Path(root) if root else VENDOR
+    if profile not in PROFILE_DIRS:
+        return False, (f"{profile!r} is not a RUNE profile; choose one of "
+                       + ", ".join(sorted(PROFILE_DIRS)))
+    if drm and drm not in DRM_METHODS:
+        return False, (f"{drm!r} is not a DRM method; choose one of "
+                       + ", ".join(DRM_METHODS))
+    for bad_profile, bad_drm in INCOMPATIBLE:
+        if profile == bad_profile and drm == bad_drm:
+            return False, (f"the {bad_profile} profile deploys winmm.dll, which "
+                           f"only works once {bad_drm}'s removal has run, so "
+                           f"asking for both means one undoes the other")
+
+    ok, why = complete(PROFILE_DIRS[profile], base)
+    if not ok:
+        return False, why
+    folder = DRM_DIRS.get(drm)
+    if folder:
+        ok, why = complete(folder, base)
+        if not ok:
+            return False, f"{drm} needs the patcher payload: {why}"
+    return True, (f"{why}; nothing will be fetched, because a payload that "
+                  f"needed fetching would have been refused here")

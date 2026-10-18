@@ -72,6 +72,10 @@ CANCELLED_STATE = "cancelled"
 PATCHER_OWN = "zaku"
 PATCHER_ZAKURO = "zakuro-tool"
 PATCHERS = (PATCHER_OWN, PATCHER_ZAKURO)
+# RUNE's own backend name, as `zakuro-tool` spells it on the command line. It is
+# only reachable through the delegation -- `PATCHER_OWN` is gbe_fork and has no
+# RUNE equivalent -- so it is named separately from `PATCHERS` on purpose.
+RUNE_BACKEND = "rune"
 
 # Concurrency, matching `fix.DEFAULT_PARALLEL` and for the same reason: the
 # expensive case is a 9 MB copy per DLL, and there is no reason to assume more
@@ -90,7 +94,9 @@ class Options:
     def __init__(self, *, appid: int = 0, gbe_dir: str = "",
                  force_interfaces: bool = False, dry_run: bool = False,
                  restore: bool = False, force: bool = False,
-                 zakuro_dir: str = "", patcher: str = PATCHER_OWN):
+                 zakuro_dir: str = "", patcher: str = PATCHER_OWN,
+                 backend: str = "", rune_profile: str = "",
+                 rune_drm: str = "", rune_mode: str = ""):
         self.appid = int(appid or 0)
         self.gbe_dir = gbe_dir
         self.force_interfaces = bool(force_interfaces)
@@ -99,13 +105,22 @@ class Options:
         self.force = bool(force)
         self.zakuro_dir = zakuro_dir
         self.patcher = patcher or PATCHER_OWN
+        # **Only meaningful with `--patcher zakuro-tool`.** An empty backend is
+        # the native one, so every existing caller keeps the behaviour it had
+        # rather than being routed through a flag nobody set.
+        self.backend = backend or ""
+        self.rune_profile = rune_profile or ""
+        self.rune_drm = rune_drm or ""
+        self.rune_mode = rune_mode or ""
 
     def to_dict(self) -> dict:
         return {"appid": self.appid, "gbe_dir": self.gbe_dir,
                 "force_interfaces": self.force_interfaces,
                 "dry_run": self.dry_run, "restore": self.restore,
                 "force": self.force, "zakuro_dir": self.zakuro_dir,
-                "patcher": self.patcher}
+                "patcher": self.patcher, "backend": self.backend,
+                "rune_profile": self.rune_profile,
+                "rune_drm": self.rune_drm, "rune_mode": self.rune_mode}
 
 
 class Outcome:
@@ -269,6 +284,17 @@ def game(directory: Path | str, options: Options | None = None,
     # **And then ask whether what landed is whole.** `apply` reports what it did;
     # this reports whether the result can work. They are different questions and
     # only the second one has ever caught anything.
+    #
+    # **Which question depends on the engine.** `goldberg.verify` asks whether a
+    # *gbe_fork* deployment landed -- a `steam_settings/` beside each DLL, an
+    # interface list, a matching backup. A RUNE patch configures itself with
+    # `steam_emu.ini` and has none of those, so asking it about a RUNE patch
+    # reports a correct patch as broken, and the caller cannot tell that apart
+    # from a real fault. The RUNE path already asked its own question inside
+    # `_patch_with_zakuro_tool`, and asking a second one here would only produce
+    # noise on top of it.
+    if opts.backend == RUNE_BACKEND:
+        return finish(PATCHED, True, detail=result.message)
     problems = goldberg.verify(root)
     if problems:
         for trouble in problems:
@@ -309,12 +335,29 @@ def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Resu
 
     delegated = _zt.patch(root, tool=opts.zakuro_dir,
                           gbe=opts.gbe_dir or engines.gbe_dir(),
-                          appid=opts.appid, emit=emit)
+                          appid=opts.appid, backend=opts.backend,
+                          rune_profile=opts.rune_profile,
+                          rune_drm=opts.rune_drm, rune_mode=opts.rune_mode,
+                          emit=emit)
     if not delegated.ok:
         return goldberg.Result(False, f"zakuro-tool did not patch this folder: "
                                        f"{delegated.message or delegated.code}")
     adopted = _zt.adopt_originals(root, emit=emit)
-    scrubbed = _zt.scrub_foreign_settings(root, emit=emit)
+    if opts.backend == RUNE_BACKEND:
+        # **Steps 3 to 5 are gbe_fork's, and they are wrong for a RUNE patch.**
+        # The scrub would delete the `steam_emu.ini` the patch just wrote, and
+        # `apply` would replace RUNE's DLLs with gbe_fork's -- turning the patch
+        # the caller asked for into a different one while still reporting
+        # success. So the delegation is adopted and then judged by RUNE's own
+        # rules, and nothing else touches the folder.
+        problems = _zt.verify_rune(root, profile=opts.rune_profile, emit=emit)
+        if problems:
+            return goldberg.Result(False, "RUNE deployed, but the result is "
+                                           "not whole: " + "; ".join(problems),
+                                   changed=adopted)
+        return goldberg.Result(True, f"applied RUNE ({opts.rune_profile or 'regular'})",
+                               changed=adopted)
+    scrubbed = _zt.scrub_foreign_settings(root, backend=opts.backend, emit=emit)
     # **And the repair, through the code that already knows how.** `apply` sees
     # the DLLs already replaced, finds the adopted backup, and therefore scans
     # Valve's file rather than the emulator's -- which is the whole reason the

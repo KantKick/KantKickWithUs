@@ -66,6 +66,15 @@ import safepath
 # original and then scan the emulator instead of Valve's DLL -- which is the
 # 212-entries bug `d4e77d2` fixed. Distinct, so adoption is unambiguous.
 ORIGINAL_SUFFIX = ".zakuro.orig"
+# RUNE's own backup suffix, from its `const.GameEXE` setting. It writes this
+# whatever `--original-suffix` says -- the flag is honoured by the native
+# backend's `patch.py` and ignored by RUNE's own profile path -- so adoption
+# has to recognise it or the game's original is left unjournalled and
+# `--restore` has nothing to put back.
+RUNE_SUFFIX = ".rne"
+ORIGINAL_SUFFIXES = (ORIGINAL_SUFFIX, RUNE_SUFFIX)
+BACKEND_NATIVE = "native"
+BACKEND_RUNE = "rune"
 
 # `[Settings]\nAppId=SteamID\nUserName=RUNE\nLanguage=english` is what the RUNE
 # path writes into `steam_emu.ini`; a `native` patch must not leave one behind,
@@ -228,22 +237,34 @@ def argv_for(folder: Path, root: Path) -> list[str]:
 
 
 def patch(game_dir: Path | str, *, tool: str = "", gbe: str = "", appid: int = 0,
-          emit=log.note) -> Result:
+          backend: str = BACKEND_NATIVE, rune_profile: str = "",
+          rune_drm: str = "", rune_mode: str = "", emit=log.note) -> Result:
     """Ask `zakuro-tool` to patch `game_dir`. Returns rather than raises.
 
     **`--original-suffix` and `--interfaces-from` are both passed deliberately**,
     and neither is trusted. The first cannot collide with our own backup suffix;
     the second is right and currently ignored, because the template supplies a
     `steam_interfaces.txt` first and the interfaces step then skips itself.
+
+    **The RUNE backend is refused before anything is run, not repaired after.**
+    `zakuro-tool`'s RUNE code re-downloads any payload folder it finds missing or
+    empty, so handing it a truncated payload would quietly fetch the missing
+    bytes from upstream -- which is the whole thing this module's payload exists
+    to prevent. `rune.ready()` runs first and a drifted payload is a refusal,
+    never a download.
     """
     root = Path(game_dir)
     launcher = find(tool)
     folder = launcher if launcher.is_dir() else launcher.parent
 
     argv = argv_for(folder, root)
-    argv += ["--backend", "native", "--original-suffix", ORIGINAL_SUFFIX,
-             "--json"]
-    if gbe:
+    if backend == BACKEND_RUNE:
+        argv += rune_backend_args(rune_profile, rune_drm, rune_mode,
+                                  emit=emit)
+    else:
+        argv += ["--backend", BACKEND_NATIVE, "--original-suffix",
+                 ORIGINAL_SUFFIX, "--json"]
+    if gbe and backend != BACKEND_RUNE:
         argv += ["--emu-dir", str(gbe)]
     if appid:
         argv += ["--appid", str(appid)]
@@ -279,6 +300,41 @@ def patch(game_dir: Path | str, *, tool: str = "", gbe: str = "", appid: int = 0
     return Result(ok=not done.returncode, code=done.returncode,
                   message=(said[-1].strip() if said else ""), report=report,
                   output=(done.stdout or "") + (done.stderr or ""))
+
+
+def rune_backend_args(profile: str = "", drm: str = "", mode: str = "",
+                      *, emit=log.note) -> list[str]:
+    """The `--backend rune` argument list, or raise `Missing` if it must not run.
+
+    Split out of `patch()` so a check can compare the exact arguments without a
+    subprocess, and so the refusal happens in one place that `patch()` cannot
+    forget to call -- the failure mode being a payload that has drifted and a
+    delegation that quietly repairs it from the network.
+    """
+    import rune as rune_mod                  # noqa: PLC0415 - only for this path
+
+    chosen_profile = profile or rune_mod.PROFILE_DEFAULT
+    chosen_drm = drm or "steamless"
+    ok, why = rune_mod.ready(chosen_profile, chosen_drm)
+    if not ok:
+        # `Missing` carries the list of places it looked, because every other
+        # raise of it is "zakuro-tool is not installed" and that sentence is the
+        # whole message. Here the search is over profiles and payload folders
+        # rather than over directories, so it names those -- and constructing it
+        # with one argument would raise `TypeError` from inside the refusal and
+        # turn a readable message into a traceback.
+        raise Missing("the vendored RUNE payload is not ready to deploy, and "
+                      "nothing will be fetched to make it so: " + why,
+                      [str(rune_mod.vendor_root())])
+    emit(f"RUNE payload: {why}")
+    argv = ["--backend", BACKEND_RUNE,
+            "--rune-dir", str(rune_mod.vendor_root()),
+            "--rune-profile", chosen_profile,
+            "--rune-drm", chosen_drm,
+            "--original-suffix", ORIGINAL_SUFFIX, "--json"]
+    if mode:
+        argv += ["--rune-mode", mode]
+    return argv
 
 
 def _stage_original(root: Path, source: Path) -> Path | None:
@@ -321,7 +377,69 @@ def _json_from(text: str) -> dict:
     return {}
 
 
-def adopt_originals(game_dir: Path | str, *, emit=log.note) -> list[str]:
+def verify_rune(game_dir: Path | str, *, profile: str = "",
+                emit=log.note) -> list[str]:
+    """Is a RUNE patch whole? Problems, or `[]`.
+
+    **A different question from `goldberg.verify`, because it is a different
+    emulator.** That function asks whether gbe_fork's deployment landed: a
+    `steam_settings/` beside each DLL, an interface list, a matching backup.
+    None of those are RUNE's files -- RUNE configures with `steam_emu.ini` and
+    the profile's own DLLs -- so asking it about a RUNE patch reports the patch
+    as broken while the patch is the thing that is right.
+
+    What is checked instead is the shape each profile is supposed to leave, so a
+    profile that deployed nothing, or the wrong profile, or RUNE's settings
+    deleted by something, is visible rather than discovered on launch:
+
+    - **`steam_emu.ini` is present at the root.** It is RUNE's configuration and
+      the file the scrub would otherwise have taken away.
+    - **the profile's own marker file is deployed.** `winmm.dll` for
+      Steakclient, `rune.dll`/`rune64.dll` for Steamclient, `steam_api*.dll`
+      for the regular one. Same rule as `scrub_foreign_settings`: only look for
+      what this profile actually installs.
+    - **the game's own original survives**, under our adopted backup name, or
+      `--restore` has nothing to restore.
+    """
+    import rune as rune_mod                  # noqa: PLC0415 - only for this path
+
+    root = Path(game_dir)
+    chosen = profile or rune_mod.PROFILE_DEFAULT
+    problems: list[str] = []
+
+    if not (root / "steam_emu.ini").is_file():
+        problems.append("no steam_emu.ini at the game root: RUNE configures "
+                        "itself with that file and the patch cannot run without it")
+
+    markers = {
+        "regular": ("steam_api.dll", "steam_api64.dll"),
+        "steakclient": ("winmm.dll",),
+        "steamclient": ("rune.dll", "rune64.dll"),
+    }[chosen]
+    if not any((root / name).is_file() for name in markers):
+        # `steamclient` deploys per-bitness, so look at any depth before saying
+        # no: RUNE puts them beside the executable, which is not always the root.
+        found = any(p.is_file() for name in markers
+                    for p in root.rglob(name))
+        if not found:
+            problems.append(
+                f"the {chosen} profile deployed none of "
+                + ", ".join(markers)
+                + "; nothing of RUNE's is present at any depth")
+
+    if not any(p.is_file() for p in root.rglob("*" + goldberg.BACKUP_SUFFIX)):
+        problems.append(f"no {goldberg.BACKUP_SUFFIX} anywhere: the game's own "
+                        f"DLL was not kept, so `zaku fix --restore` has nothing "
+                        f"to put back")
+
+    for trouble in problems:
+        emit(f"  ! {trouble}")
+    return problems
+
+
+def adopt_originals(game_dir: Path | str, *,
+                    suffixes: "tuple[str, ...]" = ORIGINAL_SUFFIXES,
+                    emit=log.note) -> list[str]:
     """`steam_api.dll.zakuro.orig` -> `steam_api.dll.zaku.bak`, journalled.
 
     **The point is that `--restore` keeps working afterwards.** The delegation
@@ -329,26 +447,73 @@ def adopt_originals(game_dir: Path | str, *, emit=log.note) -> list[str]:
     name. Adopting renames rather than copies so there is exactly one original
     on disk, and records each in the journal so `zaku fix <dir> --restore` and
     `zaku fix <dir>` both see a patch this tool made.
+
+    **Both suffixes, because RUNE does not use the one we ask for.** Passing
+    `--original-suffix .zakuro.orig` is enough for the native backend, which
+    honours it in `patch.py`. RUNE's profile path writes `steam_api.rne`
+    regardless -- its own `GameEXE` setting -- so on the RUNE backend the
+    original was arriving under a name this function did not look for, and the
+    result was a patch with no backup: it ran, and `--restore` could not undo it.
+
+    **But not `steam_emu.ini`, which RUNE created.** RUNE keeps a `.rne` of its
+    own configuration beside it on every pass, and that is RUNE remembering
+    itself -- not the game's file and not something this tool replaced. Adopting
+    it puts a config file in a journal whose entries mean "an emulator DLL was
+    swapped here", and every reader of that journal then treats the patch as
+    incomplete because a `steam_emu.ini` has no `steam_settings/` beside it.
+    Only originals of files the game actually shipped are adopted.
     """
     root = Path(game_dir)
     adopted: list[str] = []
-    for stray in sorted(root.rglob("*" + ORIGINAL_SUFFIX)):
-        if not stray.is_file():
-            continue
-        target = stray.with_name(stray.name[:-len(ORIGINAL_SUFFIX)]
-                                 + goldberg.BACKUP_SUFFIX)
-        try:
-            safepath.move(stray, root, target)
-        except Exception as exc:              # noqa: BLE001
-            emit(f"  ! could not adopt {stray.name}: {exc}")
-            continue
-        rel = _relative(target, root)
-        fixjournal_note(root, rel, f"{rel}{goldberg.BACKUP_SUFFIX}")
-        adopted.append(rel)
+    skipped: list[str] = []
+    for suffix in sorted(set(suffixes), key=len, reverse=True):
+        for stray in sorted(root.rglob("*" + suffix)):
+            if not stray.is_file():
+                continue
+            stem = stray.name[:-len(suffix)]
+            if stem.lower() in _NOT_GAME_FILES:
+                skipped.append(_relative(stray, root))
+                continue
+            # **RUNE replaces the extension, it does not append to the name.**
+            # `steam_api.dll` is kept as `steam_api.rne`, so trimming the suffix
+            # yields `steam_api` and the adopted backup came out named
+            # `steam_api.zaku.bak` -- the right bytes under a name that is not
+            # the game's. `zaku fix --restore` would then have put a file called
+            # `steam_api` back and left the emulator's DLL in place.
+            if suffix == RUNE_SUFFIX and not stem.lower().endswith(".dll"):
+                stem += ".dll"
+            target = stray.with_name(stem + goldberg.BACKUP_SUFFIX)
+            try:
+                safepath.move(stray, root, target)
+            except Exception as exc:              # noqa: BLE001
+                emit(f"  ! could not adopt {stray.name}: {exc}")
+                continue
+            rel = _relative(target, root)
+            # **The journal's two arguments are different files, and passing the
+            # backup as both is what stopped `--restore` from working.** `name`
+            # is what the patch replaced and `backup` is where the original was
+            # kept; this recorded `steam_api.dll.zaku.bak` as both, and appended
+            # the suffix a second time to the backup, so the entry pointed at
+            # `steam_api.dll.zaku.bak.zaku.bak` -- a file that does not exist.
+            # Restore then reported "restored 0 path(s), 2 problem(s)" on every
+            # delegated patch while the suite stayed green, because the checks
+            # counted journal entries and never asked whether one could be used.
+            replaced = rel[:-len(goldberg.BACKUP_SUFFIX)]
+            fixjournal_note(root, replaced, rel)
+            adopted.append(rel)
     if adopted:
         emit(f"adopted {len(adopted)} original(s) into this tool's journal: "
              + ", ".join(adopted))
+    if skipped:
+        emit(f"  left {len(skipped)} RUNE config backup(s) where RUNE put them: "
+             + ", ".join(skipped) + " (its own settings, not the game's)")
     return adopted
+
+
+# Files a delegated tool may leave a backup of that are **its own output**, not
+# something the game shipped. Adoption is about the game's originals; a backup of
+# the emulator's configuration is the emulator's business.
+_NOT_GAME_FILES = frozenset(name.lower() for name in FOREIGN_FILES)
 
 
 def fixjournal_note(root: Path, name: str, backup: str) -> None:
@@ -357,7 +522,9 @@ def fixjournal_note(root: Path, name: str, backup: str) -> None:
     fixjournal.note_replacement(root, name, backup)
 
 
-def scrub_foreign_settings(game_dir: Path | str, *, emit=log.note) -> list[str]:
+def scrub_foreign_settings(game_dir: Path | str, *,
+                           backend: str = BACKEND_NATIVE,
+                           emit=log.note) -> list[str]:
     """Remove what the template brought and this tool would never have written.
 
     **Identified by provenance, not by a blocklist.** A file is template-sourced
@@ -371,7 +538,27 @@ def scrub_foreign_settings(game_dir: Path | str, *, emit=log.note) -> list[str]:
     the game's own `steam_appid.txt` and `configs.app.ini` are in `OURS`, and
     anything not traceable to the template is left alone, because a person may
     have edited it.
+
+    **Under the RUNE backend this is not run at all, and that is the point.**
+    RUNE configures itself with `steam_emu.ini` beside the executable and never
+    writes a `steam_settings/` folder; so the `FOREIGN_FILES` pass would delete
+    the configuration the patch it just made depends on, and the provenance pass
+    would have nothing legitimate to act on. Deleting RUNE's own settings is the
+    one thing this function must never do to a RUNE patch, so it does nothing
+    instead of trying to be clever about which files to spare.
+
+    **An empty backend means the native one.** `Options.backend` is `""` until
+    somebody passes `--backend rune`, and a test of the scrub found the
+    difference the hard way: written as `backend != BACKEND_NATIVE`, the empty
+    default took the RUNE branch and silently stopped scrubbing, so 69 KB of
+    another game's `achievements.json` reached the disk in a green run. The
+    check is "did anyone ask for RUNE", not "is this exactly `native`".
     """
+    if backend and backend != BACKEND_NATIVE:
+        emit("  RUNE backend: leaving steam_emu.ini and the game folder as the "
+             "patch made them -- this scrub removes gbe_fork's template, which "
+             "RUNE does not use")
+        return []
     root = Path(game_dir)
     template = Path(__file__).resolve().parent / "vendor" / "gbe_fork" / "steam_settings"
     if not template.is_dir():

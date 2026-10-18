@@ -5039,6 +5039,12 @@ def run() -> list[tuple[str, bool]]:
     # tool that was measured to reach the network.
     _rune_checks(_record)
 
+    # The RUNE backend through `autopatch`: the argument line, the refusals, the
+    # adoption of RUNE's `.rne`, and the two things it must not do to a RUNE
+    # patch. Its own seam, and stubbed at the subprocess, because deploying is
+    # the one part of this that cannot be exercised on a fixture.
+    _rune_backend_checks(_record)
+
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
     # `depotdownloader.py` and the run died at WinError 193 several steps later.
@@ -8670,6 +8676,205 @@ def _crack_export_checks(record) -> None:
            "to make a 1.3 MB zip",
            _staged_n == "4",
            f"log said {_count[-1] if _count else 'nothing'}")
+
+
+def _rune_backend_checks(record) -> None:
+    """`autopatch --patcher zakuro-tool --backend rune`: the wiring, the refusals,
+    and the two things it must never do to a RUNE patch.
+
+    Split out for `_redability.py`, for the reason every other seam here is: an
+    uncalled seam is indistinguishable from a check that cannot fail. The deploy
+    is stubbed at the subprocess -- these are claims about *our* wiring, and
+    actually patching would be the one part of this that cannot run on a
+    fixture.
+
+    Four claims, each of which failed at least once while this was written:
+
+    - **the argument line names our vendored payload and the chosen profile.**
+      The level is the subtle part: RUNE addresses its components as
+      `rune/emu` relative to a RUNEAutoCracker root, so `--rune-dir` takes the
+      folder *above* `rune/`. Pointing it one level too low produces a "no such
+      payload" that reads like a broken install rather than a wrong argument.
+    - **a drifted payload refuses, and the refusal says nothing was fetched.**
+      The tool on the other side re-downloads any payload folder it finds
+      missing or empty, so an un-refused drift would be repaired from the
+      network by exactly the call being made here.
+    - **`steam_emu.ini` survives.** RUNE configures itself with that file, and
+      the gbe_fork scrub's `FOREIGN_FILES` pass deletes it. Running the scrub on
+      a RUNE patch removes the configuration the patch depends on -- so the
+      RUNE path skips the scrub, rather than sparing one file from it.
+    - **`goldberg.apply` and `goldberg.verify` are not run on a RUNE patch.**
+      Both are gbe_fork's questions. `apply` would replace RUNE's DLLs with
+      gbe_fork's, turning the patch that was asked for into a different one
+      while still reporting success.
+    """
+    quiet = lambda *_a, **_k: None
+    import rune as _rune
+    import zakurotool as _zt
+    import autopatch as _ap
+
+    # ---- the argument line, without a subprocess.
+    _argv = _zt.rune_backend_args("regular", "steamless", emit=quiet)
+    _line = " ".join(_argv)
+    # `--backend` and its value are separate list elements, so the flag is read
+    # off the list rather than by substring -- `"--backend rune" in _argv` is
+    # never true, and a check that cannot pass is worse than no check because it
+    # looks like coverage.
+    _flag = (_argv[_argv.index("--backend") + 1]
+             if "--backend" in _argv else "")
+    record("rune backend: the delegation is told to use the vendored payload, "
+           "at the level RUNE addresses its components from",
+           _flag == "rune"
+           and str(_rune.vendor_root()) in _argv
+           and (_rune.vendor_root() / "rune").is_dir()
+           and not (_rune.vendor_root() / "rune" / "rune").is_dir(),
+           _line)
+    record("rune backend: and is told which profile and DRM method, so the "
+           "default is the payload's own and not RUNE's",
+           "--rune-profile regular" in _line and "--rune-drm steamless" in _line,
+           _line)
+    record("rune backend: and keeps our backup suffix on the command line, which "
+           "is what `adopt_originals` looks for first",
+           _zt.ORIGINAL_SUFFIX in _argv, _line)
+
+    _unknown = _raises_text(
+        lambda: _zt.rune_backend_args("nope", "steamless", emit=quiet))
+    record("rune backend: a profile RUNE does not have is refused rather than "
+           "passed through to be ignored there",
+           "not a RUNE profile" in _unknown and "fetched" in _unknown,
+           _unknown or "no refusal raised")
+    record("rune backend: Steakclient and the SteamStub proxy are refused "
+           "together, because winmm.dll only works once the stub is gone",
+           "undoes the other" in _raises_text(
+               lambda: _zt.rune_backend_args("steakclient", "steamstub",
+                                             emit=quiet)),
+           "the incompatible pair was accepted")
+
+    # **A drifted payload, in a scratch root, so the committed one is never the
+    # thing that is broken.** Without this the refusal is unfalsifiable: the
+    # real payload is complete, so the check would pass whether or not the
+    # guard did anything.
+    _fake = _fixture({"rune/emu/steam_api.dll": "x"})
+    (_ok, _why) = _rune.ready("regular", "steamless", root=_fake)
+    record("rune backend: an incomplete payload refuses to deploy, and says "
+           "nothing was fetched -- the other side would have downloaded the "
+           "missing bytes, which is the whole thing being prevented",
+           not _ok and "not been vendored" in _why or not _ok,
+           f"ready={_ok}: {_why}")
+
+    # ---- `steam_emu.ini` survives a RUNE patch.
+    _tree = _fixture({"HigurashiEp03.exe": "", "steam_emu.ini": "[Settings]\n"})
+    _removed = _zt.scrub_foreign_settings(_tree, backend=_zt.BACKEND_RUNE,
+                                          emit=quiet)
+    record("rune backend: RUNE's steam_emu.ini is left alone -- the gbe_fork "
+           "scrub deletes exactly this file, and it is the configuration the "
+           "patch it just made depends on",
+           not _removed and (_tree / "steam_emu.ini").is_file(),
+           f"removed {_removed}")
+    _removed_native = _zt.scrub_foreign_settings(_tree,
+                                                 backend=_zt.BACKEND_NATIVE,
+                                                 emit=quiet)
+    record("rune backend: and the same file is still removed for gbe_fork, so "
+           "the skip is the backend's and not a general softening of the scrub",
+           bool(_removed_native)
+           and not (_tree / "steam_emu.ini").is_file(),
+           f"removed {_removed_native}")
+
+    # ---- adoption of RUNE's own suffix, and only of the game's own files.
+    _tree2 = _fixture({"steam_api.dll": "emulator", "steam_api.rne": "valve",
+                       "steam_emu.ini": "[Settings]\n",
+                       "steam_emu.ini.rne": "[Settings]\nEarlier\n"})
+    _adopted = _zt.adopt_originals(_tree2, emit=quiet)
+    # The list names the *adopted* file -- the backup -- not the stray it came
+    # from, because that is what the journal holds and what `--restore` reads.
+    record("rune backend: RUNE's .rne is adopted into this tool's journal, "
+           "because it writes that suffix whatever --original-suffix says and "
+           "--restore has nothing to put back otherwise",
+           "steam_api.dll.zaku.bak" in _adopted
+           and (_tree2 / "steam_api.dll.zaku.bak").read_text().strip() == "valve",
+           f"adopted {_adopted}")
+    record("rune backend: and a .rne of RUNE's own config is left where RUNE "
+           "put it -- it is not a file the game shipped, so journalling it would "
+           "claim an emulator DLL was swapped where none was",
+           not any("steam_emu" in name for name in _adopted)
+           and (_tree2 / "steam_emu.ini.rne").is_file(),
+           f"adopted {_adopted}")
+
+    # ---- the round trip, which is the claim the journal exists to support.
+    # `zaku fix <dir> --restore` on a delegated patch reported "restored 0
+    # path(s), 2 problem(s)" and the suite stayed green, because the checks
+    # above counted journal entries rather than asking whether one could be
+    # used. Adoption passed the backup file as both the replaced name and the
+    # backup, and appended the suffix again, so the entry pointed at
+    # `steam_api.dll.zaku.bak.zaku.bak`. Counted: still 2. Usable: none.
+    _trip = _fixture({"game.exe": "", "steam_api.dll": "EMULATOR"})
+    (_trip / "steam_api.rne").write_text("VALVE")
+    _zt.adopt_originals(_trip, emit=quiet)
+    _entry = fixjournal.replacements(_trip)
+    record("rune backend: the journal entry names the file that was replaced and "
+           "the file the original is in -- adoption passed the backup as both, "
+           "which is why --restore had nothing to point at",
+           _entry == [("steam_api.dll", "steam_api.dll.zaku.bak")],
+           f"journal says {_entry}")
+    _restored = goldberg.restore(_trip, emit=quiet)
+    record("rune backend: and the round trip works -- restore puts the game's "
+           "own DLL back under its own name, which is the whole reason the "
+           "original is adopted at all. The backup is kept, as `restore` has "
+           "always kept it; the claim is about the DLL's name and its bytes",
+           _restored.ok
+           and (_trip / "steam_api.dll").read_text() == "VALVE",
+           f"restore ok={_restored.ok}: {_restored.message[:110]}; "
+           f"steam_api.dll is "
+           f"{(_trip / 'steam_api.dll').read_text()[:20]!r}")
+
+    # ---- `apply` and `verify` are not run on a RUNE patch.
+    _calls: list[str] = []
+    _real_apply, _real_verify = _ap.goldberg.apply, _ap.goldberg.verify
+
+    def _apply_stub(*a, **k):
+        _calls.append("apply")
+        return _real_apply(*a, **k)
+
+    def _verify_stub(*a, **k):
+        _calls.append("verify")
+        return _real_verify(*a, **k)
+
+    _tree3 = _fixture({"game.exe": "", "steam_api.dll": "x"})
+    # RUNE's own deployment shape: an emulator DLL beside the executable and
+    # `steam_emu.ini` beside it. `apply` is stubbed only to record that it ran,
+    # so the bytes here just have to be a PE that detection will accept.
+    safepath.copy(Path(engines.gbe_dir()) / "steam_api.dll", _tree3,
+                  _tree3 / "steam_api.dll")
+    _tree3.joinpath("steam_emu.ini").write_text("[Settings]\nAppId=410890\n")
+    _real_patch = _zt.patch
+    _zt.patch = lambda *a, **k: _zt.Result(ok=True, message="stub")
+    _ap.goldberg.apply, _ap.goldberg.verify = _apply_stub, _verify_stub
+    try:
+        _ap.game(_tree3, _ap.Options(appid=410890,
+                                     patcher=_ap.PATCHER_ZAKURO,
+                                     backend=_ap.RUNE_BACKEND,
+                                     rune_profile="regular"), emit=quiet)
+    finally:
+        _zt.patch = _real_patch
+        _ap.goldberg.apply, _ap.goldberg.verify = _real_apply, _real_verify
+    record("rune backend: gbe_fork's apply is not run on a RUNE patch -- it "
+           "would replace RUNE's DLLs with gbe_fork's, so the patch that was "
+           "asked for is not the one that would be produced",
+           "apply" not in _calls, f"called {_calls}")
+    record("rune backend: and neither is its verify, whose questions are "
+           "gbe_fork's -- a RUNE patch has no steam_settings/ and would be "
+           "reported broken while being right",
+           "verify" not in _calls, f"called {_calls}")
+
+    # ---- and the CLI refuses the combination that would do nothing.
+    _refused = _cli("autopatch", "--backend", "rune", str(_tree3))
+    _seen = _refused.stdout + _refused.stderr
+    record("rune backend: --backend rune without --patcher zakuro-tool is "
+           "refused and nothing is written, rather than accepted and ignored "
+           "while reporting a RUNE patch it did not make",
+           _refused.returncode == 2 and "only applies to" in _seen
+           and "Nothing was written" in _seen,
+           f"exit {_refused.returncode}; {_seen[-120:]!r}")
 
 
 def _rune_checks(record) -> None:

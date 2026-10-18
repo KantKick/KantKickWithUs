@@ -155,7 +155,11 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # the claims are about bytes on disk -- a mutation that
                           # stops the hash check cannot be seen by a seam whose
                           # fixture never hashes anything.
-                          (zaku_check._rune_checks, "rune")):
+                          (zaku_check._rune_checks, "rune"),
+                          # The RUNE backend through `autopatch`: the argument
+                          # line, the refusals, and the two things it must not do
+                          # to a RUNE patch.
+                          (zaku_check._rune_backend_checks, "runebackend")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001

@@ -2231,7 +2231,7 @@ def cmd_scan(ctx: Context) -> int:
     **It used to also print the command that would do the work.** That was the
     point of the command when `fix` needed permission: the scan's job was to find
     out what was needed and hand back the invocation. It does not any more, and
-    keeping the two together made a read-only inspection read like a menu — so
+    keeping the two together made a read-only inspection read like a menu â€” so
     the evidence is here and the decision is the operator's.
 
     The exit code is unchanged and still means "something was found", because that
@@ -2581,7 +2581,29 @@ def cmd_autopatch(ctx: Context) -> int:
                 or autopatch_mod.PATCHER_OWN,
         zakuro_dir=(getattr(ctx.args, "zakuro_dir", "") or ""
                     or os.environ.get("ZAKURO_TOOL", "")),
+        backend=getattr(ctx.args, "backend", "") or "",
+        rune_profile=getattr(ctx.args, "rune_profile", "") or "",
+        rune_drm=getattr(ctx.args, "rune_drm", "") or "",
+        rune_mode=getattr(ctx.args, "rune_mode", "") or "",
     )
+    # **A RUNE flag without the delegation that carries it is refused.** These
+    # belong to `zakuro-tool`'s command line; with `--patcher zaku` there is no
+    # command line to put them on, so accepting and ignoring them would report a
+    # RUNE patch and produce a gbe_fork one. The refusal names both halves of
+    # the command that works.
+    _rune_used = [f"--{n}" for n in ("backend", "rune_profile", "rune_drm",
+                                     "rune_mode")
+                  if getattr(ctx.args, n, "")]
+    if _rune_used and options.patcher != autopatch_mod.PATCHER_ZAKURO:
+        log.warn(f"{', '.join(_rune_used)} only applies to "
+                 f"--patcher {autopatch_mod.PATCHER_ZAKURO}; the default "
+                 f"patcher is gbe_fork and has no RUNE equivalent. Nothing was "
+                 f"written. Use: --patcher "
+                 f"{autopatch_mod.PATCHER_ZAKURO} --backend rune")
+        return 2
+    if options.backend and not options.backend == autopatch_mod.RUNE_BACKEND:
+        log.warn(f"unknown backend {options.backend!r}")
+        return 2
     quiet = bool(getattr(ctx.args, "quiet", False))
     as_json = bool(getattr(ctx.args, "json", False))
     emit = (lambda *_a, **_k: None) if quiet else log.note
@@ -2996,7 +3018,7 @@ def cmd_fixes(ctx: Context) -> int:
             raise SystemExit("`--ryuu` needs a game: zaku fixes <appid> --ryuu")
         return _ryuu_for_appid(ctx, as_json)
 
-    # ── what is applied in a directory. No network, so it runs first and alone.
+    # â”€â”€ what is applied in a directory. No network, so it runs first and alone.
     if getattr(ctx.args, "applied", False):
         directory = Path(query)
         if not directory.is_dir():
@@ -3018,7 +3040,7 @@ def cmd_fixes(ctx: Context) -> int:
         return 1 if any(a.state == fixrecord.STATE_APPLIED
                         or a.state == fixrecord.STATE_DRIFTED for a in found) else 0
 
-    # ── a browse. Needs the catalogue, and the catalogue is the whole catalogue.
+    # â”€â”€ a browse. Needs the catalogue, and the catalogue is the whole catalogue.
     if tag or search or not query:
         try:
             catalogue = gamefixes.listings()
@@ -3057,7 +3079,7 @@ def cmd_fixes(ctx: Context) -> int:
                       f"{game.fix_count} fix(es)", file=sys.stderr)
         return 1 if rows else 0
 
-    # ── one title, asked of the server.
+    # â”€â”€ one title, asked of the server.
     try:
         target = gamefixes.resolve(query)
         if not target.appid:
@@ -3074,7 +3096,7 @@ def cmd_fixes(ctx: Context) -> int:
     label = f"{target.name} (app {target.appid})" if target.name \
         else f"app {target.appid}"
 
-    # ── the whole workflow in one command, in the only order that works.
+    # â”€â”€ the whole workflow in one command, in the only order that works.
     if getattr(ctx.args, "fetch", False):
         out_dir = Path(getattr(ctx.args, "out", "") or DEFAULT_ROOT)
         return _fetch_one_fix(ctx, target, found, out_dir)
@@ -5141,6 +5163,31 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--zakuro-dir", default="", metavar="DIR",
                    help="where zakuro-tool is; else $ZAKURO_TOOL, then the "
                         "usual documents folders, then PATH")
+    # The RUNE group. `--backend rune` only exists on the delegation, so these
+    # are refused without `--patcher zakuro-tool` rather than silently ignored:
+    # a flag that is accepted and does nothing is worse than one that says so.
+    group = p.add_argument_group(
+        "RUNE", "which RUNE profile to deploy. Needs --patcher "
+                f"{autopatch_mod.PATCHER_ZAKURO} --backend rune. The payload is "
+                "the vendored, hash-pinned copy; nothing is fetched")
+    group.add_argument("--backend", default="", choices=["", "rune"],
+                       help=f"`rune` deploys RUNE from the vendored payload "
+                            f"instead of gbe_fork")
+    group.add_argument("--rune-profile", default="",
+                       choices=["", "regular", "steakclient", "steamclient"],
+                       help="RUNE's emulator profile (default: regular, which "
+                            "is RUNE's name for the steam_api*.dll layout; "
+                            "steakclient deploys winmm.dll and needs a 64-bit "
+                            "game; steamclient patches SHELL32 in place)")
+    group.add_argument("--rune-drm", default="", choices=["", "steamless",
+                                                           "steamstub"],
+                       help="how to remove SteamStub (default: steamless, "
+                            "which is a local pass over the file; steamstub "
+                            "deploys RUNE's proxy patcher instead)")
+    group.add_argument("--rune-mode", default="",
+                       choices=["", "crack", "crackonly", "both"],
+                       help="RUNE's own output mode (default: its setting, "
+                            "crack)")
     p.add_argument("--force-interfaces", dest="force_interfaces",
                    action="store_true",
                    help="always write steam_settings/steam_interfaces.txt, even "
