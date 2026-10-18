@@ -63,6 +63,14 @@ NOTHING = "nothing"
 DRY_RUN = "would"
 CANCELLED_STATE = "cancelled"
 
+# **Who swaps the DLL.** `zakuro-tool` is the operator's own tool and deploys on
+# titles this one does not; the repair pass after it is what makes the result
+# whole. The names are values rather than an enum because they are two strings
+# that appear on a command line, and `argparse` gives you the string.
+PATCHER_OWN = "zaku"
+PATCHER_ZAKURO = "zakuro-tool"
+PATCHERS = (PATCHER_OWN, PATCHER_ZAKURO)
+
 # Concurrency, matching `fix.DEFAULT_PARALLEL` and for the same reason: the
 # expensive case is a 9 MB copy per DLL, and there is no reason to assume more
 # is better.
@@ -80,7 +88,7 @@ class Options:
     def __init__(self, *, appid: int = 0, gbe_dir: str = "",
                  force_interfaces: bool = False, dry_run: bool = False,
                  restore: bool = False, force: bool = False,
-                 zakuro_dir: str = ""):
+                 zakuro_dir: str = "", patcher: str = PATCHER_OWN):
         self.appid = int(appid or 0)
         self.gbe_dir = gbe_dir
         self.force_interfaces = bool(force_interfaces)
@@ -88,12 +96,14 @@ class Options:
         self.restore = bool(restore)
         self.force = bool(force)
         self.zakuro_dir = zakuro_dir
+        self.patcher = patcher or PATCHER_OWN
 
     def to_dict(self) -> dict:
         return {"appid": self.appid, "gbe_dir": self.gbe_dir,
                 "force_interfaces": self.force_interfaces,
                 "dry_run": self.dry_run, "restore": self.restore,
-                "force": self.force, "zakuro_dir": self.zakuro_dir}
+                "force": self.force, "zakuro_dir": self.zakuro_dir,
+                "patcher": self.patcher}
 
 
 class Outcome:
@@ -240,9 +250,12 @@ def game(directory: Path | str, options: Options | None = None,
                       detail=f"would replace {len(targets)} DLL(s)")
 
     try:
-        result = goldberg.apply(root, gbe=str(source), appid=opts.appid,
-                                force_interfaces=opts.force_interfaces,
-                                emit=emit)
+        if opts.patcher == PATCHER_ZAKURO:
+            result = _patch_with_zakuro_tool(root, opts, emit=emit)
+        else:
+            result = goldberg.apply(root, gbe=str(source), appid=opts.appid,
+                                    force_interfaces=opts.force_interfaces,
+                                    emit=emit)
     except safepath.Outside as exc:
         return finish(FAILED_STATE, False, reason=str(exc))
     say(result.message)
@@ -262,6 +275,51 @@ def game(directory: Path | str, options: Options | None = None,
                       detail=result.message,
                       reason="; ".join(problems))
     return finish(PATCHED, True, detail=result.message)
+
+
+def _patch_with_zakuro_tool(root: Path, opts: Options, *, emit) -> goldberg.Result:
+    """`zakuro-tool` does the swap; this module finishes it.
+
+    Five steps and the order is the whole point, because each one repairs
+    something the step before it got wrong or left out. Measured on app 410890:
+    `zakuro-tool` alone leaves the game exiting after ~5 s with
+    `0xC0000005`, and never reaching `Steamworks initialized`.
+
+    1. **delegate** the deploy -- the copy, the backups, the marker, the exit
+       code. That is the part it is good at, and the part with no judgement in it.
+    2. **adopt** its backups into this tool's journal, so `--restore` still
+       works and so `goldberg` scans Valve's DLL rather than the emulator's.
+    3. **scrub** what the `steam_settings/` template brought and this tool would
+       never write -- 69 KB of The Dishwasher's `achievements.json` among them.
+    4. **`goldberg.apply`**, which is idempotent and is the only code that
+       writes `steam_settings/` *beside each replaced DLL*, plus the interface
+       list from the game's own file into every one of them. `zakuro-tool` puts
+       them at the game root only, and on this title that is the copy the game
+       never reads.
+    5. **`goldberg.verify`**, which the caller runs and which is the only step
+       that can say the result is whole.
+
+    **A delegation that fails is not retried with our own patcher.** The caller
+    asked for a specific tool; quietly producing a different patch would make the
+    report a lie about what ran.
+    """
+    import zakurotool as _zt               # noqa: PLC0415 - only when asked for
+
+    delegated = _zt.patch(root, tool=opts.zakuro_dir,
+                          gbe=opts.gbe_dir or engines.gbe_dir(),
+                          appid=opts.appid, emit=emit)
+    if not delegated.ok:
+        return goldberg.Result(False, f"zakuro-tool did not patch this folder: "
+                                       f"{delegated.message or delegated.code}")
+    adopted = _zt.adopt_originals(root, emit=emit)
+    scrubbed = _zt.scrub_foreign_settings(root, emit=emit)
+    # **And the repair, through the code that already knows how.** `apply` sees
+    # the DLLs already replaced, finds the adopted backup, and therefore scans
+    # Valve's file rather than the emulator's -- which is the whole reason the
+    # adoption happens before this line rather than after it.
+    return goldberg.apply(root, gbe=opts.gbe_dir or engines.gbe_dir(),
+                          appid=opts.appid,
+                          force_interfaces=opts.force_interfaces, emit=emit)
 
 
 def summarise(outcomes: list[Outcome]) -> int:

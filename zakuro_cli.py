@@ -2577,8 +2577,10 @@ def cmd_autopatch(ctx: Context) -> int:
         dry_run=bool(getattr(ctx.args, "dry_run", False)),
         restore=bool(getattr(ctx.args, "restore", False)),
         force=bool(getattr(ctx.args, "force", False)),
+        patcher=getattr(ctx.args, "patcher", autopatch_mod.PATCHER_OWN)
+                or autopatch_mod.PATCHER_OWN,
         zakuro_dir=(getattr(ctx.args, "zakuro_dir", "") or ""
-                    or os.environ.get("ZAKURO_DIR", "")),
+                    or os.environ.get("ZAKURO_TOOL", "")),
     )
     quiet = bool(getattr(ctx.args, "quiet", False))
     as_json = bool(getattr(ctx.args, "json", False))
@@ -5066,6 +5068,18 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--appid", type=int, default=0, metavar="N",
                    help="the Steam app id, for a game that ships no "
                         "steam_appid.txt of its own")
+    p.add_argument("--patcher", default=autopatch_mod.PATCHER_OWN,
+                   choices=list(autopatch_mod.PATCHERS), metavar="WHO",
+                   help=f"who swaps the DLL. `{autopatch_mod.PATCHER_OWN}` is "
+                        f"this tool; `{autopatch_mod.PATCHER_ZAKURO}` delegates "
+                        f"the deploy to zakuro-tool and then repairs what it "
+                        f"leaves -- it alone produces a game that does not "
+                        f"start, because it copies the emulator's whole "
+                        f"steam_settings template and writes it at the game "
+                        f"root only. Default {autopatch_mod.PATCHER_OWN}")
+    p.add_argument("--zakuro-dir", default="", metavar="DIR",
+                   help="where zakuro-tool is; else $ZAKURO_TOOL, then the "
+                        "usual documents folders, then PATH")
     p.add_argument("--force-interfaces", dest="force_interfaces",
                    action="store_true",
                    help="always write steam_settings/steam_interfaces.txt, even "

@@ -52,6 +52,7 @@ spacebunny/
     ├── zakuro_cli.py  the CLI; 27 subcommands, no logic of its own
     ├── zaku_webapp.py the browser front end; stdlib-only, drives the CLI
     ├── autopatch.py   the small patcher: swap, settings, and a whole-ness check
+    ├── zakurotool.py  the `zakuro-tool` deployment backend, and the repair after it
     ├── authtime.py    a PE signing date, for the interface-file age gate
     ├── static/        one self-contained index.html. No CDN, no build step
     ├── zaku-ui.cmd    app-mode launcher: same page, same backend, one code path
@@ -104,6 +105,7 @@ zaku fix "<game dir>" --dry-run              # say what it would do
 zaku autopatch "<game dir>" --appid 410890    # the small one: swap, settings, verify
 zaku autopatch "<dir>" "<dir>" --dry-run      # rehearse, write nothing
 zaku autopatch "<game dir>" --restore        # undo, from the journal
+zaku autopatch "<game dir>" --patcher zakuro-tool   # delegate the deploy, then repair it
 
 zaku web                                     # the same thing, in a browser
 zaku web --port 0 --token "$ZAKU_TOKEN"      # any free port, with a token
@@ -124,11 +126,11 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1392
+python zaku_check.py                         # 1409
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 224 mutations, each shown red
+python _redability.py                        # 232 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -143,7 +145,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**1931 checks across those three suites, 1979 with `manifest_check` added** — no
+**1948 checks across those three suites, 1996 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 > Corrected again on 2026-10-16, which makes the **sixth**, and the one where the
@@ -162,14 +164,13 @@ Steam login, no child process against a real download. Run them after every comm
 > paragraph is visible as one. A figure with no date beside it is indistinguishable
 > from a figure that is current.
 >
-> It is now **1931 / 1979** (`zaku_check` 1392), read off the 2026-10-17 runs
-> that committed `zaku autopatch` and the app 410890 acceptance. The earlier
-> figure on this line, **1895 / 1943** (`zaku_check` 1356), was read off the
-> *same day's* earlier run and was correct when written; the 36 that appeared
-> after it are the `autopatch` guards and the three defects running them found
-> — two in `goldberg.verify`, one in `goldberg._apply` that only the launch
-> could show. That is the argument for dating the line rather than for writing
-> it less often.
+> It is now **1948 / 1996** (`zaku_check` 1409), read off the 2026-10-17 runs
+> that committed `zaku autopatch`, the app 410890 acceptance, and the
+> `zakuro-tool` delegation. The earlier figure here, **1895 / 1943**
+> (`zaku_check` 1356), was read off the *same day's* earlier run and was
+> correct when written; the 53 that appeared after it are the `autopatch`
+> guards, the three defects running them found, and the delegation. That is
+> the argument for dating the line rather than for writing it less often.
 >
 > The five before it were a different shape and are kept for that: on 2026-10-15
 > four files carried four different numbers for the same count on the same day —

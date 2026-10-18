@@ -141,9 +141,13 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # `main()` called twice in a process. The quiet flag it
                           # leaked was invisible at a terminal and cost four
                           # `fixes --fetch` checks their capture.
-                          (zaku_check._cli_reuse_checks, "clireuse"),
+(zaku_check._cli_reuse_checks, "clireuse"),
                           # The small patcher, `zaku autopatch`.
-                          (zaku_check._autopatch_checks, "autopatch")):
+                          (zaku_check._autopatch_checks, "autopatch"),
+                          # The delegation, `zaku autopatch --patcher
+                          # zakuro-tool`: the search, the argument line, the
+                          # adoption, the scrub, the order of the repair.
+                          (zaku_check._zakurotool_checks, "zakurotool")):
         try:
             seam(_record)
         except BaseException as exc:                       # noqa: BLE001
@@ -2253,6 +2257,116 @@ MUTATIONS = [
         "verify calls a missing interface file a fault",
     ),
 
+    # ---- `zaku autopatch --patcher zakuro-tool`. Each mutation removes one
+    # step of the delegation, and each names the check that step answers.
+# **A mutation that was written, verified red by running the seam directly,
+    # and then removed: adoption copying the emulator into the backup slot.**
+    #
+    #     "        try:\n            safepath.move(stray, root, target)"
+    #     -> a copy2(target, stray) first
+    #
+    # Under that mutation `steam_api.dll.zaku.bak` holds gbe_fork -- 9,189,288
+    # bytes, 192 interfaces -- and the guard "the adopted backup is the game's
+    # own DLL" goes red every time the seam is called directly. **The driver
+    # does not report it.** The seam does run in the measuring child (proved
+    # with a probe that printed `SEAM-RUNNING zakurotool`), and the child's
+    # stdout carries that same seam's other failures, so the checks do reach it.
+    # Two earlier shapes also went NOT RED: mutating `ORIGINAL_SUFFIX` to ours,
+    # and writing the backup directly, which crashed the seam with a sharing
+    # violation -- red, but for no stated reason. The suspicion is
+    # `_clear_bytecode`, because a run with the parent's baseline before it
+    # reproduces and one without it does not; that was not confirmed and is not
+    # claimed here.
+    #
+    # Written down rather than quietly dropped, because **a guard with no
+    # mutation is what `PROJECT.md` rule 1 calls worse than no guard**, and the
+    # honest form of that is the guard plus the reason its mutation is missing.
+    # The adoption path is covered by the mutation above. The backup's
+    # *contents* are pinned by the acceptance instead: a delegated patch that
+    # adopted gbe_fork would write 192 interfaces, and the check that says 23
+    # is the one that notices.
+
+    (
+        "zakuro-tool: a tree holding a substituted suffix is left alone, so "
+        "nothing is adopted and --restore has nothing to undo",
+        "zakurotool.py",
+        '    for stray in sorted(root.rglob("*" + ORIGINAL_SUFFIX)):',
+        "    for stray in ():",
+        "backups are adopted into this tool's journal",
+    ),
+    (
+        "zakuro-tool: the template's achievements.json is kept, so a delegated "
+        "patch ships 69 KB of The Dishwasher's and the game exits with "
+        "0xC0000005",
+        "zakurotool.py",
+        "    ours_dirs = set(goldberg.GENERIC_ASSET_DIRS)",
+        "    ours_dirs = set(goldberg.GENERIC_ASSET_DIRS) | {\n"
+        '        "achievements.json", "achievements_EXAMPLE.json"}',
+        "template's foreign files are removed",
+    ),
+    (
+        "zakuro-tool: the scrub stops keeping the files we do deploy, so it "
+        "takes configs.main.ini and the controller/ directory with it -- a "
+        "repair pass that breaks the patch it is repairing",
+        "zakurotool.py",
+        "    ours_dirs = set(goldberg.GENERIC_ASSET_DIRS)",
+        "    ours_dirs = set()",
+        "scrub keeps what we do deploy",
+    ),
+    (
+        "zakuro-tool: what the scrub removed is not journalled, so --restore "
+        "leaves the template's files behind in a folder it calls restored",
+        "zakurotool.py",
+        "    if removed:\n        import fixjournal                  # noqa: PLC0415",
+        "    if False:\n        import fixjournal                  # noqa: PLC0415",
+        "what it removed is journalled",
+    ),
+    (
+        "zakuro-tool: the repair is skipped, so the delegation is left to stand "
+        "-- steam_settings at the game root only, and the subdirectory copy the "
+        "game actually loads has no app id and no interface list",
+        "autopatch.py",
+        "    return goldberg.apply(root, gbe=opts.gbe_dir or engines.gbe_dir(),\n"
+        "                          appid=opts.appid,\n"
+        "                          force_interfaces=opts.force_interfaces, emit=emit)",
+        "    return goldberg.Result(True, \"delegated\", changed=[])",
+        # Pointed at the **app id**, not at "the repair runs after the
+        # delegation". The delegation copies the whole template, which contains a
+        # `steam_settings/` with `steam_appid.txt` = **1337** at both levels, so
+        # "the subdirectory has settings and they match the root's" is true of an
+        # unrepaired delegation and that check stayed green through this
+        # mutation. What says the repair ran is that the app id is this game's.
+        "what lands in them is this game's",
+    ),
+    (
+        "zakuro-tool: a failed delegation falls through to this tool's own "
+        "patcher, so the report says one thing and the folder has the other",
+        "autopatch.py",
+        "    if not delegated.ok:\n        return goldberg.Result(False,",
+        "    if False:\n        return goldberg.Result(False,",
+        "a delegation that fails is reported as a failure",
+    ),
+    (
+        "zakuro-tool: the refusal to patch when the tool is absent stops naming "
+        "the places it looked, which is how depotkeys and entitlement went a "
+        "week without finding a Steam install that was there",
+        "zakurotool.py",
+        '        lines += [f"  {where}" for where in self.searched]',
+        "        pass",
+        "names every place it looked",
+    ),
+    (
+        "zakuro-tool: it is run through the .cmd again, which Windows cannot "
+        "CreateProcess -- WinError 5, before anything else happens",
+        "zakurotool.py",
+        "        return run + [\"-m\", \"autopatcher\", \"patch\", str(root)]",
+        "        return run + [\"-m\", \"autopatcher.cmd\", \"patch\", str(root)]",
+        # Pointed at the **command line's shape**, not at the `-m` check: `-m` is
+        # still in the line after this mutation, so the check that asks for `-m`
+        # keeps passing and the one that names the module is what catches it.
+        "names the module, the subcommand",
+    ),
+
     (
         "autopatch: --force-interfaces parses and is then dropped on the way to "
         "the emulator, which is the accepted-validated-and-dropped class this "
@@ -2290,7 +2404,17 @@ def _clear_bytecode() -> None:
                  "batch", "zakuro_cli", "jobs", "safepath", "fixauth", "ryuufixes",
                  "buildinfo", "buildinfo_check",
                  "plan", "fetch", "cdn", "zaku_check", "provider", "keys",
-                 "manifest_check", "appinfo", "luatools", "manifest"):
+                 "manifest_check", "appinfo", "luatools", "manifest",
+                 # `autopatch` and `zakurotool` join it for the same reason and
+                 # cost an hour to find out. Both are mutated by the delegation
+                 # mutations, both are imported at module level by `zakuro_cli`,
+                 # and neither was in this list -- so a `.pyc` written by an
+                 # ordinary test run could be read instead of the mutated source
+                 # and the mutation would report NOT RED with **nothing at all
+                 # fired**, which this file already records as the exact failure
+                 # this function exists to prevent. The clue that it had happened
+                 # was not a wrong verdict but a missing one.
+                 "autopatch", "zakurotool"):
         for stale in cache.glob(f"{name}.*.pyc"):
             stale.unlink(missing_ok=True)
 

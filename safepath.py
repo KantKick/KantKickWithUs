@@ -190,6 +190,28 @@ def remove(root: Path | str, path: Path | str) -> bool:
     return True
 
 
+def move(src: Path | str, root: Path | str, target: Path | str) -> Path:
+    """Rename `src` to `target`, with **both** checked against `root`.
+
+    Both ends, not just the destination: a move is the one write here that has a
+    source that can be a path this tool did not create. `src` is usually a file
+    another tool left behind under a name of its own choosing -- adopting
+    `steam_api.dll.zakuro.orig` into `steam_api.dll.zaku.bak` is the reason this
+    exists -- and checking only the destination would allow that file to be
+    pulled in from anywhere on the disk.
+
+    `os.replace` rather than `shutil.move`, which will happily move a whole
+    *directory* across volumes and would then leave a copy behind rather than a
+    rename. Refuses a directory source for the same reason.
+    """
+    source = require(root, src, what="a move source")
+    destination = require(root, target, what="a move destination")
+    if source.is_dir():
+        raise Outside(f"{source} is a directory; safepath.move renames files only")
+    os.replace(source, destination)
+    return destination
+
+
 def tree(src: Path | str, root: Path | str, target: Path | str) -> Path:
     """`shutil.copytree` of `src` into `target`, with `target` checked.
 

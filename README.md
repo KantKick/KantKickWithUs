@@ -2229,6 +2229,7 @@ Five prefixes, and what distinguishes them:
 | `ZY_` | the download path's own knobs |
 | `ZAKU_` | the engines (`ZAKU_GBE_DIR`, `ZAKU_STEAMLESS_DIR`, `ZAKU_PROXY_DIR`, `ZAKU_LOADER_DIR`) — three vendored third-party binaries and one we build |
 | `ZAKURO_DIR` | where `zakuro-tool` is installed, so `zaku fix` can recognise a patch it made before adding a second emulator beside the same executable. Same default as the flag: unset. Without it, only the in-game fingerprints are checked, and the run says so rather than claiming the directory was clean |
+| `ZAKURO_TOOL` | where `zakuro-tool` lives, for `zaku autopatch --patcher zakuro-tool`. Same tool as `ZAKURO_DIR` names and deliberately a different variable: `ZAKURO_DIR` is about recognising somebody else's patch, `ZAKURO_TOOL` is about invoking it, and one of the two being set should not imply the other. Overrides `--zakuro-dir`; the search otherwise runs the usual documents folders and then `PATH`, and a refusal names every place it looked |
 | `ZAKURO_MARKER_DIR` | just the folder `zakuro-tool` keeps its receipts in, for when it is installed somewhere else or moved. Read by that tool too, so setting it helps both |
 | `ZAKURO_FAKE_` | test scaffolding only; never set them by hand |
 

@@ -4,8 +4,8 @@ Per-commit record. `git log` has the subjects; **this has the findings** — the
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **1931** across the three suites the docs name
-(`zaku_check` 1392, `prep_check` 57, `selftest` 482), **1979** with
+Repo: this directory. Tests: **1948** across the three suites the docs name
+(`zaku_check` 1409, `prep_check` 57, `selftest` 482), **1996** with
 `manifest_check` 48, which is the only one of the four that is not already
 inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
@@ -13,20 +13,20 @@ inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
 450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
-added on 2026-10-16 and the **17 added on 2026-10-17** for `zaku autopatch`,
-all shown red.
+added on 2026-10-16 and the **17 added on 2026-10-17** for `zaku autopatch`
+and its delegation, all shown red.
 
-Read off the 2026-10-17 runs that committed `zaku autopatch` and the app 410890
-acceptance.
+Read off the 2026-10-17 runs that committed `zaku autopatch`, the app 410890
+acceptance, and the `zakuro-tool` delegation.
 
 > `zaku_check` 1189 -> 1193 -> 1204 -> 1206 -> 1213 -> 1226 -> 1230 -> 1232 ->
-> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> **1392**, across 2026-10-14,
-> 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the 2026-10-14 ones guards
-> for `Job.fraction`, thirteen for the web front end, forty-one on the 2026-10-16
-> ones, **38 on 2026-10-17** for the manifest platform tier -- the only change so
-> far that decides which depots a title downloads at all -- and **36 more the
-> same day** for `zaku autopatch`, the two defects running it found in
-> `goldberg.verify`, and the third that the acceptance run found after that.
+> 1237 -> 1262 -> 1318 -> 1318 -> 1356 -> 1389 -> 1392 -> **1409**, across
+> 2026-10-14, 2026-10-15, 2026-10-16 and 2026-10-17: thirteen of the
+> 2026-10-14 ones guards for `Job.fraction`, thirteen for the web front end,
+> forty-one on the 2026-10-16 ones, **38 on 2026-10-17** for the manifest
+> platform tier -- the only change so far that decides which depots a title
+> downloads at all -- and **53 more the same day** for `zaku autopatch`, the
+> three defects running it found, and the delegation.
 >
 > **On 2026-10-16 this line had not been written since the day before**, and the
 > 2026-10-15 session ended at 1262. Nothing here was wrong on the day it was
@@ -36,7 +36,109 @@ acceptance.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-17, latest - the acceptance run found a third one: the interface file reached one of two directories
+## 2026-10-17, latest - `zaku autopatch --patcher zakuro-tool`, and what it does to the tree on its own
+
+The operator has a patcher that works on titles this one does not, so it is
+wired in as a selectable backend. **It is not the default**, and the reason is
+measured rather than assumed.
+
+### `zakuro-tool` alone, on app 410890
+
+On a tree this tool downloaded, patched by `zakuro-tool --backend native` with
+our own vendored gbe_fork:
+
+| | `zakuro-tool` alone | after the repair pass |
+|---|---|---|
+| game after launch | **exits after ~5 s, `0xC0000005`** | alive 60 s |
+| `Steamworks initialized. AppId: 410890` | **never appears** | yes |
+| `steam_settings/` beside `Plugins/steam_api.dll` | **absent** | present |
+| interface list in use | the template's **20** | the game's own **23** |
+| `achievements.json` | **69,372 bytes of The Dishwasher's** | not written |
+
+Four faults, none of them configuration:
+
+1. **It copies the whole `steam_settings/` template**, which is not a neutral
+   starting point: it ships `achievements.json` holding 69 KB of another game's
+   achievements, `steam_appid.txt` = `1337`, and a `depots.txt` listing Steam's
+   own shared depots. **No flag avoids it.** `_copy_settings_template` is on
+   every non-generator path in its `patch.py` (`:533` for `copy`, `:544` for
+   `minimal` and the `auto` fallback), and `--settings-mode generator` needs a
+   `generate_emu_config` that is not on this machine. This is the trap
+   `goldberg._seed_settings`'s allowlist exists for.
+2. **`--interfaces-from` is defeated by its own ordering.** It copies the
+   template in -- which contains a `steam_interfaces.txt` -- then the interfaces
+   step reports `steam_interfaces.txt already present` and skips. So the game's
+   own 23 entries are never read and the template's 20 stand in. Passed anyway:
+   right, free, and a version that honours it should not need the repair pass.
+3. **`steam_settings/` at the game root only.** `CSteamworks.dll` in
+   `HigurashiEp02_Data/Plugins/` imports `steam_api.dll` from its *own* directory
+   first, so that copy is the one the game loads -- with no app id and no
+   interface list. That is this repository's `3645d9c`.
+4. `DEFAULT_ORIGINAL_SUFFIX = ""`, which **deletes** the game's own DLL. The
+   delegation is told `--original-suffix .zakuro.orig` instead, deliberately
+   unlike ours, so adoption is unambiguous.
+
+### What the delegation actually is
+
+Five steps, and the order is the point:
+
+```
+zakuro-tool patch    -- the swap, the backups, the marker, the exit code
+adopt_originals      -- its backups become ours, so --restore still works
+scrub_foreign_settings -- the template's files go, identified by provenance
+goldberg.apply       -- settings beside EACH replaced DLL, and the interface list
+goldberg.verify      -- and then we ask whether any of it worked
+```
+
+`ORIGINAL_SUFFIX` is `.zakuro.orig` and must never become `.zaku.bak`: a file by
+that name is how `goldberg`, `fixjournal` and `verify` decide a backup is *ours*,
+and an adoption that could not tell the two apart would scan gbe_fork as the
+game's original -- the 212-interfaces bug.
+
+The scrub identifies template content by **provenance**, not by a blocklist: a
+file is the template's if the vendored `steam_settings/` has one of that name,
+it is not on our allowlist, and we did not write it. 31 files went on app
+410890. A template that gains a file needs no change here.
+
+### Launched, against the published crack
+
+| | ours | Kryoto (control) | `zakuro-tool` + repair |
+|---|---|---|---|
+| alive after 60 s | yes | yes | **yes** |
+| `Steamworks initialized. AppId: 410890` | yes | yes | **yes** |
+| `EMU_MISSING_INTERFACE.txt` | none | none | **none** |
+| `GetAchievement failed` | 15 | 15 | **15** |
+| any other error | 0 | 0 | **0** |
+
+### And two things in the building of it
+
+**A guard that could not be shown red, kept anyway with its reason written
+down.** The guard "the adopted backup is the game's own DLL" goes red reliably
+when the seam is called directly and the mutation that should break it is
+**reported NOT RED by the driver**, with the measuring child showing no failure
+at all. The seam does run in that child -- proved with a probe that printed
+`SEAM-RUNNING zakurotool` -- and the child's stdout carries that same seam's
+other failures. Two other shapes of the mutation also went NOT RED: changing
+`ORIGINAL_SUFFIX` to ours, and writing the backup directly, which crashed the
+seam with a sharing violation. The suspicion is `_clear_bytecode`, because a run
+with the parent's baseline before it reproduces and one without it does not; not
+confirmed, not claimed. Full account in `_redability.py`.
+
+**The suite caught an omission of mine on its first run**, which is the reason
+to have it: `ZAKURO_TOOL` was read by `zakurotool.py` and appeared in no
+document, and `zaku_check`'s environment guard said so by name.
+
+### Kryoto's own source
+
+`Kryoto-Dev/kryoto-auto-fixer` is a **Tauri application**, and the whole of
+`src-tauri/src/main.rs` is 8.6 KB of window, progress events, a clipboard and a
+support link. Every decision worth copying -- `repair::apply`, the detection, the
+interface generation, the journal -- lives in `kryoto_repair`, an external crate
+that is **not in that repository**. So there is nothing there to port, and the
+`steam_interfaces.txt` it ships at both levels with 23 entries was already the
+ground truth this repository pins its own output against.
+
+## 2026-10-17 - the acceptance run found a third one: the interface file reached one of two directories
 
 `Phase 4` is the only phase that proves anything. Everything before it is a check
 suite reasoning about fixtures, and this is the third bug in this area that only
@@ -261,7 +363,7 @@ claimed here.
 
 ---
 
-## 2026-10-17, latest - `zaku get` was downloading two platforms' worth of Higurashi
+## 2026-10-17 - `zaku get` was downloading two platforms' worth of Higurashi
 
 App 410890 publishes **three depots and says nothing about any of them**: no name,
 no `oslist`. Steam stopped declaring `oslist` years ago and these depots have no

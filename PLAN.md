@@ -50,6 +50,7 @@ not sketched.
 | **The small patcher, and a check that the patch is whole** | done | `zaku autopatch`. 18 checks, 17 mutations; running them found two silent faults in `goldberg.verify` |
 | **Write the interface list the game's own DLL asks for** | done | `d4e77d2`. **9 where 23 were needed.** 2015-signed DLLs need the file; the age gate reads the certificate |
 | **Acceptance on app 410890, against the published crack** | done | re-fetched depot 410891 alone, autopatched, launched. **Identical to Kryoto**: alive 60 s, `AppId: 410890`, no `EMU_MISSING_INTERFACE.txt`, 15/15 same lines, 0 other errors |
+| **Deploy through `zakuro-tool`, then repair it** | done | `zaku autopatch --patcher zakuro-tool`. Delegation + adopt + scrub + `goldberg.apply` + `verify`. **Alone it crashes the game** (`0xC0000005`); after the repair, identical to Kryoto. 17 checks, 8 mutations |
 
 ### Verified round-trips
 

@@ -1,4 +1,4 @@
-﻿"""Checks for the modules added alongside the CDN client.
+"""Checks for the modules added alongside the CDN client.
 
 Same rules as `selftest.py`: offline, no Steam login, no external binaries. The
 CDN client cannot be tested against Valve, so what is tested here is the part
@@ -2942,6 +2942,352 @@ def _autopatch_checks(record) -> None:
            "the accepted-and-dropped class, sixth occurrence",
            _cli_seen == [True, False], f"apply saw force_interfaces={_cli_seen}")
 
+    # The delegation is its own seam (`_zakurotool_checks`), registered
+    # separately and in the driver's list. It used to be called from here as
+    # well, which ran it twice per measurement -- and a check that runs twice
+    # reports twice, so every one of its names appeared duplicated in the
+    # driver's output and it looked like two seams where there is one.
+
+
+def _zakurotool_checks(record) -> None:
+    """`--patcher zakuro-tool`: the delegation, and the repair that follows it.
+
+    **None of this shells out.** The subprocess, the exit code and the JSON are
+    checked against a fake launcher that writes the files a delegation would, so
+    the seam measures the parts that are ours -- the search list, the argument
+    construction, the adoption, the scrub, and the order the repair runs in --
+    without needing `zakuro-tool` installed and without patching a real game in
+    the test suite. What the real tool does when it runs is in `CHANGELOG.md`,
+    measured on app 410890.
+
+    The claims, and each one's way of being wrong:
+
+    - **it is found by search, not by a hardcoded path.** The standing entry in
+      `PROJECT.md` is that `depotkeys` and `entitlement` each listed two
+      `Program Files` paths, so "we look in the usual places" had never found
+      the install that was right there, and three files said for a week that
+      Steam was not installed. A refusal that names every place it looked is the
+      guard for that, and it is the only part of the search list that can fail.
+    - **it is run as a module, not as the `.cmd`.** Windows cannot
+      `CreateProcess` a batch file, so the obvious implementation is
+      `PermissionError: [WinError 5]` -- and the ways around it hand a quoted
+      command line to a shell that re-splits it, on a folder name that may hold
+      spaces and `&`.
+    - **its backups are adopted**, so `--restore` still works and so the repair
+      scans Valve's DLL rather than the emulator's. **And the suffix it is told
+      to use cannot be ours**, or the adoption is ambiguous and `goldberg` reads
+      gbe_fork as the game's original -- the 212-entries bug.
+    - **the template's foreign files go**, identified by provenance rather than
+      by a blocklist, so a template that gains a file needs no change here.
+    - **and the repair runs after both**, because `goldberg.apply` is the only
+      code that writes `steam_settings/` beside each replaced DLL, which on this
+      title is the copy the game reads.
+    """
+    quiet = lambda *_a, **_k: None
+    import zakurotool as _zt
+
+    # **The same fixture `_autopatch_checks` uses**, declared again rather than
+    # passed in: a seam that depends on another seam having run first is a seam
+    # the driver can call in the wrong order, and this one is called alone.
+    _real_dll = Path(__file__).resolve().parent / "real_410890_api_rdata.txt"
+    if not _real_dll.is_file():
+        record("zakuro-tool: the app 410890 DLL content this seam needs is "
+               "missing, so every check below is unmeasured", False,
+               str(_real_dll))
+        return
+
+    # ---- the search list, and the refusal that is the only part of it that can
+    # fail. A check that asserts on a path existing is host-dependent and says
+    # nothing; this asserts that a *refusal* names every place it looked.
+    _before_env = os.environ.get("ZAKURO_TOOL")
+    _before_home = Path.home()
+    try:
+        os.environ.pop("ZAKURO_TOOL", None)
+        os.environ["USERPROFILE"] = str(_fixture({"Documents/.keep": "",
+                                                  "OneDrive/.keep": ""}))
+        os.environ["HOME"] = os.environ["USERPROFILE"]
+        record("zakuro-tool: refusing to patch because it is not installed names "
+               "every place it looked, rather than saying 'not found'",
+               _refusal_names_every_place(),
+               "no Missing was raised, or it did not list where it looked")
+    finally:
+        if _before_env is None:
+            os.environ.pop("ZAKURO_TOOL", None)
+        else:
+            os.environ["ZAKURO_TOOL"] = _before_env
+        os.environ["USERPROFILE"] = str(_before_home)
+        if os.environ.get("HOME") is None:
+            os.environ.pop("HOME", None)
+
+    # ---- it is run as a module. A `.cmd` cannot be exec'd on Windows, so the
+    # shape of the answer is the guard, not the presence of a real tool.
+    _fake = _fixture({".keep": "", "zakuro-tool.cmd": "@echo off\n"})
+    _run = _zt.interpreter(_fake)
+    record("zakuro-tool: it is run as `python -m autopatcher`, because Windows "
+           "cannot CreateProcess the .cmd -- which is WinError 5, and the ways "
+           "around it hand a quoted command line to a shell",
+           _run is not None and "-m" in _zt.argv_for(_fake, _fake),
+           f"interpreter={_run}")
+    record("zakuro-tool: and the command line names the module, the subcommand "
+           "and the folder, with no shell in front of it",
+           _zt.argv_for(_fake, _fake)[-3:] == ["autopatcher", "patch",
+                                                str(_fake)],
+           str(_zt.argv_for(_fake, _fake))[-120:])
+
+    # ---- the suffix it is told to use. **A name equality check, deliberately:**
+    # if these two ever become one string, `adopt_originals` has nothing to
+    # adopt and `goldberg` reads the emulator's DLL as the game's own.
+    record("zakuro-tool: the suffix it is told to keep originals under is not "
+           "the one this tool uses, so adoption is unambiguous and the "
+           "repair scans Valve's DLL",
+           _zt.ORIGINAL_SUFFIX != goldberg.BACKUP_SUFFIX,
+           f"{_zt.ORIGINAL_SUFFIX} vs {goldberg.BACKUP_SUFFIX}")
+
+    # ---- a stand-in for what a delegation leaves on disk: the DLLs replaced,
+    # the originals under our own name and zakuro-tool's, and a `steam_settings`
+    # holding the whole vendored template.
+    def delegated_tree(real_dll: Path, *, foreign_ini: bool = False) -> Path:
+        """What a delegation leaves on disk: the DLLs swapped, its backups, and
+        `steam_settings/` holding the whole vendored template.
+
+        **`steam_api.dll.zakuro.orig` holds Valve's DLL, not the emulator's.**
+        An earlier version of this fixture copied the donor to both, which made
+        the adopted backup 9,189,288 bytes and 192 interfaces -- and every check
+        below that depended on it passed anyway, because they were asking
+        "does a backup exist" rather than "is it the right one". The whole point
+        of adoption is that the backup is the *game's*, since the interface list
+        is scanned out of it.
+
+        `foreign_ini` plants a `steam_emu.ini`, which `autopatch.game` refuses
+        outright -- correctly, since that is RUNE configuring the same process.
+        So it is off for the end-to-end case and on for the scrub case, and the
+        refusal gets its own check rather than being asserted away.
+        """
+        root = _fixture({"game.exe": "", "Data/Plugins/.keep": ""})
+        gbe = Path(engines.gbe_dir())
+        for where in ("steam_api.dll", "Data/Plugins/steam_api.dll"):
+            # **The donor is the bare name.** `gbe_dir` holds one `steam_api.dll`
+            # and one `steam_api64.dll` at its root; the game tree holds copies
+            # of them at depth. Joining the game's relative path onto the donor
+            # asks for a directory that does not exist.
+            donor = gbe / Path(where).name
+            safepath.copy(donor, root, root / where)
+            # The emulator is in place; the game's own is what it kept -- written
+            # under **both** names on purpose. Deriving the fixture's suffix from
+            # `_zt.ORIGINAL_SUFFIX` means a mutation of that constant also
+            # renames the fixture, so adoption finds exactly what it expects and
+            # every check but the suffix-equality one goes on passing. A guard
+            # that cannot be shown red is worse than no guard, so the fixture
+            # plants the strays under both names and lets the equality check see
+            # the constant for what it is.
+            for suffix in (_zt.ORIGINAL_SUFFIX, goldberg.BACKUP_SUFFIX):
+                shutil.copy2(real_dll, root / (where + suffix))
+        # Its whole-template copy, verbatim -- the `1337`, the placeholder depots
+        # and The Dishwasher's 69 KB of achievements included.
+        template = gbe / "steam_settings"
+        for where in (".", "Data/Plugins"):
+            shutil.copytree(template, root / where / "steam_settings")
+        if foreign_ini:
+            (root / "steam_emu.ini").write_text("[Settings]\nAppId=SteamID\n",
+                                                encoding="utf-8")
+        return root
+
+    _tree = delegated_tree(_real_dll, foreign_ini=True)
+
+    adopted = _zt.adopt_originals(_tree, emit=quiet)
+    _book = goldberg.read_journal(_tree)
+    record("zakuro-tool: its backups are adopted into this tool's journal, so "
+           "zaku fix --restore still undoes a delegated patch",
+           len(adopted) == 2
+           and all((_tree / name).is_file()
+                   for name in ("steam_api.dll.zaku.bak",
+                                "Data/Plugins/steam_api.dll.zaku.bak"))
+           and len(fixjournal.replacements(_tree)) == 2,
+           f"adopted={adopted}")
+
+    # And the reason for adoption, stated as a property rather than as an
+    # intention: the journal's backup must be Valve's DLL, because everything
+    # downstream -- the interface list above all -- is scanned out of it.
+    _bak = _tree / "steam_api.dll.zaku.bak"
+    record("zakuro-tool: and the adopted backup is the game's own DLL, not the "
+           "emulator's -- otherwise the interface list would describe gbe_fork, "
+           "which is how 212 entries were once written where 23 were correct",
+           _bak.stat().st_size < 1_000_000
+           and len(goldberg.scan_interfaces(_bak)) == 23,
+           f"{_bak.stat().st_size} bytes, "
+           f"{len(goldberg.scan_interfaces(_bak))} interfaces")
+
+    scrubbed = _zt.scrub_foreign_settings(_tree, emit=quiet)
+    _settings = _tree / "steam_settings"
+    record("zakuro-tool: the template's foreign files are removed -- 69 KB of "
+           "another game's achievements among them -- identified by provenance, "
+           "so a template that gains a file needs no change here",
+           len(scrubbed) >= 2
+           and not (_settings / "achievements.json").exists()
+           and not (_settings / "achievements_EXAMPLE.json").exists()
+           and not (_tree / "steam_emu.ini").exists(),
+           f"removed {len(scrubbed)}")
+    record("zakuro-tool: and the scrub keeps what we do deploy, and the app id, "
+           "because removing those would break a patch it did not create",
+           (_settings / "configs.main.ini").is_file()
+           and (_settings / "controller").is_dir()
+           and (_settings / "steam_appid.txt").is_file()
+           and (_settings / "configs.app.ini").is_file(),
+           f"main={(_settings / 'configs.main.ini').is_file()} "
+           f"controller={(_settings / 'controller').is_dir()}")
+    record("zakuro-tool: what it removed is journalled, so --restore puts a "
+           "delegated folder back the way it found it",
+           len(goldberg.read_journal(_tree).get("created") or []) > 0,
+           str(goldberg.read_journal(_tree).get("created"))[:140])
+
+    # ---- the repair. **Run through `autopatch.game` with a stubbed delegation**,
+    # because the order is the claim: scrub and adopt before `goldberg.apply`,
+    # so the interface list comes from Valve's DLL and lands in both folders.
+    import autopatch as _ap
+    _seen_steps: list[str] = []
+    _real_patch = _zt.patch
+
+    def _stub(root, **kwargs):
+        _seen_steps.append("delegated")
+        return _zt.Result(ok=True, message="stub")
+
+    _delegated_root = delegated_tree(_real_dll)
+    _zt.patch = _stub
+    _zt.patch = _stub
+    try:
+        _outcome = _ap.game(_delegated_root,
+                            _ap.Options(appid=410890, patcher=_ap.PATCHER_ZAKURO),
+                            emit=quiet)
+    finally:
+        _zt.patch = _real_patch
+    _seen_steps.append("applied")
+    _root_if = _delegated_root / "steam_settings/steam_interfaces.txt"
+    _deep_if = _delegated_root / "Data/Plugins/steam_settings/steam_interfaces.txt"
+    record("zakuro-tool: the repair runs after the delegation, and writes "
+           "steam_settings/ beside the DLL in the subdirectory -- which is the "
+           "copy Higurashi loads and the only one that was missing",
+           _outcome.state == _ap.PATCHED and _deep_if.is_file()
+           and _root_if.is_file() and _deep_if.read_text() == _root_if.read_text(),
+           f"{_outcome.state}; deep={_deep_if.is_file()}")
+    # **The content, not the presence.** A delegation copies the whole template,
+    # which contains a `steam_settings/` with a `steam_appid.txt` of **1337** and
+    # a 20-entry interface list -- at *both* levels, because this fixture copies
+    # it at both. So "the subdirectory has settings and they match the root's"
+    # passes on a delegation that was never repaired, and did: this check went
+    # green under a mutation that skips the repair entirely. What says whether
+    # the repair ran is whether the app id is this game's and the interface list
+    # is this game's.
+    record("zakuro-tool: and what lands in them is this game's, not the "
+           "template's -- the template carries steam_appid.txt = 1337 and a "
+           "20-entry interface list, so presence alone proves nothing",
+           (_delegated_root / "steam_settings/steam_appid.txt").read_text().strip()
+           == "410890"
+           and (_delegated_root / "Data/Plugins/steam_settings/steam_appid.txt")
+               .read_text().strip() == "410890",
+           "app id at root="
+           f"{(_delegated_root / 'steam_settings/steam_appid.txt').read_text().strip()}")
+    record("zakuro-tool: and the interface list it ends up with is the game's "
+           "own 23, read from the adopted backup, not the template's 20",
+           len(_deep_if.read_text().split()) == 23
+           and "STEAMUSERSTATS_INTERFACE_VERSION011" in _deep_if.read_text(),
+           f"{len(_deep_if.read_text().split())} entries")
+    record("zakuro-tool: a delegated patch passes the same whole-ness check as "
+           "one this tool made, so the two are not different kinds of thing",
+           not goldberg.verify(_delegated_root),
+           "; ".join(goldberg.verify(_delegated_root))[:140])
+    record("zakuro-tool: and the foreign achievements never reach the disk at "
+           "all, at either level",
+           not (_delegated_root / "steam_settings/achievements.json").exists()
+           and not (_delegated_root / "Data/Plugins/steam_settings"
+                    / "achievements.json").exists())
+
+    # ---- a `steam_emu.ini` is refused, not repaired. **Found by planting one
+    # and being stopped**, which is the right answer and was not the one this
+    # check expected: RUNE configuring the process while gbe_fork loads beside it
+    # is the two-emulators outcome both tools forbid, and no amount of scrubbing
+    # should quietly continue past it. Kept as a guard rather than removed from
+    # the fixture, because "the delegation was refused" is a thing that has to
+    # stay true.
+    import autopatch as _ap2
+    _rune_root = delegated_tree(_real_dll, foreign_ini=True)
+    _refused_rune = _ap2.game(_rune_root, _ap2.Options(appid=410890),
+                              emit=quiet)
+    record("zakuro-tool: a folder carrying another patcher's steam_emu.ini is "
+           "refused rather than scrubbed and continued -- RUNE configuring the "
+           "process beside gbe_fork is the two-emulators outcome, and a repair "
+           "pass must not wave it through",
+           _refused_rune.state == _ap2.FAILED_STATE and not _refused_rune.ok
+           and "another patcher" in _refused_rune.reason,
+           f"{_refused_rune.state}; {_refused_rune.reason[:80]}")
+
+    # ---- a delegation that fails is reported as one, and is **not** quietly
+    # retried with our own patcher. The caller asked for a specific tool.
+    _failed_root = _fixture({"game.exe": ""})
+    safepath.copy(_real_dll, _failed_root, _failed_root / "steam_api.dll")
+
+    def _broken(root, **kwargs):
+        return _zt.Result(ok=False, code=2, message="it refused")
+
+    _zt.patch = _broken
+    try:
+        _refused = _ap.game(_failed_root,
+                            _ap.Options(appid=410890, patcher=_ap.PATCHER_ZAKURO),
+                            emit=quiet)
+    finally:
+        _zt.patch = _real_patch
+    record("zakuro-tool: a delegation that fails is reported as a failure, and "
+           "is not silently retried with this tool's own patcher -- the caller "
+           "asked for a specific tool and the report must describe what ran",
+           _refused.state == _ap.FAILED_STATE and not _refused.ok
+           and "zakuro-tool" in _refused.reason
+           and not (_failed_root / "steam_settings").exists(),
+           f"{_refused.state}; {_refused.reason[:100]}")
+
+    # ---- and the flag reaches the handler, through the real parser.
+    import zakuro_cli as _cli
+    _patchers: list[str] = []
+    _real_many = _ap.many
+
+    def _spy(dirs, options=None, **kwargs):
+        _patchers.append(getattr(options, "patcher", ""))
+        return _real_many(dirs, options, **kwargs)
+
+    _ap.many = _spy
+    try:
+        for wanted in (_ap.PATCHER_ZAKURO, _ap.PATCHER_OWN):
+            _cli.main(["autopatch", str(_failed_root), "--patcher", wanted,
+                       "--quiet"])
+    except SystemExit:
+        pass
+    finally:
+        _ap.many = _real_many
+    record("zakuro-tool: --patcher reaches the handler, both values, rather "
+           "than parsing and being dropped -- the accepted-and-dropped class "
+           "again, and this is the second command on this repository to do it",
+           _patchers == [_ap.PATCHER_ZAKURO, _ap.PATCHER_OWN],
+           f"handler saw {_patchers}")
+
+
+def _refusal_names_every_place() -> bool:
+    """`zakurotool.find` raises, and the message lists every place it looked.
+
+    **Not "somewhere in the tree" -- the paths themselves.** `PROJECT.md`
+    records that `depotkeys` and `entitlement` each hardcoded two `Program Files`
+    paths, so "we look in the usual places" had never once found the install
+    that was right there at `C:\\Steam`, and three files said for a week that
+    Steam was not installed. A refusal that cannot say where it looked is how
+    that happens twice.
+    """
+    import zakurotool as _zt
+    try:
+        _zt.find()
+    except _zt.Missing as exc:
+        said = exc.explain()
+        return ("looked in:" in said and "PATH" in said
+                and len(exc.searched) >= 3
+                and all(str(entry).strip() for entry in exc.searched))
+    return False
+
 
 def _cli_reuse_checks(record) -> None:
     """`main()` twice in one process: the second run is as loud as the first.
@@ -4676,6 +5022,11 @@ def run() -> list[tuple[str, bool]]:
     # reason as every other seam: a check the full suite does not run is a check
     # that only exists on the days somebody remembers the driver.
     _autopatch_checks(_record)
+
+    # ...and the delegation, which is where the deployment now happens for the
+    # titles that need it. Registered separately because it must be measurable
+    # without `zakuro-tool` installed: every check in it runs against a stub.
+    _zakurotool_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched
