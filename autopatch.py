@@ -58,6 +58,7 @@ import goldberg
 import log
 import prep
 import safepath
+import steamless_unpack
 
 PATCHED = "patched"
 FAILED_STATE = "failed"
@@ -138,6 +139,10 @@ class Outcome:
         self.ok = False
         self.detected = ""
         self.emulated: list[str] = []
+        # Executables this run unpacked, on the same footing as `emulated`: a
+        # caller that wants to know whether the DRM was dealt with reads a field
+        # rather than counting lines in the log.
+        self.unpacked: list[str] = []
         self.appid = 0
         self.detail = ""
         self.reason = ""
@@ -147,6 +152,7 @@ class Outcome:
     def to_dict(self) -> dict:
         return {"game": self.game, "state": self.state, "ok": self.ok,
                 "detected": self.detected, "emulated": list(self.emulated),
+                "unpacked": list(self.unpacked),
                 "appid": self.appid, "detail": self.detail,
                 "reason": self.reason, "seconds": round(self.seconds, 1),
                 "log": list(self.log)}
@@ -158,6 +164,8 @@ class Outcome:
             lines.append(f"  detected: {self.detected}")
         if self.emulated:
             lines.append(f"  replaced: {', '.join(self.emulated)}")
+        if self.unpacked:
+            lines.append(f"  unpacked: {', '.join(self.unpacked)}")
         if self.appid:
             lines.append(f"  app id:   {self.appid}")
         for label, text in (("detail", self.detail), ("reason", self.reason)):
@@ -174,6 +182,51 @@ def _uses_the_other_one(root: Path, zakuro_dir: str) -> list[tuple[str, str]]:
     wrong.
     """
     return fixjournal.foreign_findings(root, zakuro_dir or None)
+
+
+def _strip_stub(root: Path, say) -> tuple[list[str], int, list[str]]:
+    """Run the DRM removal over every executable here. `(changed, declined, why)`.
+
+    **Nothing is detected first.** `steamless_unpack.unpack_directory` decides per
+    file by reading the PE header, and an unpacked executable declines without a
+    subprocess, so the only question this asks is "is there anything to do" --
+    which is the question the header answers for free. That is why it is cheaper
+    than deciding in advance and, more to the point, why it has no blind spot: a
+    gate built on detection turns a detection miss into a game reported as
+    patched and not starting.
+
+    A refusal is never fatal. An unpacked game is the common case and is not an
+    error, and one executable failing must not stop the others from being
+    unpacked -- so each is attempted and the failures are named at the end.
+
+    No engine-dir argument, and deliberately so: `autopatch.Options` has no
+    `--engine-dir` to forward (`fix.Options` does, and `fix` does pass it). This
+    command carries fewer flags than `fix` on purpose, so the vendored Steamless
+    is the only one it can reach, rather than half of one the operator chose.
+    """
+    try:
+        results = steamless_unpack.unpack_directory(root, emit=emit_to_say(say))
+    except Exception as exc:                             # noqa: BLE001
+        say(f"  (SteamStub removal did not run: {type(exc).__name__}: {exc})")
+        return [], 0, []
+    changed = [str(one) for r in results if r.ok for one in r.changed]
+    declined = sum(1 for r in results if r.declined)
+    broken = [r.message for r in results if not r.ok and not r.declined]
+    if changed:
+        say(f"removed SteamStub from {len(changed)} file(s): "
+            + ", ".join(Path(one).name for one in changed))
+    else:
+        say(f"no executable here carries SteamStub ({declined} declined)")
+    for why in broken:
+        say(f"  ! {why}")
+    return changed, declined, broken
+
+
+def emit_to_say(say):
+    """A one-argument emitter, because the steamless functions log per step."""
+    def _emit(message: str = "") -> None:
+        say(str(message))
+    return _emit
 
 
 def _resolve_appid(root: Path, supplied: int) -> tuple[int, list[str]]:
@@ -196,8 +249,29 @@ def _resolve_appid(root: Path, supplied: int) -> tuple[int, list[str]]:
     except Exception:                                      # noqa: BLE001
         # A folder nobody can read is still a folder worth patching, and the id
         # is an enrichment. A reader that raises must not cost the whole run.
-        return 0, []
-    return int(appid or 0), list(sources)
+        appid, sources = 0, []
+    if appid:
+        return int(appid), list(sources)
+    # **The folder's own name, asked of the store.** This is what
+    # `RUNEAutoCracker` does -- it seeds its search box with
+    # `os.path.basename(folder_path)` and searches -- and it is the only source
+    # left for a game that was neither installed by Steam nor fetched by us,
+    # which is most of them. Last, because it is the weakest: a folder renamed by
+    # whoever extracted it ("Higurashi 04 - Himatsubushi") will not resolve, and a
+    # wrong answer here would be a confident id for a different game, so a miss is
+    # a miss and the caller says so.
+    stem = root.name.strip()
+    if not stem or len(stem) < 3:
+        return 0, sources
+    try:
+        import steamapi                                     # noqa: PLC0415
+        found = steamapi.resolve(stem)
+    except Exception:                                      # noqa: BLE001
+        return 0, sources
+    if found is not None and found.appid:
+        return int(found.appid), list(sources) + [
+            f"the folder name {stem!r} on the store ({found.name})"]
+    return 0, sources
 
 
 def _resolve_dlcs(appid: int, say) -> list:
@@ -300,6 +374,33 @@ def game(directory: Path | str, options: Options | None = None,
     report = prep.scan(root)
     out.detected = report.verdict
     say(f"detected: {report.describe()}")
+
+    # **SteamStub removal, run on every executable and not on the packed ones
+    # only.** This is the one thing `autopatch` used to leave out, and leaving it
+    # out is what made a packed game come back reported as `patched` and not
+    # start -- the one outcome a patcher must not produce.
+    #
+    # It used to be skipped by a documented decision ("this has no opinion about
+    # whether a game is packed"), and the decision was the wrong way round: the
+    # alternative is not "detect it and then decide", it is "run it and let it
+    # decline". `unpack_directory` walks every executable rather than the ones
+    # detection named, and an executable that is not packed costs one PE-header
+    # read and no subprocess -- so asking it about a clean game is nearly free and
+    # asking it about *every* game is the only version with no blind spot in it.
+    #
+    # Same policy as `RUNEAutoCracker`, which runs `Steamless.CLI.exe` over every
+    # `.exe` it finds and puts the original back when nothing comes out. Ours is
+    # the cheaper and safer spelling of it: no subprocess for an unpacked file, and
+    # no moving executables into the working directory to run a tool on them.
+    #
+    # **Skipped for `--dry-run`, which is the only thing that writes here.** It
+    # runs before the dry-run return further down, so without this a rehearsal
+    # would rewrite the game's executable -- which is the opposite of what a
+    # rehearsal is for, and the one way this could have been caught only by
+    # running it against something somebody cared about.
+    if not opts.restore and not opts.dry_run:
+        _changed, _declined, _broken = _strip_stub(root, say)
+        out.unpacked = [Path(one).name for one in _changed]
 
     if opts.restore:
         result = goldberg.restore(root, emit=emit)

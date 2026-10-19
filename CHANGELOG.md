@@ -4,10 +4,13 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2042** across the three suites the docs name
-(`zaku_check` 1455, `prep_check` 57, `selftest` 482), **2042** with
+Repo: this directory. Tests: **2030** across the three suites the docs name
+(`zaku_check` 1491, `prep_check` 57, `selftest` 482), **2078** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. `fixes_check` (450), `buildinfo_check` (182) and
+inside `zaku_check`. Read off the 2026-10-18 runs for the SteamStub pass; the
+`zaku_check` 1455 and **2042** this line carried until then had aged, the same
+way `PROJECT.md`'s own line records happening to itself seven times.
+`fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
@@ -43,7 +46,72 @@ payload, the RUNE backend and the proxy DRM method.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-18, latest - the patcher asks for nothing: an app id and a DLC list it finds itself
+## 2026-10-18, latest - the patcher asked a SteamStub game whether it was packed, and said yes to patching
+
+**`zaku autopatch` skipped SteamStub entirely, and reported a packed game as
+patched.** The comment above the skip said the reason plainly:
+
+> `autopatch`: *"has no opinion about whether a game is packed"*
+
+True, and the wrong question to decline on. `zaku fix` has that opinion and runs
+the removal; `autopatch` did not, and for the games a library-sweep patcher is
+pointed at -- the ones nobody installed by hand -- that is most of them.
+SIGNALIS (app 1262350, SteamStub 3.1, IL2CPP) came back `1 of 1 patched` and
+would not have started, which is the single outcome a patcher must never
+produce: a confident false success.
+
+**The fix is not "detect it and decide", it is "ask and let it decline".** That
+is what `steamless_unpack.unpack_directory` already is: it walks every readable
+executable, `unpack()` reads the PE header, and an unpacked file declines
+without a subprocess. So `game()` now calls it unconditionally -- no gate, no
+detection, no decision. Measured on the real SIGNALIS: `SIGNALIS.exe` unpacked
+and was verified clean and backed up; `UnityCrashHandler64.exe` declined, with
+no subprocess spawned and its bytes unchanged.
+
+This is `RUNEAutoCracker`'s policy verbatim -- it runs `Steamless.CLI.exe` over
+every `.exe` it finds -- and ours is the cheaper spelling of it, because
+`unpack_directory` declines on the header rather than moving executables into a
+working directory to run a tool against them.
+
+**A gate on `report.packed` would have looked exactly like success here, and two
+probes proved it.** Every fixture in this suite is a *clean* game, and a gate
+over nothing is indistinguishable from no gate -- so `unpacked == []` and
+`state == "patched"` both hold whether the pass ran and declined or never ran.
+The guard that sees it is not a return value but the run's own voice:
+`_strip_stub` says `no executable here carries SteamStub (1 declined)`, and that
+line is the difference. Recorded in `_redability.py` next to the mutation, since
+the obvious third mutation is the one that reopens the bug.
+
+### A dry run rewrote the game, because the DRM pass was wired in ahead of it
+
+The step was placed right after `prep.scan`, and `opts.dry_run` is honoured
+further down -- so `--dry-run` unpacked. Caught by a check that byte-compares the
+folder across a rehearsal, which is the only kind of check that can catch a step
+that runs at all when it was written not to. A rehearsal that rewrites the thing
+it is rehearsing is the exact opposite of a rehearsal.
+
+### The store's folder-name lookup: measured, then narrowed
+
+`RUNEAutoCracker` seeds a search box with `os.path.basename(folder)`; ours now
+does the same as the **last** resort, after files and Steam manifests, because it
+is the weakest source. Measured: `SIGNALIS` resolves to **1262350**;
+`Higurashi 04 - Himatsubushi` does not resolve at all, and patches as appid 0
+saying so -- a renamed folder is a miss, not a wrong answer.
+
+**A probe that cannot go red is not a probe.** The first mutation for this guard
+widened `if appid:` to `if appid and sources:` and reported NOT RED, correctly:
+`appid` is only ever non-zero *because* a source was found, so the two
+conditions are the same condition. It was replaced with one that removes the
+`--appid` short-circuit outright, which does go red -- a typed id overridden by
+whatever the directory happens to be called.
+
+### The DLC recommendations endpoint: measured, and left out
+
+Worth recording because it was going to be added. `appdetails` carries `dlc`
+inside the `basic` filter, which is what `app_details` already asks for. The
+`recommendations` endpoint was measured for apps 620, 413150 and 570: it
+returned **no ids `appdetails` did not already carry** (235872 answered
+non-JSON). So it stays out -- a second request per game for nothing.
 
 **Give it an appid or a folder and it cracks. No other input.** That was the
 operator's specification, and the reason it was not already true is one sentence

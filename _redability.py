@@ -280,6 +280,54 @@ MUTATIONS = [
         "        elif manifests:  # mutated: any manifest will do",
         "a library of several games yields no app id",
     ),
+    # ---- the SteamStub pass, which is the defect the whole change is for.
+    #
+    # `autopatch` used to skip DRM removal entirely, on the reasoning that it
+    # "has no opinion about whether a game is packed" -- so a SteamStub 3.1 game
+    # (SIGNALIS, app 1262350) came back reported as `patched` and did not start.
+    #
+    # These two are aimed at the two halves that matter and both are here because
+    # the obvious third mutation is *not* one: making the pass conditional on
+    # `report.packed` would go green on every check in this seam and reintroduce
+    # the exact bug, because every fixture used here is a clean game and a gate
+    # over nothing is indistinguishable from no gate. That is why the guards are
+    # about the **decline** path and the fix is not about detection at all.
+    (
+        "autocrack: the DRM pass is gated on detection, which is the original defect "
+        "reinstated: `unpacked` stays empty and the state stays `patched` for "
+        "every clean game in the suite, so only the run's own voice gives it away",
+        "autopatch.py",
+        "    if not opts.restore and not opts.dry_run:\n"
+        '        _changed, _declined, _broken = _strip_stub(root, say)',
+        "    if not opts.restore and not opts.dry_run and report.packed:\n"
+        '        _changed, _declined, _broken = _strip_stub(root, say)',
+        "the run reports having asked about every executable",
+    ),
+    (
+        "autocrack: a declined executable is reported as a failure, so every "
+        "unpacked game in a library sweep comes back broken -- the reason "
+        "`Result.declined` exists and the reason RUNEAutoCracker keeps no "
+        "distinction at all and simply continues",
+        "autopatch.py",
+        "    broken = [r.message for r in results if not r.ok and not r.declined]",
+        "    broken = [r.message for r in results if not r.ok]",
+        "a clean game reports nothing unpacked and no failures",
+    ),
+    (
+        "autocrack: the --appid short-circuit is gone, so the folder-name lookup "
+        "answers instead and a correct id the operator typed is overridden by "
+        "whatever the directory happens to be called -- the one input in this "
+        "command that comes from a person rather than a file",
+        # An earlier version of this mutated `if appid:` into
+        # `if appid and sources:`, which is reported NOT RED -- correctly, and for
+        # a reason worth keeping here: `appid` is only ever non-zero because a
+        # source was found, so the two conditions are the same condition and the
+        # mutation cannot fail anything. A probe that cannot go red is not a probe.
+        "autopatch.py",
+        "    if supplied:\n        return int(supplied), [\"--appid\"]",
+        "    if False:\n        return int(supplied), [\"--appid\"]",
+        "an --appid is never second-guessed by the store",
+    ),
     (
         "fixrecord: the prefix is no longer stripped off the EXPECTED digest, so "
         "a `sha256:`-prefixed hash stops matching",

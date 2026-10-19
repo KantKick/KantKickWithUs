@@ -792,10 +792,21 @@ def _plan(report: prep.Scan, opts: Options) -> list[str]:
                          f"patcher (the executable is not rewritten)")
         if not report.packed:
             lines.append("deploy nothing for SteamStub: nothing here is packed")
-    for entry in (() if (opts.steamless and opts.drm == "steamstub")
-                  else (report.packed if opts.steamless else ())):
-        lines.append(f"unpack {entry.path.name} (SteamStub {entry.variant}) via "
-                     f"{engines.steamless_dir(opts.engine_dir)}")
+    # **The unpack pass is described over every executable, because that is what
+    # the run does.** It used to name only `report.packed`, which is the
+    # detection-gated discovery this module's own `unpack_directory` docstring
+    # calls the bug -- so a dry run said nothing about the executables the run
+    # would then try. The count and the packed ones are enough; naming thirty
+    # Unity helpers one line each is not a description anybody can read.
+    # (`--drm steamstub` is excluded here because that method runs its own pass,
+    # and saying so twice is worse than saying it once.)
+    if opts.steamless and opts.drm != "steamstub":
+        _packed = {entry.path.name for entry in report.packed}
+        _readable = [entry for entry in report.exes if entry.readable]
+        _named = ", ".join(sorted(_packed)) or "none of them"
+        lines.append(f"unpack SteamStub from {len(_readable)} executable(s) "
+                     f"via {engines.steamless_dir(opts.engine_dir)} "
+                     f"(packed: {_named}; the rest decline without a subprocess)")
     if report.packed and not opts.steamless:
         lines.append("(a SteamStub here, left packed: --no-steamless)")
     if not opts.api_emulator:

@@ -1591,6 +1591,8 @@ they have a folder in front of them and want the emulator in it:
 ```
 detect (as a reporter, never as a gate)
   -> settle the app id, and the DLC list, from the folder and the store
+  -> ask every executable here whether it is SteamStub-packed, and unpack the
+     ones that are
   -> swap every steam_api*.dll, keeping the original
   -> write steam_settings/ beside each one, carrying the app id
   -> write steam_interfaces.txt where the DLL's age calls for it
@@ -1598,12 +1600,27 @@ detect (as a reporter, never as a gate)
   -> report
 ```
 
+**SteamStub is removed here too, and it used not to be.** `autopatch` skipped it,
+on the reasoning that it "has no opinion about whether a game is packed" — which
+is true, and the wrong reason to decline on, because a packed game then came back
+reported as `patched` and did not start. Now every readable executable is asked,
+and `steamless_unpack` decides by reading the PE header: an unpacked file declines
+without a subprocess, so the question costs nothing on the common case. That is
+`RUNEAutoCracker`'s policy — it runs Steamless over every `.exe` it finds — and
+this is the cheaper spelling of it. `--dry-run` asks nothing, because a rehearsal
+that rewrites the game is not a rehearsal.
+
 **The app id is found, not asked for.** `--appid` still wins and is never
 second-guessed, but a folder that declares none is identified anyway, in trust
 order: `steam_appid.txt` at the root, then under `steam_settings/`, then that
 folder's `appinfo.vdf`, then an `appid =` line in a `configs.app.ini` an earlier
-patch wrote, then our own `.zaku/build.json`, and last the Steam library
-manifest. **Every source it used is printed**, which is the difference between
+patch wrote, then our own `.zaku/build.json`, then the Steam library manifest,
+and last **the folder's own name asked of the store** — the same last resort
+`RUNEAutoCracker` takes, and the only source left for a game nobody installed
+through Steam. It is last because it is the weakest: `SIGNALIS` resolves to
+`1262350`, while `Higurashi 04 - Himatsubushi` resolves to nothing and patches as
+appid 0, saying so. A renamed folder is a miss, not a wrong answer.
+**Every source it used is printed**, which is the difference between
 "we knew" and "we guessed":
 
 ```

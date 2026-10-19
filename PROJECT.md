@@ -129,11 +129,11 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1415
+python zaku_check.py                         # 1491
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 237 mutations, each shown red
+python _redability.py                        # 244 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -148,7 +148,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2019 checks across those three suites, 2067 with `manifest_check` added** - no
+**2030 checks across those three suites, 2078 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 > Corrected again on 2026-10-18, which makes the **seventh**. `zaku_check` was
@@ -157,6 +157,13 @@ Steam login, no child process against a real download. Run them after every comm
 > read off the runs that added the automatic patcher, not carried forward. The
 > previous line said **1954 / 2002** with `zaku_check` at **1415**, so the figure
 > had aged **by 65** and nobody had written it down since 2026-10-16.
+>
+> Then the same day, again, for the SteamStub pass: `zaku_check` is **1491**
+> (1489 pass, the same two host-dependent failures), the other three unchanged,
+> so **2030 / 2078** - read off this session's runs, and the 1415 above was
+> missed twice in one day by two different edits. That is this paragraph's own
+> conclusion arriving a day early: the figure to trust is the one off a run, and
+> the date is what says which run.
 >
 > That is the same failure as the sixth, the fifth, the fourth and the third, and
 > the defence is the one that has never worked: read it off the run, put the

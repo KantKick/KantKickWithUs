@@ -1249,6 +1249,177 @@ def _autocrack_checks(record) -> None:
             goldberg.infer_appid(_fixture({})) == (0, []),
             str(goldberg.infer_appid(_fixture({}))))
 
+    # ------------------------------------------- the folder name on the store
+    # `RUNEAutoCracker` seeds its search box with the folder's basename and
+    # searches; this is the same last resort, and it is the only source left for
+    # a game neither Steam nor this tool installed. Wrapped, because it is the
+    # one call in this seam that would otherwise reach the network.
+    # `steamapi.resolve` is replaced rather than stubbed at the module boundary
+    # because `_resolve_appid` does its own function-local `import steamapi` and
+    # then looks the attribute up at call time -- so patching the module object's
+    # attribute is what actually intercepts it, and a local `steamapi` alias in
+    # this function would not. Every store call in this seam goes through here, so
+    # the checks cannot reach the network however deep they are driven from.
+    import contextlib as _ctxlib
+
+    @_ctxlib.contextmanager
+    def _store_returns(answer, _seen=None):
+        asked: list[str] = []
+        _real = steamapi_mod.resolve
+
+        def _stub(query, _seen_=None):
+            asked.append(query)
+            return answer
+
+        steamapi_mod.resolve = _stub
+        try:
+            yield asked
+        finally:
+            steamapi_mod.resolve = _real
+
+    _answer = steamapi_mod.StoreApp(appid=1262350, name="SIGNALIS")
+    with _store_returns(_answer) as _looked_up:
+        _got, _why = autopatch_mod._resolve_appid(
+            _fixture({"SIGNALIS/.keep": ""}), 0)
+        _record("autocrack: a folder that identifies nothing is looked up by its "
+                "own name, and the name is named as the source",
+                _got == 1262350 and bool(_why) and "SIGNALIS" in _why[0],
+                f"{_got} from {_why}")
+        # What the operator said always wins, so the store is never consulted.
+        _before = len(_looked_up)
+        _supplied, _sup_why = autopatch_mod._resolve_appid(
+            _fixture({"SIGNALIS/.keep": ""}), 620)
+        _record("autocrack: an --appid is never second-guessed by the store",
+                _supplied == 620 and len(_looked_up) == _before,
+                f"{_supplied} from {_sup_why}")
+
+    # ------------------------------------------------------- SteamStub removal
+    # **The defect this exists for.** `autopatch` used to skip SteamStub entirely,
+    # on the reasoning that it "has no opinion about whether a game is packed" --
+    # so a packed game came back reported as `patched` and did not start, which is
+    # the one outcome a patcher must never produce. SIGNALIS (app 1262350) is that
+    # case: SteamStub 3.1, and `autopatch` would have said `1 of 1 patched`.
+    #
+    # The fix is not "detect it and decide"; it is "run it and let it decline",
+    # which is `steamless_unpack.unpack_directory`'s own policy. So the guards are
+    # about the **no-op** case, not the packed one: asking about a clean game must
+    # cost nothing and change nothing, because that is what makes asking about
+    # every game safe.
+    _clean = _fixture({})
+    # `magic=0` is this repository's own lookalike case -- same prologue, same
+    # `.bind` layout, no DRM -- so "not packed" here is a real answer from the
+    # real gate rather than a fixture that happened to lack the marker.
+    (_clean / "game.exe").write_bytes(
+        prep_check.stub_pe(magic=0, imports=["steam_api.dll"]))
+    _before_bytes = (_clean / "game.exe").read_bytes()
+    _results = steamless_unpack.unpack_directory(_clean, emit=lambda *a, **k: None)
+    _record("autocrack: SteamStub removal on a clean game declines rather than "
+            "failing",
+            len(_results) == 1 and _results[0].declined
+            and not _results[0].ok,
+            f"{[(r.ok, r.declined) for r in _results]}")
+    _record("autocrack: and leaves the executable byte-identical",
+            (_clean / "game.exe").read_bytes() == _before_bytes,
+            "the clean-exe file changed")
+    _record("autocrack: and writes no backup beside it",
+            not list(_clean.glob("*.steamstub.bak")),
+            str([p.name for p in _clean.glob('*')]))
+
+    # The reported shape, because `Outcome.unpacked` is what a UI reads and a
+    # run that unpacked something must say so rather than only logging it.
+    _logged: list[str] = []
+    _changed, _declined, _broken = autopatch_mod._strip_stub(
+        _clean, _logged.append)
+    _record("autocrack: a clean game reports nothing unpacked and no failures",
+            _changed == [] and _broken == [] and _declined == 1,
+            f"changed={_changed} declined={_declined} broken={_broken}")
+
+    # `zaku fix`'s dry-run description must match what the run actually does --
+    # it used to name only the executables *detection* flagged, so it described a
+    # run that then tried all of them.
+    import types as _types
+    _pl = _types.SimpleNamespace(path=_clean / "game.exe", variant="3.1",
+                                 readable=True)
+    _pr = _types.SimpleNamespace(packed=[], exes=[_pl], wants_api=True,
+                                 wants_client=False, api_files=[])
+    _plan_lines = fix_mod.plan_for(_pr)
+    _record("autocrack: the dry run describes the unconditional pass, not the "
+            "detected one",
+            bool(_plan_lines)
+            and _plan_lines[0].split()[0] == "unpack"
+            and "executable(s)" in _plan_lines[0],
+            str(_plan_lines[:2])[:120])
+
+    # ---- through `game()`, because a guard on the helper is a blind guard.
+    #
+    # Everything above tests `_strip_stub` on its own, which means a change to
+    # whether `game()` *calls* it is invisible to all of it -- and that call is the
+    # whole defect. Two mutations proved it: gating the pass on `report.packed`,
+    # and moving the app id's own short-circuit, both reported green. So the
+    # claims are made about the command, on a folder the engine can deploy into.
+    _gbe = engines.gbe_dir()
+    if not Path(_gbe).is_dir():
+        _record("autocrack: the patcher asks about every executable it finds "
+                "[needs a vendored gbe_fork]", False)
+    else:
+        _told: list[str] = []
+
+        def _drive(root: Path, **kw):
+            _told.clear()
+            return autopatch_mod.game(root, autopatch_mod.Options(**kw),
+                                      emit=lambda *a, **k: _told.append(
+                                          " ".join(str(one) for one in a)))
+
+        # A dry run must change nothing at all -- and this is the check that
+        # caught the DRM pass being wired in ahead of the dry-run return, which
+        # would have rewritten a game during a rehearsal.
+        _rehearsal = _fixture({})
+        (_rehearsal / "game.exe").write_bytes(
+            prep_check.stub_pe(magic=0, imports=["steam_api.dll"]))
+        (_rehearsal / "steam_api.dll").write_bytes(
+            prep_check.stub_pe(magic=0, imports=["steam_api.dll"]))
+        _pre = {p.name: p.read_bytes() for p in _rehearsal.iterdir()}
+        # No `_quietly` wrapper is needed: `game()` reports exclusively through
+        # `emit`, which `_drive` already swallows, so a test run here is silent.
+        # The store answers "nothing" for these two, so a run that cannot identify
+        # its folder patches as appid 0 exactly as an offline machine would.
+        with _store_returns(None):
+            _rehearsal_out = _drive(_rehearsal, dry_run=True, gbe_dir=str(_gbe))
+            _record("autocrack: a dry run rewrites nothing, the DRM pass included",
+                    {p.name: p.read_bytes()
+                     for p in _rehearsal.iterdir()} == _pre,
+                    str(getattr(_rehearsal_out, "state", _rehearsal_out))[:80])
+
+            # The unconditional pass, through the command: a clean game is patched
+            # and nothing is reported as unpacked, which is only true if the pass
+            # ran and declined.
+            _run_dir = _fixture({})
+            (_run_dir / "game.exe").write_bytes(
+                prep_check.stub_pe(magic=0, imports=["steam_api.dll"]))
+            (_run_dir / "steam_api.dll").write_bytes(
+                prep_check.stub_pe(magic=0, imports=["steam_api.dll"]))
+            _out = _drive(_run_dir, gbe_dir=str(_gbe))
+            _record("autocrack: a clean game is patched with nothing reported "
+                    "unpacked",
+                    getattr(_out, "unpacked", None) == []
+                    and _out.state == autopatch_mod.PATCHED,
+                    f"{getattr(_out, 'unpacked', _out)}")
+            _record("autocrack: and the JSON carries the unpacked list, so a UI "
+                    "can read it rather than count log lines",
+                    _out.to_dict().get("unpacked") == [],
+                    str(_out.to_dict().get("unpacked"))[:60])
+            # **The claim, made observably.** A clean game patches to `unpacked ==
+            # []` whether the pass ran and declined or never ran at all, so the
+            # field alone cannot tell the two apart -- and a gate on `report.packed`
+            # reinstates the original defect while every field above stays green.
+            # What separates them is that `_strip_stub` *says* it asked, so this
+            # asserts on the run's own voice rather than on a return value.
+            _record("autocrack: the run reports having asked about every "
+                    "executable, which is the only difference between the pass "
+                    "and no pass at all",
+                    any("carries SteamStub" in one for one in _told),
+                    str(_told[-3:])[:110])
+
     # ------------------------------------------------------- end to end, both
     # The property the operator asked for: give it a folder and it cracks, with
     # the DLC section filled in. `zaku_check` already builds patched fixtures for
