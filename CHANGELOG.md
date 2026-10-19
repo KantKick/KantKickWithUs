@@ -46,7 +46,76 @@ payload, the RUNE backend and the proxy DRM method.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
-## 2026-10-18, latest - the patcher asked a SteamStub game whether it was packed, and said yes to patching
+## 2026-10-18, latest - the cracks are attributed by their backups, and the filenames are not available
+
+**Asked whether the deployed DLLs could carry this tool's name, so a crack could
+not be passed off as somebody else's. They cannot.** Every one of those
+filenames is dictated by something outside this repository:
+
+| file | dictated by |
+|---|---|
+| `steam_api.dll` / `steam_api64.dll` | the **game's own PE import table**, as a literal string |
+| `steamclient.dll` / `steamclient64.dll` | the same |
+| `winmm.dll` / `version.dll` | the game's imports; `prep.PROXY_NAMES` reads which one from the import table |
+| `coldloader.dll` | our own proxy DLL imports it by name, and `coldloader.dll` hardcodes it |
+| `steam_settings/` | a literal **inside the prebuilt `steam_api.dll`** |
+
+Renaming one is not a cosmetic loss, it is a `STATUS_DLL_NOT_FOUND` before the
+game's first instruction. Renaming `steam_settings/` is worse than inert: the
+emulator binary carries `steam_settings`, `configs.app.ini`,
+`configs.main.ini`, `configs.user.ini`, `configs.overlay.ini`,
+`steam_interfaces.txt`, `steam_appid.txt`, `stats.json`,
+`EMU_MISSING_INTERFACE.txt`, `achievements.json` and a dozen more, so a renamed
+folder means no configuration is found at all.
+
+**Checked rather than assumed.** The strings above were extracted from the
+vendored binaries, not recalled from the docs. A case-insensitive scan for
+`zaku` across every vendored binary returns exactly **one** hit, and it is only
+in the loader: `vendor/loader/{x86,x64}/coldloader.dll` contains
+`\zaku-loader.log`. `steam_api.dll`, `steam_api64.dll`, `steamclient.dll`,
+`steamclient64.dll` and both `coldloader-proxy.dll` builds return `[]` -- so on
+the direct patch path the only in-game human-readable identifier is one comment
+line in an ini file.
+
+### Embedding a marker in the binaries is a separate project, and a bigger one
+
+`vendor/gbe_fork` is **nine prebuilt DLLs plus assets, with no source** (50 png,
+30 txt, 14 json, 9 dll, 5 exe). Putting a version resource naming this tool
+inside `steam_api.dll` therefore means vendoring Goldberg's C++ and building it,
+which replaces binaries that are currently hash-pinned. Not attempted.
+
+### What is already there, and where the gap is
+
+| what | where |
+|---|---|
+| `steam_api64.dll.zaku.bak` beside every replaced DLL | per DLL, both paths |
+| `zaku-loader.log`, written at runtime by our own `coldloader.dll` | `steam_settings/`, **proxy path only** |
+| `"tool": "zaku"`, `"tool_version"` | `<game>/.zaku-fix.json` |
+| `Zakuinfo.txt`, `.zaku/build.json` | written by **`fetch`**, never by a patcher |
+| `; Written by zaku fix. ...` | `steam_settings/configs.app.ini` |
+
+So one of the two patch methods already drops a zakuro-named file into the game
+at runtime, and the other leaves only a backup suffix and a comment. Stating the
+gap exactly, because it is what the next step has to close: **`autopatch` -- the
+easy command, and the one SIGNALIS went through -- writes no human-readable file
+into the game folder at all.**
+
+### Two constraints any fix has to respect
+
+1. **It must go in the journal's `created` list.** `goldberg.restore` undoes what
+   the journal mentions and explicitly leaves everything else alone -- which is
+   what keeps a depot-shipped `steam_appid.txt` from being deleted as collateral.
+   An untracked credit file would survive `--restore` and become litter.
+2. **It must not clobber `Zakuinfo.txt`.** That file is `buildinfo`'s parseable
+   record of the depot and manifest ids for a fetched game, and
+   `buildinfo.read()` falls back to parsing it. Overwriting it destroys the build
+   identity of everything this tool downloaded.
+
+**Nothing here is implemented.** The operator paused before choosing a placement,
+so this entry records the investigation and the two constraints. Options and the
+open question are in `HANDOVER.md` section 1.
+
+## 2026-10-18 - the patcher asked a SteamStub game whether it was packed, and said yes to patching
 
 **`zaku autopatch` skipped SteamStub entirely, and reported a packed game as
 patched.** The comment above the skip said the reason plainly:

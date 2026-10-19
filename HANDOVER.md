@@ -1,188 +1,155 @@
 # HANDOVER.md
 
-**Written 2026-10-18 by the session that finished the RUNE work.** This file
-records one unfinished investigation and gives the next agent everything needed to
-finish it without re-deriving it. Nothing in it is a suggestion — each item is a
-measurement or a stated unknown.
+**Rewritten 2026-10-18.** The previous handover, written by the session that
+finished the RUNE work, described a tree at `fac5275` with three docs uncommitted
+and one open question. Both of those are now settled: the docs were committed, the
+tree is clean, and the open question was answered. Two sessions of work have
+landed since.
 
-Repo: this directory. Branch tip at handover: `fac5275`. Working tree: the three
-doc files below are modified but **not committed**; check `git status` first.
+Repo: this directory. Branch tip: **`903b910`**. Working tree: **clean** -- but
+check `git status` before trusting that line; it has been wrong before.
 
-Read these three before starting, because each one is where the detail lives:
+There are **two open threads**, and they are unrelated. Do not let one session
+start the other by accident.
 
-| file | what it says |
+| # | thread | state | where |
+|---|---|---|---|
+| 1 | attribution: what a patched folder says about who patched it | investigated, **nothing implemented**, placement undecided | section 1 |
+| 2 | Higurashi Ch.3 downloader, platform tier | section 4 of the old handover now **settled**; A/B/C/E built nowhere yet | section 2 |
+
+Read `CHANGELOG.md` for the findings and `README.md` for the user-visible
+behaviour. `PROJECT.md` holds the repo's own engineering rules -- read the
+"engineering rules" section before writing any test.
+
+---
+
+## 1. Attribution - investigated, deliberately not built
+
+**The ask.** The operator wanted a little credit in the cracks so nobody can claim
+them as their own, and specifically asked whether some of the DLLs could be named
+`zakuro`-something.
+
+**The answer is no, and it is structural.** Every filename the emulator depends
+on is dictated by something outside this repository:
+
+| file | dictated by |
 |---|---|
-| `CHANGELOG.md`, `## 2026-10-18` | the findings, what was ruled out, and what is not established |
-| `README.md`, "Known gap" under *Choosing a platform* | the user-visible behaviour, next to the tier it contradicts |
-| `PROJECT.md` | the repo's own rules — read the "engineering rules" section |
+| `steam_api.dll` / `steam_api64.dll` | the **game's own PE import table**, as a literal string |
+| `steamclient.dll` / `steamclient64.dll` | the same |
+| `winmm.dll` / `version.dll` | the game's imports; `prep.PROXY_NAMES` reads which from the import table |
+| `coldloader.dll` | our own proxy DLL imports it by name, and `coldloader.dll` hardcodes it |
+| `steam_settings/` | a literal **inside the prebuilt `steam_api.dll`** |
+
+This was checked, not recalled: strings were extracted from the vendored
+binaries. `steam_api.dll` carries 28,350 distinct strings including
+`steam_settings`, `configs.app.ini`, `configs.main.ini`, `configs.user.ini`,
+`configs.overlay.ini`, `steam_interfaces.txt`, `steam_appid.txt`, `stats.json`,
+`EMU_MISSING_INTERFACE.txt`, `depots.txt`, `installed_app_ids.txt`,
+`achievements.json`, `branches.json`, `gc.json`, `items.json`, `mods.json`,
+`leaderboards.txt`, `playtime.txt` and more.
+
+A case-insensitive scan for `zaku` across every vendored binary returns exactly
+**one** hit: `vendor/loader/{x86,x64}/coldloader.dll` contains
+`\zaku-loader.log`. Both `steam_api` builds, both `steamclient` builds and both
+`coldloader-proxy` builds return `[]`.
+
+**Also out of reach: embedding a marker in the binaries.** `vendor/gbe_fork` is
+nine prebuilt DLLs plus assets, with **no source**. A version resource naming
+this tool means vendoring Goldberg's C++ and building it, which replaces
+hash-pinned binaries. That is a toolchain project, not a patch.
+
+### The gap
+
+| what carries the name today | where |
+|---|---|
+| `steam_api64.dll.zaku.bak` beside every replaced DLL | per DLL, both paths |
+| `zaku-loader.log`, written at runtime by our own `coldloader.dll` | `steam_settings/`, **proxy path only** |
+| `"tool": "zaku"`, `"tool_version"` | `<game>/.zaku-fix.json` |
+| `Zakuinfo.txt`, `.zaku/build.json` | written by **`fetch` only**, never by a patcher |
+| `; Written by zaku fix. ...` | `steam_settings/configs.app.ini` |
+
+**`autopatch` -- the easy command, and the one SIGNALIS went through -- writes no
+human-readable file into the game folder at all.** It leaves a backup suffix and
+one comment line inside an ini.
+
+### Two constraints any implementation must respect
+
+1. **It must go in the journal's `created` list.** `goldberg.restore`
+   (`goldberg.py:545` region, `restore()`) undoes exactly what the journal
+   mentions and explicitly leaves everything else alone -- which is what keeps a
+   depot-shipped `steam_appid.txt` from being deleted as collateral. An untracked
+   credit file would survive `--restore` and become litter.
+2. **It must not clobber `Zakuinfo.txt`.** That is `buildinfo`'s parseable record
+   of depot and manifest ids for a fetched game (`buildinfo.py:58`
+   `INFO_NAME = "Zakuinfo.txt"`), and `buildinfo.read()` falls back to parsing it.
+   Overwriting destroys the build identity of everything this tool downloaded.
+
+### What was proposed, and what is still undecided
+
+The operator was offered three placements and **dismissed the question**, so
+nothing is chosen. Do not assume a preference:
+
+- **`Zakuinfo.txt` written by the patcher when absent** -- reuses the name this
+  repo already established, visible in Explorer, satisfies both constraints above.
+  Recommended, because it is the existing convention rather than a new one.
+- **strengthen the `configs.app.ini` header comment** -- carry tool name and
+  version. Zero structural risk, but invisible in a folder listing.
+- **both** -- still no change to how anything loads.
+
+The follow-up question that was never answered: for a game `fetch` already
+handled, should the patcher leave `Zakuinfo.txt` alone, append a "patched by"
+block, or overwrite? **Recommendation: write only when absent.**
+
+**Ask before building.** The operator paused this deliberately.
 
 ---
 
-## 1. What the task is
+## 2. Higurashi Ch.3 - the platform tier
 
-Higurashi Ch.3 (app 472870) was reported as "the autopatcher doesn't work". **It
-is not the patcher.** The downloader fetched all three platform depots into one
-Windows folder, and a Linux `.so` sitting in `HigurashiEp03_Data/Plugins/x86`
-broke the result.
+The old handover's section 4 asked *why did `platform_from_listing` not fire on
+the original run?*, and said to settle that before writing any code. **That is
+settled. Do not re-investigate it.**
 
-The goal is **not** to change the platform filter's behaviour. The filter is
-correct — that is established below. The goal is that **the plan must not present
-a depot it knew nothing about as though it had been judged.**
+| question | answer |
+|---|---|
+| Was it key-resolution ordering? | **No.** The keys were trusted lua keys, not the refused community database. |
+| Were the manifests undecodable? | **No.** All three Ch.3 manifests carry `filenames_encrypted=False`. |
+| Then what? | The tier **missed the package-local manifest sidecars** and was forced through the mirror, which is a different fetch path. |
+| Why is the original output unavailable? | No zaku-side run log survived, so the plan-time HTTP failure cannot be recovered from disk. |
 
----
+So the fix is **a fetch-side sidecar preference**, not a `plan.py` tier change:
+`fetch.py` should prefer manifests sitting beside the lua/package over asking the
+mirror.
 
-## 2. Established — do not re-investigate these
+The `plan.py` work from the old section 5 is still unbuilt and still wanted:
+**A** (split the single `unread` bucket at `plan.py:744` into "had a name/oslist"
+and "no evidence at all", the second much louder and naming the three fixes),
+**B** (an `os_evidence` field on the plan row and its `to_dict()`), **C** ("manifest
+present but no usable key" as its own reported reason), **E** (tests). **D**
+(post-download foreign-depot warning) stays optional and should be asked about.
 
-| question | answer | how it was checked |
-|---|---|---|
-| Is the third tier correct? | **Yes.** | `plan.platform_from_listing` run against the exact manifests the bad run cached (`C:\Users\Mfree\zakuro-depots\.zaku\depotcache`). `472872` → `manifest carries *.app/ and no windows executable`; `472873` → `manifest carries .so and no windows executable`. |
-| Does the mirror carry those manifests? | **Yes** — 914 / 948 / 924 entries. | Fetched from `luastools.luastools.xyz` during the investigation. |
-| Was the tier disabled? | **No.** | `fetch.build()` forwards `listing=manifest_listing(options.out)` on every path; `--out` defaults to `DEFAULT_ROOT`, so `listing` was not `None`. |
-| Did the tier exist when the bad run happened? | **Yes.** | `4f01361` committed 14:26 local; contaminated files written 17:47–17:53 local, same day. |
-| Why did the name tier not help? | **The package had no names.** | `.zaku/build.json` records `name=` empty for all three depots. |
-| Does re-fetching with a lua that has names fix it? | **Yes.** | `zaku get 472870 --provider <lua-with-names> --os windows --no-config-vdf` → one depot, 914 files, launches, `Steamworks initialized. AppId: 472870`. |
+The defect itself is unchanged and still worth fixing: a depot kept with *zero*
+evidence is currently presented exactly like one positively confirmed, which
+contradicts `README.md`'s claim that "kept is never mistaken for a verdict".
 
----
-
-## 3. The confirmed defect
-
-`plan.build_plan`, `plan.py:744`:
-
-```python
-if unread:
-    plan.notes.append(
-        f"{len(unread)} depot(s) kept with no readable manifest, so their "
-        f"platform rests on the depot name alone: " ...)
-```
-
-Every depot the tier could not weigh goes into one `unread` list, and the note
-says the platform "rests on the depot name alone". **For a package with no depot
-names there is no name to rest on.** The message asserts evidence that does not
-exist, at exactly the moment the tool knew nothing — and it reads as reassurance.
-
-This is what makes it a real defect rather than a wording preference: a depot kept
-with *zero* evidence is presented exactly like one positively confirmed, which is
-the failure `README.md` claims to prevent when it says *"kept is never mistaken
-for a verdict"*.
-
----
-
-## 4. The open question — settle this first
-
-**Why did the third tier not fire on the real run?**
-
-Leading hypothesis: the manifest could not be decoded because no depot key was
-usable at plan time. The community key database is refused without
-`--allow-suspect-key`, `cdn.parse_manifest` then returns an empty listing, and the
-tier's documented fail-open keeps the depot. A reproduction attempt printed exactly
-that refusal:
-
-```
-!! depot 472872: the only candidate comes from the community key database,
-   which records no provenance. Not using it without --allow-suspect-key.
-```
-
-**This is a hypothesis, not a finding.** The in-memory reproduction did not
-complete — the harness refused on untrusted keys before reaching the platform
-decision.
-
-**The cheap check that settles it:** the original run's output. If it contains
-those `!! depot 47xxxx: the only candidate comes from the community key database`
-lines, this is a **key-resolution ordering problem**, not a filtering problem — and
-the two need completely different fixes. Check
-`C:\Users\Mfree\zakuro-depots\.zaku\logs\` and any terminal scrollback first. Do
-this before writing any code.
-
-If those lines are absent, the next thing to check is whether
-`row.manifest_id > 0` held for `472872`/`472873` at plan time (`plan.py:697`
-gates the tier on it), given their manifest ids came from *commented* lines.
-
----
-
-## 5. What to build
-
-Ordered as recommended. **A and B are the core**; C is small and belongs with
-them; D is optional and the operator may decline it.
-
-### A. Split "no evidence" from "name only" in the plan note
-
-`plan.py:744`. Two buckets instead of one:
-
-- kept, listing unread, **had** an `oslist` or a name → current wording is correct
-- kept, listing unread, **no evidence at all** → a distinct, louder warning that
-  names the depots, says they may belong to another platform, and names the three
-  ways to fix it: `--app-info`, a lua carrying depot names, or `--only DEPOT`
-
-This is the change that would have turned "the patcher is broken" into "this
-package says nothing about platforms, here is what to do".
-
-### B. Record which tier decided each depot
-
-Add an `os_evidence` field to the plan row — `oslist` / `name` / `listing` /
-`none` — and include it in the row's `to_dict()` (`plan.py:194`). Two reasons:
-
-- `--json` consumers and the web front end can then tell "confirmed Windows" from
-  "kept because we knew nothing".
-- It makes **A testable without string-matching**, which is the difference between
-  a check that bites and a check that passes for the wrong reason.
-
-### C. Treat "no key" as its own reason
-
-A depot with a manifest but no usable key makes the listing tier blind. That is a
-different failure from "the mirror had no manifest" and deserves its own sentence,
-rather than being folded into "no readable manifest". If §4 confirms the key
-hypothesis, this is no longer cosmetic — it is the sentence that would have named
-the cause.
-
-### D. Post-download check (optional — ask the operator)
-
-By the time a depot is downloaded the manifest is on disk. If something just
-fetched is foreign to the target, say so loudly instead of reporting success. This
-catches the fail-open after the fact rather than pretending it did not happen.
-
-### E. Tests
-
-Repo convention, and it is not optional:
-
-- a new named seam, registered in **`run()` in `zaku_check.py` *and* in the seam
-  list in `_redability.py`**. An uncalled seam is indistinguishable from a check
-  that cannot fail — this is written into the comments in both files already.
-- a regression fixture built from the **real** Ch.3 manifests, not a synthetic
-  list, so the fixture cannot drift into agreeing with the code under test.
-- mutation probes for each of A, B and C, shown red. The `steamstub_proxy` and
-  `rune` seams are the model: probe the guard, not the helper.
-
----
-
-## 6. Do not change these
-
-- **The fail-open policy.** Refusing a depot whose manifest cannot be read would
-  break every first fetch of a depot the mirror does not carry. The cost asymmetry
-  in the existing docstring is correct and should be quoted in the new code: a
-  false negative puts a Linux depot in a Windows folder, a false positive leaves a
-  folder with no game in it.
-- **`plan.py`'s no-network contract.** The listing arrives through an injected
-  `listing` callable; `fetch.py` is the only thing that touches a disk or a socket.
-  Do not import `cdn` into `plan.py`.
-- **The three-tier order.** `oslist` → name → listing.
-
----
-
-## 7. Where things are
+Do **not** change: the fail-open policy, `plan.py`'s no-network contract, or the
+three-tier order (`oslist` -> name -> listing). Reasons are in the old section 6,
+which still hold -- the cost asymmetry is that a false negative puts a Linux
+depot in a Windows folder and a false positive leaves a folder with no game in it.
 
 | thing | path |
 |---|---|
-| the note to fix | `plan.py:744` (and the `unread` list, `plan.py:637`, `:719`) |
-| the tier gate | `plan.py:697` — `elif listing is not None and row.manifest_id > 0:` |
-| the tier itself | `plan.py:481` `platform_from_listing` |
-| the listing injection | `fetch.py:240` `build()` → `fetch.py:264` `manifest_listing()` |
-| key resolution | `plan.py:708` — `resolution.keys.get(entry, "")` |
+| the note to split | `plan.py:744` (the `unread` list, `:637`, `:719`) |
+| the tier gate | `plan.py:697` -- `elif listing is not None and row.manifest_id > 0:` |
+| the tier | `plan.py:481` `platform_from_listing` |
+| the listing injection | `fetch.py:240` `build()` -> `fetch.py:264` `manifest_listing()` |
+| **where the fix belongs** | `fetch.py`, sidecar preference over the mirror |
 | the contaminated folder | `C:\Users\Mfree\zakuro-depots\Higurashi When They Cry Hou - Ch.3 Tatarigoroshi` |
 | its manifest cache | `C:\Users\Mfree\zakuro-depots\.zaku\depotcache\` (all three present) |
-| a lua that works | `C:\Steam\config\stplug-in\472870.lua` — **read only, never write to `C:\Steam`** |
+| a lua that works | `C:\Steam\config\stplug-in\472870.lua` -- **read only, never write to `C:\Steam`** |
 | seam list to extend | `_redability.py:130-163` |
 
-Useful command, and it works — this is how the good tree was produced:
+This command works, and is how the good tree was produced:
 
 ```
 zaku get 472870 --provider "C:\Steam\config\stplug-in\472870.lua" \
@@ -191,40 +158,70 @@ zaku get 472870 --provider "C:\Steam\config\stplug-in\472870.lua" \
 
 ---
 
-## 8. Copy-paste prompt for the next agent
+## 3. What the last two sessions committed
 
-> Continue the Higurashi Ch.3 downloader investigation recorded in
-> `HANDOVER.md`, `CHANGELOG.md` (`## 2026-10-18`) and the "Known gap" subsection
-> under *Choosing a platform* in `README.md`. Read `HANDOVER.md` in full first;
-> sections 2 and 3 are established and must not be re-investigated.
+| commit | what |
+|---|---|
+| `903b910` | `autopatch` runs Steamless over **every** executable with no detection gate; folder name as last-resort app id; `Outcome.unpacked`; `fix._plan` describes the real pass. Two bugs found by writing the tests, not by running them: `--dry-run` was rewriting the game, and one of three new probes could not go red at all. |
+| `1b65b8b` | both patchers infer the app id and generate `[app::dlcs]` from the store. |
+
+The `903b910` finding worth carrying forward: **every fixture in the `autocrack`
+seam is a clean game, so a gate over nothing is indistinguishable from no gate.**
+A mutation that put the DRM pass behind `if report.packed` left `unpacked == []`
+and `state == "patched"` exactly as they were. The only guard that catches it
+asserts on the run's own voice -- `_strip_stub` says
+`no executable here carries SteamStub (N declined)`. If a future check is added to
+that seam, it has to watch for that class of blindness too.
+
+Also measured and deliberately **not** built: the store's DLC `recommendations`
+endpoint returns no ids `appdetails` does not already carry, for apps 620, 413150
+and 570 (235872 answered non-JSON). It stays out as a second request per game for
+nothing.
+
+## 4. Tests and counts
+
+Read off the runs that committed `903b910`:
+
+| suite | count | note |
+|---|---|---|
+| `zaku_check` | **1491** total, 1489 pass | the 2 failures are host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
+| `prep_check` | **57** | |
+| `selftest` | **482** | |
+| `manifest_check` | **48** | |
+| | **2030**, or **2078** with `manifest_check` | |
+| `_redability` | **244** mutations, all red | 7 in the `autocrack` seam |
+
+**Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
+fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.
+
+Real games on this machine: `C:\Users\Mfree\Downloads\ABDM\Higurashi 04 -
+Himatsubushi` (app 526490) is patched and verified. **SIGNALIS at
+`C:\Users\Mfree\Downloads\ABDM\SIGNALIS` (app 1262350) was patched by the
+operator after `903b910` landed, and the operator confirmed it works.**
+
+## 5. Copy-paste prompt for the next agent
+
+> Read `HANDOVER.md` in full before starting. There are two unrelated open
+> threads in it, sections 1 and 2; **pick the one you were asked for and do not
+> start the other.**
 >
-> Start with section 4 and settle it before writing code: **why did the
-> `platform_from_listing` tier not fire on the original Ch.3 run?** The original
-> run's output should be checked for
-> `the only candidate comes from the community key database` lines — if they are
-> there, this is a key-resolution ordering problem, not a filtering problem.
+> **Thread 1, attribution** is the most recent request, but **nothing is
+> implemented and no placement has been chosen** -- the operator paused before
+> answering and asked for documentation only. Section 1 has the finding, the two
+> constraints any implementation must respect (journal `created` list; never
+> clobber `Zakuinfo.txt`), and the options. **Ask which placement before writing
+> code.**
 >
-> Then implement section 5's items **A, B and C**, and **E**:
+> **Thread 2, Higurashi Ch.3.** Section 2's §4 is settled -- the old handover
+> said to settle it first, and it is answered: the failure was a `fetch.py`
+> sidecar-preference problem, not a `plan.py` tier problem. Do not re-investigate
+> it. The unbuilt work is `plan.py` items A, B, C and E, listed above with paths.
+> Do not change the fail-open policy, `plan.py`'s no-network contract, or the
+> three-tier order.
 >
-> - **A** — split `plan.py:744`'s single `unread` bucket into "had a name/oslist"
->   and "no evidence at all", with a distinctly louder warning for the second that
->   names the depots and the three fixes (`--app-info`, a lua with depot names,
->   `--only DEPOT`).
-> - **B** — add an `os_evidence` field (`oslist`/`name`/`listing`/`none`) to the
->   plan row and its `to_dict()`, so A is testable without string-matching and
->   `--json` consumers can tell a confirmed platform from a kept-by-default one.
-> - **C** — give "manifest present but no usable key" its own reported reason
->   rather than folding it into "no readable manifest".
-> - **E** — a new seam registered in both `run()` in `zaku_check.py` and the seam
->   list in `_redability.py`, with a fixture built from the real Ch.3 manifests,
->   plus mutation probes for A, B and C shown red.
->
-> Do **not** change the fail-open policy, `plan.py`'s no-network contract, or the
-> three-tier order — reasons are in `HANDOVER.md` section 6.
->
-> `D` (a post-download foreign-depot warning) is optional: propose it and ask
-> before building it.
->
-> The three doc files are modified and uncommitted at handover. Commit them
-> separately from the fix, or fold them in — but the fix should be its own commit
-> with the measurements in its message, per this repo's convention.
+> Either way: a new seam goes in **`run()` in `zaku_check.py` *and* in the seam
+> list in `_redability.py`** -- an uncalled seam is indistinguishable from a check
+> that cannot fail, which is written into the comments in both files already. Use
+> a fixture built from real data rather than a synthetic list, so the fixture
+> cannot drift into agreeing with the code under test, and probe the guard rather
+> than the helper.

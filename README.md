@@ -1850,6 +1850,58 @@ which is precisely how the fork differs from upstream.
 When the probe gets no answer, optional flags are skipped. That is the safe
 direction to be wrong in.
 
+## Attribution - what a patched folder says about who patched it
+
+An operator asked whether the deployed DLLs could carry this tool's name in the
+filename, so a crack cannot be passed off as somebody else's. **They cannot, and
+the reason is structural rather than a matter of taste.** Every filename the
+emulator depends on is dictated by something that is not this repository:
+
+| file | who dictates the name |
+|---|---|
+| `steam_api.dll` / `steam_api64.dll` | the **game's own PE import table** — a literal string |
+| `steamclient.dll` / `steamclient64.dll` | the same |
+| `winmm.dll` / `version.dll` | the game's imports; which one is used is read from the import table (`prep.PROXY_NAMES`) |
+| `coldloader.dll` | this tool's own proxy DLL imports it by name, and `coldloader.dll` hardcodes the name |
+| `steam_settings/` | a literal **inside the prebuilt `steam_api.dll`** |
+
+Renaming any of them means the loader never finds the file and the game exits
+with `STATUS_DLL_NOT_FOUND` before reaching a line of its own code. Renaming
+`steam_settings/` is worse than inert: the emulator binary carries the strings
+`steam_settings`, `configs.app.ini`, `configs.main.ini`, `configs.user.ini`,
+`configs.overlay.ini`, `steam_interfaces.txt`, `steam_appid.txt`, `stats.json`,
+`EMU_MISSING_INTERFACE.txt`, `achievements.json` and a dozen more, so a renamed
+folder means it finds no configuration at all.
+
+Embedding a marker **inside** the binaries is a different matter and is also out
+of reach: `vendor/gbe_fork` is nine prebuilt DLLs plus assets, with no source.
+Adding a version resource that names this tool means vendoring Goldberg's C++
+and building it, which is a toolchain project and would replace binaries that are
+currently hash-pinned.
+
+**What a patched folder already carries today:**
+
+| what | where | path |
+|---|---|---|
+| a branded backup beside every replaced DLL | `steam_api64.dll.zaku.bak` | per DLL |
+| a runtime log, written by this tool's own loader | `zaku-loader.log` | `steam_settings/`, **proxy path only** |
+| the journal | `"tool": "zaku"`, `"tool_version"` | `<game>/.zaku-fix.json` |
+| the build record | `Zakuinfo.txt`, `.zaku/build.json` | **written by `fetch`, not by the patchers** |
+| a one-line comment | `; Written by zaku fix. ...` | `steam_settings/configs.app.ini` |
+
+The gap is worth stating plainly: **`autopatch` — the command that is easiest to
+reach for, and the one used for SIGNALIS — leaves only the `.zaku.bak` suffix and
+that single comment line.** `Zakuinfo.txt`, the plain-text credit file this
+repository already established, is written only by `fetch`, so a game patched
+from a folder the operator downloaded themselves carries nothing human-readable
+in the folder listing at all.
+
+Whatever is added here has to stay inside two constraints: it must go in the
+journal's `created` list so `--restore` removes it again (`goldberg.restore`
+undoes what the journal mentions and leaves everything else alone), and it must
+not clobber a `Zakuinfo.txt` that `fetch` wrote, since that file holds the real
+depot and manifest record for a fetched game.
+
 ## `zaku crack` -- the patch without the 3.65 GB
 
 A patched game directory is depot content: 3.65 GB for `BGI.exe`, of which the
