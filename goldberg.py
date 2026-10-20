@@ -143,7 +143,7 @@ GENERIC_ASSET_DIRS = ("controller", "sounds", "fonts")
 # one. **It was previously never populated at all**, which made every patched
 # game report no DLC to the game -- see `dlc_lines`.
 APP_CONFIG = """\
-; Written by zaku fix. Goldberg's per-application settings.
+; Written by {tool} {version}. Goldberg's per-application settings.
 [app::general]
 is_beta_branch = 0
 branch_name = public
@@ -159,6 +159,20 @@ type = XBOX360
 create_default_dir = 0
 create_specific_dirs = 0
 """
+
+
+def app_config(dlcs=(), *, version: str = "") -> str:
+    """Render `configs.app.ini`, naming the tool and its version in the header.
+
+    The version is read from `fixjournal.tool_version()` rather than passed at
+    every call site, so the file an operator opens cannot disagree with
+    `zaku --version`. A caller may override it for a check that wants a fixed
+    string; `""` means "ask the CLI".
+    """
+    return APP_CONFIG.format(
+        tool=fixjournal.TOOL_NAME,
+        version=version or fixjournal.tool_version() or "(unknown version)",
+        dlcs=dlc_lines(dlcs))
 
 
 def dlc_lines(dlcs) -> str:
@@ -598,11 +612,10 @@ def _seed_settings(root: Path, source: Path, appid: int, emit,
     # list explains. `steam_appid.txt` at the game root is deliberately left
     # alone: the depot ships it, and Goldberg falls back to it when
     # steam_settings/steam_appid.txt is absent.
-    app_config = settings / "configs.app.ini"
-    if not app_config.exists():
-        safepath.write_text(root, app_config,
-                            APP_CONFIG.format(dlcs=dlc_lines(dlcs)))
-        created.append(_relative(app_config, home))
+    app_config_path = settings / "configs.app.ini"
+    if not app_config_path.exists():
+        safepath.write_text(root, app_config_path, app_config(dlcs))
+        created.append(_relative(app_config_path, home))
 
     # The app id, in the three states it can be in. Only the middle one is new,
     # and it is new because the first is a property of the *depot*, not of the

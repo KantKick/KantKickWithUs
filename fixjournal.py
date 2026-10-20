@@ -39,6 +39,22 @@ JOURNAL_NAME = ".zaku-fix.json"
 
 TOOL_NAME = "zaku"
 
+
+def tool_version() -> str:
+    """The CLI's version, imported late because the CLI imports everything here.
+
+    `fetch` already reads it this way (`fetch.py:1101`), and for the same reason:
+    `zakuro_cli` is the entry point and imports this module, so a top-level import
+    would be a cycle. Callers that write the tool's name into a game folder need
+    the version beside it, and this is the one place it is defined.
+    """
+    try:
+        from zakuro_cli import VERSION
+        return VERSION
+    except Exception:                                  # noqa: BLE001
+        return ""
+
+
 # Bumped when the journal's *shape* changes, so a newer build reading an older
 # journal says so rather than silently missing fields. 1 = created/replaced/
 # backups. 2 = per-file sha256 (`hashes`), which makes a record verifiable.

@@ -1927,28 +1927,39 @@ Adding a version resource that names this tool means vendoring Goldberg's C++
 and building it, which is a toolchain project and would replace binaries that are
 currently hash-pinned.
 
-**What a patched folder already carries today:**
+**What a patched folder carries now:**
 
 | what | where | path |
 |---|---|---|
+| a plain-text credit | `Patched by zaku <version> on <date>.` | `Zakuinfo.txt`, when absent |
 | a branded backup beside every replaced DLL | `steam_api64.dll.zaku.bak` | per DLL |
 | a runtime log, written by this tool's own loader | `zaku-loader.log` | `steam_settings/`, **proxy path only** |
 | the journal | `"tool": "zaku"`, `"tool_version"` | `<game>/.zaku-fix.json` |
-| the build record | `Zakuinfo.txt`, `.zaku/build.json` | **written by `fetch`, not by the patchers** |
-| a one-line comment | `; Written by zaku fix. ...` | `steam_settings/configs.app.ini` |
+| the build record | depot and manifest rows, `.zaku/build.json` | `Zakuinfo.txt` written by `fetch` |
+| a header comment | `; Written by zaku <version>. ...` | `steam_settings/configs.app.ini` |
 
-The gap is worth stating plainly: **`autopatch` — the command that is easiest to
-reach for, and the one used for SIGNALIS — leaves only the `.zaku.bak` suffix and
-that single comment line.** `Zakuinfo.txt`, the plain-text credit file this
-repository already established, is written only by `fetch`, so a game patched
-from a folder the operator downloaded themselves carries nothing human-readable
-in the folder listing at all.
+`fix` and `autopatch` write the credit in `finish`, so every path that actually
+changed something carries it. **Only when absent**: a folder `fetch` handled
+keeps its `Zakuinfo.txt`, because that file is the depot and manifest identity
+of what was downloaded, not a place for the patcher to sign. The file is
+journalled only when this tool creates it, so `--restore` removes the credit and
+never the build record.
 
-Whatever is added here has to stay inside two constraints: it must go in the
-journal's `created` list so `--restore` removes it again (`goldberg.restore`
-undoes what the journal mentions and leaves everything else alone), and it must
-not clobber a `Zakuinfo.txt` that `fetch` wrote, since that file holds the real
-depot and manifest record for a fetched game.
+The credit line is deliberately outside `buildinfo`'s grammar -- no app id and
+no depot rows -- so `buildinfo.read()` returns `None` for a credit-only file.
+`verify`, `infer_appid` and `library` still read a fetched folder's identity,
+and a credit is never mistaken for a build that holds zero depots.
+
+**A run that wrote nothing gets no credit.** `PATCHED` means "nothing failed",
+not "something was written": with both engines excluded the folder is left
+exactly as it was found, and a credit there would be litter in a directory the
+operator asked to leave alone. The guard is `out.emulated or out.unpacked`, and
+an excluded-run check plus its mutation pin it.
+
+Before 2026-10-20, `autopatch` -- the easiest command to reach for, and the one
+SIGNALIS went through -- left only the `.zaku.bak` suffix and the ini comment,
+so a game patched from a folder the operator downloaded themselves carried
+nothing human-readable in the listing.
 
 ## `zaku crack` -- the patch without the 3.65 GB
 

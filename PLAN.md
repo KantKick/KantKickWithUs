@@ -124,8 +124,8 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 
 The operator asked for a survey of what the tool still needs, and this is the
 answer in one place: five items **scheduled** in the order below, then the
-**parked** work (attribution) and the **recorded but blocked** work kept
-separately at the end of this file so neither is mistaken for a commitment.
+**recorded but blocked** work kept separately at the end of this file so it is
+not mistaken for a commitment.
 
 Nothing here is started. Each item names the finding it comes from so the next
 person does not re-derive it.
@@ -136,7 +136,7 @@ person does not re-derive it.
 | 2 | ~~`plan.py` A/B/C/E — the evidence split on the `unread` bucket~~ — **landed 2026-10-19** | HANDOVER §2, README §Known gap | two buckets + `os_evidence` + the key-reason; `_platform_checks` grown, 3 revert mutations red |
 | 3 | ~~`fetch.py` sidecar preference over the mirror~~ — **already landed** | HANDOVER §2 | `fetch.manifest_listing` (`fetch.py:271`) prefers sidecar, then cache, then mirror; item 3 is closed |
 | 4 | ~~`_redability.py` — marker, timeout, `--only`~~ — **already landed** | PLAN §0.1 | the `.zaku-red` marker, its verified-release, the repair pass, the `--only` filter and the not-git-ignored check are all in `_redability.py` and `zaku_check.py` |
-| 5 | attribution — **parked behind a placement choice** | HANDOVER §1, README §Attribution | see the parked section at the end; do not start before the operator picks a placement |
+| 5 | ~~attribution~~ — **landed 2026-10-20** | HANDOVER §1, README §Attribution | operator chose both placements with write-if-absent; 11 attribution checks + 6 red mutations; the full run caught a `PATCHED`-wrote-nothing regression |
 
 #### 1. `zaku verify` without steamcmd
 
@@ -761,11 +761,12 @@ Worth stating so nobody re-derives it:
 **Committed to nothing, and started by nobody.** Listed so the finding survives;
 do not open one of these without the operator saying so.
 
-### Attribution — parked 2026-10-19, placement unchosen
+### Attribution — landed 2026-10-20
 
-The operator asked for a build-credit; the finding is that it cannot be done by
-renaming or embedding, and it is now parked behind a placement decision. **The
-finding, not a plan** (`HANDOVER.md` §1 has the long form):
+Implemented after the operator chose **both** placements and **write-if-absent**
+(`attribution.py`, `goldberg.app_config`, calls in `fix.finish` and
+`autopatch.finish`). The structural finding is unchanged and still the reason a
+rename cannot be the answer:
 
 - **Renames are structurally impossible.** `steam_api.dll`/`steam_api64.dll`,
   `steamclient.dll`/`steamclient64.dll`, `winmm.dll`/`version.dll` and
@@ -776,30 +777,23 @@ finding, not a plan** (`HANDOVER.md` §1 has the long form):
   `vendor/loader/{x86,x64}/coldloader.dll`.
 - **Embedding a marker is out of reach.** It needs a vendored + built gbe_fork —
   9 prebuilt DLLs and assets, no source.
-- **The two constraints any placement must respect:** the file goes in the fix
-  journal's `created` list so `goldberg.restore` removes it; and it must never
-  clobber `Zakuinfo.txt`, which is `buildinfo.py`'s parseable build record.
-- **Already present, partially:** `steam_settings/configs.app.ini` opens with
-  `; Written by zaku fix. Goldberg's per-application settings.`
-  (`goldberg.APP_CONFIG`).
-- **Placement options recorded in `HANDOVER.md` §1:** (a) write `Zakuinfo.txt`
-  only when absent, (b) strengthen the `configs.app.ini` header with tool name +
-  version, (c) both. The operator's open question is **what to do when
-  `fetch` already wrote `Zakuinfo.txt`** — the answer decides between (a) and (b).
-- **Gotchas already established, so they are not rediscovered:** only journal a
-  credit file **if we created it** — journalling an existing fetch-written
-  `Zakuinfo.txt` makes `--restore` delete the build record; `crackzip.py`
-  packages everything in journal `created` (minus `.bak`), so a credit file in
-  `created` ships inside the `zaku crack` zip; and `buildinfo._from_text` ignores
-  a credit-only file with no app id or depot rows, so `buildinfo.read()` cannot
-  see it (which matters for `verify`, `infer_appid` and `library`).
+- **Both constraints are satisfied in code:** the credit is journalled only when
+  this tool created it, and an existing `Zakuinfo.txt` is left alone. The credit
+  line is outside `buildinfo`'s depot-row grammar, so `buildinfo.read()` returns
+  `None` for it.
+- **The bug the full run found:** `PATCHED` does not mean "wrote something" — an
+  excluded run ends `PATCHED` with nothing changed, so the guard is
+  `out.emulated or out.unpacked`. Check and mutation added.
+- **Gotcha worth keeping:** `crackzip.py` packages everything in the journal's
+  `created` list (minus `.bak`), so the credit ships inside a `zaku crack` zip —
+  which is the point of a credit.
 
 ### The tooling around it, verified
 
 - Repo root is `zaku\` (where `HANDOVER.md` lives), tip `f379048`, clean tree.
   `HANDOVER.md`'s tip line is stale; trust `git status`.
-- No code was written for attribution. Nothing in the 2026-10-19 session touched
-  a source file.
+- The 2026-10-19 session wrote no attribution code; the 2026-10-20 session did,
+  and the full `zaku_check` run caught the excluded-run regression before commit.
 
 ### A hubcap-free / `.lua`-free / `.NET`-free download path — parked 2026-10-19, gated on a question
 

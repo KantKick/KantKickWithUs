@@ -1193,8 +1193,7 @@ def _autocrack_checks(record) -> None:
             goldberg.dlc_lines([1234]) == "1234=\n",
             repr(goldberg.dlc_lines([1234])))
 
-    _body = goldberg.APP_CONFIG.format(
-        dlcs=goldberg.dlc_lines([(323180, "Portal 2 Soundtrack")]))
+    _body = goldberg.app_config([(323180, "Portal 2 Soundtrack")])
     _section = _body.split("[app::dlcs]")[1].split("[app::controller]")[0]
     _record("autocrack: the rows land inside [app::dlcs] and nowhere else",
             "323180=Portal 2 Soundtrack" in _section
@@ -1204,7 +1203,7 @@ def _autocrack_checks(record) -> None:
     # **Byte-identical to what the tool wrote before this change** when there are
     # no DLCs. A rendering change that also changes an empty list is a rendering
     # change nobody asked for, and it is invisible to every other check here.
-    _empty = goldberg.APP_CONFIG.format(dlcs=goldberg.dlc_lines([]))
+    _empty = goldberg.app_config([])
     _record("autocrack: a game with no DLC gets the file it always got",
             "unlock_all = 0\n\n[app::controller]" in _empty,
             repr(_empty.split("unlock_all")[1][:40]))
@@ -3315,6 +3314,120 @@ def _interface_checks(record) -> None:
            _seen == [True, False], f"apply saw force_interfaces={_seen}")
 
 
+def _attribution_checks(record) -> None:
+    """The credit a patched folder carries, and the two files it must not touch.
+
+    A seam of its own because the claims are about a file whose *name* is shared
+    with `fetch`'s build record. The interesting failures are the ones where the
+    credit works but damages that record, or where `--restore` leaves it behind --
+    neither of which a check on "the file exists" can see.
+
+    Everything here is offline and needs no emulator: `attribution.write` is
+    driven directly, and the write-if-absent rule is what makes the second
+    `autopatch` run in `_autopatch_checks` a meaningful idempotency test.
+    """
+    import attribution
+    import buildinfo
+
+    root = Path(tempfile.mkdtemp(prefix="zaku-credit-"))
+    target = root / buildinfo.INFO_NAME
+    written = attribution.write(root)
+    record("attribution: a patched folder gets a plain Zakuinfo.txt credit",
+           written == target and target.is_file(), str(written))
+
+    text = target.read_text(encoding="utf-8") if target.is_file() else ""
+    record("attribution: the credit names the tool, and the version when the CLI "
+           "has one",
+           "Patched by zaku" in text
+           and (not fixjournal.tool_version()
+                or fixjournal.tool_version() in text),
+           text.splitlines()[0] if text else "(no file)")
+
+    # **This is the one that protects `verify` and `fetch`.** A credit file that
+    # parses as a build record with no depots would be read as a folder that
+    # claims to hold nothing, which is a different statement from "unknown".
+    record("attribution: the credit is not mistaken for a build record",
+           buildinfo.read(root) is None,
+           str(buildinfo.read(root)))
+
+    record("attribution: the credit is in the journal's created list, so "
+           "--restore removes it",
+           buildinfo.INFO_NAME in (fixjournal.read(root).get("created") or []),
+           str(fixjournal.read(root).get("created")))
+
+    # **Write-if-absent, proved by the content rather than the return value.** A
+    # file edited by hand is the strongest form: a rewrite would put the credit
+    # back, and the content says which happened.
+    target.write_text("edited by hand\n", encoding="utf-8")
+    again = attribution.write(root)
+    record("attribution: a second patch leaves an existing Zakuinfo.txt alone",
+           again is None and target.read_text(encoding="utf-8")
+           == "edited by hand\n",
+           f"{again}; {target.read_text(encoding='utf-8')[:40]!r}")
+
+    # **A fetched folder is the case this must not break.** `fetch` writes the
+    # same filename with the depot/manifest identity; overwriting it would destroy
+    # the answer to "which build is this", and journalling it would make
+    # `--restore` delete it.
+    fetched = Path(tempfile.mkdtemp(prefix="zaku-credit-fetch-"))
+    real = buildinfo.Record(
+        appid=658621, name="BGI", branch="public", fetched_at="2026-10-19T00:00:00+00:00",
+        dest=str(fetched), tool_version="0.1.0",
+        depots=[buildinfo.DepotEntry(depot_id=658621,
+                                     manifest_id=2378265908064537538)])
+    buildinfo.write(fetched, real)
+    before = (fetched / buildinfo.INFO_NAME).read_text(encoding="utf-8")
+    attribution.write(fetched)
+    record("attribution: a fetch-written build record is never overwritten",
+           (fetched / buildinfo.INFO_NAME).read_text(encoding="utf-8") == before,
+           (fetched / buildinfo.INFO_NAME).read_text(encoding="utf-8")[:80])
+    record("attribution: and it is never journalled as ours, or an undo would "
+           "delete the build record",
+           buildinfo.INFO_NAME not in (fixjournal.read(fetched).get("created")
+                                       or []),
+           str(fixjournal.read(fetched).get("created")))
+    record("attribution: so verify can still read the record after a patch",
+           (buildinfo.read(fetched) or buildinfo.Record()).appid == 658621,
+           str(buildinfo.read(fetched)))
+
+    # **And the undo actually takes it away**, through the real restore rather
+    # than by asserting the journal entry by itself. The hand edit above left the
+    # journal naming the file, which is exactly the state after a patch.
+    goldberg.restore(root, emit=lambda *_a, **_k: None)
+    record("attribution: --restore removes the credit it wrote",
+           not target.exists(), f"exists={target.exists()}")
+
+    # **The ini header, which is the half visible without a listing.** Rendered
+    # through the same function the patch writes with, with a fixed version so the
+    # check does not depend on where the CLI is imported from.
+    header = goldberg.app_config([], version="9.9.9").splitlines()[0]
+    record("attribution: configs.app.ini names the tool and version in its "
+           "header",
+           header.startswith("; Written by zaku 9.9.9."), header)
+
+    # **And a `PATCHED` run that wrote nothing must not be credited.** Both
+    # engines excluded on a tree that has a DLL to swap is the shape: the run
+    # succeeds by doing exactly what it was told, and a credit there would leave
+    # a file -- and a journal naming it -- in a folder the exclusion was
+    # supposed to leave untouched.
+    untouched = Path(tempfile.mkdtemp(prefix="zaku-credit-excluded-"))
+    (untouched / "packed.exe").write_bytes(prep_check.build_pe(
+        sections=[(".bind", b"\0" * 0x2000), (".text", b"\0" * 0x4000)],
+        imports=["kernel32.dll"]))
+    (untouched / "steam_api64.dll").write_bytes(b"MZ original")
+    excluded = fix_mod.game(
+        untouched,
+        fix_mod.Options(api_emulator=False, steamless=False, check_engines=False),
+        emit=lambda *_a, **_k: None)
+    record("attribution: a run that excluded every engine writes no credit, so "
+           "a folder it did not touch carries nothing of ours",
+           excluded.state == fix_mod.PATCHED
+           and not (untouched / buildinfo.INFO_NAME).exists()
+           and not fixjournal.read(untouched),
+           f"{excluded.state}; "
+           f"{sorted(p.name for p in untouched.iterdir())}")
+
+
 def _autopatch_checks(record) -> None:
     """`zaku autopatch`: the small patcher, on its own terms.
 
@@ -3423,6 +3536,18 @@ def _autopatch_checks(record) -> None:
     record("autopatch: it swaps every DLL it finds, at any depth",
            _one.state == _ap.PATCHED and len(_one.emulated) == 2,
            f"{_one.state} {len(_one.emulated)}: {_one.reason[:80]}")
+    # **The credit, through the command rather than through its module.** A patch
+    # that deploys the emulator and leaves the operator with no way to tell who
+    # did it is the gap this was asked for; `_one` is a real run on a real tree.
+    _credit = _sub / buildinfo_mod.INFO_NAME
+    record("autopatch: a real patch leaves a Zakuinfo.txt credit, journalled as "
+           "ours so --restore removes it",
+           _credit.is_file()
+           and buildinfo_mod.INFO_NAME in (
+               goldberg.read_journal(_sub).get("created") or [])
+           and buildinfo_mod.read(_sub) is None,
+           f"{_credit.is_file()}; "
+           f"{(goldberg.read_journal(_sub).get('created') or [])[:6]}")
     record("autopatch: and each original is kept, so the swap is undoable",
            (_sub / "steam_api.dll.zaku.bak").is_file()
            and (_sub / "Data/Plugins/steam_api.dll.zaku.bak").is_file())
@@ -8613,6 +8738,7 @@ def run() -> list[tuple[str, bool]]:
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
     _verify_checks(_record)
+    _attribution_checks(_record)
     _library_checks(_record)
     # The two sources that need a key and a network, which is exactly why nothing
     # checked them: every check that can run without a network runs against

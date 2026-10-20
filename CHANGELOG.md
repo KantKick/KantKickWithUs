@@ -4,13 +4,17 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2046** across the three suites the docs name
-(`zaku_check` 1507, `prep_check` 57, `selftest` 482), **2094** with
+Repo: this directory. Tests: **2060** across the three suites the docs name
+(`zaku_check` 1521 -- 1504 passed and 17 environment failures, 15
+service-dependent `fetch`/`login` and the same two host-dependent ones --
+`prep_check` 57, `selftest` 482), **2108** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-19 runs for the `verify` reorder and
-the platform evidence split; the `zaku_check` 1491 and **2030** this line carried
-until then had aged, the same way `PROJECT.md`'s own line records happening to
-itself seven times. (`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
+inside `zaku_check`. Read off the 2026-10-20 run for the patched-folder credit,
+then the 2026-10-19 runs for the `verify` reorder and
+the platform evidence split; the `zaku_check` 1507 and **2046** this line carried
+until then were the 2026-10-19 figures, and the 1491 before them had aged the
+same way `PROJECT.md`'s own line records happening to itself seven times.
+(`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
 run at the parent commit measured **1489**, so the line had already drifted by
 two host-dependent counts before this change.)
 `fixes_check` (450), `buildinfo_check` (182) and
@@ -18,12 +22,13 @@ two host-dependent counts before this change.)
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 244 -> **248**, all red, plus 8 bar mutations, 8 web mutations, the
-17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
+450. Mutations 244 -> **254**, all red, plus 8 bar mutations, 8 web mutations,
+the 17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, the **7 added the same day** for the vendored RUNE
-payload, the RUNE backend and the proxy DRM method, and the **4 added on
+payload, the RUNE backend and the proxy DRM method, the **4 added on
 2026-10-19** -- one reverting the `verify` reorder, three folding the platform
-evidence split back. (This line previously carried **194/194**, a figure the
+evidence split back -- and the **6 added on 2026-10-20** for the patched-folder
+credit. (This line previously carried **194/194**, a figure the
 `MUTATIONS` list had already outgrown; the count is read off
 `_redability.py`'s own "matched none of N mutation labels" line.)
 
@@ -52,6 +57,95 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-20 - a patched folder now says who patched it, and `PATCHED` turned out not to mean "wrote something"
+
+The operator chose the attribution thread and picked **both** placements:
+`Zakuinfo.txt` written only when absent, plus the tool name and version in
+`configs.app.ini`'s header. The rename half stays impossible for the structural
+reasons in `HANDOVER.md` section 1; this is the part that can be done without
+rebuilding a vendored emulator.
+
+### What landed
+
+| half | where | text |
+|---|---|---|
+| the credit file | `attribution.py` (`credit_text`, `write`) | `Patched by zaku <version> on <date>.` |
+| the ini header | `goldberg.app_config()` | `; Written by zaku <version>. Goldberg's per-application settings.` |
+
+Both patchers call the writer from `finish`: `fix.py` and `autopatch.py`, so the
+credit is on every path that changed something rather than in one command's
+happy return. The version comes from `fixjournal.tool_version()` (a late import
+of `zakuro_cli.VERSION`, the same pattern as `fetch.py:1101`) and renders as
+`(unknown version)` if that import fails.
+
+**Write-if-absent is the whole design.** The filename already has an owner:
+`buildinfo.INFO_NAME` is `Zakuinfo.txt`, the parseable depot/manifest record
+`fetch` writes and `verify` reads. Overwriting it would destroy the identity of
+everything this tool downloaded. So the writer returns `None` when the file
+exists, and the journal records the file **only when this tool created it** --
+journal a fetched record and `--restore` deletes the build identity as
+collateral.
+
+**And the credit must not read as a record.** `buildinfo._from_text` scans for
+`^\s*(\d+)\s+(\d{6,})\s*(.*)$` depot rows and only sets `tool_version` from a
+`-- fetched by zakuro-cli` line. The credit sentence matches neither, so
+`buildinfo.read()` returns `None` for a credit-only file. Two checks pin the
+consequences: a fetched record still reads back with its app id after a patch,
+and a credit-only folder is not read as a build holding zero depots.
+
+### The regression the full run found
+
+The first version wrote the credit whenever `state == PATCHED and ok`. It passed
+every attribution check and failed two `zaku_check` checks on the first full run:
+`fix: and an excluded run writes no journal` and the listing check. **`PATCHED`
+means "nothing failed", not "something was written."** A run with both engines
+excluded (`--no-emulator --no-steamless`) succeeds by doing nothing and still
+ends `PATCHED`, so the credit and its journal landed in a folder the exclusions
+were supposed to leave exactly as found.
+
+The guard is now `out.emulated or out.unpacked` -- what the run actually wrote.
+A new attribution check drives the excluded-run shape directly (a synthetic
+packed PE, a DLL to swap, both engines off, `PATCHED` and no file), and its
+mutation goes red. `autopatch` needs no equivalent guard: every `PATCHED` path
+there follows a successful `goldberg.apply` result.
+
+This is the second time in three days a guard passed the narrow seam and failed
+the suite. The seam is where the claim is written; the suite is where the claim
+meets the commands.
+
+### Checks and mutations
+
+11 checks in `_attribution_checks`, plus one call-site check in
+`_autopatch_checks` (a real patch leaves the credit, journals it, and
+`buildinfo.read()` still returns `None`).
+
+**Six mutations, 6 of 6 red:**
+
+| mutation | goes red on |
+|---|---|
+| rewrite over an existing `Zakuinfo.txt` | a second patch leaves an existing file alone |
+| write without journalling | the credit is in `created`, so `--restore` removes it |
+| write the credit in the record's grammar | the credit is not mistaken for a build record |
+| drop the version from the ini header | the header names the tool and version |
+| remove the credit call from `autopatch` | a real patch leaves a `Zakuinfo.txt` credit |
+| credit a `PATCHED` run that wrote nothing | an excluded run writes no credit |
+
+**How the six were measured matters.** `_redability.py` runs a baseline through
+`fixes_check` before any mutation and refuses to measure on a failing baseline.
+On this host 15 service-dependent `fetch`/`login` checks fail (the fix service
+answers "no fix is published for 3768760"), so `--only attribution` printed
+`6 of 254` and then stopped at the baseline. The six were run with the driver's
+own apply -> child -> verified-restore loop, one at a time, each firing exactly
+the named check. A future session on a host where those 15 pass can run
+`python _redability.py --only attribution` end to end.
+
+### Suite counts, read off the run
+
+`zaku_check` **1504 passed, 17 failed** -- the same 15 service-dependent
+failures and the two host-dependent `A Date with Death` ones; the
+excluded-run regression is green again. `prep_check` 57, `selftest` 482,
+`manifest_check` 48.
 
 ## 2026-10-19, later - SMD is read, and it confirms the manifest half of a hubcap-free path is real while leaving the chunk half untouched
 

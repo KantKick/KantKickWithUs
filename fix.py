@@ -38,12 +38,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import attribution
+import buildinfo
 import engines
 import fixjournal
 import goldberg
 import jobs as jobs_mod
 import log
 import prep
+import safepath
 import steamless_unpack
 
 # Exit codes, matching `fetch` so a caller can treat both the same way. These
@@ -271,6 +274,23 @@ def game(directory: Path | str, options: Options | None = None,
         out.detail = detail
         out.reason = reason
         out.seconds = time.time() - started
+        # **The credit is written by `finish`, so every successful path has it
+        # and no new return needs to remember.** A real patch only: a dry run
+        # wrote nothing, and a restore just took the patch away, so crediting
+        # either would be a claim about work that is not in the folder.
+        #
+        # **`PATCHED` alone is not that claim.** A run with both engines
+        # excluded still ends `PATCHED` because nothing failed -- it simply did
+        # nothing -- and writing a credit there would leave a file, and a
+        # journal, in a folder the exclusion was supposed to leave untouched.
+        # `emulated` and `unpacked` are what this run actually wrote; either one
+        # non-empty is the patch the credit speaks for.
+        if (state == PATCHED and ok and not opts.restore
+                and (out.emulated or out.unpacked)):
+            try:
+                attribution.write(root)
+            except (OSError, safepath.Outside) as exc:
+                say(f"  ! could not write a {buildinfo.INFO_NAME} credit: {exc}")
         if out.journal or fixjournal.read(root):
             out.journal = str(fixjournal.path_for(root))
         out.journal_state, out.journal_note = fixjournal.state(root)

@@ -137,6 +137,11 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # seam sharing a fixture with the app-info paths cannot
                           # do.
                           (zaku_check._verify_checks, "verify"),
+                          # The credit a patched folder carries. Its own seam
+                          # because the file shares `Zakuinfo.txt` with `fetch`'s
+                          # build record, and the failure that matters is a
+                          # credit that works while damaging that record.
+                          (zaku_check._attribution_checks, "attribution"),
                         (zaku_check._library_checks, "library"),
                         (zaku_check._provider_checks, "provider"),
                         (zaku_check._auto_checks, "auto"),
@@ -279,6 +284,60 @@ MUTATIONS = [
         "                        row.reason = (row.reason + \"; \" if row.reason else \"\") + \\\n"
         '                            f"manifest present but no usable key: {missed}"',
         "whose key is missing",
+    ),
+    # ---- the credit: six claims -- write-if-absent, journalling, grammar,
+    # the ini header, the `autopatch` call site, and the run that wrote
+    # nothing. Each is measured through `_attribution_checks` or
+    # `_autopatch_checks`.
+    (
+        "attribution: the credit is rewritten over an existing Zakuinfo.txt, so a "
+        "fetched folder loses the build identity the same filename holds",
+        "attribution.py",
+        "    if target.exists():\n        return None",
+        "    if False:\n        return None",
+        "leaves an existing Zakuinfo.txt alone",
+    ),
+    (
+        "attribution: the credit is written but not journalled, so --restore "
+        "leaves it behind as litter in an otherwise restored folder",
+        "attribution.py",
+        "    fixjournal.record(root, created=[buildinfo.INFO_NAME])",
+        "    pass  # mutated: written but not journalled",
+        "journal's created list",
+    ),
+    (
+        "attribution: the credit is written in the build record's own grammar, so "
+        "verify reads a patched folder as a build with an app id it never had",
+        "attribution.py",
+        '        f"Patched by zaku{stamp} on {today}.\\n"',
+        '        f"Patched by zaku{stamp} on {today}.\\nApp id 658621\\n"',
+        "not mistaken for a build record",
+    ),
+    (
+        "attribution: the ini header keeps the tool name but drops the version, "
+        "so the two files a patch leaves disagree about which build wrote them",
+        "goldberg.py",
+        "; Written by {tool} {version}. Goldberg's per-application settings.",
+        "; Written by {tool}. Goldberg's per-application settings.",
+        "names the tool and version",
+    ),
+    (
+        "attribution: a real autopatch run completes without ever calling the "
+        "credit writer, which is the gap the request was about",
+        "autopatch.py",
+        "                attribution.write(root)",
+        "                pass  # mutated: no credit",
+        "real patch leaves a Zakuinfo.txt credit",
+    ),
+    (
+        "attribution: a `PATCHED` run that wrote nothing still gets a credit, so a "
+        "run whose engines were all excluded leaves a file in the folder it was "
+        "told to leave alone",
+        "fix.py",
+        "        if (state == PATCHED and ok and not opts.restore\n"
+        "                and (out.emulated or out.unpacked)):",
+        "        if state == PATCHED and ok and not opts.restore:",
+        "excluded every engine writes no credit",
     ),
     # ---- the automatic patcher: four claims, four guards, four probes.
     #

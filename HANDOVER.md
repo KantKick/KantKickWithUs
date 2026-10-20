@@ -10,12 +10,12 @@ Repo: this directory. Branch tip: read `git log -1 --oneline`; this line names
 no hash on purpose, because the hash it used to carry went stale. Working tree:
 run `git status` before trusting any claim about it.
 
-There are **three open threads**, and they are unrelated. Do not let one session
+There are **two open threads**, and they are unrelated. Do not let one session
 start another by accident.
 
 | # | thread | state | where |
 |---|---|---|---|
-| 1 | attribution: what a patched folder says about who patched it | investigated, **nothing implemented**, placement undecided | section 1 |
+| 1 | attribution: what a patched folder says about who patched it | **landed 2026-10-20**: both placements, write-if-absent | section 1 |
 | 2 | Higurashi Ch.3 downloader, platform tier | **fixed 2026-10-19**: evidence split landed; the tier's non-firing remains a hypothesis | section 2 |
 | 3 | a hubcap-free, `.lua`-free, `.NET`-free download path | **research only**, no code; manifest half shown, chunk half not; gated on an unanswered question | section 2b |
 
@@ -25,14 +25,14 @@ behaviour. `PROJECT.md` holds the repo's own engineering rules -- read the
 
 ---
 
-## 1. Attribution - investigated, deliberately not built
+## 1. Attribution - landed 2026-10-20
 
 **The ask.** The operator wanted a little credit in the cracks so nobody can claim
 them as their own, and specifically asked whether some of the DLLs could be named
 `zakuro`-something.
 
-**The answer is no, and it is structural.** Every filename the emulator depends
-on is dictated by something outside this repository:
+**The answer to the rename is still no, and it is structural.** Every filename
+the emulator depends on is dictated by something outside this repository:
 
 | file | dictated by |
 |---|---|
@@ -55,54 +55,70 @@ A case-insensitive scan for `zaku` across every vendored binary returns exactly
 `\zaku-loader.log`. Both `steam_api` builds, both `steamclient` builds and both
 `coldloader-proxy` builds return `[]`.
 
-**Also out of reach: embedding a marker in the binaries.** `vendor/gbe_fork` is
+Embedding a marker in the binaries remains out of reach: `vendor/gbe_fork` is
 nine prebuilt DLLs plus assets, with **no source**. A version resource naming
 this tool means vendoring Goldberg's C++ and building it, which replaces
 hash-pinned binaries. That is a toolchain project, not a patch.
 
-### The gap
+### What was built
 
-| what carries the name today | where |
-|---|---|
-| `steam_api64.dll.zaku.bak` beside every replaced DLL | per DLL, both paths |
-| `zaku-loader.log`, written at runtime by our own `coldloader.dll` | `steam_settings/`, **proxy path only** |
-| `"tool": "zaku"`, `"tool_version"` | `<game>/.zaku-fix.json` |
-| `Zakuinfo.txt`, `.zaku/build.json` | written by **`fetch` only**, never by a patcher |
-| `; Written by zaku fix. ...` | `steam_settings/configs.app.ini` |
+The operator picked **both** placements, with **write-if-absent** for the file:
 
-**`autopatch` -- the easy command, and the one SIGNALIS went through -- writes no
-human-readable file into the game folder at all.** It leaves a backup suffix and
-one comment line inside an ini.
+| half | where | behaviour |
+|---|---|---|
+| `Zakuinfo.txt` | `attribution.py` (`credit_text`, `write`) | `Patched by zaku <version> on <date>.`; written only when the file does not exist; journalled only when this tool created it |
+| ini header | `goldberg.app_config()` | `; Written by zaku <version>. Goldberg's per-application settings.` |
 
-### Two constraints any implementation must respect
+`fix.finish` and `autopatch.finish` call the credit writer, so every successful
+patch path that wrote something carries it. `fixjournal.tool_version()` supplies
+the version from `zakuro_cli.VERSION` (late import, same pattern as
+`fetch.py:1101`) with `"(unknown version)"` as the fallback.
 
-1. **It must go in the journal's `created` list.** `goldberg.restore`
-   (`goldberg.py:545` region, `restore()`) undoes exactly what the journal
-   mentions and explicitly leaves everything else alone -- which is what keeps a
-   depot-shipped `steam_appid.txt` from being deleted as collateral. An untracked
-   credit file would survive `--restore` and become litter.
+### The bug the full run caught
+
+The first version keyed on `state == PATCHED and ok`, and the 2026-10-20 run
+found two failures immediately: **`PATCHED` does not mean "wrote something".** A
+run with both engines excluded (`--no-emulator --no-steamless`) succeeds by doing
+nothing and still ends `PATCHED`, so the credit and its journal landed in a
+folder the exclusions were meant to leave untouched. The guard is now
+`(out.emulated or out.unpacked)`, and `_attribution_checks` has a check plus a
+mutation for it. `autopatch` needs no such guard: its only `PATCHED` paths follow
+a real `goldberg.apply` result.
+
+### Constraints, and how each is satisfied
+
+1. **It must go in the journal's `created` list.** `goldberg.restore` undoes
+   exactly what the journal mentions; an untracked credit would survive
+   `--restore` as litter. `attribution.write` records the file through
+   `fixjournal.record`, and `--restore` removes it (checked).
 2. **It must not clobber `Zakuinfo.txt`.** That is `buildinfo`'s parseable record
-   of depot and manifest ids for a fetched game (`buildinfo.py:58`
-   `INFO_NAME = "Zakuinfo.txt"`), and `buildinfo.read()` falls back to parsing it.
-   Overwriting destroys the build identity of everything this tool downloaded.
+   of depot and manifest ids for a fetched game. Two layers protect it: the
+   writer returns `None` when the file exists, and a fetch-written record is
+   never journalled as ours (so an undo cannot delete it).
+3. **A credit must not read as a build record.** `buildinfo._from_text` scans for
+   `^\s*(\d+)\s+(\d{6,})\s*(.*)$` depot rows and only sets `tool_version` on a
+   `-- fetched by zakuro-cli` line; the credit sentence matches neither, so
+   `buildinfo.read()` returns `None` and `verify`/`infer_appid`/`library` cannot
+   mistake a patched folder for a build holding zero depots.
 
-### What was proposed, and what is still undecided
+### Evidence
 
-The operator was offered three placements and **dismissed the question**, so
-nothing is chosen. Do not assume a preference:
+- `_attribution_checks`: 11 checks (credit written, names tool and version, not
+  a build record, journalled, second write leaves a hand-edited file alone,
+  fetch record never overwritten, never journalled, record still readable,
+  `--restore` removes it, ini header, excluded run writes no credit).
+- `_autopatch_checks`: a real patch leaves the credit and journals it, and
+  `buildinfo.read()` on the patched folder is still `None`.
+- `_redability.py`: **6 new mutations, 6 of 6 red.** The driver's baseline guard
+  refuses to measure on this host because 15 service-dependent `fetch`/`login`
+  checks fail; the six were measured with the driver's own apply -> child ->
+  verified-restore loop, each firing the intended check.
+- `zaku_check`: **1504 passed, 17 failed** -- the same 15 service-dependent
+  failures plus the two host-dependent `A Date with Death` ones; the excluded-run
+  regression is green again. `prep_check` 57, `selftest` 482, `manifest_check` 48.
 
-- **`Zakuinfo.txt` written by the patcher when absent** -- reuses the name this
-  repo already established, visible in Explorer, satisfies both constraints above.
-  Recommended, because it is the existing convention rather than a new one.
-- **strengthen the `configs.app.ini` header comment** -- carry tool name and
-  version. Zero structural risk, but invisible in a folder listing.
-- **both** -- still no change to how anything loads.
-
-The follow-up question that was never answered: for a game `fetch` already
-handled, should the patcher leave `Zakuinfo.txt` alone, append a "patched by"
-block, or overwrite? **Recommendation: write only when absent.**
-
-**Ask before building.** The operator paused this deliberately.
+`Zakuinfo.txt` is already skipped by `_holds_game_files` in `zakuro_cli.py`, so a
+credit file does not make a fetch look like a resume.
 
 ---
 

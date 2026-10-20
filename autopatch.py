@@ -52,6 +52,8 @@ import time
 import zipfile
 from pathlib import Path
 
+import attribution
+import buildinfo
 import engines
 import fixjournal
 import goldberg
@@ -327,6 +329,14 @@ def game(directory: Path | str, options: Options | None = None,
         out.detail = detail
         out.reason = reason
         out.seconds = time.time() - started
+        # **The credit is written by `finish`, so every patched path has it.**
+        # A rehearsal wrote nothing and a restore took the patch away, so neither
+        # gets a credit file claiming otherwise.
+        if state == PATCHED and ok and not opts.restore:
+            try:
+                attribution.write(root)
+            except (OSError, safepath.Outside) as exc:
+                say(f"  ! could not write a {buildinfo.INFO_NAME} credit: {exc}")
         # What the emulator ended up with: the folder's own file if it has one,
         # otherwise the id this run resolved and wrote beside the DLL.
         out.appid = goldberg.appid_of(root) or appid
