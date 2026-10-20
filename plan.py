@@ -146,6 +146,14 @@ class DepotPlan:
     # repository constructs a `DepotPlan`, so nothing else can reach the default
     # with the question genuinely unanswered.
     os_match: bool = True
+    # **What placed this depot, strongest first, or `none`.** `os_match` says the
+    # verdict; this says whether there was anything to reach it from. They are
+    # different questions and the difference is the whole point: a depot kept with
+    # `none` was not confirmed, it was kept because there was no reason to drop
+    # it, and a plan that reports the two identically turns "we did not look" into
+    # "we looked and it was fine". Stated as the evidence actually consulted --
+    # `oslist`, a name tag, the manifest listing -- so a reader can argue with it.
+    os_evidence: str = "none"
     reason: str = ""
     superseded: bool = False
     key_origin: str = ""
@@ -192,6 +200,7 @@ class DepotPlan:
             "manifest": self.manifest_id,
             "role": self.role,
             "os_match": self.os_match,
+            "os_evidence": self.os_evidence,
             "reason": self.reason,
             "superseded": self.superseded,
             "key_origin": self.key_origin,
@@ -375,6 +384,53 @@ def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
         return keep, why
 
     return True, "no oslist and no platform tag; kept"
+
+
+def os_evidence_of(oslist: str, name: str) -> str:
+    """Which tier decided this depot's platform: `oslist`, `name`, or `none`.
+
+    The companion to `os_matches`, and it exists so a plan can say *why* a keep
+    happened rather than only *that* one did. `os_matches` returns a verdict and a
+    sentence; a sentence is for reading and this is for machines and for the
+    summary line, which has to tell apart two keeps that read alike:
+
+    - a depot whose `oslist` names this platform, or whose name carries this
+      platform's tag, was **placed** -- the tier said yes;
+    - a depot with an empty `oslist` and a name carrying no tag anywhere was not
+      placed by anything. `os_matches` keeps it, correctly (a false negative puts
+      a Linux depot in a Windows folder), but "kept" there means "no reason to
+      drop it", and reporting that as though a tier had confirmed it is the
+      defect this returns `none` to name.
+
+    Reuses `PLATFORM_TAGS`, `_tokens` and `BARE_PLATFORM_TOKENS` rather than
+    re-deriving the vocabularies, so this cannot drift from the verdict it
+    describes: if a tag is added to `os_matches` and not here the two disagree,
+    which is why the checks read both.
+    """
+    if (oslist or "").strip():
+        return "oslist"
+    lowered = (name or "").lower()
+    if any(tag in lowered for values in PLATFORM_TAGS.values() for tag in values):
+        return "name"
+    words = _tokens(name)
+    if any(tok in words for values in BARE_PLATFORM_TOKENS.values()
+           for tok in values):
+        return "name"
+    return "none"
+
+
+def _key_is_the_reason(missed: str) -> bool:
+    """Did a listing fail because the depot key is wrong or absent?
+
+    `cdn.parse_manifest` names that case in its own words -- "the depot key may
+    be wrong" / "the key may be wrong" -- and this keys on those phrases rather
+    than re-deriving the condition, because the condition lives in the parser and
+    a copy of it here would be a second opinion about the same bytes. Kept
+    narrow on purpose: a mirror that 404'd, a manifest that is malformed, and a
+    sidecar that would not open are all unreadable listings too, and none of them
+    is fixed by supplying a key, so none of them should say so.
+    """
+    return "key may be wrong" in missed
 
 
 # ------------------------------------------------------- the manifest's answer
@@ -632,9 +688,15 @@ def build_plan(package: provider_mod.Package, *,
         tokens=dict(lua.tokens),
         notes=list(package.notes),
     )
-    # Depot ids whose listing could not be read, so the plan can say the platform
+    # Depots whose listing could not be read, so the plan can say the platform
     # was decided by name alone rather than leaving "kept" to look like a verdict.
+    # **Two buckets, not one.** The single list said every one of these "rests on
+    # the depot name alone", which is true of the first and false of the second:
+    # a depot kept with no `oslist`, no name tag and no readable listing has no
+    # name to rest on, and the message reassured the operator about exactly the
+    # depot that had nothing behind it.
     unread: list[int] = []
+    no_evidence: list[int] = []
 
     public = _public_manifests(app_info)
     depots = _depots(app_info)
@@ -691,6 +753,10 @@ def build_plan(package: provider_mod.Package, *,
         else:
             matched, why = os_matches(oslist, depot_name, plan.os_target)
             row.os_match = matched
+            # **What placed it, said before the verdict.** A keep can come from a
+            # tier that decided or from no tier at all, and the summary has to tell
+            # them apart -- see `os_evidence_of`.
+            row.os_evidence = os_evidence_of(oslist, depot_name)
             if not matched:
                 row.skipped = True
                 row.skipped_reason = why
@@ -709,6 +775,10 @@ def build_plan(package: provider_mod.Package, *,
                     listing, entry, row.manifest_id,
                     resolution.keys.get(entry, ""))
                 if paths:
+                    # The listing is the strongest evidence there is: it is the
+                    # build's own file list, not a label on it. Whichever tier had
+                    # placed the depot before, this is what placed it now.
+                    row.os_evidence = "listing"
                     is_foreign, why_foreign = platform_from_listing(
                         paths, plan.os_target)
                     if is_foreign:
@@ -716,7 +786,20 @@ def build_plan(package: provider_mod.Package, *,
                         row.skipped = True
                         row.skipped_reason = why_foreign
                 elif missed:
-                    unread.append(entry)
+                    # **A depot with a manifest and no usable key is its own
+                    # reason.** The listing cannot be read because the key is
+                    # wrong or absent, which is a different fact from "the mirror
+                    # had nothing" and is the one worth acting on -- it is
+                    # `entitlement.py`'s or the operator's to fix. Reported on the
+                    # row before the bucket summary, so the specific depot carries
+                    # the specific cause and the summary carries the count.
+                    if _key_is_the_reason(missed) and row.key_state != keys_mod.OK:
+                        row.reason = (row.reason + "; " if row.reason else "") + \
+                            f"manifest present but no usable key: {missed}"
+                    if row.os_evidence == "none":
+                        no_evidence.append(entry)
+                    else:
+                        unread.append(entry)
 
         if row.manifest_id == 0 and not row.skipped:
             row.skipped = True
@@ -741,11 +824,29 @@ def build_plan(package: provider_mod.Package, *,
     # their own listing could not be read. Silence here would be the same defect
     # the tier exists to fix: a plan that looks as though it weighed the manifest
     # and found the depot acceptable, when it never saw it.
+    #
+    # **Two notes, because two different things happened.** A depot with a name or
+    # an `oslist` genuinely rests on that: the label placed it, the manifest just
+    # could not add to it. A depot with neither has nothing to rest on -- it was
+    # kept because there was no reason to drop it, and the old single note said
+    # "their platform rests on the depot name alone" about it, which named a thing
+    # that does not exist. The second note is deliberately louder, because that is
+    # the case worth a second look, and the three fixes are named so it can be
+    # acted on rather than only read.
     if unread:
         plan.notes.append(
             f"{len(unread)} depot(s) kept with no readable manifest, so their "
             f"platform rests on the depot name alone: "
             + ", ".join(str(d) for d in sorted(unread)))
+    if no_evidence:
+        plan.notes.append(
+            f"**{len(no_evidence)} depot(s) kept with no evidence at all** -- no "
+            f"oslist, no platform tag in the name, and no readable manifest, so "
+            f"nothing placed their platform and they are kept only because nothing "
+            f"argued against them. This is not a confirmation: a name is the "
+            f"cheapest fix, app info (`--app-info`) the next, and a sidecar or a "
+            f"working key the last. Depots: "
+            + ", ".join(str(d) for d in sorted(no_evidence)))
     return plan
 
 

@@ -904,13 +904,103 @@ def _platform_checks(record) -> None:
     _record("manifest platform: an unreadable manifest keeps the depot",
             [d.depot_id for d in _blind_plan.fetchable] == [410891, 410892,
                                                             410893])
-    _record("manifest platform: and the plan says the platform rested on the name",
-            any("no readable manifest" in note for note in _blind_plan.notes),
+    # **The three Higurashi depots are the no-evidence case**, and this is the
+    # check the evidence split exists for: they carry no `oslist` and no name, so
+    # an unreadable listing leaves *nothing* that placed them. The old single note
+    # said their "platform rests on the depot name alone" -- there is no name, and
+    # saying so reassured the reader about the one case worth doubting.
+    _record("manifest platform: a depot kept with no oslist, no name and no "
+            "readable manifest is reported as having no evidence at all",
+            any("no evidence at all" in note for note in _blind_plan.notes),
             "; ".join(_blind_plan.notes[-2:]))
-    _record("manifest platform: the note names the depots it could not read",
-            "410892" in " ".join(_blind_plan.notes)
-            and "410893" in " ".join(_blind_plan.notes))
-# A listing that **raises** must not take the depot with it, and this is
+    _record("manifest platform: and it is not also told its platform rested on "
+            "a name it does not have",
+            not any("rests on the depot name alone" in note
+                    for note in _blind_plan.notes),
+            "; ".join(_blind_plan.notes[-2:]))
+    _record("manifest platform: the no-evidence note names the depots it could "
+            "not place",
+            all(str(d) in " ".join(_blind_plan.notes) for d in (410891, 410892,
+                                                                410893)))
+    _record("manifest platform: and the row says the evidence was none, not only "
+            "that the verdict was keep",
+            all(_blind_plan.depot(d).os_evidence == "none"
+                for d in (410891, 410892, 410893)),
+            str([(_blind_plan.depot(d).os_evidence)
+                 for d in (410891, 410892, 410893)]))
+    _record("manifest platform: and the json carries the evidence, so a caller "
+            "reading only the json can tell a keep from a confirmation",
+            all(entry["os_evidence"] == "none"
+                for entry in _blind_plan.to_dict()["depots"]),
+            str([entry["os_evidence"]
+                 for entry in _blind_plan.to_dict()["depots"]]))
+
+    # **A named depot is the other bucket, and the two notes must not be the
+    # same.** A depot whose name carries this platform's tag was *placed* -- the
+    # name decided -- so an unreadable manifest leaves the platform resting on
+    # that name, which is a true statement, and the note for it stays as it was.
+    _named_lua = "\n".join([
+        'addappid(410890) -- Higurashi When They Cry Hou - Ch.2 Watanagashi',
+        'addappid(410891) -- Game Content [win64]',
+        'setManifestid(410891,"7305365895470893466")',
+        'addappid(410892) -- Game Content [linux64]',
+        'setManifestid(410892,"4919868951974174740")',
+    ])
+    _named_pkg = _package(_fixture({"410890.lua": _named_lua}), 410890)
+
+    def _blind_named(depot, manifest, key):
+        return [], "no mirror had a manifest for that build"
+
+    _named_plan = plan_mod.build_plan(_named_pkg, use_config_vdf=False,
+                                      use_keydb=False, listing=_blind_named)
+    _record("manifest platform: a depot whose name places it says its platform "
+            "rested on the name, because it did",
+            any("rests on the depot name alone" in note
+                for note in _named_plan.notes),
+            "; ".join(_named_plan.notes[-2:]))
+    _record("manifest platform: and it is not reported as having no evidence",
+            not any("no evidence at all" in note for note in _named_plan.notes),
+            "; ".join(_named_plan.notes[-2:]))
+    _record("manifest platform: and the row records the name as the evidence",
+            _named_plan.depot(410891).os_evidence == "name"
+            and _named_plan.depot(410892).os_evidence == "name",
+            str([(_named_plan.depot(d).os_evidence)
+                 for d in (410891, 410892)]))
+
+    # `oslist` is the strongest of the two label tiers, and the row must say so
+    # rather than defaulting every non-listing keep to the same word.
+    _record("manifest platform: oslist outranks a name as the recorded evidence",
+            plan_mod.os_evidence_of("windows", "") == "oslist"
+            and plan_mod.os_evidence_of("", "Game [win64]") == "name"
+            and plan_mod.os_evidence_of("windows", "Game [win64]") == "oslist"
+            and plan_mod.os_evidence_of("", "Game") == "none",
+            " / ".join([plan_mod.os_evidence_of("windows", ""),
+                        plan_mod.os_evidence_of("", "Game [win64]"),
+                        plan_mod.os_evidence_of("", "Game")]))
+    # The two functions must not drift: `os_evidence_of` is only useful if it
+    # tells the truth about what `os_matches` did. Every depot `os_matches` keeps
+    # *for a platform reason* must have an evidence label, and every depot it
+    # keeps with the bare fallback must be `none`. This reads both, so a tag added
+    # to one table and not the other fails here rather than in a plan nobody
+    # compared.
+    _mismatches = []
+    for t in ("windows", "linux", "macos"):
+        for n in ("Game [win64]", "Game [mac osx]", "Game [linux]", "Game",
+                  "Game macOS Bundle", "Machina", "Game Content"):
+            kept, why = plan_mod.os_matches("", n, t)
+            if not kept:
+                continue
+            placed = "no oslist and no platform tag" not in why
+            if placed != (plan_mod.os_evidence_of("", n) != "none"):
+                _mismatches.append((n, t, why, plan_mod.os_evidence_of("", n)))
+    _record("manifest platform: the evidence label agrees with the verdict on "
+            "every depot name that has a platform tag",
+            not _mismatches, str(_mismatches[:4]))
+    _record("manifest platform: and a name with no tag of any kind is `none`, "
+            "so the fallback keep is never dressed as a decision",
+            plan_mod.os_evidence_of("", "Machina") == "none"
+            and plan_mod.os_evidence_of("", "") == "none")
+    # A listing that **raises** must not take the depot with it, and this is
     # checked through `build_plan` rather than through `listing_paths` alone.
     _unreachable_plan = _quietly(
         lambda: plan_mod.build_plan(_higu_pkg, use_config_vdf=False,
@@ -925,10 +1015,40 @@ def _platform_checks(record) -> None:
             _unreachable_why or "kept, and the plan says so below")
     _record("manifest platform: and the plan names the depot it could not weigh",
             hasattr(_unreachable_plan, "notes")
-            and any("no readable manifest" in note
+            and any("no evidence at all" in note
                     for note in _unreachable_plan.notes),
             "; ".join(_unreachable_plan.notes[-2:])
             if hasattr(_unreachable_plan, "notes") else _unreachable_why)
+
+    # **A depot with a manifest and no usable key is its own reason.** The listing
+    # cannot be read because the key is wrong or absent, which the operator can
+    # act on, and it must not be reported as the same thing as a mirror that had
+    # nothing. The reason is `cdn.parse_manifest`'s own wording, produced by the
+    # real parser here rather than spelled by hand -- a fixture that quoted the
+    # phrase would pass even if the parser changed it. The committed encrypted
+    # manifest `real_4019221.manifest` is read with a wrong key, which is the
+    # no-usable-key case with real bytes behind it.
+    _wrong_key_why = cdn.parse_manifest(
+        (Path(__file__).with_name("real_4019221.manifest")).read_bytes(),
+        "00000000000000000000000000000000")[1]
+    _record("manifest platform: the wrong-key reason is the parser's, not a "
+            "phrase this fixture invented",
+            "key may be wrong" in _wrong_key_why, _wrong_key_why)
+    _keywall = plan_mod.build_plan(
+        _higu_pkg, use_config_vdf=False, use_keydb=False,
+        resolution=keys_mod.Resolution(
+            keys={410891: "00000000000000000000000000000000"},
+            states={410891: keys_mod.MISSING},
+            origins={410891: ""}),
+        listing=lambda depot, manifest, key: ((), _wrong_key_why))
+    _record("manifest platform: a depot whose manifest is present but whose key "
+            "is missing says exactly that on its row",
+            "no usable key" in (_keywall.depot(410891).reason or ""),
+            _keywall.depot(410891).reason)
+    _record("manifest platform: and a mirror that simply had nothing does not "
+            "claim a key problem it cannot know about",
+            "no usable key" not in (_blind_plan.depot(410891).reason or ""),
+            _blind_plan.depot(410891).reason)
 
     # ---------------------------------------------------------------------
     # `fetch.manifest_listing`, the only half of this that touches disk. Driven
@@ -2604,6 +2724,139 @@ def _config_home_checks(record) -> None:
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
+
+
+def _verify_checks(record) -> None:
+    """`zaku verify` without steamcmd, which is what README §Backlog asks for.
+
+    The command called `load_appinfo` unconditionally and then threw its result
+    away whenever the folder carried its own `Zakuinfo.txt` -- `from_record` from
+    `buildinfo.find_depots` replaces `chosen`, and `_find_build_record` already
+    returns the real folder. On this host app info also *fails*: the steamcmd is a
+    Linux build. So a built command is dead for exactly the case it exists for.
+
+    **The check drives the real command through `main(argv)`, and it makes
+    `load_appinfo` raise if it is called at all.** That is what makes this a check
+    on the *dependency* rather than on the answer: asserting only that the run
+    succeeded would pass even with app info still loaded on a host whose steamcmd
+    happened to work, which is the shape of the first version of this fix. A
+    `load_appinfo` that raises is how "the call is not made" is *proved*.
+
+    The fixture is a real folder carrying a **real** `Zakuinfo.txt`, written by
+    `buildinfo.write` from a `Record` whose ids are the real depot/manifest pair
+    the committed `real_658621.manifest` holds -- so the record a real fetch
+    writes is the record this reads (`PROJECT.md` rule 3: shapes from outside,
+    not from our own parser).
+    """
+    import depotdownloader
+    import zakuro_cli
+
+    root = Path(tempfile.mkdtemp(prefix="zaku-verify-"))
+    # The real install name is a product of app info, which this path avoids --
+    # so the record lives in `app_<id>`, the fallback name, which is also where
+    # `luatools` without `--public` writes it (`_find_build_record`'s docstring).
+    game = root / "app_658621"
+    game.mkdir(parents=True)
+    record_mod = buildinfo_mod.Record(
+        appid=658621, name="BGI", branch="public", buildid=0,
+        fetched_at="", dest=str(game),
+        depots=[buildinfo_mod.DepotEntry(depot_id=658621,
+                                         manifest_id=2378265908064537538,
+                                         name="BGI", built="")],
+        tool_version="test")
+    buildinfo_mod.write(game, record_mod)
+
+    real_load = zakuro_cli.load_appinfo
+    calls: list[int] = []
+
+    def _must_not_be_called(ctx, appid):
+        calls.append(appid)
+        # `SystemExit`, not an exception: `_cli` catches the one and turns it into
+        # a nonzero returncode, so the check *fails on its own terms* instead of
+        # aborting the seam. An escaping exception would be reported by the
+        # revert driver as a crash, which reads as "nothing fired" -- a blind
+        # mutation, and the fault this check exists to catch would look green.
+        raise SystemExit("load_appinfo was called for a folder with its own "
+                         "record")
+
+    captured: dict = {}
+    real_dd_verify = depotdownloader.verify
+
+    def _capture_verify(dest, appid, depots, **kw):
+        captured["dest"] = Path(dest)
+        captured["appid"] = appid
+        captured["depots"] = [(d.depot_id, d.manifest_id) for d in depots]
+        return True
+
+    try:
+        zakuro_cli.load_appinfo = _must_not_be_called
+        depotdownloader.verify = _capture_verify
+        done = _cli("verify", "658621", "--folder", str(game),
+                    "--out", str(root), "--json")
+    finally:
+        zakuro_cli.load_appinfo = real_load
+        depotdownloader.verify = real_dd_verify
+
+    record("verify: a folder with its own build record is verified with no "
+           "steamcmd at all, which is the case the command exists for",
+           done.returncode == 0 and captured.get("appid") == 658621,
+           f"exit {done.returncode}; {done.stderr[:160]}")
+    record("verify: and the depots it checks are the ones the record names",
+           captured.get("depots") == [(658621, 2378265908064537538)],
+           str(captured.get("depots")))
+    record("verify: and it checks them against the folder the record was found in",
+           captured.get("dest") == game, str(captured.get("dest")))
+    # The load that must not happen did not happen. `_must_not_be_called` raises,
+    # so a call would have aborted the run -- this asserts the absence directly,
+    # so the check names the dependency rather than a downstream symptom.
+    record("verify: and steamcmd's app info is never asked for -- the call is "
+           "not made, not merely unused",
+           calls == [], f"load_appinfo called with {calls}")
+
+    # **And `--public` puts the dependency back, on purpose.** A record decides
+    # the depots, but `--public` is the operator asking for the store-moved-on
+    # comparison, which is app info's only remaining use. Without this, the
+    # reorder could have removed app info for good and every check above would
+    # still pass.
+    again: list[int] = []
+
+    def _record_call(ctx, appid):
+        again.append(appid)
+        raise SystemExit("stop here: app info was asked for, which is the point")
+
+    try:
+        zakuro_cli.load_appinfo = _record_call
+        depotdownloader.verify = _capture_verify
+        _cli("verify", "658621", "--folder", str(game), "--out", str(root),
+             "--public")
+    finally:
+        zakuro_cli.load_appinfo = real_load
+        depotdownloader.verify = real_dd_verify
+
+    record("verify: but --public asks for app info again, because the "
+           "store-moved-on comparison is the one job left for it",
+           again == [658621], f"load_appinfo called with {again}")
+
+    # The explicit-depot path still loads app info, because naming depots is the
+    # operator overriding the record and the plan comes from app info.
+    explicit_calls: list[int] = []
+
+    def _record_call2(ctx, appid):
+        explicit_calls.append(appid)
+        raise SystemExit("stop here: explicit depots need the plan")
+
+    try:
+        zakuro_cli.load_appinfo = _record_call2
+        depotdownloader.verify = _capture_verify
+        _cli("verify", "658621", "--folder", str(game), "--out", str(root),
+             "--depot-ids", "658621")
+    finally:
+        zakuro_cli.load_appinfo = real_load
+        depotdownloader.verify = real_dd_verify
+
+    record("verify: and --depot-ids still loads app info, because an explicit "
+           "depot list is the operator overriding the record",
+           explicit_calls == [658621], f"load_appinfo called with {explicit_calls}")
 
 
 def _guard_refusal_checks(record) -> None:
@@ -8359,6 +8612,7 @@ def run() -> list[tuple[str, bool]]:
     # --- the refusal has to be readable, not only printable.
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
+    _verify_checks(_record)
     _library_checks(_record)
     # The two sources that need a key and a network, which is exactly why nothing
     # checked them: every check that can run without a network runs against

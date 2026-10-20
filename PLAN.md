@@ -120,6 +120,99 @@ sidecar and nothing else. A folder with two luas used to pick the wrong one
 
 ## Next changes, in priority order
 
+### -1. Backlog set, chosen 2026-10-19
+
+The operator asked for a survey of what the tool still needs, and this is the
+answer in one place: five items **scheduled** in the order below, then the
+**parked** work (attribution) and the **recorded but blocked** work kept
+separately at the end of this file so neither is mistaken for a commitment.
+
+Nothing here is started. Each item names the finding it comes from so the next
+person does not re-derive it.
+
+| # | item | finding | why now |
+|---|---|---|---|
+| 1 | ~~`zaku verify` skips `load_appinfo` when the folder has its own `Zakuinfo.txt`~~ — **landed 2026-10-19** | README §Backlog | `cmd_verify` now reorders as documented; `_verify_checks` proves the call is not made; revert mutation red |
+| 2 | ~~`plan.py` A/B/C/E — the evidence split on the `unread` bucket~~ — **landed 2026-10-19** | HANDOVER §2, README §Known gap | two buckets + `os_evidence` + the key-reason; `_platform_checks` grown, 3 revert mutations red |
+| 3 | ~~`fetch.py` sidecar preference over the mirror~~ — **already landed** | HANDOVER §2 | `fetch.manifest_listing` (`fetch.py:271`) prefers sidecar, then cache, then mirror; item 3 is closed |
+| 4 | ~~`_redability.py` — marker, timeout, `--only`~~ — **already landed** | PLAN §0.1 | the `.zaku-red` marker, its verified-release, the repair pass, the `--only` filter and the not-git-ignored check are all in `_redability.py` and `zaku_check.py` |
+| 5 | attribution — **parked behind a placement choice** | HANDOVER §1, README §Attribution | see the parked section at the end; do not start before the operator picks a placement |
+
+#### 1. `zaku verify` without steamcmd
+
+`cmd_verify` (`zakuro_cli.py:1066`, the unconditional call near `:1089`) calls
+`load_appinfo` and then **throws its result away** whenever the folder carries its
+own `Zakuinfo.txt` — `from_record = buildinfo.find_depots(recorded)` replaces
+`chosen`, and `_find_build_record` already returns the real folder. So app info is
+a prefetch discarded in precisely the case the command exists for. On this host it
+also fails: `steamcmd` is a Linux build. The four-step fix is written out in
+README §Backlog (`zaku verify needs steamcmd it does not use`); implement that
+order — run `_find_build_record` first, skip `load_appinfo` when a record decides,
+load it only for `--depot-ids` / `--skip-depot` / `--public` / no record, and make
+the "store now ships a different manifest" note best-effort.
+
+- **Test:** a folder with a real `Zakuinfo.txt` and no steamcmd on the path must
+  still verify, and the seam must prove the `load_appinfo` call is *not made* —
+  not merely that the answer is right, or the check passes while the dependency
+  remains. Revert the fix and watch it go red (`PROJECT.md` rule 1).
+
+**Implemented 2026-10-19.** `_verify_checks` (6 checks) drives the real command
+through `main(argv)` with `load_appinfo` patched to raise, so "not made" is
+proved rather than inferred; `--public` and `--depot-ids` each put the dependency
+back. One `_redability.py` mutation (`if not use_record:` → `if True:`) goes red.
+
+#### 2. `plan.py` A/B/C/E — the evidence split
+
+**A** split the single `unread` bucket (`plan.py:744`, `:637`, `:719`) into "had
+a name/oslist" and "no evidence at all", the second much louder and naming the
+three fixes. **B** an `os_evidence` field on the plan row and its `to_dict()`.
+**C** "manifest present but no usable key" as its own reported reason. **E** tests.
+
+- **Do not change:** the fail-open policy, `plan.py`'s no-network contract, or the
+  three-tier order (`oslist` → name → listing). The reasons hold: a false negative
+  puts a Linux depot in a Windows folder, a false positive leaves a folder with no
+  game in it.
+- **The defect it closes:** a depot kept with zero evidence currently reads as
+  reassurance; the message says the depot "rests on the depot name alone" when for
+  a nameless package there is no name to rest on.
+- **Fixture:** from the real Ch.3 manifests in
+  `C:\Users\Mfree\zakuro-depots\.zaku\depotcache\`, per `PROJECT.md` rule 3 — a
+  synthetic depot list would drift into agreeing with the code under test.
+
+**Implemented 2026-10-19.** A done: `unread` split into `unread` (a name/oslist
+placed it) and `no_evidence` (nothing did), with the second a louder note naming
+the three fixes. B done: `DepotPlan.os_evidence` (`oslist`/`name`/`listing`/
+`none`) plus `os_evidence_of`, in `to_dict()`. C done: a manifest present but
+keyless is its own row reason, keyed on `cdn.parse_manifest`'s own wording via
+`_key_is_the_reason`. E done: 12 checks in `_platform_checks` (the nameless
+Higurashi fixture is the no-evidence case; `real_4019221.manifest` parsed with a
+wrong key produces the real key phrase), 3 `os evidence:` mutations all red. The
+fail-open policy, the no-network contract and the three-tier order are unchanged.
+
+#### 3. `fetch.py` sidecar preference
+
+`fetch.py` should prefer manifests sitting **beside the lua/package** over asking
+the mirror (`fetch.py:240` `build()` → `:264` `manifest_listing()`). This is the
+Ch.3 failure per HANDOVER §2 — a fetch-side sidecar-preference problem, **not** a
+`plan.py` tier problem, and it is settled: do not re-investigate whether the tier
+fired. C2's `os_evidence` work and this are the same defect family and read better
+landing together.
+
+#### 4. Harden `_redability.py`
+
+A `.bak` written before each mutation edit and removed after a *verified* restore,
+so an abandoned mutation is found and repaired rather than silently measured; and
+either a longer timeout or a `--only` filter, because the full run now exceeds
+120 s. See PLAN §0.1 and README §Open bugs, 2026-10-12.
+
+#### New seams — for whatever is built here
+
+A new seam goes in **`run()` in `zaku_check.py` *and* in the seam list in
+`_redability.py`** — an uncalled seam is indistinguishable from a check that
+cannot fail, which is written into the comments in both files already. Use a
+fixture built from real data rather than a synthetic list, and probe the guard
+rather than the helper.
+
 ### 0. Open bugs, carried forward from the 2026-10-12 session
 
 Everything below was found by the work that landed in `7932326`, `9080757`,
@@ -660,6 +753,104 @@ Worth stating so nobody re-derives it:
 - **No download of titles you don't own.** The 401 is reported, not circumvented.
 - **No packaging or installer.** `zaku crack` packages a *patch*; it does not
   build an installer and writes nothing outside the destination and `~/.zaku`.
+
+---
+
+## Parked
+
+**Committed to nothing, and started by nobody.** Listed so the finding survives;
+do not open one of these without the operator saying so.
+
+### Attribution — parked 2026-10-19, placement unchosen
+
+The operator asked for a build-credit; the finding is that it cannot be done by
+renaming or embedding, and it is now parked behind a placement decision. **The
+finding, not a plan** (`HANDOVER.md` §1 has the long form):
+
+- **Renames are structurally impossible.** `steam_api.dll`/`steam_api64.dll`,
+  `steamclient.dll`/`steamclient64.dll`, `winmm.dll`/`version.dll` and
+  `coldloader.dll` are each dictated by a PE import table or by our own proxy's
+  imports; and `steam_settings/` is a literal inside the prebuilt
+  `steam_api.dll`. A case-insensitive scan of the vendored binaries for `zaku`
+  hits exactly one string: `\zaku-loader.log` inside
+  `vendor/loader/{x86,x64}/coldloader.dll`.
+- **Embedding a marker is out of reach.** It needs a vendored + built gbe_fork —
+  9 prebuilt DLLs and assets, no source.
+- **The two constraints any placement must respect:** the file goes in the fix
+  journal's `created` list so `goldberg.restore` removes it; and it must never
+  clobber `Zakuinfo.txt`, which is `buildinfo.py`'s parseable build record.
+- **Already present, partially:** `steam_settings/configs.app.ini` opens with
+  `; Written by zaku fix. Goldberg's per-application settings.`
+  (`goldberg.APP_CONFIG`).
+- **Placement options recorded in `HANDOVER.md` §1:** (a) write `Zakuinfo.txt`
+  only when absent, (b) strengthen the `configs.app.ini` header with tool name +
+  version, (c) both. The operator's open question is **what to do when
+  `fetch` already wrote `Zakuinfo.txt`** — the answer decides between (a) and (b).
+- **Gotchas already established, so they are not rediscovered:** only journal a
+  credit file **if we created it** — journalling an existing fetch-written
+  `Zakuinfo.txt` makes `--restore` delete the build record; `crackzip.py`
+  packages everything in journal `created` (minus `.bak`), so a credit file in
+  `created` ships inside the `zaku crack` zip; and `buildinfo._from_text` ignores
+  a credit-only file with no app id or depot rows, so `buildinfo.read()` cannot
+  see it (which matters for `verify`, `infer_appid` and `library`).
+
+### The tooling around it, verified
+
+- Repo root is `zaku\` (where `HANDOVER.md` lives), tip `f379048`, clean tree.
+  `HANDOVER.md`'s tip line is stale; trust `git status`.
+- No code was written for attribution. Nothing in the 2026-10-19 session touched
+  a source file.
+
+### A hubcap-free / `.lua`-free / `.NET`-free download path — parked 2026-10-19, gated on a question
+
+Researched, **not built, and not to be built until the operator says so.** It is
+parked behind the same kind of unanswered question as attribution. The long form
+is `HANDOVER.md` §2b; the finding in short:
+
+Five repos were read at source — SMD https://github.com/jericjan/SMD (the only
+one that bears on the question), DepotDownloaderMod
+https://github.com/SteamAutoCracks/DepotDownloaderMod (the `.NET` binary zaku
+drives today), and three that do not — steam2-winfsp
+https://github.com/dr3murr/steam2-winfsp, Aether
+https://github.com/michelegoku3/Aether and steam2_downloader
+https://github.com/extremebleem/steam2_downloader, all greenluma-style unlockers
+or mount helpers.
+
+- **The manifest half is real and has prior art.** `jericjan/SMD` (Python,
+  `steam[client]`) gets manifest gids from **anonymous PICS**
+  (`SteamClient.anonymous_login()` → `get_product_info` →
+  `depots[id].manifests.public.gid`), fetches the manifest body as a **plain
+  `httpx.get`** of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}` — not through a CM
+  `CDNClient` — and decrypts filenames with its own AES code matching
+  `cdn.parse_manifest`. So hubcap and `.lua` are replaceable, in Python, and
+  `cdn.py`'s surviving `manifest.luastools.xyz` half is the right half kept.
+- **SMD leans on a third party for the request code** (a base64-obfuscated
+  endpoint plus a Morrenus fallback); it never computes the GMRC from its own CM.
+  A dependency-free zaku needs the real CM path, not that line.
+- **The chunk half is unshown.** SMD downloads **manifests only** — no chunk loop,
+  no chunk decrypt; the Steam client moves the bytes. Nothing read this session
+  proves a current anonymous **chunk** path, so the `.NET` DepotDownloaderMod
+  subprocess cannot yet be retired on evidence.
+- **Sub-problem split:** metadata — solved in theory; manifest decrypt — solved in
+  theory; chunk transfer — **open**.
+- **The gate:** does zaku archive content the account **owns** (GreenLuma
+  irrelevant; the plan is PICS + mirror + a chunk spike against one real owned
+  app) or content it does **not** (entitlement forging enters scope; the blocker
+  becomes sourcing keys and manifests, which no public tool solved either). **Ask
+  before starting either branch.**
+
+---
+
+## Recorded, blocked on an input this machine does not have
+
+Real gaps, but no next-action can move them today — they need a title or a host
+that is not here.
+
+| | needs | why it is blocked |
+|---|---|---|
+| `[app::dlcs]` has never executed | a DLC title | DRAMAtical ships no DLC; the code is written and untested (PLAN §6) |
+| a title that *imports* `steamclient.dll` directly | such a title | the coldloader-proxy path is built, but the direct-import case and its import-resolution question have no specimen on disk |
+| two host-dependent `zaku_check` failures | `C:\Games\A Date with Death` installed | README §Open bugs; the check is the honest negative and reports `needs <exe>` until it exists |
 
 ---
 

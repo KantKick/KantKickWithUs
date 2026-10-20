@@ -6,16 +6,18 @@ and one open question. Both of those are now settled: the docs were committed, t
 tree is clean, and the open question was answered. Two sessions of work have
 landed since.
 
-Repo: this directory. Branch tip: **`903b910`**. Working tree: **clean** -- but
-check `git status` before trusting that line; it has been wrong before.
+Repo: this directory. Branch tip: read `git log -1 --oneline`; this line names
+no hash on purpose, because the hash it used to carry went stale. Working tree:
+run `git status` before trusting any claim about it.
 
-There are **two open threads**, and they are unrelated. Do not let one session
-start the other by accident.
+There are **three open threads**, and they are unrelated. Do not let one session
+start another by accident.
 
 | # | thread | state | where |
 |---|---|---|---|
 | 1 | attribution: what a patched folder says about who patched it | investigated, **nothing implemented**, placement undecided | section 1 |
-| 2 | Higurashi Ch.3 downloader, platform tier | section 4 of the old handover now **settled**; A/B/C/E built nowhere yet | section 2 |
+| 2 | Higurashi Ch.3 downloader, platform tier | **fixed 2026-10-19**: evidence split landed; the tier's non-firing remains a hypothesis | section 2 |
+| 3 | a hubcap-free, `.lua`-free, `.NET`-free download path | **research only**, no code; manifest half shown, chunk half not; gated on an unanswered question | section 2b |
 
 Read `CHANGELOG.md` for the findings and `README.md` for the user-visible
 behaviour. `PROJECT.md` holds the repo's own engineering rules -- read the
@@ -158,6 +160,76 @@ zaku get 472870 --provider "C:\Steam\config\stplug-in\472870.lua" \
 
 ---
 
+## 2b. A hubcap-free, `.lua`-free, `.NET`-free download path - researched, not built
+
+**The ask** (implicit in the current stack): `zaku get` depends on three outside
+things -- hubcap/`ryuu` `.lua` for metadata, the `.lua` key tables for entitlement,
+and a `.NET` **DepotDownloaderMod** subprocess per depot for bytes. Can any of them
+go, and is a pure-Python transfer real? **No code was written.** This is the
+findings record.
+
+### What was read
+
+Five repos at source:
+
+| repo | url | bears on the question? |
+|---|---|---|
+| SMD | https://github.com/jericjan/SMD | **yes** — hubcap-free manifest fetch/decrypt |
+| DepotDownloaderMod | https://github.com/SteamAutoCracks/DepotDownloaderMod | the `.NET` binary zaku drives today |
+| steam2-winfsp | https://github.com/dr3murr/steam2-winfsp | no — WinFSP mount helper |
+| Aether | https://github.com/michelegoku3/Aether | no — greenluma-style unlocker |
+| steam2_downloader | https://github.com/extremebleem/steam2_downloader | no — greenluma-style unlocker |
+
+**Only SMD bears on the question**; the other four are greenluma-style unlockers or
+WinFSP mount helpers and add nothing.
+
+### What SMD proves
+
+`jericjan/SMD` (Python, `steam[client]>=1.4.4`, `pyproject.toml`) is a working
+manifest tool that is hubcap-free by construction, and its source says so:
+
+| SMD site | what it shows |
+|---|---|
+| `smd/steam_client.py` | anonymous PICS replaces hubcap: `SteamClient.anonymous_login()` then `get_product_info(app_ids)` |
+| `smd/manifest/id_resolver.py` | gid read from `depots[depot_id].manifests.public.gid`; fallbacks walk `depotfromapp` and DLC `listofdlc` |
+| `smd/manifest/downloader.py:download_single_manifest` | manifest body is a plain `httpx.get` of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}` -- **not** via CM `CDNClient` |
+| `smd/http_utils.py:get_gmrc` | the request code is fetched from a **base64-obfuscated third-party endpoint** (+ Morrenus fallback) -- a crutch, not self-computed |
+| `smd/manifest/crypto.py:decrypt_filename` | its own AES ECB-IV-then-CBC manifest decryptor, same construction as `cdn.parse_manifest` |
+
+**And what it does not:** `download_manifests` writes
+`depotcache/{d}_{m}.manifest` and stops. No chunk loop, no chunk decrypt. The
+Steam client moves the bytes. So SMD is prior art for the **manifest** half only.
+
+### The three sub-problems, separated
+
+| sub-problem | status after reading SMD |
+|---|---|
+| hubcap / `.lua` metadata | **solved in theory** -- anonymous PICS replaces hubcap |
+| manifest decrypt | **solved in theory** -- two independent implementations of one format |
+| chunk transfer (`.NET` removal) | **OPEN** -- unshown by anything read; needs a spike |
+
+`cdn.py`'s surviving half (`manifest.luastools.xyz`, `README.md` line 416) is the
+right half: SMD's bare-`httpx` manifest GET is a second confirmation the URL is
+static, and zaku may not even need the GMRC endpoint for manifests it mirrors.
+
+### The blocker is a question, not a technique
+
+SMD's auto path reads gids from appinfo, which carries them for **owned or
+public** content; for unowned it degrades to manual/steamdb. That is the same fork
+the GreenLuma research hit:
+
+- **owned** -> GreenLuma irrelevant. Plan = PICS metadata + luastools manifest +
+  a spike of `valvepython/steam.CDNClient` or `bitalizer/depot-dl` against one
+  real owned app to retire the `.NET` subprocess.
+- **unowned** -> GreenLuma/SteamTools entitlement forging in scope; blocker moves
+  to sourcing keys + manifests, unsolved by any public tool.
+
+**The operator has not answered owned-vs-unowned. Do not start either path before
+that is settled.** If owned, the one testable unknown is the chunk spike, and it
+can be run without touching zaku.
+
+---
+
 ## 3. What the last two sessions committed
 
 | commit | what |
@@ -201,9 +273,9 @@ operator after `903b910` landed, and the operator confirmed it works.**
 
 ## 5. Copy-paste prompt for the next agent
 
-> Read `HANDOVER.md` in full before starting. There are two unrelated open
-> threads in it, sections 1 and 2; **pick the one you were asked for and do not
-> start the other.**
+> Read `HANDOVER.md` in full before starting. There are **three** unrelated open
+> threads in it, sections 1, 2 and 2b; **pick the one you were asked for and do
+> not start the others.**
 >
 > **Thread 1, attribution** is the most recent request, but **nothing is
 > implemented and no placement has been chosen** -- the operator paused before
@@ -218,6 +290,14 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > it. The unbuilt work is `plan.py` items A, B, C and E, listed above with paths.
 > Do not change the fail-open policy, `plan.py`'s no-network contract, or the
 > three-tier order.
+>
+> **Thread 3, hubcap-free/.lua-free/.NET-free download.** Section 2b.
+> **Research only, no code, and gated on an unanswered question: does zaku
+> archive content the account owns, or content it does not?** Do not start
+> either branch before the operator answers it. If owned, the single testable
+> unknown is a chunk-path spike (`valvepython/steam.CDNClient` or
+> `bitalizer/depot-dl`) against one real owned app, runnable without touching
+> zaku.
 >
 > Either way: a new seam goes in **`run()` in `zaku_check.py` *and* in the seam
 > list in `_redability.py`** -- an uncalled seam is indistinguishable from a check

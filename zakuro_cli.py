@@ -1081,55 +1081,113 @@ def cmd_verify(ctx: Context) -> int:
     wrong build. An explicit `--depot-ids`/`--skip-depot` still wins, because an
     operator who named depots has already answered the question. No record means
     today's behaviour, unchanged.
+
+    **SteamCMD is not asked when the record decides the depots.** `load_appinfo`
+    is the command's only steamcmd dependency, and on a host where steamcmd is a
+    Linux build it fails with `WinError 193` -- for a folder whose own
+    `Zakuinfo.txt` already names every depot and manifest the command exists to
+    verify. The record is searched for first, and app info is loaded only where
+    its answer is actually used: no record found, an explicit `--depot-ids` /
+    `--skip-depot`, or `--public`. See README §Backlog and `load_appinfo` below.
     """
     step("resolving")
     appid, _name = resolve_appid(ctx, ctx.args.app, ctx.args.folder or "")
 
-    step("app info")
-    info = load_appinfo(ctx, appid)
     branch = ctx.args.branch or appinfo_mod.DEFAULT_BRANCH
-    chosen, _skipped = depotdownloader.build_plan(
-        appid, info.depots, ctx.root, branch=branch,
-        include_shared=ctx.args.include_shared,
-        include_language=ctx.args.include_language,
-        only=_int_list(ctx.args.depot_ids),
-        exclude=_int_list(ctx.args.skip_depot))
-    dest = appinfo_mod.destination(ctx.root, appid, info.installdir, info.name)
+    explicit = bool(str(getattr(ctx.args, "depot_ids", "") or "").strip()
+                    or str(getattr(ctx.args, "skip_depot", "") or "").strip())
+    want_public = bool(getattr(ctx.args, "public", False))
 
     # **The record is looked for before the directory is required to exist.** The
     # folder this tool wrote it into is not always the folder `verify` derives --
     # `luatools` without `--public` writes `app 3768760` where this derives the
     # real install name -- so checking first would refuse a folder that is right
     # there under `--out`, one level down, with its own record naming it.
+    #
+    # The derived `dest` handed to the search is the *fallback* name
+    # (`app_<id>`), because the real install name is a product of app info, which
+    # is exactly what is being avoided here. Step 3 of `_find_build_record` finds
+    # the folder by the app id recorded inside it, so a real install name is
+    # found without app info; and when no record exists at all, `dest` is
+    # recomputed below from app info, which is the case app info is still needed.
+    dest = appinfo_mod.destination(ctx.root, appid)
     dest, recorded = _find_build_record(ctx, appid, dest)
-    if not dest.is_dir():
-        raise SystemExit(f"nothing downloaded at {dest}")
-
     from_record = buildinfo.find_depots(recorded)
-    explicit = bool(str(getattr(ctx.args, "depot_ids", "") or "").strip()
-                    or str(getattr(ctx.args, "skip_depot", "") or "").strip())
-    if from_record and not explicit:
+    use_record = bool(from_record) and not explicit
+
+    # **`load_appinfo` is called only where its answer is used.** The whole point
+    # of the reorder: a folder with its own record decides its own depots, so app
+    # info is a prefetch whose result would be thrown away -- and on this host it
+    # also fails, because steamcmd is a Linux build. `--public` is the third
+    # reason to ask, alongside "no record" and "explicit depots": it means the
+    # operator wants the store-moved-on comparison, which is app info's only
+    # remaining use.
+    info = None
+    if not use_record:
+        step("app info")
+        info = load_appinfo(ctx, appid)
+        if from_record:
+            log.note(f"{buildinfo.INFO_NAME} records a build, but --depot-ids / "
+                     f"--skip-depot were given, so those win over it")
+
+    if use_record:
         chosen = [appinfo_mod.Depot(depot_id=d, manifest_id=m, branch=branch,
                                     name=entry.name or "")
                   for (d, m), entry in zip(from_record, recorded.depots)]
         log.say(f"verifying the build recorded in {buildinfo.INFO_NAME} at "
                 f"{dest}: "
                 + ", ".join(f"depot {d} manifest {m}" for d, m in from_record))
-        current = {d.depot_id: d.manifest_id for d in info.depots if d.manifest_id}
-        for depot_id, manifest_id in from_record:
+        if not want_public:
+            log.note("not asking steamcmd: the record names every depot and "
+                     "manifest, so it is what decides this check")
+    else:
+        dest = appinfo_mod.destination(ctx.root, appid, info.installdir,
+                                       info.name)
+        # Re-search with the real name: step 2 of `_find_build_record` may now
+        # match a folder the fallback name could not, and the found folder is the
+        # one required to exist.
+        dest, recorded = _find_build_record(ctx, appid, dest)
+        chosen, _skipped = depotdownloader.build_plan(
+            appid, info.depots, ctx.root, branch=branch,
+            include_shared=ctx.args.include_shared,
+            include_language=ctx.args.include_language,
+            only=_int_list(ctx.args.depot_ids),
+            exclude=_int_list(ctx.args.skip_depot))
+
+    if not dest.is_dir():
+        raise SystemExit(f"nothing downloaded at {dest}")
+
+    # **The store-moved-on note is best-effort**, and it is the reason `--public`
+    # exists. It is computed whenever app info was actually loaded -- which is the
+    # non-record path, or the record path with `--public` -- and suppressed, not
+    # turned into an error, when app info could not be read.
+    if info is None and want_public:
+        step("app info")
+        try:
+            info = load_appinfo(ctx, appid)
+        except SystemExit:
+            raise
+        except Exception as exc:                           # noqa: BLE001
+            log.warn(f"could not read app {appid} info ({exc}); not comparing "
+                     f"against the store")
+            info = None
+    if info is not None:
+        current = {d.depot_id: d.manifest_id for d in info.depots
+                   if d.manifest_id}
+        compared = from_record if use_record else [
+            (d.depot_id, d.manifest_id) for d in chosen]
+        for depot_id, manifest_id in compared:
             if current.get(depot_id) not in (None, manifest_id):
-                log.note(f"depot {depot_id}: manifest {manifest_id} is on disk, "
-                         f"but the store now ships {current[depot_id]}. Checking "
-                         f"what is here, which is the point.")
-    elif from_record:
-        log.note(f"{buildinfo.INFO_NAME} records a build, but --depot-ids / "
-                 f"--skip-depot were given, so those win over it")
+                log.note(f"depot {depot_id}: manifest {manifest_id} is on "
+                         f"disk, but the store now ships {current[depot_id]}. "
+                         f"Checking what is here, which is the point.")
 
     step("verifying")
     ok = depotdownloader.verify(dest, appid, chosen, branch=branch, creds=ctx.creds)
     log.say("verified" if ok else "not verified -- see the note above")
     ctx.emit({"appid": appid, "verified": ok, "dest": str(dest),
-              "from_record": bool(from_record) and not explicit})
+              "from_record": use_record,
+              "store_compared": info is not None})
     return 0 if ok else 1
 
 
@@ -4569,6 +4627,11 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="check only these depot ids")
     p.add_argument("--skip-depot", default="", metavar="A,B,C",
                    help="do not check these depot ids")
+    p.add_argument("--public", action="store_true",
+                   help="also ask steamcmd what the app currently ships, so a "
+                        "folder whose build has moved on says so; needs steamcmd "
+                        "and network, and is off by default because a folder "
+                        "carrying its own build record is verified without it")
     p.set_defaults(func=cmd_verify, auth=True)
 
     p = sub.add_parser("batch", parents=[common, auth, out, tuning],

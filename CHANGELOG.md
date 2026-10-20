@@ -4,21 +4,28 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2030** across the three suites the docs name
-(`zaku_check` 1491, `prep_check` 57, `selftest` 482), **2078** with
+Repo: this directory. Tests: **2046** across the three suites the docs name
+(`zaku_check` 1507, `prep_check` 57, `selftest` 482), **2094** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-18 runs for the SteamStub pass; the
-`zaku_check` 1455 and **2042** this line carried until then had aged, the same
-way `PROJECT.md`'s own line records happening to itself seven times.
+inside `zaku_check`. Read off the 2026-10-19 runs for the `verify` reorder and
+the platform evidence split; the `zaku_check` 1491 and **2030** this line carried
+until then had aged, the same way `PROJECT.md`'s own line records happening to
+itself seven times. (`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
+run at the parent commit measured **1489**, so the line had already drifted by
+two host-dependent counts before this change.)
 `fixes_check` (450), `buildinfo_check` (182) and
 `aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 194/194 red, plus 8 bar mutations, 8 web mutations, the 17
-added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
-and its delegation, and the **7 added the same day** for the vendored RUNE
-payload, the RUNE backend and the proxy DRM method, all shown red.
+450. Mutations 244 -> **248**, all red, plus 8 bar mutations, 8 web mutations, the
+17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
+and its delegation, the **7 added the same day** for the vendored RUNE
+payload, the RUNE backend and the proxy DRM method, and the **4 added on
+2026-10-19** -- one reverting the `verify` reorder, three folding the platform
+evidence split back. (This line previously carried **194/194**, a figure the
+`MUTATIONS` list had already outgrown; the count is read off
+`_redability.py`'s own "matched none of N mutation labels" line.)
 
 Read off the 2026-10-17 runs that committed `zaku autopatch`, the app 410890
 acceptance, the `zakuro-tool` delegation, the crack export, the vendored RUNE
@@ -45,6 +52,151 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-19, later - SMD is read, and it confirms the manifest half of a hubcap-free path is real while leaving the chunk half untouched
+
+Research only. **No code changed.** Prompted by the open question in `HANDOVER.md`
+section 2: whether `Zakuinfo.txt`/hubcap/`.lua` can be retired from the manifest
+path while `.NET` DepotDownloaderMod is retired from the transfer path. Five repos
+were read at source:
+
+| repo | url | bears on the question? |
+|---|---|---|
+| SMD | https://github.com/jericjan/SMD | **yes** — hubcap-free manifest fetch/decrypt |
+| DepotDownloaderMod | https://github.com/SteamAutoCracks/DepotDownloaderMod | the `.NET` binary zaku drives today; adds `-depotkeys -manifestfile -apptoken -packagetoken -debug` |
+| steam2-winfsp | https://github.com/dr3murr/steam2-winfsp | no — WinFSP mount helper |
+| Aether | https://github.com/michelegoku3/Aether | no — greenluma-style unlocker |
+| steam2_downloader | https://github.com/extremebleem/steam2_downloader | no — greenluma-style unlocker |
+
+Only SMD touches this problem, so only SMD is recorded here.
+
+### SMD proves the manifest path is hubcap-free and states it in its own code
+
+`jericjan/SMD` is a Python tool whose README claims it "imitates what steamtools
+does and greenluma couldn't". Read at source, it does exactly that, and every
+piece maps onto the protocol `CHANGELOG.md` already documents:
+
+- **Manifest IDs come from anonymous PICS, not hubcap.** `smd/steam_client.py`
+  wraps `steam.client.SteamClient` (the `steam[client]>=1.4.4` dependency in
+  `pyproject.toml`), calls `anonymous_login()`, then reads the gid straight from
+  the product-info response: `depots[depot_id].manifests.public.gid`
+  (`smd/manifest/id_resolver.py`, `StandardManifestStrategy`). Two fallbacks cover
+  the cases `plan.py`/`entitlement.py` resolve a different way:
+  `SharedDepotManifestStrategy` walks `depotfromapp` (shared installs like
+  vcredist), `InnerDepotManifestStrategy` walks the DLC `listofdlc` graph. A
+  `ManualManifestStrategy` asks the operator last.
+- **The manifest body is a plain HTTPS GET once the request code is in hand.**
+  `smd/manifest/downloader.py:download_single_manifest` builds
+  `{cdn_server}/depot/{depot_id}/manifest/{manifest_id}/5/{req_code}` and fetches
+  it with bare `httpx.get` (`http_utils.get_request_raw`) -- **not** through the
+  CM-authenticated `CDNClient`. So the CM session is only needed for the request
+  code, not for the bytes. This is the second independent confirmation that the
+  manifest URL really is a static GET, and it is why `cdn.py`'s surviving
+  `manifest.luastools.xyz` half (`README.md` line 416) is the right half to have
+  kept.
+- **The request code is fetched from a third-party endpoint, and that is a
+  crutch.** `smd/http_utils.py:get_gmrc` calls a **base64-obfuscated** URL
+  (`b64_decrypt('gzTYiUdY7dR2oFPM+…')`) with a `Referer` header, falling back to a
+  Morrenus API (`smd/manifest/downloader.py:download_morrenus_manifest`). SMD does
+  **not** compute the GMRC from its own CM session; it leans on someone else's
+  server. A hubcap-free zaku that wants no third party must do the real CM path
+  (`ValvePython/steam` supports it) instead of copying this line.
+- **It ships its own AES manifest decryptor.** `smd/manifest/crypto.py:decrypt_filename`
+  is ECB-decrypt-first-16-bytes-for-IV then CBC, unpad, strip NUL -- a from-scratch
+  implementation of exactly the construction `README.md` line 424 describes for
+  `cdn.parse_manifest`. Independent agreement on the wire format, and evidence that
+  filename decryption is a small understood routine, not the wall.
+
+### But SMD downloads manifests only, and stops there
+
+`smd/manifest/downloader.py:download_manifests` writes
+`depotcache/{depot_id}_{manifest_id}.manifest` and returns. **There is no chunk
+downloader in it** -- no `depot/{d}/chunk/{sha}` loop, no chunk decrypt, no AES
+data path. Its output is a `depotcache` the real Steam client (or SteamTools) then
+uses to pull bytes. "Imitates what greenluma couldn't" refers to producing and
+decrypting the manifest, not to transferring the depot.
+
+So the three sub-problems separate cleanly, and read off this source:
+
+| sub-problem | status |
+|---|---|
+| hubcap / `.lua` metadata | **solved in theory** -- anonymous PICS `get_product_info` replaces hubcap entirely |
+| manifest decrypt | **solved in theory** -- SMD's `crypto.py` and zaku's `cdn.py` are two implementations of one format |
+| chunk transfer (.NET removal) | **still open** -- SMD dodges it; nothing read this session demonstrates a working anonymous chunk path against current Steam |
+
+### The question that gates everything downstream is unanswered
+
+SMD's whole auto path reads gids from appinfo, which carries them for **owned or
+public** content. For unowned content it falls through to
+`ManualManifestStrategy` -- ask the operator, or steamdb -- because the gid and
+the depot key are not advertised. That is the same owned-vs-unowned fork the
+GreenLuma research surfaced, and it decides scope:
+
+- **owned** -> GreenLuma is irrelevant; the plan is PICS for metadata, the
+  luastools mirror (or the real CM GMRC) for manifests, and a spike of
+  `valvepython/steam.CDNClient` or `bitalizer/depot-dl` against one real owned
+  app for chunks;
+- **unowned** -> GreenLuma/SteamTools entitlement forging enters scope and the
+  blocker moves from *mechanism* to *sourcing keys and manifests*, which no public
+  tool solved either.
+
+The operator was asked which, and has not answered. Do not start either path
+before that is settled.
+
+## 2026-10-19, latest - `verify` stops asking steamcmd, and a depot kept with no evidence stops reading as one that was confirmed
+
+Two backlog items from `PLAN.md` section -1, both proved by reverting the fix.
+
+### `zaku verify` no longer asks steamcmd for a folder that carries its own record
+
+**The command loaded app info unconditionally and then threw the answer away.**
+When a folder holds its own `Zakuinfo.txt`, `from_record = buildinfo.find_depots`
+replaces the plan `load_appinfo` produced, and `_find_build_record` already
+returns the real folder -- so app info was a prefetch discarded in exactly the case
+the command exists for. On this host it also *fails*: the steamcmd here is a Linux
+build (`WinError 193`), so the one command built to verify an archival download was
+dead on the one machine it was built on.
+
+`cmd_verify` now resolves the appid, runs `_find_build_record` **first** with the
+`app_<id>` fallback name (the real install name is a product of app info, which is
+what is being avoided), and builds `chosen` from the folder's own record. App info
+is reached only where it decides something: no record found, an explicit
+`--depot-ids`/`--skip-depot`, or the new `--public` flag. `--public` is the third
+reason because the store-moved-on comparison is app info's only remaining use, and
+that note is now best-effort -- suppressed, not raised, when app info is
+unreadable. `ctx.emit` gained `from_record` and `store_compared`.
+
+**The check proves the call is not made, not that the answer is right.** A check
+that only asserted the run succeeded would pass with app info still loaded on a
+host whose steamcmd happened to work -- the shape of the first cut of this fix.
+`_verify_checks` patches `load_appinfo` to raise `SystemExit` and drives the real
+command through `main(argv)`, so a call anywhere on the record path fails the
+check on its own terms; `--public` and `--depot-ids` each put the dependency back.
+One `_redability.py` mutation (`if not use_record:` -> `if True:`) goes red. The
+fixture is a folder holding a real `Zakuinfo.txt` written by `buildinfo.write`
+from the real depot/manifest pair the committed `real_658621.manifest` holds.
+
+### A depot kept with no evidence stops reading as one that was confirmed
+
+**The single `unread` bucket told every depot kept without a readable listing that
+its "platform rests on the depot name alone".** True for a depot that has a name;
+false for one with an empty `oslist` and no name tag, where there is no name to
+rest on and the message reassured the reader about the one depot worth doubting.
+Higurashi Ch.3 is that case: nameless depots kept, three OSX/Linux depots
+downloaded into a Windows tree.
+
+The bucket is split in two. A depot a name or `oslist` placed keeps the original
+note; one with neither gets a **"no evidence at all"** note that says nothing
+placed it and names the three fixes. Each row carries an `os_evidence` field
+(`oslist`/`name`/`listing`/`none`, in `to_dict()` too), and `os_evidence_of` shares
+the vocabularies with `os_matches` so the label cannot drift from the verdict. A
+manifest that is present but whose key is missing is now its own row reason, keyed
+on `cdn.parse_manifest`'s own wording (`_key_is_the_reason`) rather than a phrase
+invented for the fixture -- the check produces it by parsing the committed
+encrypted `real_4019221.manifest` with a wrong key.
+
+The fail-open policy, `plan.py`'s no-network contract and the three-tier order are
+unchanged. 12 checks in `_platform_checks`; 3 `os evidence:` mutations, all red.
 
 ## 2026-10-18, latest - the cracks are attributed by their backups, and the filenames are not available
 

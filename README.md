@@ -440,6 +440,33 @@ have told the answers apart by counting. See `CHANGELOG.md` `b278ba2`, and
 A wrong key on such a depot is now refused by name rather than answered with
 ciphertext.
 
+### Is the hubcap-free path real? The manifest half is; the chunk half is not yet shown
+
+This was checked against a working tool, not reasoned about.
+[`jericjan/SMD`](https://github.com/jericjan/SMD) is a
+Python manifest-decrypt tool whose own source proves the manifest half is
+hubcap-free: it gets gids from anonymous PICS (`steam.client.SteamClient` ->
+`get_product_info` -> `depots[id].manifests.public.gid`), fetches the manifest body
+as a plain HTTPS GET once it has a request code, and decrypts filenames with its
+own AES implementation of the same construction `cdn.parse_manifest` reads. Two
+implementations of one format, independently.
+
+Two things SMD does **not** establish, and the README should not imply they are
+settled:
+
+- **It fetches the request code from a third-party server**, a base64-obfuscated
+  endpoint with a Morrenus fallback. It never computes one from its own CM session.
+  A zaku that wants no third-party dependency would have to do the real CM path,
+  not copy that line `cdn.py` already deleted.
+- **It downloads manifests only.** No chunk loop, no chunk decrypt. It writes a
+  `depotcache` and hands the bytes to the Steam client. So a proven, current,
+  anonymous **chunk** transfer path is still unshown by anything read here.
+
+Whether any of it matters depends on a question the operator has not answered:
+sampling content the account **owns** (GreenLuma irrelevant; manifest half +
+a chunk spike is the whole plan) or content it does **not** (entitlement forging
+enters scope and the blocker is sourcing keys, not mechanism).
+
 
 
 ## `zaku prep` detection - does this game need Steamless?
@@ -745,12 +772,12 @@ the listing arrives through an injected `listing` callable and `fetch.py` is the
 only thing that touches a disk or a socket. `zaku luatools --os` filters by depot
 **name** only and is unchanged.
 
-#### Known gap: a depot kept with *no* evidence is reported as one resting on a name
+#### Fixed 2026-10-19: a depot kept with *no* evidence was reported as one resting on a name
 
-The sentence above — "kept is never mistaken for a verdict" — is **not true when
+The sentence above — "kept is never mistaken for a verdict" — was **not true when
 the package carries no depot names**, and Higurashi Ch.3 (app 472870) is the case
-that shows it. This is a live defect, found 2026-10-18 and **not yet fixed**; the
-plan is in [`HANDOVER.md`](HANDOVER.md).
+that showed it. Found 2026-10-18, fixed 2026-10-19; the finding below is kept as
+the record because the tier's non-firing is still only a hypothesis.
 
 **What happened.** A package whose lua had no `addappid` name comments — the
 manifest ids were all there, the platform names were not — produced a plan that
@@ -778,26 +805,47 @@ usable at plan time — the community key database is refused without
 kept. That is consistent with what a reproduction attempt prints, but it is a
 hypothesis and has not been confirmed against the original run's log.
 
-**The part that is confirmed is the reporting.** `plan.build_plan` collects every
-depot it could not weigh into one `unread` list and reports it as:
+**The part that was confirmed was the reporting, and that is the part fixed.**
+`plan.build_plan` collected every depot it could not weigh into one `unread` list
+and reported it as:
 
 > *N depot(s) kept with no readable manifest, so their platform rests on the depot
 > name alone*
 
 For a package with no depot names **there is no name to rest on**, and the message
-reads as reassurance when the tool in fact knew nothing. A depot kept with zero
-evidence is presented exactly like one positively confirmed, which is the failure
+read as reassurance when the tool in fact knew nothing. A depot kept with zero
+evidence was presented exactly like one positively confirmed, which is the failure
 mode the sentence two paragraphs above claims to prevent.
 
-The platform filter itself is not being changed — failing open is the right policy,
+The platform filter itself is not changed — failing open is the right policy,
 because refusing a depot whose manifest cannot be read would break every first
-fetch of a depot the mirror does not carry. What is needed is that the plan says
-which tier decided each depot, and says something *different* when none did.
+fetch of a depot the mirror does not carry. What changed is that the plan now says
+which tier decided each depot, and says something *different* when none did:
 
-**Until that is fixed**, when a plan keeps several content depots and the naming
-tiers had nothing to say, confirm the depot list before committing to the
-download: `zaku plan <app> --provider <pkg> --os windows`, then fetch the one you
-want with `--only <depot>`. That is what worked here.
+- **The `unread` bucket is split in two.** A depot whose `oslist` or name placed it
+  keeps the original note — the platform genuinely rests on that label. A depot
+  with neither gets a second, louder note, **"no evidence at all"**, that says in
+  so many words that nothing placed it and it was kept only because nothing argued
+  against it, and names the three fixes (a name, `--app-info`, a sidecar or a
+  working key).
+- **Each row carries `os_evidence`** — `oslist`, `name`, `listing` or `none` — in
+  `to_dict()` as well as the text, so a machine reading only the JSON can tell a
+  keep from a confirmation. `os_evidence_of` shares `PLATFORM_TAGS` and
+  `BARE_PLATFORM_TOKENS` with `os_matches`, and a check fails if the label ever
+  disagrees with the verdict.
+- **A manifest that is present but whose key is missing is its own reason.** That
+  is the case the hypothesis above points at, and it is the one the operator can
+  fix, so the row says `manifest present but no usable key: …` rather than filing
+  it under "no readable manifest". The phrase is `cdn.parse_manifest`'s own,
+  produced in the check by parsing the committed encrypted manifest with a wrong
+  key — not quoted by hand.
+
+The three claims are proved in `zaku_check.py`'s `_platform_checks` and each has a
+`_redability.py` mutation that folds it back (`os evidence:` — 3 of 3 red).
+
+**If a plan still keeps several content depots**, confirm the list before
+committing to the download: `zaku plan <app> --provider <pkg> --os windows`, then
+fetch the one you want with `--only <depot>`. That is what worked on Ch.3.
 
 ### Downloading faster: `--cellid`, `--lancache`, `--max-downloads`
 
@@ -3171,7 +3219,7 @@ when the main path does not need it.
 Known gaps, with what has already been established about each — so the next
 person starts from the finding rather than re-deriving it.
 
-### `zaku verify` needs steamcmd it does not use — **not done, 2026-10-15**
+### `zaku verify` needs steamcmd it did not use — **done, 2026-10-19**
 
 Found while running `zaku verify 736260`, and left unfixed on purpose. What is
 established already, so nobody re-derives it:
@@ -3222,6 +3270,25 @@ commits ever — the original and the 2026-10-15 fix — so the unconditional ca
 predates all of this. `verify` became a page button in `2df20b7`, this session,
 so there is no earlier UI run. And the download path that *is* proven here,
 `zaku get 4019220 --provider`, never touches steamcmd at all.
+
+**Fixed 2026-10-19, exactly as steps 1–4 above.** `cmd_verify` now resolves the
+appid, runs `_find_build_record` first with the `app_<id>` fallback name, and
+builds `chosen` from the folder's own record when one is found and no explicit
+depots are named — `load_appinfo` is reached only when no record is found, when
+`--depot-ids`/`--skip-depot` is given, or when `--public` asks for the
+store-moved-on comparison. `--public` is a new flag on `verify`; the comparison
+note is computed whenever app info was loaded and suppressed, not raised, when it
+cannot be read. `ctx.emit` gained `from_record` and `store_compared`.
+
+Proved in `zaku_check.py`'s `_verify_checks` (six checks, its own `_redability.py`
+seam) by **instrumenting `load_appinfo` to raise and driving the real command
+through `main(argv)`**: a folder carrying its own record verifies with the call
+never made, `--public` and `--depot-ids` each put the dependency back, and the
+depots verified are the ones the record names against the folder it was found in.
+The revert mutation (`plan.py`-style: `if not use_record:` → `if True:`) turns
+those checks red. The unrelated Linux-steamcmd observation below still stands —
+this makes the command work *without* steamcmd for the record case, it does not
+fix the missing Windows `steamcmd.exe`.
 
 ---
 

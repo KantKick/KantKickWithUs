@@ -129,6 +129,14 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
                         (zaku_check._config_home_checks, "confighome"),
+                          # `zaku verify` without steamcmd: a folder with its own
+                          # build record must verify without `load_appinfo` ever
+                          # being called. Its own seam because every claim is an
+                          # absence -- a dependency not reached -- and it can only
+                          # be measured by making the dependency raise, which a
+                          # seam sharing a fixture with the app-info paths cannot
+                          # do.
+                          (zaku_check._verify_checks, "verify"),
                         (zaku_check._library_checks, "library"),
                         (zaku_check._provider_checks, "provider"),
                         (zaku_check._auto_checks, "auto"),
@@ -230,6 +238,47 @@ MUTATIONS = [
         '        return False, f"named {theirs[0][1]}; not {target}"',
         '        return False, f"named {theirs[0][0]}; not {target}"',
         "a bracketed tag is reported as itself",
+    ),
+    # ---- the evidence split on the `unread` bucket.
+    #
+    # The single bucket said every depot kept-without-a-listing "rests on the
+    # depot name alone". True for a depot that has a name; false for one that has
+    # neither a name nor an `oslist`, and the falsehood was in the reassuring
+    # direction -- it dressed the one unplaced depot as a confirmed one. These
+    # mutations put each half of the split back.
+    (
+        "os evidence: the no-evidence depots are folded back into the name bucket, "
+        "so a depot kept with nothing behind it is once again told its platform "
+        "rests on a name it does not have",
+        "plan.py",
+        '                    if row.os_evidence == "none":\n'
+        "                        no_evidence.append(entry)\n"
+        "                    else:\n"
+        "                        unread.append(entry)",
+        "                    unread.append(entry)",
+        "no evidence at all",
+    ),
+    (
+        "os evidence: every depot is recorded as having no evidence, so a depot "
+        "whose name placed it is reported as unplaced and the two buckets collapse "
+        "the wrong way",
+        "plan.py",
+        "            row.os_evidence = os_evidence_of(oslist, depot_name)",
+        '            row.os_evidence = "none"',
+        "rested on the name",
+    ),
+    (
+        "os evidence: a manifest that is present but whose key is missing is "
+        "reported as a plain unreadable listing, hiding the one cause the operator "
+        "can fix",
+        "plan.py",
+        "                    if _key_is_the_reason(missed) and row.key_state != keys_mod.OK:\n"
+        "                        row.reason = (row.reason + \"; \" if row.reason else \"\") + \\\n"
+        '                            f"manifest present but no usable key: {missed}"',
+        "                    if False:\n"
+        "                        row.reason = (row.reason + \"; \" if row.reason else \"\") + \\\n"
+        '                            f"manifest present but no usable key: {missed}"',
+        "whose key is missing",
     ),
     # ---- the automatic patcher: four claims, four guards, four probes.
     #
@@ -2546,6 +2595,16 @@ MUTATIONS = [
         "    wanted = _stage_set(root, targets)",
         "    wanted = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}",
         "only what the patch reads or replaces is staged",
+    ),
+    (
+        "verify: app info is loaded even when the folder's own build record "
+        "already names every depot, which is the steamcmd dependency the reorder "
+        "removed -- on a host whose steamcmd cannot run, verify dies for the one "
+        "case it exists for",
+        "zakuro_cli.py",
+        "    if not use_record:\n        step(\"app info\")",
+        "    if True:\n        step(\"app info\")",
+        "no steamcmd at all",
     ),
 
 ]
