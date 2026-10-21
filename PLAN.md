@@ -92,8 +92,10 @@ holds `steamcmd.sh` and a `linux32/steamcmd` whose first bytes are ELF; neither
 is a Win32 application. `steamcmd.py`'s search list does not include that
 directory and would have raised the named `SteamCmdMissing` instead. So
 `zaku verify`, `zaku get --app-info` and anything else wanting app info are dead
-here. `auto` is unaffected. Detail and the two-part fix in `CHANGELOG.md`; not
-fixed yet.
+here. `auto` is unaffected. Detail and the two-part fix in `CHANGELOG.md`; the
+search and the refusal half landed 2026-10-15, and the install half landed
+2026-10-21 -- `zaku tools install` fetches Valve's Windows `steamcmd.zip` on a
+Windows host now, and refuses a binary that is not a PE here.
 
 ### The download acceptance test
 

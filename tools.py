@@ -4,7 +4,7 @@ Three things this tool shells out to:
 
 | tool | what for | how it is installed |
 |---|---|---|
-| `steamcmd` | app info, `app_update` | official Linux tarball, fetched here |
+| `steamcmd` | app info, `app_update` | Valve's own archive, fetched here: the Linux tarball on POSIX, `steamcmd.zip` on Windows |
 | `DepotDownloader` | manifest-addressed depot fetches | GitHub release, fetched here |
 | `dotnet` | only if the DepotDownloader build needs it | not installed here |
 
@@ -13,11 +13,13 @@ install` with nothing to do prints the versions and returns; `--force` re-fetche
 anyway. A script that silently reinstalls a 500 MB client because a version
 string did not parse is worse than one that does nothing.
 
-SteamCMD has no version endpoint and no package on most distributions. The
-official Linux tarball is what everyone installs, so that is what is fetched
-from, and it self-updates on first run -- which is why `steamcmd --version` is
-not a thing and why `locate()` succeeding does not mean steamcmd is ready. The
-readiness check below actually runs it.
+SteamCMD has no version endpoint and no package on most distributions. Valve's
+own archive is what everyone installs, so that is what is fetched from, and it
+self-updates on first run -- which is why `steamcmd --version` is not a thing and
+why `locate()` succeeding does not mean steamcmd is ready. The readiness check
+below actually runs it. **The archive is picked by platform**, because fetching
+the Linux tarball on Windows installs a `steamcmd.sh` that no Windows command can
+run and that `locate()` refuses -- the `WinError 193` bug this file used to have.
 
 DepotDownloader's install unpacks to a temporary directory and moves into place
 only after the zip has been read end to end, so an interrupted install does not
@@ -37,12 +39,14 @@ import os
 import platform
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -51,8 +55,18 @@ import depotdownloader
 import log
 import steamcmd
 
-# Valve's own installer tarball. Stable URL, changing contents.
+# Valve's own installers. Two builds, two archives, and the platform picks one --
+# the Linux tarball on POSIX, the Windows zip on `nt`. Stable URLs, changing
+# contents. **Fetching the Linux tarball on Windows and looking for `steamcmd.sh`
+# was the bug this split fixes**: the install succeeded, `locate()` (which now
+# only accepts a `.exe` on Windows) never matched it, and every app-info command
+# died with a `WinError 193` traceback instead of a missing-tool refusal.
 STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
+STEAMCMD_WINDOWS_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
+
+# The one file each build is judged by, per platform. Used by both the
+# installed-check and the post-extract verification so the two cannot disagree.
+STEAMCMD_BINARY = {"nt": "steamcmd.exe", "posix": "steamcmd.sh"}
 
 # Where things go when nothing else is said. Under the user's home rather than
 # beside this source tree: these are third-party binaries that change often and
@@ -228,41 +242,165 @@ def steamcmd_dir(root: str = "") -> Path:
 
 
 def steamcmd_installed(root: str = "") -> bool:
-    return (steamcmd_dir(root) / "steamcmd.sh").is_file()
+    """Is the platform's own SteamCMD binary unpacked here?
+
+    **Checked against the platform's binary, not `steamcmd.sh` always.** The
+    old test looked only for `steamcmd.sh`, so a Windows install reported "not
+    installed" forever -- the file it wanted never existed on that platform, and
+    `install_steamcmd` never had a reason to skip a re-fetch it should have
+    skipped. `steamcmd_binary()` is the one place that name is decided.
+    """
+    return (steamcmd_dir(root) / steamcmd_binary()).is_file()
+
+
+def steamcmd_binary() -> str:
+    """The SteamCMD executable's name on this platform.
+
+    The single source of truth for "what file is SteamCMD here". `locate`,
+    `steamcmd_installed` and the post-extract check all read it, because the bug
+    this whole area fixes was *two modules disagreeing about where steamcmd
+    lives* and a third shape of that disagreement is two functions disagreeing
+    about what it is called.
+    """
+    return STEAMCMD_BINARY["nt"] if os.name == "nt" else STEAMCMD_BINARY["posix"]
+
+
+def _binary_matches_platform(path: Path) -> bool:
+    """Does this file carry the magic of a program this platform can run?
+
+    Not a general validator -- it reads the first bytes and answers one question.
+    A Windows build is a PE (`MZ`, and a `PE\\0\\0` at `e_lfanew`); a Linux build
+    is an ELF (`\\x7fELF`). Used to refuse a wrong-platform binary **by name at
+    install time**, rather than letting `subprocess` raise `WinError 193` three
+    frames down on the first real command -- which is exactly how the original
+    bug surfaced.
+
+    A file too short to carry a signature, or carrying neither, is refused: an
+    HTML error page saved as `steamcmd.exe` is the other way this could succeed
+    and be wrong.
+    """
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(64)
+    except OSError:
+        return False
+    if len(head) < 4:
+        return False
+    if os.name == "nt":
+        if head[:2] != b"MZ":
+            return False
+        if len(head) < 0x40:
+            return False
+        (e_lfanew,) = struct.unpack_from("<I", head, 0x3C)
+        # The PE signature lives at e_lfanew, which is usually just past the
+        # DOS stub -- beyond the 64 bytes read above. A file that small is not a
+        # real PE; seek and read rather than widen the buffer for the common case.
+        try:
+            with path.open("rb") as handle:
+                handle.seek(e_lfanew)
+                return handle.read(4) == b"PE\x00\x00"
+        except OSError:
+            return False
+    return head[:4] == b"\x7fELF"
 
 
 def install_steamcmd(root: str = "", force: bool = False) -> Path:
     """Put SteamCMD in place, if it is not already there.
 
-    The tarball is unpacked into the target directory directly rather than into
-    a temporary one, because SteamCMD's installer expects to be run from the
-    directory it was unpacked into and writes its own `steamapps/` there. So the
-    safety that matters here is not "extract somewhere else first" -- it is
-    checking the tarball's members before extracting, which `install` does for
-    DepotDownloader's zip and `install_steamcmd` does here for the same reason.
+    **The archive is chosen by platform.** On Windows that is Valve's
+    `steamcmd.zip`, which unpacks to a single `steamcmd.exe`; on POSIX it is the
+    Linux tarball, which unpacks to `steamcmd.sh` and `linux32/steamcmd`. Both
+    are unpacked into the target directory directly rather than into a temporary
+    one, because SteamCMD's installer expects to be run from the directory it was
+    unpacked into and writes its own `steamapps/` there. So the safety that
+    matters is not "extract somewhere else first" -- it is checking the archive's
+    members before extracting, which the tarball path does with
+    `_safe_tar_members` and the zip path does with `_safe_zip_members`, and then
+    verifying the extracted binary is one this platform can actually run.
     """
     dest = steamcmd_dir(root)
+    binary = steamcmd_binary()
+    target = dest / binary
     if steamcmd_installed(root) and not force:
-        log.note(f"steamcmd already at {dest}; not fetching again "
+        log.note(f"steamcmd already at {target}; not fetching again "
                  f"(pass --force to redo it)")
-        return dest / "steamcmd.sh"
+        return target
 
     dest.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        _install_steamcmd_windows(dest)
+    else:
+        _install_steamcmd_posix(dest)
+
+    if not target.is_file():
+        raise RuntimeError(
+            f"{dest} has no {binary} in it; is that a SteamCMD archive for "
+            f"{platform.system()}?"
+        )
+    if not _binary_matches_platform(target):
+        raise RuntimeError(
+            f"{target} is not a {platform.system()} executable (its first bytes "
+            f"are not a {'PE' if os.name == 'nt' else 'ELF'} signature). The "
+            f"download may have landed on an error page, or the wrong "
+            f"platform's archive was fetched."
+        )
+
+    # A POSIX shell script has to be executable; on Windows the PE bit is an ACL
+    # and `chmod` is a no-op for this purpose, so only rows that apply are run.
+    for name in (binary, "linux32/steamcmd", "linux64/steamcmd"):
+        candidate = dest / name
+        if candidate.is_file():
+            candidate.chmod(candidate.stat().st_mode | stat.S_IXUSR
+                            | stat.S_IXGRP | stat.S_IXOTH)
+
+    log.note("running steamcmd once so it installs its own client; "
+             "this takes a minute")
+    code, out = _run_quiet([str(target), "-i", "+quit"], DEEP_TIMEOUT)
+    if code != 0:
+        loader_hint = ("if it keeps failing the usual cause is a missing 32-bit "
+                       "loader -- install libc6-i386."
+                       if os.name != "nt" else
+                       "check that the install directory is writable and not "
+                       "blocked by antivirus.")
+        log.warn(f"steamcmd's first run exited {code}. It is unpacked and the "
+                 f"next run will try again; {loader_hint}")
+        for line in out.strip().splitlines()[-5:]:
+            log.warn(f"  {line}")
+    else:
+        log.note(f"steamcmd ready at {target}")
+    return target
+
+
+def _install_steamcmd_windows(dest: Path) -> None:
+    """Fetch and unpack Valve's `steamcmd.zip` into `dest`.
+
+    The zip holds one member, `steamcmd.exe`, at its root -- measured against
+    the live URL, not assumed -- so the extraction lands it directly in `dest`.
+    Members are checked first for the same reason the tarball's are: a zip from a
+    URL is a download from the internet, and `extractall` will follow a member
+    named `..\\..\\whatever`.
+    """
+    log.note(f"downloading SteamCMD for Windows from Valve "
+             f"({STEAMCMD_WINDOWS_URL})")
+    with tempfile.TemporaryDirectory(prefix="zakuro-steamcmd-") as tmp:
+        archive = Path(tmp) / "steamcmd.zip"
+        _fetch(STEAMCMD_WINDOWS_URL, archive)
+        if not zipfile.is_zipfile(archive):
+            raise RuntimeError(
+                "the download is not a zip; it probably landed on an error page "
+                "rather than the file"
+            )
+        with zipfile.ZipFile(archive) as zf:
+            _safe_zip_members(zf)
+            zf.extractall(dest)
+
+
+def _install_steamcmd_posix(dest: Path) -> None:
+    """Fetch and unpack Valve's `steamcmd_linux.tar.gz` into `dest`."""
     log.note(f"downloading SteamCMD from Valve ({STEAMCMD_URL})")
     with tempfile.TemporaryDirectory(prefix="zakuro-steamcmd-") as tmp:
         archive = Path(tmp) / "steamcmd_linux.tar.gz"
-        try:
-            with urllib.request.urlopen(urllib.request.Request(
-                    STEAMCMD_URL, headers={"User-Agent": "zakuro-cli"}),
-                    timeout=DOWNLOAD_TIMEOUT) as resp:
-                with open(archive, "wb") as out:
-                    shutil.copyfileobj(resp, out)
-        except (urllib.error.URLError, OSError) as exc:
-            raise RuntimeError(f"could not fetch SteamCMD: {exc}") from exc
-
-        size = archive.stat().st_size
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()[:16]
-        log.note(f"got {size} bytes (sha256:{digest}...)")
+        _fetch(STEAMCMD_URL, archive)
         if not tarfile.is_tarfile(archive):
             raise RuntimeError(
                 "the download is not a tarball; it probably landed on an error "
@@ -272,27 +410,41 @@ def install_steamcmd(root: str = "", force: bool = False) -> Path:
             _safe_tar_members(tf)
             extractall(tf, dest)
 
-    for name in ("steamcmd.sh", "linux32/steamcmd"):
-        candidate = dest / name
-        if candidate.is_file():
-            candidate.chmod(candidate.stat().st_mode | stat.S_IXUSR
-                            | stat.S_IXGRP | stat.S_IXOTH)
-    script = dest / "steamcmd.sh"
-    if not script.is_file():
-        raise RuntimeError(f"{dest} has no steamcmd.sh in it; is that a SteamCMD tarball?")
 
-    log.note("running steamcmd once so it installs its own client; "
-             "this takes a minute")
-    code, out = _run_quiet([str(script), "-i", "+quit"], DEEP_TIMEOUT)
-    if code != 0:
-        log.warn(f"steamcmd's first run exited {code}. It is unpacked and the "
-                 f"next run will try again; if it keeps failing the usual cause "
-                 f"is a missing 32-bit loader -- install libc6-i386.")
-        for line in out.strip().splitlines()[-5:]:
-            log.warn(f"  {line}")
-    else:
-        log.note(f"steamcmd ready at {script}")
-    return script
+def _fetch(url: str, dest: Path) -> None:
+    """Download `url` to `dest`, with the tool's user agent.
+
+    Shared by both platform installs so the fetch, its timeout and its error
+    message are one implementation rather than two that drift.
+    """
+    try:
+        with urllib.request.urlopen(urllib.request.Request(
+                url, headers={"User-Agent": "zakuro-cli"}),
+                timeout=DOWNLOAD_TIMEOUT) as resp:
+            with open(dest, "wb") as out:
+                shutil.copyfileobj(resp, out)
+    except (urllib.error.URLError, OSError) as exc:
+        raise RuntimeError(f"could not fetch SteamCMD: {exc}") from exc
+    size = dest.stat().st_size
+    digest = hashlib.sha256(dest.read_bytes()).hexdigest()[:16]
+    log.note(f"got {size} bytes (sha256:{digest}...)")
+
+
+def _safe_zip_members(zf: zipfile.ZipFile) -> None:
+    """Refuse a zip with a member that writes outside the destination.
+
+    The zip twin of `_safe_tar_members`, and it exists for the same reason: the
+    archive is fetched from a URL, and `extractall` on `..\\evil` or an absolute
+    path will write wherever it says. Refuses the whole archive rather than the
+    offending member, because an archive containing a traversal is not one to be
+    unpacking at all.
+    """
+    for info in zf.infolist():
+        name = info.filename.replace("\\", "/")
+        parts = [p for p in name.split("/") if p not in ("", ".")]
+        if name.startswith("/") or any(p == ".." for p in parts):
+            raise RuntimeError(f"refusing {info.filename}: it writes outside "
+                               f"the destination")
 
 
 def extractall(tf: tarfile.TarFile, dest: Path) -> None:

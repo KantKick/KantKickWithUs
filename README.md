@@ -33,7 +33,7 @@ zaku batch apps.txt               # a whole list, through the queue
 zaku owned                        # what is in this library
 zaku describe 658620.lua          # read a lua or .manifest, print the plan
 zaku harvest --json               # every installed manifest, machine-readable
-zaku tools install                # fetch DepotDownloaderMod (+ steamcmd on Linux)
+zaku tools install                # fetch DepotDownloaderMod (+ steamcmd, this platform's)
 zaku tools status --deep          # is everything actually runnable
 zaku scan "<game dir>"            # what does this need? writes nothing
 zaku fix "<game dir>"             # make it run without Steam
@@ -3052,7 +3052,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1356 checks over the modules above. It **runs** aes_check and
+zaku_check.py       1531 checks over the modules above. It **runs** aes_check and
                     prep_check itself -- the line here used to say it did not,
                     which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
@@ -3108,18 +3108,18 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1356 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1531 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
 python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 194 mutations, each shown to turn a check red
+python _redability.py    # 254 mutations, each shown to turn a check red
 ```
 
-**1895 checks across the three main suites above; 1943 with `manifest_check`.**
+**2070 checks across the three main suites above; 2118 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1356** — adding
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1531** — adding
 them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional.
 
@@ -3275,6 +3275,16 @@ reporting fixed and the search fixed, **not** the command made to work. Before
 installing anything, it is worth working out why a Linux build landed on a
 Windows host; `zaku steamcmd install` exists and repeating the mistake is the
 likely outcome.
+
+**Fixed 2026-10-21: the install half.** `zaku tools install` now fetches
+Valve's Windows `steamcmd.zip` on a Windows host -- the Linux tarball only on
+POSIX -- and checks the extracted binary by its signature (a PE here, an ELF
+there) before the install is called done, so a Linux build cannot be installed
+on this machine again. `steamcmd_installed()` asks for the platform's own
+binary name, so a correct Windows install is recognised instead of being
+re-fetched forever, which is what the old `steamcmd.sh`-only test did here.
+The paragraph above is history: it says the search and the refusal were fixed
+on 2026-10-15 and the install was not, which was true until this.
 
 **Nothing regressed here, and nothing was exercised.** `steamcmd.py` has had two
 commits ever — the original and the 2026-10-15 fix — so the unconditional call

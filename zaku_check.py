@@ -2725,6 +2725,259 @@ def _config_home_checks(record) -> None:
                 os.environ[name] = value
 
 
+def _steamcmd_install_checks(record) -> None:
+    """The SteamCMD *install* path is platform-aware, and it did not used to be.
+
+    The bug this seam exists for: `install_steamcmd` fetched Valve's **Linux**
+    tarball on every platform and looked for `steamcmd.sh`, so on a Windows host
+    it installed a shell script no Windows command can run -- and `locate()`
+    (which only accepts a `.exe` there) refused it, so every app-info command
+    died with a `WinError 193` traceback instead of a missing-tool refusal. The
+    `locate`/`refusal` half is checked in the `web` seam; this is the *install*
+    half, which nothing measured.
+
+    **Every platform branch is driven here, not the host's.** A branch measured
+    only by the OS it happens to run on is a branch nobody measures -- the same
+    reasoning `_config_home_checks` gives for `config_home_for`. `os.name` is
+    patched to force each side, and the archive URL and the extracted binary name
+    are asserted against what was captured, so a mutation that hardcodes either
+    one goes red.
+
+    Nothing here touches the network: `_fetch` is replaced by a stub that writes
+    a marker file and records its URL, and `install_steamcmd`'s post-extract
+    `_run_quiet` is patched to a no-op so the "run it once" step cannot block.
+    """
+    import os as _os2
+    import tempfile as _tf3
+    import zipfile as _zf
+    import io as _io2
+    import tools as tools_mod
+
+    # ---- the binary name is decided by platform, in one place -------------- #
+    _real_name = _os2.name
+    try:
+        _os2.name = "nt"
+        _nt_binary = tools_mod.steamcmd_binary()
+        _os2.name = "posix"
+        _posix_binary = tools_mod.steamcmd_binary()
+    finally:
+        _os2.name = _real_name
+    record("steamcmd install: the executable's name is the platform's, so a "
+           "Windows install is not judged against a `steamcmd.sh` it never had",
+           _nt_binary == "steamcmd.exe" and _posix_binary == "steamcmd.sh",
+           f"nt={_nt_binary} posix={_posix_binary}")
+
+    # ---- `steamcmd_installed` is judged by that same name ------------------ #
+    #
+    # This is the regression in one property. The old test asked for
+    # `steamcmd.sh` unconditionally, so on Windows a correctly installed
+    # `steamcmd.exe` reported "not installed" forever -- which is exactly how the
+    # re-fetch it should have skipped kept happening. The fixture holds the two
+    # names in separate directories so the check is sensitive to *which* name is
+    # looked for, not just to whether some steamcmd exists: a lookup that kept
+    # asking for `.sh` would miss the `.exe` folder and go red.
+    with _tf3.TemporaryDirectory() as _td:
+        _win_home = Path(_td) / "win"
+        _posix_home = Path(_td) / "posix"
+        _win_home.mkdir()
+        _posix_home.mkdir()
+        (_win_home / "steamcmd.exe").write_bytes(b"MZ" + b"\x00" * 62)
+        (_posix_home / "steamcmd.sh").write_bytes(b"#!/bin/sh\n")
+        _real_dir = tools_mod.steamcmd_dir
+        try:
+            _os2.name = "nt"
+            tools_mod.steamcmd_dir = lambda root="": _win_home   # noqa: ARG005
+            _win_seen = tools_mod.steamcmd_installed()
+            _os2.name = "posix"
+            tools_mod.steamcmd_dir = lambda root="": _posix_home  # noqa: ARG005
+            _posix_seen = tools_mod.steamcmd_installed()
+        finally:
+            _os2.name = _real_name
+            tools_mod.steamcmd_dir = _real_dir
+        record("steamcmd install: a directory holding only `steamcmd.exe` reads "
+               "as installed on Windows, and one holding only `steamcmd.sh` reads "
+               "as installed on POSIX -- the lookup asks for the platform's name",
+               _win_seen is True and _posix_seen is True,
+               f"nt={_win_seen} posix={_posix_seen}")
+
+    # ---- the platform check itself accepts the right magic, refuses others - #
+    #
+    # A wrong-platform binary has to be refused **at install time, by name**,
+    # rather than reaching `subprocess` and raising `WinError 193` three frames
+    # down -- which is how the original bug surfaced.
+    def _pe() -> bytes:
+        # A minimal thing with an `MZ`, an `e_lfanew` at 0x3C, and `PE\\0\\0` there.
+        head = bytearray(b"MZ" + b"\x00" * 62)
+        head[0x3C:0x40] = (64).to_bytes(4, "little")
+        return bytes(head) + b"PE\x00\x00" + b"\x00" * 8
+
+    with _tf3.TemporaryDirectory() as _td:
+        _pe_file = Path(_td) / "a.exe"
+        _pe_file.write_bytes(_pe())
+        _elf_file = Path(_td) / "a.elf"
+        _elf_file.write_bytes(b"\x7fELF" + b"\x00" * 60)
+        _html_file = Path(_td) / "a.html"
+        _html_file.write_bytes(b"<!doctype html><html>error</html>")
+
+        _os2.name = "nt"
+        _nt_pe = tools_mod._binary_matches_platform(_pe_file)          # noqa: SLF001
+        _nt_elf = tools_mod._binary_matches_platform(_elf_file)        # noqa: SLF001
+        _nt_html = tools_mod._binary_matches_platform(_html_file)      # noqa: SLF001
+        _os2.name = "posix"
+        _posix_elf = tools_mod._binary_matches_platform(_elf_file)     # noqa: SLF001
+        _posix_pe = tools_mod._binary_matches_platform(_pe_file)       # noqa: SLF001
+        _os2.name = _real_name
+
+        record("steamcmd install: a PE reads as a Windows program and an ELF as "
+               "a Linux one, so the platform's build is the one accepted",
+               _nt_pe is True and _posix_elf is True,
+               f"nt(pe)={_nt_pe} posix(elf)={_posix_elf}")
+        record("steamcmd install: and the wrong platform's binary is refused, "
+               "which is the property that stops `WinError 193` at the source",
+               _nt_elf is False and _posix_pe is False,
+               f"nt(elf)={_nt_elf} posix(pe)={_posix_pe}")
+        record("steamcmd install: and an HTML error page saved as a binary is "
+               "refused -- a wrong file that `is_file()` would accept",
+               _nt_html is False, f"nt(html)={_nt_html}")
+
+    # ---- the archive URL is chosen by platform ----------------------------- #
+    #
+    # Captured through a stubbed `_fetch`, so no bytes move and the URL is read
+    # rather than assumed. On Windows the archive must be Valve's `steamcmd.zip`;
+    # on POSIX the Linux tarball. A mutation that hardcodes either one goes red.
+    #
+    # Both helpers are driven **directly** rather than through `install_steamcmd`
+    # with a patched `os.name`. That is deliberate: patching `os.name` to "posix"
+    # on this Windows host makes the stdlib's own `pathlib`/`tarfile` refuse every
+    # `Path` it builds (`cannot instantiate 'PosixPath' on your system`), so the
+    # POSIX branch cannot be run end to end here. Running the helper directly
+    # measures what the branch actually does -- the URL it fetches and the binary
+    # it lands -- and the *choice* between the helpers is measured separately, by
+    # the dispatch check below.
+    def _drive_helper(helper, archive_members: dict[str, bytes]):
+        """Run one platform helper with the fetch stubbed, capturing the URL.
+
+        The helper's own `_fetch` writes the archive the caller supplies, so the
+        URL it was handed is read rather than assumed and no bytes move.
+        """
+        seen: dict[str, Any] = {}
+        root_dir = _tf3.mkdtemp(prefix="zaku-steamcmd-check-")
+        dest = Path(root_dir) / "steamcmd"
+        real_fetch = tools_mod._fetch                                  # noqa: SLF001
+        try:
+            def fake_fetch(url: str, target: Path) -> None:
+                seen["url"] = url
+                _write_archive(target, archive_members)
+            tools_mod._fetch = fake_fetch                              # noqa: SLF001
+            try:
+                helper(dest)
+            except BaseException as exc:                              # noqa: BLE001
+                seen["error"] = f"{type(exc).__name__}: {exc}"
+        finally:
+            tools_mod._fetch = real_fetch                              # noqa: SLF001
+        seen["root"] = dest
+        return seen
+
+    def _write_archive(dest: Path, members: dict[str, bytes]) -> None:
+        """Write a zip or a tarball to `dest`, by its suffix."""
+        if dest.suffix == ".zip":
+            with _zf.ZipFile(dest, "w") as zf:
+                for name, payload in members.items():
+                    zf.writestr(name, payload)
+        else:
+            import tarfile as _tar
+            with _tar.open(dest, "w") as tf:
+                for name, payload in members.items():
+                    info = _tar.TarInfo(name)
+                    info.size = len(payload)
+                    tf.addfile(info, _io2.BytesIO(payload))
+
+    # A Windows drive: the zip holds `steamcmd.exe`, a real PE.
+    _win = _drive_helper(tools_mod._install_steamcmd_windows,          # noqa: SLF001
+                         {"steamcmd.exe": _pe()})
+    record("steamcmd install: on Windows the fetch is Valve's `steamcmd.zip`, "
+           "not the Linux tarball -- the whole cause of the wrong-platform build",
+           _win.get("url") == tools_mod.STEAMCMD_WINDOWS_URL,
+           f"url={_win.get('url')}")
+    record("steamcmd install: and it lands `steamcmd.exe` in the install "
+           "directory, so `locate()` finds what `install` wrote",
+           _win.get("error") is None
+           and (_win["root"] / "steamcmd.exe").is_file(),
+           _win.get("error") or str(_win["root"]))
+
+    # A POSIX drive: the tarball holds `steamcmd.sh`.
+    _posix = _drive_helper(tools_mod._install_steamcmd_posix,          # noqa: SLF001
+                           {"steamcmd.sh": b"#!/bin/sh\necho ok\n"})
+    record("steamcmd install: on POSIX the fetch is the Linux tarball, and it "
+           "lands `steamcmd.sh` -- the platform's archive, either way",
+           _posix.get("url") == tools_mod.STEAMCMD_URL
+           and _posix.get("error") is None
+           and (_posix["root"] / "steamcmd.sh").is_file(),
+           f"url={_posix.get('url')} err={_posix.get('error')}")
+
+    # ---- which helper is chosen, by platform ------------------------------- #
+    #
+    # The check the two above cannot make on one host: that `install_steamcmd`
+    # *routes* to the platform's helper at all. Both helpers are replaced by
+    # recorders and `os.name` is forced, so neither runs any path code -- the
+    # `PosixPath` refusal above is exactly why the routing cannot be measured by
+    # running the posix helper here. A mutation that sends every platform to the
+    # Windows helper (or the reverse) goes red on the other row.
+    real_dir = tools_mod.steamcmd_dir
+    real_win = tools_mod._install_steamcmd_windows                    # noqa: SLF001
+    real_posix = tools_mod._install_steamcmd_posix                    # noqa: SLF001
+    real_installed = tools_mod.steamcmd_installed
+    real_name3 = _os2.name
+    try:
+        route_dir = Path(_tf3.mkdtemp(prefix="zaku-sc-"))
+        tools_mod.steamcmd_dir = lambda root="": route_dir            # noqa: ARG005
+        tools_mod.steamcmd_installed = lambda root="": False          # noqa: ARG005
+        routed = {}
+
+        def making(label):
+            return lambda *a, **k: routed.setdefault("picked", label)
+
+        _os2.name = "nt"
+        tools_mod._install_steamcmd_windows = making("windows")       # noqa: SLF001
+        tools_mod._install_steamcmd_posix = making("posix")           # noqa: SLF001
+        try:
+            tools_mod.install_steamcmd(root="", force=True)
+        except BaseException:                                        # noqa: BLE001
+            pass
+        _nt_route = routed.get("picked")
+        routed.clear()
+        _os2.name = "posix"
+        try:
+            tools_mod.install_steamcmd(root="", force=True)
+        except BaseException:                                        # noqa: BLE001
+            pass
+        _posix_route = routed.get("picked")
+        routed.clear()
+    finally:
+        _os2.name = real_name3
+        tools_mod.steamcmd_dir = real_dir
+        tools_mod.steamcmd_installed = real_installed
+        tools_mod._install_steamcmd_windows = real_win                 # noqa: SLF001
+        tools_mod._install_steamcmd_posix = real_posix                 # noqa: SLF001
+    record("steamcmd install: `install_steamcmd` routes Windows to the zip "
+           "helper and everything else to the tarball helper -- the branch that "
+           "made Windows fetch a Linux build",
+           _nt_route == "windows" and _posix_route == "posix",
+           f"nt={_nt_route} posix={_posix_route}")
+
+    # ---- the extraction refuses a traversal, in the zip path too ----------- #
+    #
+    # `_safe_tar_members` had this and the zip path did not exist until now, so
+    # the zip twin has to carry the same refusal -- an archive from a URL is a
+    # download from the internet, and `extractall` follows `..\\evil`.
+    _evil = _drive_helper(tools_mod._install_steamcmd_windows,          # noqa: SLF001
+                          {"..\\evil.exe": _pe()})
+    record("steamcmd install: the Windows zip refuses a member that writes "
+           "outside the destination, the same way the tarball does",
+           _evil.get("error") is not None and "outside" in _evil.get("error", ""),
+           _evil.get("error") or "the traversal member was accepted")
+
+
 def _verify_checks(record) -> None:
     """`zaku verify` without steamcmd, which is what README §Backlog asks for.
 
@@ -8737,6 +8990,7 @@ def run() -> list[tuple[str, bool]]:
     # --- the refusal has to be readable, not only printable.
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
+    _steamcmd_install_checks(_record)
     _verify_checks(_record)
     _attribution_checks(_record)
     _library_checks(_record)

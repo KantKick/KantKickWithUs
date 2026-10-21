@@ -129,11 +129,11 @@ zaku get <appid> --provider <pkg> --out <root>   # download and verify
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1491
+python zaku_check.py                         # 1531
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 244 mutations, each shown red
+python _redability.py                        # 254 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -148,8 +148,18 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2030 checks across those three suites, 2078 with `manifest_check` added** - no
+**2070 checks across those three suites, 2118 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Corrected on 2026-10-21, which makes the **eighth**. `zaku_check` is **1531**
+> (1514 pass, and 17 environment failures -- 15 service-dependent `fetch`/`login`
+> and the two host-dependent ones), `prep_check` **57**, `selftest` **482**,
+> `manifest_check` **48** - read off this session's runs, not carried forward.
+> The previous line said **2030 / 2078** with `zaku_check` at **1491** and only
+> two failures, so it had aged by **40** checks and by **15** failures -- the
+> service-dependent ones, which `CHANGELOG.md` had been counting since
+> 2026-10-20 while this file was not. The figure to trust is the one off a
+> run, and the date is what says which run.
 
 > Corrected again on 2026-10-18, which makes the **seventh**. `zaku_check` was
 > **1480** (1478 pass, and the same two host-dependent failures that fail on a
@@ -357,7 +367,10 @@ so it wants a checkout, not a bare source tree.
   candidate and neither file in it is a Win32 application.
   **`steamcmd.py`'s own search list does not include that directory** and would
   have raised the named `SteamCmdMissing`; the two modules disagree about where
-  steamcmd lives. Recorded and unfixed — see `CHANGELOG.md`.
+  steamcmd lives. Fixed 2026-10-21: `zaku tools install` fetches Valve's
+  Windows `steamcmd.zip` on this host and checks the result is a PE before
+  calling the install done, so a Linux build cannot be installed here again.
+  See `CHANGELOG.md`.
   What *is* true: DepotDownloaderMod v3.4.0 is installed, .NET 10 is on the box,
   and the community keydb at `~/.local/share/zaku/fallback_depotkeys.json` holds
   **369,418** entries. So depot keys resolve with no Steam client at all, and

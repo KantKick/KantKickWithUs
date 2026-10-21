@@ -129,6 +129,14 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
                         (zaku_check._config_home_checks, "confighome"),
+                          # The SteamCMD install path: the archive and the
+                          # installed binary are chosen by platform, and a
+                          # wrong-platform one is refused by name. Its own seam
+                          # because the claim is that BOTH platform branches do
+                          # the right thing, which is only checkable by forcing
+                          # `os.name` -- a seam that reads the host's cannot see
+                          # the branch this machine does not run.
+                          (zaku_check._steamcmd_install_checks, "steamcmdinstall"),
                           # `zaku verify` without steamcmd: a folder with its own
                           # build record must verify without `load_appinfo` ever
                           # being called. Its own seam because every claim is an

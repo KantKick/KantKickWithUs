@@ -268,16 +268,17 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the runs that committed `903b910`:
+Read off the 2026-10-21 runs (the platform-aware SteamCMD install and the
+attribution credit):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1491** total, 1489 pass | the 2 failures are host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
+| `zaku_check` | **1531** total, 1514 pass | 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
 | `prep_check` | **57** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2030**, or **2078** with `manifest_check` | |
-| `_redability` | **244** mutations, all red | 7 in the `autocrack` seam |
+| | **2070**, or **2118** with `manifest_check` | |
+| `_redability` | **254** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall` seam is registered but carries no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline |
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
 fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.

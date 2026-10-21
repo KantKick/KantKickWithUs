@@ -4,12 +4,13 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2060** across the three suites the docs name
-(`zaku_check` 1521 -- 1504 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2070** across the three suites the docs name
+(`zaku_check` 1531 -- 1514 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2108** with
+`prep_check` 57, `selftest` 482), **2118** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-20 run for the patched-folder credit,
+inside `zaku_check`. Read off the 2026-10-21 run for the platform-aware SteamCMD
+install (ten new checks), then the 2026-10-20 run for the patched-folder credit,
 then the 2026-10-19 runs for the `verify` reorder and
 the platform evidence split; the `zaku_check` 1507 and **2046** this line carried
 until then were the 2026-10-19 figures, and the 1491 before them had aged the
@@ -57,6 +58,95 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-21 - `zaku steamcmd install`: the archive and the binary are the platform's
+
+### What landed
+
+`zaku tools install` used to fetch Valve's **Linux** tarball on every platform
+and then look for `steamcmd.sh`, so on a Windows host it installed a shell
+script no Windows command can run. The archive, the binary's name and the
+check that says "installed" are now all decided by the platform.
+
+| | Windows | POSIX |
+|---|---|---|
+| archive | Valve's `steamcmd.zip` | Valve's `steamcmd_linux.tar.gz` |
+| binary | `steamcmd.exe` | `steamcmd.sh` |
+| what makes it acceptable | a PE signature (`MZ`, and `PE\0\0` at `e_lfanew`) | an ELF signature (`\x7fELF`) |
+
+- `tools.STEAMCMD_BINARY`: the one place the executable's name is decided.
+  `steamcmd_installed()` asks for the platform's name, so a correct Windows
+  install reads as installed instead of being re-fetched on every run -- which
+  is what the old `steamcmd.sh`-only test did on Windows, forever.
+- `tools.steamcmd_binary()`: that name, read by the installed-check and by the
+  post-extract verification, so two functions cannot disagree about what
+  SteamCMD is called here.
+- `tools._install_steamcmd_windows()` / `_install_steamcmd_posix()`: one helper
+  per platform, each fetching its own archive. `install_steamcmd` routes by
+  `os.name`.
+- `tools._fetch()`: the download, its timeout and its error message, shared by
+  both helpers rather than written twice.
+- `tools._safe_zip_members()`: the zip twin of `_safe_tar_members`. An archive
+  from a URL is a download from the internet and `extractall` follows
+  `..\evil`; the zip path had no such refusal because the zip path did not
+  exist.
+- **The extracted binary is checked before the install is called done.** A
+  missing `steamcmd.exe`, or one that is not a PE, is refused by name -- which
+  is the point: a wrong-platform binary refused here is a sentence, and the
+  same binary reaching `subprocess` is `WinError 193` three frames down.
+
+### The 2026-10-15 fix, and the half that was left
+
+The 2026-10-15 entry named two things to fix and said "not fixed here". Both
+halves are in now, and the second is the one that mattered:
+
+| half | where | landed |
+|---|---|---|
+| the search refuses a binary this platform cannot run | `steamcmd.py`'s `locate()` | 2026-10-15 |
+| `WinError 2` and `WinError 193` raise the named `SteamCmdMissing` | `steamcmd.py`'s launcher | 2026-10-15 |
+| the two modules agree on the install directory | `steamcmd.install_dir()`, which `tools` calls | 2026-10-15 |
+| **the install fetches the platform's archive and lands the platform's binary** | `tools.install_steamcmd` | **2026-10-21** |
+
+The last row is the one that was left: the search could refuse a Linux build
+forever while the install kept making one, so the refusal and the install
+disagreed about the same directory.
+
+### What it deliberately does not do
+
+It does not repair an existing install directory, and it does not run
+SteamCMD's own installer beyond the one `steamcmd -i +quit` the install has
+always run. `--force` re-fetches; without it a directory already holding the
+platform's binary is left alone.
+
+An existing *Linux* install on a Windows host is not overwritten by this:
+`steamcmd_installed()` asks for `steamcmd.exe`, finds none, and unpacks the
+Windows build beside the old files -- which is what makes `locate()` find the
+right one, because it looks for `steamcmd.exe` there and never for
+`steamcmd.sh`.
+
+### Tests
+
+Ten new checks in `_steamcmd_install_checks` (`zaku_check.py`), in a
+`_redability.py` seam of their own named `steamcmdinstall`. **Every platform
+branch is driven, not the host's**: `os.name` is patched to force each side,
+the archive URL and the extracted binary are asserted against what was
+captured, `_fetch` is replaced by a stub so no bytes move, and the
+`steamcmd -i +quit` step is patched out so it cannot block.
+
+The ten: the binary's name per platform; `steamcmd_installed()` asking for
+that name; a PE accepted and an ELF refused on Windows and the reverse on
+POSIX; an HTML error page refused as a binary; the Windows fetch being
+Valve's zip; that zip landing `steamcmd.exe`; the POSIX fetch being the Linux
+tarball and landing `steamcmd.sh`; `install_steamcmd` routing each platform to
+its own helper; and the zip refusing a member that writes outside the
+destination.
+
+**The fix was reverted by hand and the checks watched go red**: three of the
+ten fail when the platform split is removed -- the name, the installed-check
+and the routing. The seam is registered but carries no mutations yet, and
+`_redability.py`'s driver still aborts on this host at the known
+fetch-patching baseline, so the seam runs clean standalone but not through the
+driver.
 
 ## 2026-10-20 - a patched folder now says who patched it, and `PATCHED` turned out not to mean "wrote something"
 
