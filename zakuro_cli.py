@@ -3696,6 +3696,91 @@ def cmd_get(ctx: Context) -> int:
     return code
 
 
+def _raw_depot_text(args: Any) -> str:
+    """Every `depot:manifest` pair from `--depot` and `--depot-file`, together.
+
+    Both spellings feed one parse so ordering and duplicate handling live in one
+    place (`fetch.parse_raw_depots`). A file that cannot be read is a refusal, not
+    a warning: the operator named it, and silently ignoring it would fetch less
+    than they asked for while reporting success.
+    """
+    parts = list(getattr(args, "depot", []) or [])
+    path = getattr(args, "depot_file", "") or ""
+    if path:
+        try:
+            parts.append(Path(path).expanduser().read_text(encoding="utf-8",
+                                                           errors="replace"))
+        except OSError as exc:
+            raise SystemExit(f"cannot read --depot-file {path}: {exc}") from None
+    return "\n".join(parts)
+
+
+def cmd_getraw(ctx: Context) -> int:
+    """Explicit `depot:manifest` pairs in, depot contents on disk.
+
+    **The route for when the two numbers are already in hand.** `zaku get` needs a
+    lua or a package to enumerate depots from and `zaku info` needs steamcmd; a
+    caller holding a list like
+
+        4783782:2652132447606849432
+        4783783:6266261563234905629
+
+    has neither and does not need either -- a depot id and a manifest id are the
+    whole of the request. This command builds no `Package`, no `Plan` and no lua,
+    and shares no code with `get`/`plan`/`auto`/`luatools` beyond the
+    DepotDownloaderMod driver all four already use, so none of them changes
+    behaviour when this route is added.
+
+    The app id is required and separate (`--app-id`): DepotDownloaderMod addresses
+    the CDN session by app, and a depot id does not imply its app. `--depotkey`
+    takes `depot:HEX` for one depot or a bare 64-hex key for all of them, and
+    `--keys-file` takes the same `key.vdf` the other routes read. Without a key an
+    encrypted depot fails with the child's own message rather than being refused
+    here, because whether a depot is encrypted is not knowable before Steam
+    answers.
+    """
+    _check_cellid(ctx)
+    appid = int(getattr(ctx.args, "app_id", 0) or 0)
+    if appid <= 0:
+        raise SystemExit("--app-id is required; a depot id does not imply its "
+                         "app. `zaku getraw --app-id 4783782 --depot "
+                         "4783782:2652132447606849432`")
+    pairs = fetch.parse_raw_depots(_raw_depot_text(ctx.args))
+    if not pairs:
+        raise SystemExit(
+            "no depot:manifest pairs given; `--depot 4783782:2652132447606849432` "
+            "(repeatable, or one `depot:manifest` per line in a file with "
+            "--depot-file)")
+
+    options = _fetch_options(ctx)
+    if ctx.args.dry_run:
+        log.note(f"would fetch {len(pairs)} depot(s) for app {appid}: "
+                 + ", ".join(f"{d}:{m}" for d, m in pairs))
+
+    def emit(payload: Any) -> None:
+        ctx.emit(payload)
+
+    outcome = fetch.run_raw(appid, pairs, options, emit=emit, cancel=ctx.cancel)
+    if getattr(ctx.args, "json", False):
+        ctx.emit(outcome.to_dict())
+        return 0 if outcome.ok else fetch.FAILED
+    if outcome.cancelled:
+        log.warn("stopped")
+        return fetch.STOPPED
+    if ctx.args.dry_run:
+        return 0
+    if outcome.ok:
+        log.note(f"app {appid}: {outcome.files} files, "
+                 f"{fetch.human(outcome.bytes_on_disk)} in {outcome.dest}")
+        return 0
+    for failure in outcome.depots_failed:
+        why = failure.get("refused") or failure.get("why") or "failed"
+        log.warn(f"depot {failure['depot']} (manifest {failure['manifest']}): {why}")
+    if not outcome.depots_failed:
+        log.warn(f"app {appid}: nothing was fetched")
+    return fetch.FAILED
+
+
 def _auto_step(ctx: Context, verb: str, argv: list[str], what: str) -> int:
     """Run one step of `auto`, by name, and report what it refused.
 
@@ -4851,6 +4936,25 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p = sub.add_parser("get", parents=[getplan, tuning],
                        help="app id -> depot contents on disk")
     p.set_defaults(func=cmd_get, auth=False)
+
+    # The raw route shares `getplan`'s flags so that `--out`, `--dry-run`,
+    # `--depotkey`, `--keys-file`, `--depotdownloader`, `--username` and the rest
+    # resolve through the same `_fetch_options` every download route uses -- one
+    # flag set, not a second that drifts. What it adds is the request itself: an
+    # app id, and the depot:manifest pairs, neither of which a lua would supply.
+    p = sub.add_parser("getraw", parents=[getplan, tuning],
+                       help="explicit depot:manifest pairs -> contents on disk, "
+                            "no lua or package needed")
+    p.add_argument("--app-id", type=int, default=0, metavar="N",
+                   help="the app these depots belong to. Required: "
+                        "DepotDownloaderMod addresses the CDN session by app, "
+                        "and a depot id does not imply its app")
+    p.add_argument("--depot", action="append", default=[], metavar="DEPOT:MANIFEST",
+                   help="a depot:manifest pair, repeatable, e.g. "
+                        "4783782:2652132447606849432")
+    p.add_argument("--depot-file", default="", metavar="PATH",
+                   help="a file of depot:manifest pairs, one per line")
+    p.set_defaults(func=cmd_getraw, auth=False)
 
     p = sub.add_parser("plan", parents=[getplan, tuning],
                        help="print what `get` would do, and stop")

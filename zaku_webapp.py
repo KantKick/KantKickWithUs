@@ -38,6 +38,7 @@ import appinfo
 import buildinfo as buildinfo_mod
 import jobs
 import library
+import provider
 import zakuro_cli
 
 HERE = Path(__file__).resolve().parent
@@ -151,6 +152,37 @@ KINDS = {
             "out": "--out",
         },
     },
+    # The raw route: a list of `depot:manifest` pairs and the app they belong to,
+    # with no lua, package or steamcmd lookup anywhere in it. It is here rather
+    # than left to the command line because the numbers arrive from exactly the
+    # places a person pastes -- a post, a manifest dump, another tool -- and a
+    # page that cannot take a two-column paste is a page that sends them to a
+    # terminal for the one job they already have the answer to.
+    #
+    # `target_flag` is the difference from every other kind: the pairs are not a
+    # path or an app id, so they are not a positional. `_argv` sees it and emits
+    # `<flag> <target>` instead of `<verb> <target>`; a kind without it is
+    # unchanged, which is what keeps `get`, `scan`, `fix` and the rest byte-for-
+    # byte on the argv they built before this kind existed. `--depot` is
+    # `append`-typed, and one multi-line value parses into every pair it holds
+    # (`fetch.parse_raw_depots` splits on lines), so the whole paste rides in one
+    # flag and no second route is needed.
+    "getraw": {
+        "verb": "getraw",
+        "about": "download explicit depot:manifest pairs (no lua needed)",
+        "subject": "pairs",
+        "target_flag": "--depot",
+        "flags": {
+            "dry_run": ("--dry-run", False),
+            "keep_going": ("--keep-going", False),
+        },
+        "value_flags": {
+            "out": "--out",
+            "app_id": "--app-id",
+            "depotkey": "--depotkey",
+            "keys_file": "--keys-file",
+        },
+    },
     "auto": {
         "verb": "auto",
         "about": "download, patch and fix, in that order",
@@ -195,7 +227,14 @@ FOLDER_KINDS = ("scan", "fix", "crack", "archive")
 # The kinds that read or write a download, and so are told where it goes. Named
 # as a constant rather than written inline at the one place it is tested so that
 # adding a fourth download kind is a visible omission rather than a silent one.
-DOWNLOAD_KINDS = ("auto", "luatools", "verify")
+DOWNLOAD_KINDS = ("auto", "luatools", "verify", "getraw")
+
+# What `getplan`'s `--os` accepts, in the order the page offers them. Declared
+# here so the page's picker and the command's `choices=` are one list and not
+# two that drift: a page offering an OS the parser refuses is a button that
+# dies in `parse_args`, and the operator reads a usage error for a value the
+# page itself handed them.
+OS_CHOICES = ("windows", "linux", "macos")
 
 # Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
 EXIT_NEEDS_ATTENTION = 1
@@ -258,6 +297,67 @@ class Server:
             return str(zakuro_cli.DEFAULT_ROOT)
         return self.root
 
+    def status(self) -> dict:
+        """What the page needs to draw the header, the dials and the pickers.
+
+        A method on `Server` rather than the request handler, because everything
+        in it is derived from what this server *is* -- its root, its job manager,
+        the flags its kinds declare -- and none of it from the request. Keeping
+        it off the handler is also what lets a check call it directly and state
+        that the pickers the page draws are the lists the server sends, rather
+        than reading the source and hoping.
+        """
+        active = self.jobs.active()
+        return {
+            "tool": "zaku",
+            "root": self.root,
+            # What the page offers. Equal to `root` when the configured one is
+            # usable, and a working folder when it is not -- so the page never
+            # pre-fills a value that is guaranteed to refuse.
+            "suggested_root": self.suggested_root,
+            "root_refused": self.suggested_root != self.root,
+            "auth": bool(self.token),
+            # What the page's pickers are built from, sent rather than hardcoded
+            # so the page cannot offer a value the command would refuse. `--os`
+            # is `getplan`'s `windows`/`linux`/`macos`, and `--provider` is the
+            # list the tool itself would choose between -- so a page that shows a
+            # provider the CLI does not know is a page that offers a run that
+            # dies in the parser.
+            "os_choices": list(OS_CHOICES),
+            "providers": provider.list_providers(),
+            "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
+                       "options": sorted([*KINDS[k]["flags"],
+                                          *KINDS[k]["value_flags"]])}
+                      for k in sorted(KINDS)],
+            "running": sum(1 for j in active if j.state == jobs.RUNNING),
+            "queued": sum(1 for j in active if j.state == jobs.QUEUED),
+            "max_running": self.jobs.max_running,
+            "rate": round(sum(j.rate for j in active
+                              if j.state == jobs.RUNNING), 1),
+        }
+
+    def folder_answer(self, raw: str) -> dict:
+        """Whether `raw` would be refused, as a run's own guard would rule.
+
+        The one place the page's folder question is answered, so the route and
+        the check that guards it ask the same function rather than two copies of
+        the same rule. An empty path is not a refusal -- there is no folder to
+        refuse -- which is what keeps the override off an untouched page.
+
+        The guard is `zakuro_cli.guard_destination`, the same one `main()` runs
+        before any download, so this cannot report a folder as fine that a run
+        would then reject, nor the reverse.
+        """
+        if not raw:
+            return {"refuses": False, "code": "", "path": ""}
+        target = Path(raw).expanduser()
+        code = ""
+        try:
+            zakuro_cli.guard_destination(target, False)
+        except SystemExit as exc:
+            code = str(getattr(exc, "code", "") or "")
+        return {"refuses": bool(code), "code": code, "path": str(target)}
+
     # -- starting a run ------------------------------------------------
 
     def start(self, kind: str, target: str,
@@ -267,8 +367,15 @@ class Server:
             raise KeyError(f"no such thing to run: {kind!r}. "
                            f"It is one of: {', '.join(sorted(KINDS))}.")
         argv = self._argv(kind, target, options or {})
-        name = Path(target).name or target
-        appid = 0
+        if kind == "getraw":
+            # The target is a paste of pairs, not a path: `Path(target).name`
+            # would put the last line of it in the job list. The app id is the one
+            # short, stable thing to name the job by.
+            name = str((options or {}).get("app_id") or "") or "raw"
+            appid = int((options or {}).get("app_id") or 0)
+        else:
+            name = Path(target).name or target
+            appid = 0
         return self.jobs.submit(0, f"{kind} {name}",
                                 self._work(kind, argv), appid)
 
@@ -284,7 +391,15 @@ class Server:
         the real parser whether it will accept all of them.
         """
         spec = KINDS[kind]
-        argv = [spec["verb"], str(target)]
+        # Most kinds take the target as a positional. `getraw` does not: its
+        # "target" is a list of `depot:manifest` pairs, which is a flag value.
+        # `target_flag` is how a kind says so, and its absence is the old
+        # behaviour exactly -- `<verb> <target>` for everything that predates it.
+        target_flag = spec.get("target_flag")
+        if target_flag:
+            argv = [spec["verb"], target_flag, str(target)]
+        else:
+            argv = [spec["verb"], str(target)]
         for key, value in options.items():
             flag = spec["flags"].get(key)
             if flag is not None:
@@ -463,6 +578,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static(path[len("/static/"):])
         if path == "/api/status":
             return self._json(self._status())
+        if path == "/api/check-folder":
+            return self._json(self._check_folder())
         if path == "/api/library":
             return self._json(self._library())
         if path == "/api/jobs":
@@ -588,26 +705,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def _status(self):
         """What the page needs to draw the header and the RHYTHM dial."""
-        active = self.app.jobs.active()
-        return {
-            "tool": "zaku",
-            "root": self.app.root,
-            # What the page offers. Equal to `root` when the configured one is
-            # usable, and a working folder when it is not -- so the page never
-            # pre-fills a value that is guaranteed to refuse.
-            "suggested_root": self.app.suggested_root,
-            "root_refused": self.app.suggested_root != self.app.root,
-            "auth": bool(self.app.token),
-            "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
-                      "options": sorted([*KINDS[k]["flags"],
-                                         *KINDS[k]["value_flags"]])}
-                      for k in sorted(KINDS)],
-            "running": sum(1 for j in active if j.state == jobs.RUNNING),
-            "queued": sum(1 for j in active if j.state == jobs.QUEUED),
-            "max_running": self.app.jobs.max_running,
-            "rate": round(sum(j.rate for j in active
-                              if j.state == jobs.RUNNING), 1),
-        }
+        return self.app.status()
+
+    def _check_folder(self):
+        """Whether a folder the page typed would be refused, and why.
+
+        **The page may not decide this for itself.** The rule for a folder that
+        would refuse a download -- a Steam library, or a folder inside one -- is
+        `guard_destination`'s, and it is the same rule a run will apply. A page
+        that carried its own copy of that rule would offer the
+        `--allow-in-steam-library` checkbox on folders that do not need it, or
+        hide it on the one that does, and either way the operator meets the
+        refusal after the click rather than before it.
+
+        So the page asks this route, which asks the real guard through
+        `Server.folder_answer`. The answer is the refusal code the tool would
+        print, or nothing when the folder is fine. It is a `GET` with the path in
+        the query string, because the only thing being done is a question.
+        """
+        raw = urllib.parse.parse_qs(
+            urllib.parse.urlparse(self.path).query).get("path", [""])[0].strip()
+        return self.app.folder_answer(raw)
 
     def _library(self):
         """The games this machine has fetched, or a reason there are none.

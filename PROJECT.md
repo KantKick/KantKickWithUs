@@ -126,10 +126,11 @@ zaku fixes 3768760 --fetch                    # build + fix straight from lua.to
 
 zaku luatools <appid>.lua --out <root>       # download a package
 zaku get <appid> --provider <pkg> --out <root>   # download and verify
+zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1531
+python zaku_check.py                         # 1545 (1528 pass, 17 env)
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
@@ -148,8 +149,17 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2070 checks across those three suites, 2118 with `manifest_check` added** - no
+**2084 checks across those three suites, 2132 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Corrected on 2026-10-21, which makes the **ninth**. `zaku_check` is **1545**
+> (1528 pass, and the same 17 environment failures -- 15 service-dependent
+> `fetch`/`login` and the two host-dependent ones), `prep_check` **57**,
+> `selftest` **482**, `manifest_check` **48** - read off this session's run, not
+> carried forward. The previous line said **2070 / 2118** with `zaku_check` at
+> **1531** and the same 17 failures, so it had aged by **14** checks -- the ones
+> `zaku getraw` and the page's one-tab-one-view rework added. The figure to
+> trust is the one off a run, and the date is what says which run.
 
 > Corrected on 2026-10-21, which makes the **eighth**. `zaku_check` is **1531**
 > (1514 pass, and 17 environment failures -- 15 service-dependent `fetch`/`login`

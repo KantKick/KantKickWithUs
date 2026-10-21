@@ -137,6 +137,23 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # `os.name` -- a seam that reads the host's cannot see
                           # the branch this machine does not run.
                           (zaku_check._steamcmd_install_checks, "steamcmdinstall"),
+                          # The page's own controls and the server data that
+                          # fills them. Its own seam because the claim is about
+                          # `static/index.html` -- text on disk -- and the
+                          # server's `/api/status`, and the seam that checks the
+                          # argv a request becomes never reads either. An option
+                          # the page offers but never sends is invisible to a
+                          # check that only asks whether `_argv` builds it.
+                          (zaku_check._web_page_checks, "webpage"),
+                          # `zaku getraw`: two numbers pasted in, turned into the
+                          # same DepotDownloaderMod argv every other route builds,
+                          # with no lua and no `plan.build_plan`. Its own seam
+                          # because the route's whole point is the path it does
+                          # *not* take -- a mutation that quietly reintroduced a
+                          # `Package` or a lua lookup would still fetch the right
+                          # build and go green under a seam that only watched the
+                          # download.
+                          (zaku_check._getraw_checks, "getraw"),
                           # `zaku verify` without steamcmd: a folder with its own
                           # build record must verify without `load_appinfo` ever
                           # being called. Its own seam because every claim is an

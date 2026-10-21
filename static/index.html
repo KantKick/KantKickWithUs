@@ -82,6 +82,12 @@ header .conn.bad { color: var(--red); }
    invisible: two elements in one area, the later one painted over the first. */
 .dials { grid-area: dials; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 22px 0; }
 main { grid-area: main; padding: 14px 22px 22px; display: grid; gap: 14px; align-content: start; }
+/* Each tab is its own view. Only the active one lays out; the rest are out of
+   flow. `.view` is a grid with the same gap as `main`, so a view's panels sit
+   exactly where they sat when every panel shared one page. */
+.view { display: none; }
+.view.active { display: grid; gap: 14px; align-content: start; }
+.view.active.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
 .dial { background: var(--surface); border: 1px solid var(--overlay); border-radius: var(--radius); padding: 12px 14px; }
 .dial .lbl { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .dial .lbl svg { width: 15px; height: 15px; }
@@ -221,18 +227,28 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
 <aside>
   <h1>ZA<span>KU</span></h1>
   <nav id="nav">
+    <div class="grp">Download</div>
+    <button data-view="get" aria-current="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      Get a game
+    </button>
+    <button data-view="byDepot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      Get by depot
+    </button>
     <div class="grp">A folder on disk</div>
-    <button data-kind="scan" aria-current="true">
+    <button data-view="folder">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      Scan
+      Scan &amp; fix
     </button>
-    <button data-kind="fix">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      Fix
+    <div class="grp">This machine</div>
+    <button data-view="library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+      Library
     </button>
-    <button data-kind="crack">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
-      Crack
+    <button data-view="runs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
+      Runs
     </button>
   </nav>
   <div class="grp">Queue</div>
@@ -246,8 +262,8 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
 </aside>
 
 <header>
-  <span class="crumb">zaku / <span id="crumb">scan</span></span>
-  <h2 id="title">Scan a game</h2>
+  <span class="crumb">zaku / <span id="crumb">get</span></span>
+  <h2 id="title">Get a game</h2>
   <span class="spacer"></span>
   <span class="conn" id="conn">connecting&hellip;</span>
 </header>
@@ -288,60 +304,123 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
 </div>
 
 <main>
-  <section class="panel">
-    <h3>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-      Get a game
-    </h3>
-    <label for="appids">App ids or game names &mdash; download, patch and fix,
-      each one</label>
-    <textarea id="appids" rows="3" spellcheck="false"
-      placeholder="4019220&#10;Hollow Knight&#10;one per line, or comma-separated"></textarea>
-    <label for="out" style="margin-top:10px">Put them in <code>&mdash;</code> a folder,
-      and it wins over the configured root</label>
-    <input type="text" id="out" spellcheck="false" class="pathbox"
-      placeholder="C:\Games">
-    <div class="hint" id="out-note"></div>
-    <div class="opts">
-      <label><input type="checkbox" id="opt-emulator" checked> patch it</label>
-      <label><input type="checkbox" id="opt-gamefixes" checked> apply its fix</label>
-      <label><input type="checkbox" id="opt-dry"> rehearse only</label>
-      <button class="act go" id="run-auto">Run them all</button>
-    </div>
-    <div class="hint" id="auto-hint"></div>
-    <label for="drop" style="margin-top:14px">Or give me a package &mdash; a
-      <code>.lua</code>, a <code>.manifest</code>, or the
-      <code>&lt;appid&gt;.zip</code></label>
-    <div id="drop" class="drop">
-      <input type="file" id="file" accept=".lua,.manifest,.zip" hidden>
-      <button class="act" id="pick">Choose a file&hellip;</button>
-      <span id="dropname">or drop it here</span>
-    </div>
-    <div class="opts">
-      <label><input type="checkbox" id="opt-validate" checked> verify every file</label>
-      <button class="act go" id="run-package" disabled>Download its depots</button>
-    </div>
-    <div class="hint" id="pkg-hint"></div>
-  </section>
-
-  <div class="two">
+  <section class="view active" id="view-get">
     <section class="panel">
       <h3>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a9 9 0 0 1 18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M8 21h8"/></svg>
-        Games <span class="count" id="libcount"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        Get a game
       </h3>
+      <label for="appids">App ids or game names &mdash; download, patch and fix,
+        each one</label>
+      <textarea id="appids" rows="3" spellcheck="false"
+        placeholder="4019220&#10;Hollow Knight&#10;one per line, or comma-separated"></textarea>
+      <label for="out" style="margin-top:10px">Put them in <code>&mdash;</code> a folder,
+        and it wins over the configured root</label>
+      <input type="text" id="out" spellcheck="false" class="pathbox"
+        placeholder="C:\Games">
+      <div class="hint" id="out-note"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-emulator" checked> patch it</label>
+        <label><input type="checkbox" id="opt-gamefixes" checked> apply its fix</label>
+        <label><input type="checkbox" id="opt-dry"> rehearse only</label>
+        <label for="opt-os">target</label>
+        <select id="opt-os">
+          <option value="">default</option>
+        </select>
+        <label for="opt-provider">source</label>
+        <select id="opt-provider">
+          <option value="">default</option>
+        </select>
+        <button class="act go" id="run-auto">Run them all</button>
+      </div>
+      <div class="opts">
+        <label id="allow-lib-label" hidden><input type="checkbox"
+          id="opt-allow-lib"> allow it in a Steam library</label>
+      </div>
+      <div class="hint" id="allow-lib-note"></div>
+      <div class="hint" id="auto-hint"></div>
+      <label for="drop" style="margin-top:14px">Or give me a package &mdash; a
+        <code>.lua</code>, a <code>.manifest</code>, or the
+        <code>&lt;appid&gt;.zip</code></label>
+      <div id="drop" class="drop">
+        <input type="file" id="file" accept=".lua,.manifest,.zip" hidden>
+        <button class="act" id="pick">Choose a file&hellip;</button>
+        <span id="dropname">or drop it here</span>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-validate" checked> verify every file</label>
+        <button class="act go" id="run-package" disabled>Download its depots</button>
+      </div>
+      <div class="hint" id="pkg-hint"></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-byDepot">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        Get by depot &mdash; no lua needed
+      </h3>
+      <p class="hint">A depot id and a manifest id are the whole of a fetch. Paste
+        pairs and name the app they belong to; no package, no lua, no Steam
+        lookup. DepotDownloaderMod gets one process per pair, the same as every
+        other route.</p>
+      <label for="raw-app">App id the depots belong to</label>
+      <input type="text" id="raw-app" spellcheck="false" class="pathbox"
+        placeholder="4783782">
+      <label for="raw-depots" style="margin-top:10px">Depot:manifest pairs</label>
+      <textarea id="raw-depots" rows="4" spellcheck="false"
+        placeholder="4783782:2652132447606849432&#10;4783783:6266261563234905629&#10;depot:manifest, one per line"></textarea>
+      <label for="raw-out" style="margin-top:10px">Put them in &mdash; a folder</label>
+      <input type="text" id="raw-out" spellcheck="false" class="pathbox"
+        placeholder="C:\Games">
+      <div class="opts">
+        <label for="raw-key">depot key</label>
+        <input type="text" id="raw-key" spellcheck="false" class="pathbox"
+          placeholder="depot:KEY for one, or a 64-hex key for all &mdash; only if encrypted">
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="raw-dry"> rehearse only</label>
+        <label><input type="checkbox" id="raw-keep"> keep going after a depot fails</label>
+        <button class="act go" id="run-raw">Download these depots</button>
+      </div>
+      <div class="hint" id="raw-hint"></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-folder">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.9 3.9A2 2 0 0 0 8.2 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+        A folder on disk
+      </h3>
+      <p class="hint">Scan writes nothing &mdash; it reads the folder and says
+        what it needs. Fix patches it so it runs without Steam; Pack bundles the
+        patched folder to send on. Type any folder, whether or not the library
+        knows it.</p>
       <div class="pathrow">
         <input type="text" id="path" spellcheck="false" class="pathbox"
-          placeholder="or type a folder &mdash; C:\Games\Some Game">
+          placeholder="C:\Games\Some Game">
         <button class="act" id="scan-path" title="scan it, which writes nothing">Scan</button>
         <button class="act" id="fix-path" title="patch it so it runs without Steam">Fix</button>
         <button class="act" id="pack-path" title="pack the whole patched folder to send it on">Pack</button>
         <button class="act" id="add-path" title="remember it in the library">Add</button>
       </div>
       <div class="hint" id="path-hint"></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-library">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a9 9 0 0 1 18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M8 21h8"/></svg>
+        Games <span class="count" id="libcount"></span>
+      </h3>
       <div class="rows" id="games"><div class="empty">reading the library&hellip;</div></div>
     </section>
+  </section>
 
+  <section class="view" id="view-runs">
     <section class="panel">
       <h3>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
@@ -349,7 +428,7 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       </h3>
       <div class="rows" id="jobs"><div class="empty">nothing running yet</div></div>
     </section>
-  </div>
+  </section>
 </main>
 
 <script>
@@ -433,6 +512,15 @@ $("#run-auto").onclick = async () => {
   if (!$("#opt-emulator").checked) options.api_emulator = false;
   if ($("#opt-gamefixes").checked) options.game_fixes = true;
   if ($("#opt-dry").checked) options.dry_run = true;
+  // The two selects and the library checkbox. Each is sent only when the
+  // operator picked something, so an untouched page inherits the command's own
+  // defaults rather than the page re-deciding them -- which is what makes
+  // "default" mean the CLI's precedence and not a second one here.
+  const os = $("#opt-os").value;
+  if (os) options.os = os;
+  const provider = $("#opt-provider").value;
+  if (provider) options.provider = provider;
+  if ($("#opt-allow-lib").checked) options.allow_in_steam_library = true;
 
   let started = 0;
   for (const id of ids) {
@@ -451,6 +539,51 @@ $("#run-auto").onclick = async () => {
     ? `${started} queued`
     : `${started} of ${ids.length} queued`;
   hint.className = started ? "hint good" : "hint bad";
+  poll();
+};
+
+// ---- raw mode: depot:manifest pairs in, contents out -----------------
+//
+// `zaku getraw --app-id A --depot D:M` skips the package and the lua entirely:
+// the two numbers are the whole request. The page sends the paste as one
+// `--depot` value (the CLI splits it on lines) plus the app id, and the server
+// builds the same argv a terminal would. Nothing here reimplements the fetch;
+// it only hands over the numbers.
+function parsePairs(text) {
+  // One pair per line, or comma/space separated. Kept as text and handed to the
+  // CLI, which does the real validation -- a page-side copy of that rule would
+  // be a second parser to keep in step with `fetch.parse_raw_depots`.
+  return (text || "").trim();
+}
+
+$("#run-raw").onclick = async () => {
+  const hint = $("#raw-hint");
+  const appid = $("#raw-app").value.trim();
+  const pairs = parsePairs($("#raw-depots").value);
+  if (!/^\d+$/.test(appid)) {
+    hint.textContent = "an app id is required — a depot id does not imply its app";
+    hint.className = "hint bad"; return;
+  }
+  if (!pairs) { hint.textContent = "no depot:manifest pairs yet"; hint.className = "hint bad"; return; }
+  const options = { app_id: appid };
+  const out = $("#raw-out").value.trim();
+  if (out) options.out = out;
+  const key = $("#raw-key").value.trim();
+  if (key) options.depotkey = key;
+  if ($("#raw-dry").checked) options.dry_run = true;
+  if ($("#raw-keep").checked) options.keep_going = true;
+  try {
+    const job = await api("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify({ kind: "getraw", target: pairs, options }),
+    });
+    if (job.error) { hint.textContent = job.error; hint.className = "hint bad"; return; }
+    hint.textContent = `app ${appid} queued`;
+    hint.className = "hint good";
+  } catch (e) {
+    hint.textContent = String(e && e.message || e);
+    hint.className = "hint bad";
+  }
   poll();
 };
 
@@ -521,7 +654,6 @@ $("#run-package").onclick = async () => {
 
 // ---- the library --------------------------------------------------------
 let library = [];
-let kind = "scan";
 
 async function loadLibrary() {
   const box = $("#games");
@@ -567,16 +699,23 @@ function gameRow(g) {
   const v = el("button", "act", "Verify");
   v.onclick = () => startOn("verify", g.appid, {});
   acts.append(v);
+  // The folder actions, each spelled out rather than read off a selected kind.
+  // The page no longer has a selected kind -- every tab carries its own actions
+  // -- so a row that still asked one global's label would offer whatever the
+  // last nav click set.
   if (g.there) {
-    const b = el("button", "act", LABELS[kind] || "Run");
-    b.onclick = () => startOn(kind, g.dest, kind === "fix" ? { appid: g.appid } : {});
-    acts.append(b);
+    for (const [label, k, opts] of [
+      ["Scan", "scan", {}],
+      ["Fix", "fix", { appid: g.appid }],
+      ["Pack", "archive", {}]]) {
+      const b = el("button", "act", label);
+      b.onclick = () => startOn(k, g.dest, opts);
+      acts.append(b);
+    }
   }
   row.append(acts);
   return row;
 }
-
-function repaintLibrary() { $("#games").replaceChildren(...library.map(gameRow)); }
 
 // ---- a folder the library has never seen --------------------------------
 //
@@ -628,10 +767,8 @@ async function pathRun(kindName) {
   }
 }
 
-// ---- starting work ------------------------------------------------------
-const LABELS = { scan: "Scan", fix: "Fix", crack: "Crack",
-                 verify: "Verify", luatools: "Download", auto: "Auto" };
 
+// ---- starting work ------------------------------------------------------
 async function startOn(kindName, target, options) {
   try {
     await api("/api/jobs", { method: "POST",
@@ -797,16 +934,35 @@ async function updateDials() {
 }
 
 // ---- wiring -------------------------------------------------------------
-for (const b of document.querySelectorAll("nav button[data-kind]")) {
-  b.onclick = () => {
-    kind = b.dataset.kind;
-    for (const other of document.querySelectorAll("nav button[data-kind]")) {
-      other.setAttribute("aria-current", String(other === b));
-    }
-    $("#crumb").textContent = kind;
-    $("#title").textContent = LABELS[kind] + " a game";
-    repaintLibrary();
-  };
+//
+// One tab, one view. The nav used to set a `kind` variable that only re-labelled
+// the library rows while every panel stayed on screen at once; now each button
+// shows its own view and hides the rest, so a tab is the whole of what it does.
+const VIEWS = {
+  get: { title: "Get a game" },
+  byDepot: { title: "Get by depot" },
+  folder: { title: "A folder on disk" },
+  library: { title: "Library" },
+  runs: { title: "Runs" },
+};
+
+function showView(name) {
+  if (!VIEWS[name]) name = "get";
+  for (const v of document.querySelectorAll("main .view")) {
+    v.classList.toggle("active", v.id === "view-" + name);
+  }
+  for (const b of document.querySelectorAll("nav button[data-view]")) {
+    b.setAttribute("aria-current", String(b.dataset.view === name));
+  }
+  $("#crumb").textContent = name;
+  $("#title").textContent = VIEWS[name].title;
+  // The active tab is remembered per browser, so a reload lands where the
+  // operator was rather than back on the first tab.
+  try { localStorage.setItem("zaku.view", name); } catch (e) { /* private mode */ }
+}
+
+for (const b of document.querySelectorAll("nav button[data-view]")) {
+  b.onclick = () => showView(b.dataset.view);
 }
 
 loadLibrary();
@@ -849,8 +1005,63 @@ api("/api/status").then((s) => {
     };
     $("#out-note").appendChild(use);
   }
+
+  // ---- the pickers the server owns -------------------------------------
+  //
+  // Both are built from what `/api/status` sends rather than a list written
+  // here, so the page cannot offer a value the command would refuse: an OS the
+  // parser rejects or a provider the tool does not know would be a button that
+  // dies in `parse_args` with a usage error for a value the page handed over.
+  for (const os of (s.os_choices || [])) {
+    const opt = el("option", "", os);
+    opt.value = os;
+    $("#opt-os").appendChild(opt);
+  }
+  for (const p of (s.providers || [])) {
+    const opt = el("option", "", p.name + (p.quota ? ` (${p.quota})` : "")
+                   + (p.configured ? "" : " — not configured"));
+    opt.value = p.name;
+    // A provider that is not configured is still offered, but not silently:
+    // picking it is a choice the operator can make, and choosing the wrong one
+    // is recoverable, whereas hiding it makes the list lie about what exists.
+    if (!p.configured) opt.disabled = true;
+    $("#opt-provider").appendChild(opt);
+  }
+
+  // ---- the library checkbox, drawn only when it is the answer ----------
+  //
+  // `--allow-in-steam-library` exists to answer one refusal, and offering it
+  // on a folder that would not refuse is a control with nothing to do. So the
+  // server is asked -- by the same guard a run applies -- and the checkbox is
+  // shown only when the folder the operator has named would actually be
+  // refused. The question is asked of `/api/check-folder` on every change to
+  // the box, so it tracks what was typed rather than what was pre-filled.
+  let folderRefuses = false;
+  const askFolder = async () => {
+    const dir = box.value.trim();
+    let answer = { refuses: false, code: "" };
+    if (dir) {
+      try {
+        answer = await api(`/api/check-folder?path=${encodeURIComponent(dir)}`);
+      } catch (e) { answer = { refuses: false, code: "" }; }
+    }
+    folderRefuses = Boolean(answer.refuses);
+    $("#allow-lib-label").hidden = !folderRefuses;
+    $("#allow-lib-note").textContent = folderRefuses
+      ? `${dir} is inside a Steam library, so a download there is refused `
+        + `unless you allow it.`
+      : "";
+    if (!folderRefuses) $("#opt-allow-lib").checked = false;
+  };
+  box.addEventListener("change", askFolder);
+  askFolder();
 }).catch(() => {});
 setInterval(poll, 4000);
+
+// Land on the tab this browser was last on, defaulting to the first one.
+let startView = "get";
+try { startView = localStorage.getItem("zaku.view") || "get"; } catch (e) { /* private mode */ }
+showView(startView);
 </script>
 </body>
 </html>

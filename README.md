@@ -25,6 +25,7 @@ zaku search "hollow knight"       # name -> app id
 zaku probe ./Dota2                # which app is this folder?
 zaku app 1145360                  # SteamCMD: what my licence points at
 zaku depots 1145360               # DepotDownloader: specific manifests
+zaku getraw --app-id 1145360 --depot 1145361:2652132447606849432   # two numbers, no lua
 zaku luatools ./DarkAndDarker.zip # a LuaTools package, one process per depot
 zaku verify 1145360               # re-check what is on disk
 zaku verify 3768760               # ...against the build Zakuinfo.txt records, not
@@ -264,6 +265,50 @@ python zakuro_cli.py --help
 SteamCMD's first run self-installs and wants `libc6-i386` on x86-64; if it exits
 non-zero on a fresh install, that is the usual cause and `zaku tools status`
 says so.
+
+## `zaku getraw` — two numbers, no lua
+
+Every other download route has to build a plan first: `zaku get` reads a provider
+package, `zaku luatools` reads a `.lua`, `zaku auto` derives one from app info.
+`zaku getraw` skips all of it. Hand it an app id and one or more
+`depot:manifest` pairs and it drives DepotDownloaderMod directly — the same
+per-depot subprocess every other route ends in, with no package, no `.lua` and no
+`plan.build_plan` anywhere in the path.
+
+```
+zaku getraw --app-id 1145360 --depot 1145361:2652132447606849432
+zaku getraw --app-id 1145360 --depot-file pairs.txt --out ./Dota2
+zaku getraw --app-id 1145360 --depot 1145361:2652132447606849432 --dry-run
+```
+
+Use it when you already hold the two numbers — a manifest id from a sidecar, a
+forum post, or another tool — and manufacturing a `.lua` just to be allowed to
+use them would be busywork. It is the *rawest* route: it will not look up a
+branch, will not pick a platform, and will not verify the pair against anything.
+A wrong manifest id is a download of the wrong build, and nothing here will tell
+you so.
+
+`--depot` takes one pair and may be repeated; `--depot-file` reads pairs from a
+file. A line is split on `:`, `;` or whitespace, `#` starts a comment, a line
+that is not exactly two positive integers is skipped with a warning, and a depot
+listed twice is fetched once. **The app id is required**: DepotDownloaderMod
+addresses its CDN session by app, and a depot id does not imply its app, so there
+is no guessing it and no default.
+
+| flag | |
+|---|---|
+| `--app-id <n>` | required; the app the depot belongs to |
+| `--depot <d:m>` | a `depot:manifest` pair; repeatable |
+| `--depot-file <path>` | read pairs from a file, one or more per line |
+| `--depotkey <hex>` | a bare 64-hex key for every depot, or `depot:HEX` for one |
+| `--keys-file <path>` | a `depot;key` file, as the other routes write |
+| `--out <dir>` | where the contents land |
+
+A key is only needed if a depot is encrypted, and it is supplied the same way as
+everywhere else — written to a `depot;key` file, never onto the command line of
+the child. Entitlement is unchanged too: entitlement to a title still comes from
+the Steam CM handshake DepotDownloaderMod performs, and an unowned or locked
+depot is refused there with the child's own message.
 
 ## `zaku luatools` â€” a LuaTools package
 
@@ -2648,8 +2693,28 @@ pipeline to keep correct.
 |---|---|
 | **Get a game** | an app id **or game name** per line; each becomes its own queued job running `zaku auto <id> --api-emulator`, with `--game-fixes` when the box is ticked |
 | **A package** | drop a `.lua`, a `.manifest` or the `<appid>.zip` onto the page, or pick one; it is written to `<root>/packages/` and `zaku luatools` downloads its depots |
+| **Get by depot** | an app id and one or more `depot:manifest` pairs, pasted straight in; runs `zaku getraw` with no lua, package or plan — the rawest route, for when you already hold the two numbers |
 | **Games** | what `library.latest()` holds, with a **folder not there** marker — the library is a record of downloads, not a promise that they exist |
 | **Runs** | every job, live, over SSE with a 4 s poll always running behind it |
+
+### One tab, one view, and three controls that used to be missing
+
+The page is five views -- **Get a game**, **Get by depot**, **A folder on
+disk**, **Library**, **Runs** -- and each is the whole of what it does. The tab
+you were last on is remembered per browser, so a reload lands where you were.
+
+Three controls were added, because each was a choice the command line never
+received:
+
+| control | what it was | what it is now |
+|---|---|---|
+| **target OS** | a select drawing the parser's `OS_CHOICES`, sending nothing | sent as `--os`, and only when you picked one, so the command's own default stands otherwise |
+| **source** | a select drawing the provider list, sending nothing | sent as `--provider`; a provider that is not configured is listed, disabled, and marked |
+| **allow it in a Steam library** | nothing at all | a checkbox that appears only when the folder you named would actually be refused |
+
+The third one is asked by the server, not by the page: `/api/check-folder` runs
+the same guard a run would, so a folder with a `steamapps` in it is reported as
+a refusal wherever it sits on the disk, and an ordinary folder is not.
 
 There is no one-button "download, patch and fix" *in this file*. It is
 `zaku auto`, a real command that takes an id or a name, and this file starts it
@@ -3052,7 +3117,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1531 checks over the modules above. It **runs** aes_check and
+zaku_check.py       1545 checks over the modules above. It **runs** aes_check and
                     prep_check itself -- the line here used to say it did not,
                     which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
@@ -3108,7 +3173,7 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1531 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1545 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
@@ -3116,12 +3181,14 @@ python prep_check.py     #  57 checks, mostly synthetic PEs
 python _redability.py    # 254 mutations, each shown to turn a check red
 ```
 
-**2070 checks across the three main suites above; 2118 with `manifest_check`.**
+**2084 checks across the three main suites above; 2132 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1531** — adding
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1545** — adding
 them again is what made the previous `1679` wrong. Only `manifest_check` is
-genuinely additional.
+genuinely additional. (These figures are read off the 2026-10-21 run that added
+`zaku getraw` and the page's one-tab-one-view rework; the previous `2070`/`2118`
+were the platform-aware SteamCMD install's.)
 
 Both numbers are in these docs deliberately, because a total is only meaningful
 next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which is

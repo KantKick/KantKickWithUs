@@ -4,17 +4,20 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2070** across the three suites the docs name
-(`zaku_check` 1531 -- 1514 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2084** across the three suites the docs name
+(`zaku_check` 1545 -- 1528 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2118** with
+`prep_check` 57, `selftest` 482), **2132** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run for the platform-aware SteamCMD
-install (ten new checks), then the 2026-10-20 run for the patched-folder credit,
-then the 2026-10-19 runs for the `verify` reorder and
-the platform evidence split; the `zaku_check` 1507 and **2046** this line carried
-until then were the 2026-10-19 figures, and the 1491 before them had aged the
-same way `PROJECT.md`'s own line records happening to itself seven times.
+inside `zaku_check`. Read off the 2026-10-21 run for `zaku getraw` and the
+page's one-tab-one-view rework (fourteen new checks), then the 2026-10-21 run
+for the platform-aware SteamCMD install (ten new checks), then the 2026-10-20
+run for the patched-folder credit, then the 2026-10-19 runs for the `verify`
+reorder and the platform evidence split; the `zaku_check` 1531 and **2070** this
+line carried for one commit were the SteamCMD install's own run, the `zaku_check`
+1507 and **2046** before it were the 2026-10-19 figures, and the 1491 before
+them had aged the same way `PROJECT.md`'s own line records happening to itself
+seven times.
 (`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
 run at the parent commit measured **1489**, so the line had already drifted by
 two host-dependent counts before this change.)
@@ -146,6 +149,110 @@ ten fail when the platform split is removed -- the name, the installed-check
 and the routing. The seam is registered but carries no mutations yet, and
 `_redability.py`'s driver still aborts on this host at the known
 fetch-patching baseline, so the seam runs clean standalone but not through the
+driver.
+
+## 2026-10-21 - `zaku getraw`: two numbers in, and a page that is one tab per job
+
+### What landed
+
+A new route, `zaku getraw`, that takes an app id and one or more
+`depot:manifest` pairs and drives the existing DepotDownloaderMod subprocess
+directly. No provider package, no `.lua`, no `plan.build_plan`, no `Package` --
+`fetch.parse_raw_depots` reads the pairs and `fetch.run_raw` runs one
+subprocess per depot through the same `_run_depot` every other route ends in.
+
+The ask came from a concrete case: the operator holds four
+`depot:manifest` rows for a Call of Duty beta and wants the bytes, and every
+existing route demanded a `.lua` be manufactured first to be *allowed* to use
+numbers they already have. `getraw` is that permission removed.
+
+- `fetch.parse_raw_depots`: `depot:manifest`, `depot ; manifest`, whitespace,
+  or comma separated; `#` comments; a line that is not exactly two positive
+  integers is skipped with a warning; a depot listed twice is fetched once.
+- `fetch.run_raw` + `_RawPlan`: a shim that carries only `appid` and `tokens`,
+  deliberately **not** a `Plan` subclass, so nothing can reach mapping of plan
+  fields the raw route does not populate.
+- `fetch._write_raw_keys` / `_raw_key_lines`: `--depotkey` takes a bare 64-hex
+  key for every depot or `depot:HEX` for one, written to the same `depot;key`
+  file the lua path writes -- the key never reaches the child's argv.
+- `zakuro_cli.cmd_getraw`: requires `--app-id` (a depot id does not imply its
+  app, and DepotDownloaderMod addresses its CDN session by app, so there is no
+  guessing it), accepts `--depot` repeated and `--depot-file`.
+- `zaku_webapp.KINDS["getraw"]`: a new kind with `target_flag: "--depot"`, so
+  the page's paste is handed to the command as one flag value rather than as a
+  positional. `_argv` was taught the `target_flag` concept; every existing kind
+  emits byte-identical argv.
+- `static/index.html`: a "Get by depot" panel that posts `kind: "getraw"`.
+
+### The page: one tab, one view
+
+The nav used to set one global `kind` and relabel the library rows, while every
+panel stayed on screen at once -- so "Scan", "Fix" and "Crack" were three
+buttons that changed a variable, and a page that could not show a job that was
+not a game. The nav is now five views -- `Get a game`, `Get by depot`,
+`A folder on disk`, `Library`, `Runs` -- each of which is the whole of what it
+does, and the last tab is remembered per browser, so a reload lands where the
+operator was.
+
+Three controls went with it, because each was a control the command line never
+received:
+
+- **The OS and the provider are sent.** `zaku auto` inherits `getplan`'s whole
+  flag set, which includes `--os` and `--provider`; an operator who picked a
+  target OS or a source on the page was silently running on the parser's
+  defaults. Both are sent now, and only when the operator picked something, so
+  an untouched page inherits the command's own precedence instead of the page
+  re-deciding it.
+- **The lists are the server's.** Both selects are built from `/api/status`,
+  which sends `OS_CHOICES` and the provider list, so the page cannot offer an
+  OS the parser refuses or a provider the tool does not know. A provider that
+  is not configured is listed, disabled, and says so.
+- **`--allow-in-steam-library` appears only when it has something to do.** The
+  refusal it answers is the guard's, and it is asked structurally:
+  `/api/check-folder` runs the same guard a run would, so a folder with a
+  `steamapps` in it is reported as a refusal wherever it sits on the disk, and
+  an ordinary folder is not. The checkbox is drawn only for the first, and it is
+  re-asked on every change to the path, so it tracks what was typed.
+
+### What it deliberately does not do
+
+The route is the rawest one and stays that way: it does not look up a branch,
+pick a platform, or verify the pair against anything. A wrong manifest id is a
+download of the wrong build and nothing here says so. Entitlement is unchanged
+-- it still comes from the Steam CM handshake the child performs, and an
+unowned or locked depot is refused there with the child's own message.
+
+### The bug the check table caught, again
+
+`zaku getraw` was first given a `validate` flag mapped to `--validate`, and the
+`zaku_check` web guard asked the real parser and refused it: `getraw` inherits
+`getplan`, which spells that option `--no-validate` (validation is on unless
+turned off). This is the fourth time a flag in that table has not existed, and
+the guard caught the author rather than the port -- `zaku_check.py` records the
+previous three.
+
+### Tests
+
+Fourteen new checks: eight in `_getraw_checks` and six in `_web_page_checks`
+(`zaku_check.py`), in `_redability.py` seams of their own named `getraw` and
+`webpage`. The eight: the four paste shapes, the skip rule, the dedup rule, the
+CLI parse, the `-app/-depot/-manifest` argv built through the shared
+`depotdownloader.build_argv`, both `--depotkey` forms, and the page's paste
+round-tripping through the real parser. The six: each of the three new
+controls having both an element and a line that sends it; the OS list the page
+is built from being the parser's own `choices=`; `/api/status` carrying a
+non-empty provider list; the folder question being answered by the guard a run
+applies; an ordinary folder not being a refusal; and the page on disk being the
+page the checks read.
+
+**The fixes were reverted by hand and the checks watched go red**: with the
+de-duplication taken out of `parse_raw_depots` and the `target_flag` concept
+taken out of `_argv`, two of the eight go red -- the dedup, and the page's
+paste arriving as a positional; and with the page's `options.os` line removed,
+one of the six goes red -- the control with an element and no line that sends
+it. Both seams are registered but carry no mutations yet, and
+`_redability.py`'s driver still aborts on this host at the known
+fetch-patching baseline, so the seams run clean standalone but not through the
 driver.
 
 ## 2026-10-20 - a patched folder now says who patched it, and `PATCHED` turned out not to mean "wrote something"

@@ -2978,6 +2978,233 @@ def _steamcmd_install_checks(record) -> None:
            _evil.get("error") or "the traversal member was accepted")
 
 
+def _web_page_checks(record) -> None:
+    """The page's controls and the server data that fills them agree.
+
+    Two gaps closed here, and both are the same shape: a control on the page
+    that the command line it drives does not actually receive.
+
+    `zaku auto` inherits `getplan`'s whole flag set, which includes `--os` and
+    `--provider` -- so an operator who picked a target OS or a source on the
+    page was, before this, silently running on the parser's defaults. The
+    selects now send those, and the third control, `--allow-in-steam-library`,
+    only appears when the folder the operator named would be refused, so it is
+    not a checkbox with nothing to do.
+
+    The checks are read off `index.html` and off the live `Server`, not asserted
+    in prose: the property is "the page contains each option's control", which a
+    grep of the served file can state and a comment cannot. Each is paired with
+    the server side -- the pickers are built from `/api/status`, so the server
+    has to send them -- because a control whose list is empty is a control that
+    offers nothing.
+    """
+    import zaku_webapp as web_mod
+    import zakuro_cli as cli_mod
+
+    page = (web_mod.STATIC / "index.html").read_text(encoding="utf-8")
+
+    # The three options this front end added, and the control that carries each.
+    # The key is the option name `_argv` looks up; the needle is what has to be
+    # in the page for the operator to be able to set it at all -- the element's
+    # own `id=` **and** the JS line that reads it or sends it, because an element
+    # with no reader is a picture of a control and a reader with no element is a
+    # `null` dereference.
+    wanted = {
+        "os": ('id="opt-os"', "options.os"),
+        "provider": ('id="opt-provider"', "options.provider"),
+        "allow_in_steam_library": ('id="opt-allow-lib"',
+                                   "options.allow_in_steam_library"),
+    }
+    missing = [name for name, (dom, js) in wanted.items()
+               if dom not in page or js not in page]
+    record("web page: `zaku auto` sends an OS, a provider and the library "
+           "override -- each has an element on the page and a line that sends "
+           "it, so the page cannot offer a choice the run never receives",
+           not missing, f"no element/JS for: {', '.join(missing)}")
+
+    # And the command accepts every value the page can put in them. The page's
+    # `--os` options come from the server; the server's list comes from
+    # `OS_CHOICES`; and `OS_CHOICES` has to be `getplan`'s `choices=` or the
+    # page offers one the parser refuses. Read off the `auto` subparser, because
+    # `--os` lives on the `getplan` parent that `auto` inherits rather than on
+    # the top-level parser.
+    _auto_sub = None
+    for _action in cli_mod.build_parser()._actions:
+        if hasattr(_action, "choices") and _action.choices \
+                and "auto" in _action.choices:
+            _auto_sub = _action.choices["auto"]
+            break
+    _auto_os = None
+    if _auto_sub is not None:
+        for _action in _auto_sub._actions:
+            if getattr(_action, "dest", "") == "os" and _action.choices:
+                _auto_os = tuple(_action.choices)
+                break
+    record("web page: the OS list the page is built from is the parser's own "
+           "`choices=`, not a second copy that can drift from it",
+           _auto_os is not None
+           and tuple(web_mod.OS_CHOICES) == _auto_os,
+           f"page {web_mod.OS_CHOICES} vs parser {_auto_os}")
+
+    # The server actually sends both lists the pickers need. An empty dropdown
+    # is the failure mode a control-by-name check would miss entirely, so the
+    # providers list has to have entries in it and not merely be a list.
+    _status = web_mod.Server().status()
+    _providers = _status.get("providers")
+    record("web page: the status the page draws its pickers from carries the OS "
+           "list and a non-empty provider list, so neither select is born empty",
+           bool(_status.get("os_choices"))
+           and isinstance(_providers, list) and bool(_providers)
+           and all(p.get("name") for p in _providers),
+           f"os_choices={_status.get('os_choices')!r} "
+           f"providers={_providers!r}")
+
+    # The folder question is the guard's, not the page's -- and it is answered
+    # structurally, so it does not depend on this machine having a real Steam
+    # library at any particular path. A temp directory with a `steamapps` in it
+    # is a library to the guard, wherever it is, and the answer has to say so.
+    import tempfile as _tf4
+    with _tf4.TemporaryDirectory() as _td:
+        _lib = Path(_td) / "SteamLibrary"
+        (_lib / "steamapps").mkdir(parents=True)
+        _answer = web_mod.Server().folder_answer(str(_lib))
+        _plain = web_mod.Server().folder_answer(str(Path(_td) / "elsewhere"))
+    record("web page: the folder question is answered by the same guard a run "
+           "applies -- a folder with a `steamapps` in it is reported as a "
+           "refusal, wherever it sits on the disk",
+           _answer["refuses"] is True
+           and "steam_library" in _answer["code"],
+           f"answer for a synthetic library was {_answer}")
+    record("web page: and an ordinary folder is not reported as a refusal, so "
+           "the override is not offered where it does nothing",
+           _plain["refuses"] is False,
+           f"answer for an ordinary folder was {_plain}")
+
+    # The route and this check must share one answer, not two copies of the
+    # rule: `folder_answer` is what the route calls, so asking it directly and
+    # asking it through the handler are the same code path.
+    record("web page: and the version of the page the file on disk is -- not "
+           "one the server would rewrite -- is what the checks above read, so "
+           "the controls they find are the controls that ship",
+           (web_mod.STATIC / "index.html").is_file()
+           and "opt-allow-lib" in page,
+           "index.html is missing or has no library control")
+
+
+def _getraw_checks(record) -> None:
+    """`zaku getraw`: explicit depot:manifest pairs, and nothing else.
+
+    The route exists so a caller holding two numbers does not have to manufacture
+    a lua to be allowed to use them, and the whole of its correctness is that it
+    turns those numbers into the same DepotDownloaderMod argv every other route
+    produces -- without going near `plan.build_plan`, a `Package`, or a lua.
+
+    Every check here runs offline: the parse is pure, the CLI parse stops at
+    argument parsing, and the argv is built by `depotdownloader.build_argv`, which
+    only formats. Nothing reaches the CDN.
+    """
+    import appinfo as appinfo_mod
+    import depotdownloader
+    import fetch as fetch_mod
+    import zakuro_cli as cli_mod
+
+    # The four shapes a real paste arrives in, all of them read as pairs. This is
+    # the one place the raw route's input is interpreted, so it is the one place
+    # a wrong split (a manifest read as a depot, say) could silently fetch the
+    # wrong build.
+    pasted = (
+        "4783782:2652132447606849432\n"
+        "4783783 ; 6266261563234905629  # a comment survives\n"
+        "4783784 294383838837726168\n"
+        "4784149, 6862952050998158737\n"
+    )
+    pairs = fetch_mod.parse_raw_depots(pasted)
+    record("getraw: the four paste shapes all read as depot:manifest pairs",
+           pairs == [(4783782, 2652132447606849432),
+                     (4783783, 6266261563234905629),
+                     (4783784, 294383838837726168),
+                     (4784149, 6862952050998158737)],
+           str(pairs))
+
+    # A line that is not exactly two positive integers is dropped, not guessed
+    # at: a misread pair is a download of the wrong build, and the caller cannot
+    # tell that from a success.
+    record("getraw: a line that is not two positive integers is skipped, not "
+           "guessed at",
+           fetch_mod.parse_raw_depots("bad line\n0:5\n5:0\n7:8") == [(7, 8)],
+           str(fetch_mod.parse_raw_depots("bad line\n0:5\n5:0\n7:8")))
+
+    # A depot listed twice is fetched once -- the same rule `_appids_from` applies
+    # to app ids, and for the same reason: two DepotDownloaderMod processes into
+    # one directory for the same depot is a race, not a retry.
+    record("getraw: a depot listed twice is fetched once",
+           fetch_mod.parse_raw_depots("1:2\n1:2") == [(1, 2)],
+           str(fetch_mod.parse_raw_depots("1:2\n1:2")))
+
+    # The command exists, takes what the page sends, and the app id is required --
+    # a depot id does not imply its app, so a missing one is a refusal rather than
+    # an anonymous guess at app 0.
+    parsed = cli_mod.build_parser().parse_args(
+        ["getraw", "--app-id", "4783782",
+         "--depot", "4783782:2652132447606849432", "--out", "C:/out"])
+    record("getraw: the command parses an app id and a depot:manifest pair",
+           parsed.app_id == 4783782
+           and parsed.depot == ["4783782:2652132447606849432"]
+           and parsed.func is cli_mod.cmd_getraw,
+           f"{parsed.app_id} {parsed.depot}")
+
+    # The claim the whole route rests on: two numbers become the same
+    # `-app <A> -depot <D> -manifest <M>` every other route builds. Built through
+    # `depotdownloader.build_argv`, which is the function `run_one` reaches too,
+    # so this is a check on the shared driver rather than on a copy.
+    depot = appinfo_mod.Depot(depot_id=4783782,
+                              manifest_id=2652132447606849432,
+                              branch="public")
+    argv = depotdownloader.build_argv(["DepotDownloader"], appid=4783782,
+                                      depots=[depot], dest=Path("C:/out"))
+    record("getraw: the pair becomes the same -app/-depot/-manifest argv every "
+           "other route builds",
+           argv[:1] == ["DepotDownloader"]
+           and "-app" in argv and argv[argv.index("-app") + 1] == "4783782"
+           and "-depot" in argv and argv[argv.index("-depot") + 1] == "4783782"
+           and "-manifest" in argv
+           and argv[argv.index("-manifest") + 1] == "2652132447606849432",
+           " ".join(argv))
+
+    # `--depotkey` takes a bare 64-hex key (all depots) or a depot:KEY (one), and
+    # writes the same `depot;key` file the lua path writes -- so a key supplied
+    # here reaches the child the same way, and never through argv.
+    _opts = fetch_mod.Options(depotkey="ab" * 32)
+    _keys = fetch_mod._raw_key_lines(_opts, [(11, 1), (22, 2)])
+    record("getraw: a bare 64-hex --depotkey applies to every depot in the list",
+           _keys == [f"11;{'ab' * 32}", f"22;{'ab' * 32}"], str(_keys))
+    _opts = fetch_mod.Options(depotkey=f"11:{'cd' * 32}")
+    _keys = fetch_mod._raw_key_lines(_opts, [(11, 1), (22, 2)])
+    record("getraw: a depot:KEY --depotkey applies to that one depot only",
+           _keys == [f"11;{'cd' * 32}"], str(_keys))
+
+    # The web page carries the route, and the server builds an argv the parser
+    # accepts -- the same two-sided check the rest of the web kinds get. The
+    # target is a flag value here, not a positional, so `_argv` must emit
+    # `--depot <paste>` and not a bare second token.
+    import zaku_webapp as web_mod
+    raw_argv = web_mod.Server(root="C:/out")._argv(
+        "getraw",
+        "4783782:2652132447606849432\n4783783:6266261563234905629",
+        {"app_id": "4783782"})
+    _ok = False
+    try:
+        _parsed = cli_mod.build_parser().parse_args(raw_argv)
+        _ok = (_parsed.depot
+               == ["4783782:2652132447606849432\n4783783:6266261563234905629"]
+               and _parsed.app_id == 4783782)
+    except SystemExit:
+        _ok = False
+    record("getraw: the page hands the server a paste the command accepts, as "
+           "one --depot value rather than a positional",
+           _ok, " ".join(raw_argv))
+
+
 def _verify_checks(record) -> None:
     """`zaku verify` without steamcmd, which is what README §Backlog asks for.
 
@@ -5083,7 +5310,8 @@ def _fetch_job_checks(record) -> None:
     # of wrong answer.
     _SAMPLE = {"appid": "658620", "os": "windows", "branch": "public",
                "zip_path": r"C:\out\crack.zip", "out": r"C:\out",
-               "format": "7z"}
+               "format": "7z", "app_id": "4783782",
+               "depotkey": "aa" * 32, "keys_file": r"C:\out\keys.txt"}
     _bad_flags: list[str] = []
     for _kind, _spec in web_mod.KINDS.items():
         _opts = {k: True for k in _spec["flags"]}
@@ -5115,7 +5343,7 @@ def _fetch_job_checks(record) -> None:
     _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
                    "archive": "folder",
                    "luatools": "package", "verify": "app", "batch": "file",
-                   "auto": "app"}
+                   "auto": "app", "getraw": "pairs"}
     _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
                    if v["verb"] not in _POSITIONAL]
     record("web: every kind names a verb, and every verb's positional is declared "
@@ -5180,9 +5408,13 @@ def _fetch_job_checks(record) -> None:
 
     # Every kind declares which thing its target names, because that is what lets
     # the page offer the right action per row. A kind that does not say is a kind
-    # the page has to guess about.
-    record("web: every kind says whether its target is a folder, an app or a package",
-           all(k.get("subject") in ("folder", "app", "package")
+    # the page has to guess about. `pairs` is `getraw`'s target: a list of
+    # `depot:manifest` pairs, which is a flag value rather than a positional but
+    # is still the thing the kind's target names, and so still has to be
+    # declared rather than inferred.
+    record("web: every kind says whether its target is a folder, an app, a "
+           "package or a set of pairs",
+           all(k.get("subject") in ("folder", "app", "package", "pairs")
                for k in web_mod.KINDS.values()),
            str({k: v.get("subject") for k, v in web_mod.KINDS.items()}))
 
@@ -8991,6 +9223,8 @@ def run() -> list[tuple[str, bool]]:
     _guard_refusal_checks(_record)
     _config_home_checks(_record)
     _steamcmd_install_checks(_record)
+    _web_page_checks(_record)
+    _getraw_checks(_record)
     _verify_checks(_record)
     _attribution_checks(_record)
     _library_checks(_record)

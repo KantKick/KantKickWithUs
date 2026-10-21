@@ -246,6 +246,48 @@ can be run without touching zaku.
 
 ---
 
+## 2c. `zaku getraw` - the raw path, built
+
+**This is a shipped route, not research.** §2b above closed the *hubcap-free
+transfer* question; this section is a different thing that came out of the same
+session: the operator holds four `depot:manifest` rows for a Call of Duty beta
+and wants the bytes, and **every existing route demanded a `.lua` be
+manufactured first** just to be allowed to use two numbers they already have.
+
+`zaku getraw --app-id A --depot D:M` skips the plan entirely. It reads the pairs
+and drives the same per-depot DepotDownloaderMod subprocess every other route
+ends in -- no provider package, no `.lua`, no `plan.build_plan`, no `Package`.
+It shares no plan/lua/package logic with `get`/`plan`/`auto`/`luatools`; the only
+thing it reuses is the subprocess driver (`fetch._run_depot`), which is the
+point.
+
+| file | what it carries |
+|---|---|
+| `fetch.py` | `parse_raw_depots`, `run_raw`, `_RawPlan` (a shim with only `appid`/`tokens`, **not** a `Plan` subclass), `_write_raw_keys`, `_raw_key_lines` |
+| `zakuro_cli.py` | `cmd_getraw` + `_raw_depot_text`; the `getraw` subparser (`--app-id` required, `--depot` repeatable, `--depot-file`, `--depotkey`, `--keys-file`) |
+| `zaku_webapp.py` | `KINDS["getraw"]` with `target_flag: "--depot"`; `_argv` gained the `target_flag` concept so the page's paste is one flag value, not a positional |
+| `static/index.html` | a "Get by depot" panel posting `kind: "getraw"` |
+
+**Why `--app-id` is required and uncheckable here:** DepotDownloaderMod addresses
+its CDN session by app, and a depot id does not imply its app, so there is no
+default and no guess. **Entitlement is unchanged** -- it still comes from the
+Steam CM handshake the child performs, so an unowned or locked depot is refused
+there with the child's own message. **A key is needed only if a depot is
+encrypted**, and is supplied the same way as everywhere else (a `depot;key`
+file, never the child's argv).
+
+**The route deliberately invents nothing.** It will not look up a branch, pick a
+platform, or verify the pair against anything: a wrong manifest id is a download
+of the wrong build and nothing here says so. That is the trade the operator
+asked for -- the two numbers are treated as the whole request.
+
+**Still open, and unknowable from the repo:** the app id these four depots
+belong to, and whether they are encrypted / keys are held. The dry run confirms
+the plan is right ("would fetch 4 depot(s) for app ..."); an actual fetch needs
+those two facts from the operator. No live download has been run.
+
+---
+
 ## 3. What the last two sessions committed
 
 | commit | what |
@@ -268,17 +310,17 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-10-21 runs (the platform-aware SteamCMD install and the
-attribution credit):
+Read off the 2026-10-21 run that added `zaku getraw` and the page's
+one-tab-one-view rework:
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1531** total, 1514 pass | 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
+| `zaku_check` | **1545** total, 1528 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
 | `prep_check` | **57** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2070**, or **2118** with `manifest_check` | |
-| `_redability` | **254** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall` seam is registered but carries no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline |
+| | **2084**, or **2132** with `manifest_check` | |
+| `_redability` | **254** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall`, `webpage` and `getraw` seams are registered but carry no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline, so the new seams run standalone only |
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
 fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.
@@ -290,9 +332,9 @@ operator after `903b910` landed, and the operator confirmed it works.**
 
 ## 5. Copy-paste prompt for the next agent
 
-> Read `HANDOVER.md` in full before starting. There are **three** unrelated open
-> threads in it, sections 1, 2 and 2b; **pick the one you were asked for and do
-> not start the others.**
+> Read `HANDOVER.md` in full before starting. There are **four** threads in it,
+> sections 1, 2, 2b and 2c; **pick the one you were asked for and do not start
+> the others.**
 >
 > **Thread 1, attribution** is the most recent request, but **nothing is
 > implemented and no placement has been chosen** -- the operator paused before
@@ -322,3 +364,11 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > a fixture built from real data rather than a synthetic list, so the fixture
 > cannot drift into agreeing with the code under test, and probe the guard rather
 > than the helper.
+>
+> **Thread 4, `zaku getraw`.** Section 2c.**Built and tested** -- the raw path
+> (an app id and `depot:manifest` pairs in, no lua) ships in `fetch.py`,
+> `zakuro_cli.py`, `zaku_webapp.py` and `static/index.html`, with a `zaku_check`
+> seam and an `_redability` seam. The only open work is **operational**, not
+> code: the app id for the operator's four `depot:manifest` rows and whether
+> those depots are encrypted, which the repo cannot know. Do not re-implement
+> the route, and do not add a `.lua` dependency back into it.

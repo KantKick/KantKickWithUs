@@ -28,6 +28,7 @@ not sketched.
 | | status | evidence |
 |---|---|---|
 | Download a LuaTools package by manifest, one depot per process | done | `zaku luatools`, 4 depots, `cdn.tally` verified |
+| **Download by explicit `depot:manifest` pairs, with no lua at all** | done | `zaku getraw --app-id A --depot D:M`. Shares only the subprocess driver; no package, no `.lua`, no `plan.build_plan` |
 | Verify downloaded contents against the manifest | done | `verify_depot.py`, SHA-1 per file |
 | **Download a filename-encrypted depot** | done | `b278ba2`. depot 4019221, 288 files, 1,274,241,991 bytes, exit 0 |
 | Detect SteamStub from the **decoded header**, not a pattern | done | `BGI.exe` → 3.1 via magic `0xC0DEC0DF` |
@@ -834,6 +835,24 @@ or mount helpers.
   app) or content it does **not** (entitlement forging enters scope; the blocker
   becomes sourcing keys and manifests, which no public tool solved either). **Ask
   before starting either branch.**
+
+### `zaku getraw` — the raw path — **built 2026-10-21**
+
+Not the same question as the closed section above. Here the operator holds an app
+id and four `depot:manifest` rows and wants the bytes, and every existing route
+insisted on a `.lua` first. `zaku getraw --app-id A --depot D:M` treats the two
+numbers as the whole request: it drives the same per-depot DepotDownloaderMod
+subprocess every route ends in (`fetch._run_depot`), with no package, no `.lua`,
+no `plan.build_plan` and no `Package`. The long form is `HANDOVER.md` §2c.
+
+- **Repo-side: done and tested.** `fetch.parse_raw_depots`/`run_raw`,
+  `zakuro_cli.cmd_getraw` (+ subparser), `zaku_webapp.KINDS["getraw"]` with a new
+  `target_flag` concept, and a `static/index.html` panel. Eight `zaku_check`
+  checks and a `_redability` seam.
+- **Open, and only the operator can answer:** the app id those four depots belong
+  to, and whether they are encrypted. A depot id does not imply its app, so the
+  route requires `--app-id` rather than guessing; a key is only needed for an
+  encrypted depot. The dry run confirms the plan; no live download has been run.
 
 ---
 

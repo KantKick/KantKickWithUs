@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import threading
@@ -1295,3 +1296,198 @@ def _tail_reason(tail: str) -> str:
         if stripped:
             return stripped[:200]
     return "the downloader exited non-zero with no message"
+
+
+# ------------------------------------------------------------------- raw
+
+def parse_raw_depots(text: str) -> list[tuple[int, int]]:
+    """Read a list of `depot:manifest` pairs, one per line or comma-separated.
+
+    This is the whole of the raw route's input. It exists because a depot id and
+    a manifest id are the two numbers a download actually needs, and a caller who
+    has them -- from a forum post, a manifest dump, another tool -- should not
+    have to manufacture a lua to be allowed to use them. Everything the lua would
+    have supplied for a *public* fetch is either given here (the pair) or
+    optional (a name, a size, `oslist`).
+
+    Accepted, because all four are how these get pasted around:
+        4783782:2652132447606849432
+        4783782 ; 2652132447606849432
+        4783782 2652132447606849432
+
+    `#` starts a comment, so a pasted block with headers survives. Blank lines are
+    skipped. A line that is not exactly two positive integers is refused by
+    returning nothing for it rather than guessing a split: a misread pair is a
+    download of the wrong build, and the caller cannot tell that from a success.
+    """
+    pairs: list[tuple[int, int]] = []
+    seen: set[int] = set()
+    for raw_line in (text or "").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        numbers = re.findall(r"\d+", line)
+        if len(numbers) != 2:
+            log.warn(f"raw depot line {raw_line.strip()!r} is not a "
+                     f"<depot> <manifest> pair; skipped")
+            continue
+        depot_id, manifest_id = int(numbers[0]), int(numbers[1])
+        if depot_id <= 0 or manifest_id <= 0:
+            log.warn(f"raw depot line {raw_line.strip()!r} has a zero id; "
+                     f"skipped")
+            continue
+        if depot_id in seen:
+            log.warn(f"depot {depot_id} is listed twice; fetching it once")
+            continue
+        seen.add(depot_id)
+        pairs.append((depot_id, manifest_id))
+    return pairs
+
+
+def run_raw(appid: int, depots: list[tuple[int, int]], options: Options, *,
+            emit=None, cancel=None) -> Outcome:
+    """Fetch explicit `(depot, manifest)` pairs, with no package and no lua.
+
+    **Why this is separate from `run_one` and shares nothing with it.** `run_one`
+    builds a `Package`, asks a provider for a lua, builds a `Plan` and resolves
+    keys through the whole precedence chain. None of that can answer the question
+    "I already have depot 4783782 at manifest 2652132447606849432, fetch it",
+    because there is no lua to enumerate from and no package to attach a sidecar
+    to. The two numbers *are* the request.
+
+    So this skips straight to the last step `run_one` reaches -- one
+    DepotDownloaderMod process per depot -- and reuses `depotdownloader.download`
+    unchanged, which is the same driver every other route uses. A depot key, when
+    the operator has one, is written to the keys file the same way
+    (`--depotkey`, repeatable); without one, an encrypted depot fails with the
+    child's own message rather than being pre-emptively refused, because whether a
+    depot is encrypted is not knowable before Steam answers.
+
+    Returns an `Outcome` shaped like `run_one`'s so the caller's reporting does
+    not need a second code path. `depots_blocked` is always empty here: this route
+    has no key resolution to have blocked anything.
+    """
+    outcome = Outcome(appid=appid)
+    if options.dry_run:
+        outcome.ok = True
+        outcome.would_fetch = [d for d, _ in depots]
+        outcome.note = "dry run; nothing was downloaded"
+        if emit:
+            emit({"kind": "plan", "raw": [[d, m] for d, m in depots],
+                  "outcome": outcome.to_dict()})
+        return outcome
+
+    dest = Path(options.out).expanduser()
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        outcome.error = f"could not create {dest}: {exc}"
+        if emit:
+            emit({"kind": "result", "outcome": outcome.to_dict()})
+        return outcome
+    outcome.dest = str(dest)
+
+    keys_file = _write_raw_keys(dest, options, depots)
+    creds = steamcmd.Credentials.read(options.username, options.password)
+    exe = Path(options.depotdownloader) if options.depotdownloader else None
+
+    ok = 0
+    for depot_id, manifest_id in depots:
+        if cancel is not None and cancel():
+            outcome.cancelled = True
+            break
+        row = plan_mod.DepotPlan(depot_id=depot_id, manifest_id=manifest_id,
+                                 role="content")
+        report = _run_depot(row, _RawPlan(appid, options), dest, None,
+                            keys_file, "", options, cancel, dest)
+        if report.get("ok"):
+            ok += 1
+            outcome.depots_ok.append(depot_id)
+            outcome.files += int(report.get("files", 0))
+            outcome.bytes_on_disk += int(report.get("bytes", 0))
+        else:
+            outcome.depots_failed.append(
+                {"depot": depot_id, "manifest": manifest_id,
+                 "why": report.get("why", ""), "refused": report.get("refused", "")})
+            if not options.keep_going:
+                break
+        if emit:
+            emit({"kind": "depot", "depot": depot_id, "manifest": manifest_id,
+                  "ok": bool(report.get("ok"))})
+
+    outcome.ok = ok == len(depots) and not outcome.cancelled
+    if not outcome.ok and not outcome.depots_failed and outcome.cancelled:
+        outcome.note = "stopped"
+    if emit:
+        emit({"kind": "result", "outcome": outcome.to_dict()})
+    return outcome
+
+
+class _RawPlan:
+    """The handful of attributes `_run_depot` reads off a `Plan`.
+
+    `_run_depot` and `depotdownloader.download_depot` take a `Plan` only to reach
+    `plan.appid` and `plan.tokens`; nothing else on it is touched on this path.
+    Handing them the real `Plan` would mean building one from a lua this route
+    does not have -- which is the thing being avoided -- so this carries the two
+    values and no more. Deliberately not a `Plan` subclass: a subclass would
+    inherit fields that read as populated (`fetchable`, `blocked`) and would be
+    wrong here, and a reader who saw `isinstance(x, Plan)` would be entitled to
+    believe them.
+    """
+
+    def __init__(self, appid: int, options: Options) -> None:
+        self.appid = int(appid)
+        self.tokens: dict[int, str] = {}
+
+
+def _write_raw_keys(dest: Path, options: Options,
+                    depots: list[tuple[int, int]]) -> Path | None:
+    """A keys file from `--depotkey`/`--keys-file`, or `None`.
+
+    The same two sources `keys.resolve` reads first, without the chain behind
+    them: a raw fetch has no lua to draw fallback keys from, so the operator's own
+    answer is the whole of what is available. `--depotkey` is a single
+    `depot:KEY` or a bare `KEY` applied to every depot the list does not name
+    individually -- see `_raw_key_lines`.
+    """
+    lines = _raw_key_lines(options, depots)
+    if not lines:
+        return None
+    try:
+        secret = _work_dir(dest, "keys", "keys-raw.txt")
+        secret.parent.mkdir(parents=True, exist_ok=True)
+        dd.write_keys_file(secret, lines)
+    except OSError as exc:
+        log.warn(f"could not write a depotkeys file: {exc}")
+        return None
+    return secret
+
+
+def _raw_key_lines(options: Options,
+                   depots: list[tuple[int, int]]) -> list[str]:
+    """`depot;key` lines for the raw route.
+
+    `--keys-file` is read the same way the lua path reads one, via
+    `keys.from_keys_file`, so a key.vdf written for another route works here
+    unchanged. `--depotkey` on this route accepts either `depot;HEX`/`depot:HEX`
+    (that one depot) or a bare 64-hex key (every depot in the list), because a
+    raw list often shares one key and retyping it four times is how a typo gets in.
+    """
+    resolved: dict[int, str] = {}
+    if options.keys_file:
+        resolved.update(keys_mod.from_keys_file(options.keys_file))
+    flag = (options.depotkey or "").strip()
+    if flag:
+        if re.fullmatch(r"[0-9a-fA-F]{64,}", flag):
+            for depot_id, _ in depots:
+                resolved.setdefault(depot_id, flag)
+        else:
+            parts = re.split(r"[;:]", flag, maxsplit=1)
+            if len(parts) == 2 and parts[0].strip().isdigit():
+                resolved[int(parts[0].strip())] = parts[1].strip()
+            else:
+                log.warn(f"--depotkey {flag!r} is neither a depot;KEY pair nor a "
+                         f"64-hex key; ignored")
+    return [f"{depot_id};{resolved[depot_id]}"
+            for depot_id, _ in depots if depot_id in resolved]
