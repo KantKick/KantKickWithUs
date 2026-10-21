@@ -18,7 +18,17 @@ The name it packs to is `<Game Name> [ZAKURO].<ext>`. The tag is that of the
 tool that made it, and the source this took its shape from (`uc-archiver`,
 under OneDrive/Documents/zakuro-tool) writes `[Zakuro]` -- kept byte-identical
 rather than respelled, because a file already in the wild carrying that tag
-should not become a different file because the capitalisation moved.
+should not become a different file because the capitalisation moved. It is a
+default, not a rule: `--tag` overrides it, so one build can carry a different
+label without editing this module.
+
+**Extras travel in before the pack.** A pack can take up to a handful of extra
+files or folders -- a readme, a patch, a save somebody wants along -- and copy
+each into the game folder first, so what lands in the archive is the game *and*
+them, as if they had always been there. That is the same staging the source's
+`install_extra_files` and `stage_release_bits` do, and the copies are left in
+the folder afterwards rather than removed: a second run is then a no-op, and the
+folder is left holding the same thing the archive does.
 
 `crack` on a folder with nothing patched refuses, and so does this: an archive
 of an unpatched game is a copy of the game, tens of gigabytes of somebody
@@ -34,8 +44,17 @@ from typing import Any
 import log
 
 # The tag on the output name. See the module docstring for why it is capitalised
-# this way.
+# this way. It is the *default*: `build(..., tag=...)` overrides it, and the CLI
+# exposes that as `--tag`. Empty or blank falls back here rather than producing
+# a name with a hole in it.
 TAG = "[ZAKURO]"
+
+# How many extras one pack may carry. Five is the source's limit and a real one
+# rather than arbitrary: the copies land loose in the game folder, so a folder
+# that could take an unlimited number of them is a folder somebody can turn into
+# an unbounded copy target. Five is enough for a readme, a patch, a mod and a
+# save, which is the whole use.
+MAX_EXTRAS = 5
 
 # 7-Zip's default is 5. WinRAR's is -m3. Both are named rather than inlined so
 # the level is one thing to change and one thing to read.
@@ -66,6 +85,10 @@ KEEP_DIRS = (".zaku",)
 
 class ArchiverMissing(RuntimeError):
     """No archiver is installed, or the one named is not where it was said."""
+
+
+class ExtrasError(RuntimeError):
+    """An extra could not be staged: too many, or one is not there."""
 
 
 @dataclass
@@ -128,14 +151,96 @@ def find_tool(want: str = "") -> tuple[str, Path]:
         f"(looked in {', '.join(CANDIDATES['rar'])}), or pass --format.")
 
 
-def output_name(game_dir: Path, tool: str) -> Path:
+def output_name(game_dir: Path, tool: str, tag: str = "") -> Path:
     """`<Game Name> [ZAKURO].<ext>`, beside the folder rather than inside it.
 
     Beside, because inside it the archive would be packed into itself on the
     next run -- and because a folder you cannot navigate into without scrolling
     past 70 GB of yourself is not navigable.
+
+    `tag` overrides the default and is used exactly as given, so an operator who
+    wants no tag at all passes a space rather than an empty string -- an empty
+    one would silently become the default and produce `... [ZAKURO]` for
+    somebody who asked for something else.
     """
-    return game_dir.parent / f"{game_dir.name} {TAG}.{tool}"
+    return game_dir.parent / f"{game_dir.name} {tag or TAG}.{tool}"
+
+
+def stage_extras(game_dir: Path | str, items, *, dry_run: bool = False) -> list[str]:
+    """Copy up to `MAX_EXTRAS` files or folders into the game folder.
+
+    Each item is copied to the *top* of `game_dir` under its own name, so a file
+    `notes.txt` on the desktop lands as `<game>/notes.txt` and a folder `Mod`
+    lands as `<game>/Mod`. A directory is copied whole, contents and all, which
+    is what makes "point it at the mod folder" work without a second flag.
+
+    The copies are deliberately left behind: the archive is of the folder as it
+    stands, so removing them after packing would make the folder and the archive
+    disagree. A second run over the same items finds them already there and does
+    nothing, which is what makes this safe to repeat.
+
+    Returns the names placed. Raises `ExtrasError` for a missing item, a
+    too-large list, or one that would land on top of the game folder itself.
+    """
+    game = Path(game_dir).expanduser().resolve()
+    wanted = [Path(str(entry).strip().strip('"')) for entry in (items or [])
+              if str(entry).strip()]
+    if len(wanted) > MAX_EXTRAS:
+        raise ExtrasError(
+            f"{len(wanted)} extras given; a pack carries at most {MAX_EXTRAS}. "
+            f"Put the rest in a folder and add that.")
+
+    placed: list[str] = []
+    for source in wanted:
+        source = source.expanduser()
+        if not source.exists():
+            raise ExtrasError(f"extra not found: {source}")
+        dest = game / source.name
+        # A source inside the game folder is already where it would go, and one
+        # that *is* the game folder would try to copy the folder into itself.
+        try:
+            same = source.resolve() == game or dest.resolve() == source.resolve()
+        except OSError:
+            same = False
+        if same:
+            log.note(f"already in the game folder: {source.name}")
+            placed.append(source.name)
+            continue
+
+        if dry_run:
+            log.say(f"would add {source.name} to {game.name}")
+            placed.append(source.name)
+            continue
+
+        try:
+            if source.is_dir():
+                # A folder that is already there is merged rather than refused:
+                # a mod folder updated between runs should update the copy.
+                _merge_tree(source, dest)
+            else:
+                import shutil
+                if dest.is_file() and dest.read_bytes() == source.read_bytes():
+                    log.note(f"already in place: {source.name}")
+                else:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, dest)
+        except OSError as exc:
+            raise ExtrasError(f"could not add {source.name}: {exc}") from exc
+        log.say(f"added {source.name}")
+        placed.append(source.name)
+    return placed
+
+
+def _merge_tree(source: Path, dest: Path) -> None:
+    """Copy `source` over `dest`, writing every file and keeping the rest.
+
+    `shutil.copytree(..., dirs_exist_ok=True)` is exactly that contract: the
+    destination folder is allowed to already have things in it, and files from
+    the source replace same-named ones rather than the whole copy being refused.
+    A named helper so the intent reads at the call.
+    """
+    import shutil
+    shutil.copytree(source, dest, dirs_exist_ok=True)
 
 
 def _is_patched(game_dir: Path) -> bool:
@@ -179,8 +284,15 @@ def _walk_dirs(game_dir: Path):
 
 
 def build(game_dir: Path | str, out_path: Path | str = "", *,
-          tool: str = "", dry_run: bool = False) -> Archive:
-    """Pack `game_dir` into an archive and describe what happened."""
+          tool: str = "", dry_run: bool = False, tag: str = "",
+          extras=None) -> Archive:
+    """Pack `game_dir` into an archive and describe what happened.
+
+    `tag` overrides the `[ZAKURO]` on the default output name. `extras` is a
+    list of files or folders copied into the game folder before the pack, so
+    they travel inside the archive; they are staged *before* the file count is
+    taken, so what the run reports is what actually lands in the archive.
+    """
     import subprocess
 
     game = Path(game_dir).expanduser().resolve()
@@ -195,8 +307,14 @@ def build(game_dir: Path | str, out_path: Path | str = "", *,
             f"than a crack. Run `zaku fix {game}` first, or point this at a "
             f"folder that has been patched.")
 
+    # Staged before anything else so a missing extra refuses the run before it
+    # has spent an hour compressing, and so `_walk` counts them.
+    added = stage_extras(game, extras, dry_run=dry_run)
+    if added:
+        notes.append(f"{len(added)} extra(s) carried in: {', '.join(added)}")
+
     name, exe = find_tool(tool)
-    dest = Path(out_path).expanduser() if out_path else output_name(game, name)
+    dest = Path(out_path).expanduser() if out_path else output_name(game, name, tag)
     files, size = _walk(game)
     if not files:
         raise SystemExit(f"{game} has no files in it")

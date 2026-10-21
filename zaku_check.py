@@ -2399,6 +2399,61 @@ def _webapp_checks(record, web_mod, parser) -> None:
                "archive" in web_mod.FOLDER_KINDS,
                str(web_mod.FOLDER_KINDS))
 
+        # --- and the tag and the extras -------------------------------------
+        #
+        # The tag is overridable: `--tag` replaces the `[ZAKURO]` on the name,
+        # and an empty tag falls back to the default rather than leaving a hole
+        # (`Some Game .7z`) that nobody asked for.
+        _tagged = _archive_mod.output_name(
+            Path(r"C:\games\Some Game"), "rar", "[MYTAG]")
+        record("web: and the tag is overridable rather than baked in",
+               _tagged.name == "Some Game [MYTAG].rar", str(_tagged))
+        _untagged = _archive_mod.output_name(
+            Path(r"C:\games\Some Game"), "rar", "")
+        record("web: and an empty tag falls back to the default rather than "
+               "leaving a hole in the name",
+               _untagged.name == "Some Game [ZAKURO].rar", str(_untagged))
+
+        # The extras: up to five files or folders are copied into the game
+        # folder before the pack, so they travel inside the archive. Asked with
+        # a real folder and a real file, because the whole behaviour is the copy
+        # landing at the top of the game folder rather than a signature.
+        with _tf.TemporaryDirectory() as _td3:
+            _game = Path(_td3) / "Some Game"
+            _game.mkdir()
+            (_game / "game.exe").write_bytes(b"MZ")
+            _readme = Path(_td3) / "readme.txt"
+            _readme.write_text("hello", encoding="utf-8")
+            _moddir = Path(_td3) / "Mod"
+            _moddir.mkdir()
+            (_moddir / "mod.txt").write_text("m", encoding="utf-8")
+            _placed = _archive_mod.stage_extras(_game, [_readme, _moddir])
+            record("web: and an extra file and an extra folder are copied into "
+                   "the game folder before the pack",
+                   (_game / "readme.txt").is_file()
+                   and (_game / "Mod" / "mod.txt").is_file()
+                   and _placed == ["readme.txt", "Mod"],
+                   f"placed {_placed}")
+            _again = _archive_mod.stage_extras(_game, [_readme])
+            record("web: and staging an extra that is already there is a no-op "
+                   "rather than an error",
+                   _again == ["readme.txt"], str(_again))
+            _too_many = [_readme] * (_archive_mod.MAX_EXTRAS + 1)
+            try:
+                _archive_mod.stage_extras(_game, _too_many)
+                _over_limit = "accepted more than the limit"
+            except _archive_mod.ExtrasError as _exc:
+                _over_limit = str(_exc)
+            record("web: and more extras than the limit are refused by name",
+                   "at most" in _over_limit, _over_limit)
+            try:
+                _archive_mod.stage_extras(_game, [Path(_td3) / "nope.txt"])
+                _missing = "a missing extra was accepted"
+            except _archive_mod.ExtrasError as _exc:
+                _missing = str(_exc)
+            record("web: and a missing extra refuses the run before it compresses",
+                   "not found" in _missing, _missing)
+
         # --- steamcmd: two modules, one location, and one refusal -----------
         #
         # This was a `WinError 193` traceback from inside `subprocess`, found by
@@ -5311,7 +5366,12 @@ def _fetch_job_checks(record) -> None:
     _SAMPLE = {"appid": "658620", "os": "windows", "branch": "public",
                "zip_path": r"C:\out\crack.zip", "out": r"C:\out",
                "format": "7z", "app_id": "4783782",
-               "depotkey": "aa" * 32, "keys_file": r"C:\out\keys.txt"}
+               "depotkey": "aa" * 32, "keys_file": r"C:\out\keys.txt",
+               "tag": "[X]",
+               # A *list*, because `--add` is repeatable and the page sends the
+               # extras as a list: `_argv` has to emit one `--add` per item, and
+               # a scalar here would never exercise that branch.
+               "extras": [r"C:\out\a.txt", r"C:\out\b.txt"]}
     _bad_flags: list[str] = []
     for _kind, _spec in web_mod.KINDS.items():
         _opts = {k: True for k in _spec["flags"]}
@@ -5325,6 +5385,18 @@ def _fetch_job_checks(record) -> None:
             _bad_flags.append(f"{_kind}: {' '.join(_argv)}")
     record("web: every flag it can emit is one the command line accepts",
            not _bad_flags, str(_bad_flags)[:200])
+
+    # The repeatable flag, spelled out. A list value has to become one `--add`
+    # per item, and the failure it guards against is real: `str(["a", "b"])`
+    # emits `--add ['a', 'b']`, which is one bogus path, and the run would die on
+    # a folder literally called `['a', 'b']` rather than adding two files.
+    _add_argv = web_mod.Server()._argv(
+        "archive", r"C:\games\G", {"extras": [r"C:\a.txt", r"C:\b.txt"]})
+    record("web: a list of extras becomes one --add per item, not one flag "
+           "with a printed list on it",
+           _add_argv.count("--add") == 2
+           and r"C:\a.txt" in _add_argv and r"C:\b.txt" in _add_argv,
+           " ".join(_add_argv))
 
     # The guard that was missing, and the reason it was missing is the point.
     #

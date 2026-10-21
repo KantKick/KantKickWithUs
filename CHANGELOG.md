@@ -4,20 +4,22 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2084** across the three suites the docs name
-(`zaku_check` 1545 -- 1528 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2091** across the three suites the docs name
+(`zaku_check` 1552 -- 1535 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2132** with
+`prep_check` 57, `selftest` 482), **2139** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run for `zaku getraw` and the
-page's one-tab-one-view rework (fourteen new checks), then the 2026-10-21 run
-for the platform-aware SteamCMD install (ten new checks), then the 2026-10-20
-run for the patched-folder credit, then the 2026-10-19 runs for the `verify`
-reorder and the platform evidence split; the `zaku_check` 1531 and **2070** this
-line carried for one commit were the SteamCMD install's own run, the `zaku_check`
-1507 and **2046** before it were the 2026-10-19 figures, and the 1491 before
-them had aged the same way `PROJECT.md`'s own line records happening to itself
-seven times.
+inside `zaku_check`. Read off the 2026-10-21 run that added `zaku archive
+--add/--tag` (seven new checks), then the 2026-10-21 run for `zaku getraw` and
+the page's one-tab-one-view rework (fourteen new checks), then the 2026-10-21
+run for the platform-aware SteamCMD install (ten new checks), then the
+2026-10-20 run for the patched-folder credit, then the 2026-10-19 runs for the
+`verify` reorder and the platform evidence split; the `zaku_check` 1545 and
+**2084** this line carried for one commit were `zaku getraw`'s own run, the
+`zaku_check` 1531 and **2070** before it were the SteamCMD install's own run,
+the `zaku_check` 1507 and **2046** before it were the 2026-10-19 figures, and
+the 1491 before them had aged the same way `PROJECT.md`'s own line records
+happening to itself seven times.
 (`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
 run at the parent commit measured **1489**, so the line had already drifted by
 two host-dependent counts before this change.)
@@ -254,6 +256,61 @@ it. Both seams are registered but carry no mutations yet, and
 `_redability.py`'s driver still aborts on this host at the known
 fetch-patching baseline, so the seams run clean standalone but not through the
 driver.
+
+## 2026-10-21 - `zaku archive --add/--tag`: carry extras in, and name the archive what you like
+
+### What landed
+
+`zaku archive` can now take up to five extra files or folders and copy them into
+the game folder **before** it packs, so they travel inside the archive; and the
+`[ZAKURO]` tag on the output name is overridable.
+
+- `archive.stage_extras(game, items)`: copies each item to the top of the game
+  folder under its own name — a file lands as `<game>/<name>`, a folder whole.
+  Staged before `_walk`, so the file count a run reports is what actually lands
+  in the archive.
+- `archive.MAX_EXTRAS = 5`. Over the limit is refused by name, and a missing
+  extra refuses **before** the compression starts rather than after an hour of
+  packing.
+- The copies **stay** in the folder. Removing them after the pack would make the
+  folder and the archive disagree, and a second run over the same items finds
+  them already present and does nothing — which is what makes this repeatable.
+- `archive.output_name(game_dir, tool, tag="")`: `tag` replaces the default; an
+  empty `tag` falls back to `[ZAKURO]` rather than producing `Some Game .rar`.
+- `zakuro_cli`: `--add PATH` (repeatable, `action="append"`), `--tag TEXT`, and
+  `ExtrasError` added to the caught exceptions in `cmd_archive`.
+- `zaku_webapp.KINDS["archive"]`: `--tag` and `--add` in `value_flags`, with
+  `extras` sent as a **list**. `_argv` was taught a list value means a repeatable
+  flag: `--add a --add b`, not `--add ['a', 'b']`.
+- `static/index.html`: **both** the folder panel and the Games panel gained an
+  extras text area (one path per line) and a tag box, sent with the Pack
+  button. A Pack can be started from either, so the first control set with
+  anything in it wins and the two panels cannot send different extras.
+
+### The one that would have been a bug
+
+A list-valued `value_flags` entry handed straight to `str(value)` emits
+`--add ['C:\\a.txt', 'C:\\b.txt']` — one bogus path that looks like a value and
+is not one, and the run would have died on a folder literally named that rather
+than adding two files. `_argv` now iterates a list and emits one flag per item;
+`zaku_check` asks this directly rather than trusting it.
+
+### Tests
+
+Seven new checks on the web/pack block (`zaku_check.py`): the tag override, the
+empty-tag fallback, an extra file **and** an extra folder landing in the game
+folder, an already-present extra being a no-op, the over-limit refusal, a missing
+extra refusing early, and the list-to-repeatable-flag argv. `_SAMPLE` gained
+`tag` and a list-valued `extras` so the round-trip guard exercises the new
+branch.
+
+**The fixes were reverted by hand and the checks watched go red**: with
+`output_name` ignoring its `tag` argument, with the `MAX_EXTRAS` check taken out
+of `stage_extras`, and with `_argv`'s list branch replaced by a comma-join,
+three of the seven go red -- the tag override, the over-limit refusal, and the
+one-flag-per-item argv. The other four stay green, because they are about the
+staging and not about the two guards that were taken out. No new `_redability`
+seam was added: these are `zaku_check` checks, and the seam list is unchanged.
 
 ## 2026-10-20 - a patched folder now says who patched it, and `PATCHED` turned out not to mean "wrote something"
 

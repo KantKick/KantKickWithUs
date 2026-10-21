@@ -288,6 +288,42 @@ those two facts from the operator. No live download has been run.
 
 ---
 
+## 2d. `zaku archive --add/--tag` - extras and a name
+
+The operator asked the archiver (`zaku archive`) to (1) carry up to five extra
+files or folders into the game folder before packing, so they ride **inside** the
+archive, and (2) let the `[ZAKURO]` tag on the output name be changed. Both are
+in.
+
+| file | what it carries |
+|---|---|
+| `archive.py` | `MAX_EXTRAS = 5`; `ExtrasError`; `stage_extras(game, items)`; `_merge_tree`; `output_name(game, tool, tag="")` now takes a tag override; `build(..., tag="", extras=None)` stages extras **before** `_walk` so the count is what lands |
+| `zakuro_cli.py` | `cmd_archive` passes `tag`/`extras` and catches `ExtrasError`; the `archive` subparser gained `--add PATH` (`action="append"`) and `--tag TAG` |
+| `zaku_webapp.py` | `KINDS["archive"]` gained `--tag`/`--add` in `value_flags`; `_argv` taught that a **list** value emits the flag once per item |
+| `static/index.html` | **both** the folder panel and the Games panel gained an extras text area (one path per line) and a tag box, sent with the Pack button |
+
+**Decisions the operator locked, and why they read the way they do:**
+
+- **Copies stay in the game folder.** Removing them after the pack would make the
+  folder and the archive disagree about what the game is, and a second run over
+  the same items finds them already present and does nothing -- which is what
+  makes it repeatable. A no-op second run is the feature, not an accident.
+- **A folder merges rather than replacing.** `--add D:\Mods\HD` lands as
+  `<game>\HD\` with its contents; if a folder of that name is already there, the
+  trees merge (`shutil.copytree(..., dirs_exist_ok=True)`) rather than the run
+  refusing or clobbering the game's own files.
+- **Five, and refused by name.** The copies land loose in the game folder, so an
+  unbounded number of them is an unbounded copy. Over the limit says so; a
+  missing extra refuses **before** compression starts, not after an hour of it.
+- **The tag is a parameter, not a rewrite.** `output_name(game, tool, tag="")`
+  falls back to `[ZAKURO]` on an empty tag, so the default is unchanged and every
+  existing caller that passes no tag gets the old name byte for byte.
+
+**The bug the argv change existed to prevent:** a list-valued `value_flags` entry
+handed to `str(value)` emits `--add ['C:\a.txt', 'C:\b.txt']` -- one bogus path
+that looks like a value. `_argv` now iterates a list and emits `--add a --add b`;
+`zaku_check` asks this directly.
+
 ## 3. What the last two sessions committed
 
 | commit | what |
@@ -310,16 +346,17 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-10-21 run that added `zaku getraw` and the page's
+Read off the 2026-10-21 run that added `zaku archive --add/--tag` (seven
+new checks), then the 2026-10-21 run that added `zaku getraw` and the page's
 one-tab-one-view rework:
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1545** total, 1528 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
+| `zaku_check` | **1552** total, 1535 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
 | `prep_check` | **57** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2084**, or **2132** with `manifest_check` | |
+| | **2091**, or **2139** with `manifest_check` | |
 | `_redability` | **254** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall`, `webpage` and `getraw` seams are registered but carry no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline, so the new seams run standalone only |
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
@@ -332,9 +369,9 @@ operator after `903b910` landed, and the operator confirmed it works.**
 
 ## 5. Copy-paste prompt for the next agent
 
-> Read `HANDOVER.md` in full before starting. There are **four** threads in it,
-> sections 1, 2, 2b and 2c; **pick the one you were asked for and do not start
-> the others.**
+> Read `HANDOVER.md` in full before starting. There are **five** threads in it,
+> sections 1, 2, 2b, 2c and 2d; **pick the one you were asked for and do not
+> start the others.**
 >
 > **Thread 1, attribution** is the most recent request, but **nothing is
 > implemented and no placement has been chosen** -- the operator paused before
@@ -372,3 +409,10 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > code: the app id for the operator's four `depot:manifest` rows and whether
 > those depots are encrypted, which the repo cannot know. Do not re-implement
 > the route, and do not add a `.lua` dependency back into it.
+>
+> **Thread 5, `zaku archive --add/--tag`.** Section 2d.**Built and tested** --
+> up to five extras carried into the game folder before the pack, and a settable
+> tag on the output name, reachable from the Pack panel in either the folder
+> view or the Games panel. The copies stay in the folder on purpose; do not
+> "clean them up" afterwards, and do not let the extras count climb past five
+> without a reason.

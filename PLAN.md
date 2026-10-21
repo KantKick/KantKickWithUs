@@ -45,7 +45,7 @@ not sketched.
 | Library-drivable contract for a UI | done | `fetch` and `fix` mirror each other |
 | **A game and its fix in one command, from a title id** | done | app 2215260. **81 s, 1.73 GiB, anonymous, no ownership**, 5/5 applied files hash-verified, **the game launches** |
 | **Fetch a fix's own lua and zip from lua.tools** | done | `zaku auth luatools --code`, then `--fetch` with no `--for-lua`, `--steam-root` or `--from` |
-| **Pack a patched game to send it on** | done | `zaku archive`. 6418 files, 121 MiB in, 86.5 MB out, 1.47:1 |
+| **Pack a patched game to send it on** | done | `zaku archive`. 6418 files, 121 MiB in, 86.5 MB out, 1.47:1. `--add` carries up to five extras in; `--tag` renames the tag |
 | **Filter a lua download by platform** | done | `zaku luatools --os windows`. `fixes --fetch` had **no** filter at all |
 | **A folder the library has never seen** | done | a path box on the page; Add writes a library entry |
 | **The small patcher, and a check that the patch is whole** | done | `zaku autopatch`. 18 checks, 17 mutations; running them found two silent faults in `goldberg.verify` |
@@ -341,6 +341,13 @@ things.
    without its journal is a crack nobody can undo; `.DepotDownloader/` is
    pruned *in place* rather than skipped afterwards, since skipping still walks
    it.
+
+   **Extras and a name — added 2026-10-21.** `--add PATH` copies a file or
+   folder into the game folder before the pack, so it travels inside the
+   archive; at most five, since the copies land loose in the folder. The copies
+   stay afterwards, which is what makes a second run a no-op. `--tag` replaces
+   the `[ZAKURO]` on the output name. Both reachable from the Pack panel, in
+   the folder panel or the Games panel.
 
 ### 1. Per-game fixes from lua.tools — done, **and Ryuu is no longer blocked**
 

@@ -4469,8 +4469,11 @@ def cmd_archive(ctx: Context) -> int:
             made = archive_mod.build(
                 target, getattr(args, "zip", ""),
                 tool=getattr(args, "format", ""),
-                dry_run=bool(getattr(args, "dry_run", False)))
-        except (archive_mod.ArchiverMissing, FileNotFoundError) as exc:
+                dry_run=bool(getattr(args, "dry_run", False)),
+                tag=getattr(args, "tag", "") or "",
+                extras=getattr(args, "add", None) or [])
+        except (archive_mod.ArchiverMissing, archive_mod.ExtrasError,
+                FileNotFoundError) as exc:
             log.error(str(exc))
             code = 2
             continue
@@ -5157,6 +5160,16 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="which archiver to use. A filter, not a hint: asking "
                         "for one that is not installed is refused rather than "
                         "silently using the other. Default: 7-Zip, then WinRAR")
+    p.add_argument("--add", dest="add", action="append", default=[],
+                   metavar="PATH",
+                   help="a file or folder to copy into the game folder before "
+                        "packing, so it travels inside the archive. Repeat it, "
+                        f"up to {archive_mod.MAX_EXTRAS} times. The copies stay "
+                        "in the folder afterwards, so a second run is a no-op.")
+    p.add_argument("--tag", dest="tag", default="",
+                   help="the tag on the default name, replacing the "
+                        f"{archive_mod.TAG} in `<Game Name> {archive_mod.TAG}.<ext>`. "
+                        "Ignored when --zip names the output.")
     p.add_argument("--tools", dest="tools_list", action="store_true",
                    help="list the archivers and whether they are installed")
     p.add_argument("--dry-run", action="store_true",

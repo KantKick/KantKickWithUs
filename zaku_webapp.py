@@ -122,10 +122,13 @@ KINDS = {
         },
         # `--zip` is where it lands, and it is a PATH -- `archive` has no
         # `--out`, and its own default is `<Game Name> [ZAKURO].<ext>` beside
-        # the game.
+        # the game. `--add` is repeatable: the page sends a list and `_argv`
+        # emits one `--add` per item. `--tag` overrides the name's tag.
         "value_flags": {
             "zip_path": "--zip",
             "format": "--format",
+            "tag": "--tag",
+            "extras": "--add",
         },
     },
     "verify": {
@@ -407,7 +410,19 @@ class Server:
                     argv.append(flag[0])
                 continue
             value_flag = spec["value_flags"].get(key)
-            if value_flag is not None and value not in (None, "", 0, False):
+            if value_flag is None:
+                continue
+            # A list value means a repeatable flag: `--add a --add b`, not
+            # `--add [a, b]`. `archive`'s extras arrive as a list from the page
+            # and each has to become its own flag, which one `str(value)` would
+            # not do -- it would spell the Python list and argparse would take it
+            # as one bogus path.
+            if isinstance(value, (list, tuple)):
+                for item in value:
+                    if item not in (None, "", 0, False):
+                        argv += [value_flag, str(item)]
+                continue
+            if value not in (None, "", 0, False):
                 argv += [value_flag, str(value)]
         # The kinds that read or write a download are told where it is. **The
         # page may name the folder, and that wins**; with nothing named, the

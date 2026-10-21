@@ -406,6 +406,15 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         <button class="act" id="pack-path" title="pack the whole patched folder to send it on">Pack</button>
         <button class="act" id="add-path" title="remember it in the library">Add</button>
       </div>
+      <div class="extras">
+        <label for="pack-extras">Files or folders to carry in the pack
+          (up to 5, one path per line)</label>
+        <textarea id="pack-extras" class="pack-extras" rows="3" spellcheck="false"
+          placeholder="C:\Users\me\Desktop\readme.txt&#10;D:\Mods\SomeMod"></textarea>
+        <label for="pack-tag">Tag on the archive name</label>
+        <input type="text" id="pack-tag" class="pathbox pack-tag" spellcheck="false"
+          placeholder="[ZAKURO]">
+      </div>
       <div class="hint" id="path-hint"></div>
     </section>
   </section>
@@ -417,6 +426,15 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         Games <span class="count" id="libcount"></span>
       </h3>
       <div class="rows" id="games"><div class="empty">reading the library&hellip;</div></div>
+      <div class="extras">
+        <label for="pack-extras-lib">Files or folders to carry in the pack
+          (up to 5, one path per line)</label>
+        <textarea id="pack-extras-lib" class="pack-extras" rows="3" spellcheck="false"
+          placeholder="C:\Users\me\Desktop\readme.txt&#10;D:\Mods\SomeMod"></textarea>
+        <label for="pack-tag-lib">Tag on the archive name</label>
+        <input type="text" id="pack-tag-lib" class="pathbox pack-tag" spellcheck="false"
+          placeholder="[ZAKURO]">
+      </div>
     </section>
   </section>
 
@@ -709,7 +727,7 @@ function gameRow(g) {
       ["Fix", "fix", { appid: g.appid }],
       ["Pack", "archive", {}]]) {
       const b = el("button", "act", label);
-      b.onclick = () => startOn(k, g.dest, opts);
+      b.onclick = () => startOn(k, g.dest, k === "archive" ? packOptions(k) : opts);
       acts.append(b);
     }
   }
@@ -750,10 +768,11 @@ async function pathRun(kindName) {
   const hint = $("#path-hint");
   const dir = $("#path").value.trim();
   if (!dir) { hint.textContent = "type a folder first"; hint.className = "hint bad"; return; }
+  const options = packOptions(kindName);
   try {
     await api("/api/jobs", {
       method: "POST",
-      body: JSON.stringify({ kind: kindName, target: dir }),
+      body: JSON.stringify({ kind: kindName, target: dir, options }),
     });
     // The queue is the truth about whether it started; this only says it was
     // accepted. A refusal -- no such folder, a library that refuses -- arrives
@@ -765,6 +784,25 @@ async function pathRun(kindName) {
     hint.textContent = e && e.message ? e.message : String(e);
     hint.className = "hint bad";
   }
+}
+
+// The pack-only options, read from whichever extras/tag controls are on screen.
+// There are two sets -- one in the "A folder on disk" panel, one in the Games
+// panel -- because a Pack can be started from either, and the one that is not
+// visible is empty. The first set with anything in it wins, so a Pack from
+// either tab carries the same extras and tag.
+function packOptions(kindName) {
+  const options = {};
+  if (kindName !== "archive") return options;
+  for (const box of document.querySelectorAll(".pack-extras")) {
+    const extras = box.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (extras.length) { options.extras = extras; break; }
+  }
+  for (const box of document.querySelectorAll(".pack-tag")) {
+    const tag = box.value.trim();
+    if (tag) { options.tag = tag; break; }
+  }
+  return options;
 }
 
 

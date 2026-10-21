@@ -2772,6 +2772,7 @@ exactly that reason.
 ```
 zaku archive "C:\Games\Baba Is You"
 zaku archive "C:\Games\Baba Is You" --format rar --zip D:\share\game.rar
+zaku archive "C:\Games\Baba Is You" --add D:\readme.txt --add D:\Mods\HD --tag "[MINE]"
 zaku archive --tools
 ```
 
@@ -2789,10 +2790,19 @@ both depending on a checkbox is a control whose meaning is in the checkbox.
 | **Refuses an unpatched folder** | the journal is the test, not the contents: a folder with `steam_api64.dll` in it is not evidence, and plenty of unpatched games ship one |
 | **7-Zip preferred, WinRAR second** | 7-Zip is free and its output opens anywhere a RAR does |
 | **`--format` is a filter, not a hint** | asking for one that is not installed is **refused by name**, because `--format 7z` quietly producing a `.rar` is a wrong answer with nothing to show it |
-| **`<Game Name> [ZAKURO].<ext>`, beside the folder** | inside it, the next run would pack the archive into itself |
+| **`<Game Name> [ZAKURO].<ext>`, beside the folder** | inside it, the next run would pack the archive into itself. `--tag` replaces the tag |
+| **`--add PATH`, up to five** | copies a file or folder into the game folder before packing, so it travels **inside** the archive. The copies stay in the folder afterwards, so a second run is a no-op |
 | **`.zaku/` is kept** | the journal and the fix records say what was done to this folder and whether it is still there. A crack without its journal is a crack nobody can undo |
 | **`.DepotDownloader/` is pruned in place** | not skipped afterwards — skipping still walks it, and a 70 GB folder costs the same traversal either way |
 | **Never overwrites** | it is the one destructive thing here, and it would do it to a file named after a game |
+
+**Extras travel in.** `--add` takes a file or a folder and copies it to the top
+of the game folder under its own name — `--add D:\Mods\HD` lands as
+`<game>\HD\`, contents and all — so what the archive holds is the game *and* the
+things you wanted along. At most five, because the copies land loose in the
+folder and an unbounded number of them would make the pack an unbounded copy
+target. A missing extra refuses the run **before** it starts compressing, and an
+extra that is already in place is left alone rather than copied again.
 
 Measured on Baba Is You, app 736260: **6418 files, 121 MiB in, 86.5 MB out,
 1.47:1**.
@@ -3117,7 +3127,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1545 checks over the modules above. It **runs** aes_check and
+zaku_check.py       1552 checks over the modules above. It **runs** aes_check and
                     prep_check itself -- the line here used to say it did not,
                     which was the opposite of the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
@@ -3173,7 +3183,7 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1545 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1552 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 182 checks over the build record
@@ -3181,14 +3191,14 @@ python prep_check.py     #  57 checks, mostly synthetic PEs
 python _redability.py    # 254 mutations, each shown to turn a check red
 ```
 
-**2084 checks across the three main suites above; 2132 with `manifest_check`.**
+**2091 checks across the three main suites above; 2139 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1545** — adding
+`:7065`), so those 47, 57, 450 and 182 are **already inside the 1552** — adding
 them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional. (These figures are read off the 2026-10-21 run that added
-`zaku getraw` and the page's one-tab-one-view rework; the previous `2070`/`2118`
-were the platform-aware SteamCMD install's.)
+`zaku archive --add/--tag` (seven new checks); the previous `2084`/`2132` were
+`zaku getraw` and the page's one-tab-one-view rework.)
 
 Both numbers are in these docs deliberately, because a total is only meaningful
 next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which is
@@ -3438,7 +3448,11 @@ used to list it as the first thing the page could not do.
 
 **The archiver shipped the same day**, and this entry used to describe it as not
 existing. `zaku archive` packs the whole patched folder; the Pack button beside
-the path box runs it.
+the path box runs it. The page carries the two pack-only controls the command
+has: a text area of files or folders to carry in (one path per line, sent as one
+`--add` each) and a tag box that replaces the `[ZAKURO]` on the name. Both the
+folder panel and the Games panel have them, because a Pack can be started
+from either.
 
 **One thing it still cannot do:**
 

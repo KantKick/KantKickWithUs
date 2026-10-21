@@ -114,6 +114,8 @@ zaku web                                     # the same thing, in a browser
 zaku web --port 0 --token "$ZAKU_TOKEN"      # any free port, with a token
 
 zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
+zaku archive "<game dir>"                    # the whole patched folder, packed
+zaku archive "<dir>" --add notes.txt --tag "[MINE]"  # carry extras in, rename the tag
 
 zaku fixes <appid>                            # what fixes exist. Guest-safe
 zaku fixes "<game dir>" --applied             # what is applied here. No network
@@ -130,7 +132,7 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1545 (1528 pass, 17 env)
+python zaku_check.py                         # 1552 (1535 pass, 17 env)
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
@@ -149,8 +151,17 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2084 checks across those three suites, 2132 with `manifest_check` added** - no
+**2091 checks across those three suites, 2139 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Corrected on 2026-10-21, which makes the **tenth**. `zaku_check` is **1552**
+> (1535 pass, and the same 17 environment failures -- 15 service-dependent
+> `fetch`/`login` and the two host-dependent ones), `prep_check` **57**,
+> `selftest` **482**, `manifest_check` **48** - read off this session's run, not
+> carried forward. The previous line said **2084 / 2132** with `zaku_check` at
+> **1545** and the same 17 failures, so it had aged by **7** checks -- the ones
+> `zaku archive --add/--tag` added. The figure to trust is the one off a run,
+> and the date is what says which run.
 
 > Corrected on 2026-10-21, which makes the **ninth**. `zaku_check` is **1545**
 > (1528 pass, and the same 17 environment failures -- 15 service-dependent
