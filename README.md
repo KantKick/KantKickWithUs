@@ -485,32 +485,52 @@ have told the answers apart by counting. See `CHANGELOG.md` `b278ba2`, and
 A wrong key on such a depot is now refused by name rather than answered with
 ciphertext.
 
-### Is the hubcap-free path real? The manifest half is; the chunk half is not yet shown
+### Is the hubcap-free path real? The manifest half is; the chunk half is shown by pure-Rust tools
 
-This was checked against a working tool, not reasoned about.
+This was checked against working tools, not reasoned about.
 [`jericjan/SMD`](https://github.com/jericjan/SMD) is a
 Python manifest-decrypt tool whose own source proves the manifest half is
 hubcap-free: it gets gids from anonymous PICS (`steam.client.SteamClient` ->
 `get_product_info` -> `depots[id].manifests.public.gid`), fetches the manifest body
-as a plain HTTPS GET once it has a request code, and decrypts filenames with its
-own AES implementation of the same construction `cdn.parse_manifest` reads. Two
-implementations of one format, independently.
+with a bare `httpx.get` (using `CDNClient` only to pick the content server) once it
+has a request code, and decrypts filenames with its own AES implementation of the
+same construction `cdn.parse_manifest` reads. Two implementations of one format,
+independently. (SMD's own README lists `aria2`/`axel` as its transfer and requires
+GreenLuma, so it is prior art for the manifest *technique*, not a GreenLuma-free
+tool.)
 
-Two things SMD does **not** establish, and the README should not imply they are
-settled:
+Two things the manifest-only reading does **not** settle, and the README should not
+imply they are:
 
 - **It fetches the request code from a third-party server**, a base64-obfuscated
   endpoint with a Morrenus fallback. It never computes one from its own CM session.
   A zaku that wants no third-party dependency would have to do the real CM path,
   not copy that line `cdn.py` already deleted.
-- **It downloads manifests only.** No chunk loop, no chunk decrypt. It writes a
-  `depotcache` and hands the bytes to the Steam client. So a proven, current,
-  anonymous **chunk** transfer path is still unshown by anything read here.
+- **The request code is the real gate.** Since May 2022 the CDN needs a
+  short-lived code issued per `(app, depot, manifest, branch)`, gated on the asking
+  account's entitlement and returned identically to all users; `0` is a refusal,
+  server-side and keyed to entitlement not IP. The January 2025 lockdown stopped
+  codes for deep history on most games.
 
-Whether any of it matters depends on a question the operator has not answered:
-sampling content the account **owns** (GreenLuma irrelevant; manifest half +
-a chunk spike is the whole plan) or content it does **not** (entitlement forging
-enters scope and the blocker is sourcing keys, not mechanism).
+The **chunk half is not a wall**: two independent pure-Rust tools do it with no
+`.NET`. [`MCbabel/Steam-Manifest-Downloader`](https://github.com/MCbabel/Steam-Manifest-Downloader)
+ships a default built-in Rust engine (`steam-vent`) that does anonymous login,
+manifest request codes, and **chunk download and decryption in process**;
+[`landaire/steamroom`](https://github.com/landaire/steamroom) is a pure-Rust crate
+that does the same (chunk decrypt + decompress: AES-256-CBC, Valve LZMA, Valve
+zstd, zip) with a CDN server pool. So a `.NET`-free transfer is demonstrated; the
+open question is entitlement, not mechanism.
+
+Whether any of it matters depends on a question the operator **has** now
+answered: *"the whole point of the tool is to download unowned games."* That is
+the **unowned** branch, where GMRC returns `0` server-side, keyed to
+entitlement -- for exactly the titles the tool exists to fetch, so a
+`.NET`-free chunk engine would fetch none of the catalogue. The manifest half
+stays useful and is already covered (`cdn.fetch_manifest` is an anonymous GET,
+and `zaku get`/`zaku auto` take the provider package path). The thread is
+**closed**, not parked: the two Rust tools are the proof that a `.NET`-free
+chunk path *exists*, not a plan for this tool. `CHANGELOG.md` has the re-read
+and `HANDOVER.md` section 2b has the long form.
 
 
 

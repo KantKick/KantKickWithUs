@@ -805,43 +805,60 @@ rename cannot be the answer:
 - The 2026-10-19 session wrote no attribution code; the 2026-10-20 session did,
   and the full `zaku_check` run caught the excluded-run regression before commit.
 
-### A hubcap-free / `.lua`-free / `.NET`-free download path — parked 2026-10-19, gated on a question
+### A hubcap-free / `.lua`-free / `.NET`-free download path — **closed 2026-10-20, moot for this tool**
 
-Researched, **not built, and not to be built until the operator says so.** It is
-parked behind the same kind of unanswered question as attribution. The long form
-is `HANDOVER.md` §2b; the finding in short:
+Researched, **not built, and not to be built.** It was parked behind an
+owned-vs-unowned question; the operator answered it on 2026-10-20 (*"the whole
+point of the tool is to download unowned games"*), which lands on the **unowned**
+branch — GMRC returns `0` server-side for exactly those titles, so the `.NET`-free
+chunk path would fetch none of the catalogue. The thread is closed, not deferred.
+The long form is `HANDOVER.md` §2b; the finding in short:
 
-Five repos were read at source — SMD https://github.com/jericjan/SMD (the only
-one that bears on the question), DepotDownloaderMod
+Seven repos were read at source — `jericjan/SMD` https://github.com/jericjan/SMD
+(hubcap-free manifest fetch/decrypt), `MCbabel/Steam-Manifest-Downloader`
+https://github.com/MCbabel/Steam-Manifest-Downloader (default Rust engine
+`steam-vent`: chunk download + decrypt, no `.NET`) and `landaire/steamroom`
+https://github.com/landaire/steamroom (pure-Rust chunk download/decrypt/decompress)
+— all three bearing on the question — plus DepotDownloaderMod
 https://github.com/SteamAutoCracks/DepotDownloaderMod (the `.NET` binary zaku
-drives today), and three that do not — steam2-winfsp
+drives today) and three that do not — steam2-winfsp
 https://github.com/dr3murr/steam2-winfsp, Aether
 https://github.com/michelegoku3/Aether and steam2_downloader
-https://github.com/extremebleem/steam2_downloader, all greenluma-style unlockers
-or mount helpers.
+https://github.com/extremebleem/steam2_downloader (a Steam2 torrent
+browser/extractor, needs .NET 10; no Steam3 path).
 
 - **The manifest half is real and has prior art.** `jericjan/SMD` (Python,
   `steam[client]`) gets manifest gids from **anonymous PICS**
   (`SteamClient.anonymous_login()` → `get_product_info` →
   `depots[id].manifests.public.gid`), fetches the manifest body as a **plain
-  `httpx.get`** of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}` — not through a CM
-  `CDNClient` — and decrypts filenames with its own AES code matching
-  `cdn.parse_manifest`. So hubcap and `.lua` are replaceable, in Python, and
-  `cdn.py`'s surviving `manifest.luastools.xyz` half is the right half kept.
+  `httpx.get`** of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}` (using `CDNClient`
+  only to pick the content server) and decrypts filenames with its own AES code
+  matching `cdn.parse_manifest`. So hubcap and `.lua` are replaceable, in Python,
+  and `cdn.py`'s surviving `manifest.luastools.xyz` half is the right half kept.
+  SMD's own README lists `aria2`/`axel` as its transfer and requires GreenLuma --
+  it is prior art for the technique, not a GreenLuma-free tool.
 - **SMD leans on a third party for the request code** (a base64-obfuscated
   endpoint plus a Morrenus fallback); it never computes the GMRC from its own CM.
   A dependency-free zaku needs the real CM path, not that line.
-- **The chunk half is unshown.** SMD downloads **manifests only** — no chunk loop,
-  no chunk decrypt; the Steam client moves the bytes. Nothing read this session
-  proves a current anonymous **chunk** path, so the `.NET` DepotDownloaderMod
-  subprocess cannot yet be retired on evidence.
+- **The chunk half is shown** by two independent pure-Rust tools:
+  `MCbabel/Steam-Manifest-Downloader` (default engine `steam-vent`: anonymous
+  login → GMRC → chunk download + decrypt, no `.NET`) and `landaire/steamroom`
+  (Rust crate: chunk decrypt + decompress, CDN pool). So the `.NET`
+  DepotDownloaderMod subprocess is retirable on evidence; what remains is the
+  GMRC entitlement response.
 - **Sub-problem split:** metadata — solved in theory; manifest decrypt — solved in
-  theory; chunk transfer — **open**.
-- **The gate:** does zaku archive content the account **owns** (GreenLuma
-  irrelevant; the plan is PICS + mirror + a chunk spike against one real owned
-  app) or content it does **not** (entitlement forging enters scope; the blocker
-  becomes sourcing keys and manifests, which no public tool solved either). **Ask
-  before starting either branch.**
+  theory; chunk transfer — **shown** (pure-Rust tools), gated only by the GMRC.
+- **The gate, resolved:** the tool targets content the account does **not** own —
+  GMRC returns `0` server-side (Jan-2025 lockdown), so the `.NET`-free chunk path
+  is **moot** (it fetches none of the catalogue). The manifest half is already
+  covered (mirror + provider package path). **Nothing to build.** If scope ever
+  moves to owned content, the plan is one spike of a Rust engine against one owned
+  app — no new research.
+- **cs.rin.ru read this session adds no mechanism** — `f=20`/`f=22` are
+  members-only and are a file-distribution channel (no `GetManifestRequestCode` or
+  `hubcap` hits). Its `Manifesto -- Steam3 Manifest+Chunk generator` (`t=159676`)
+  is a fourth statement of the VZ/LZMA chunk container (generation side, not a
+  download path). A hubcap specimen sits at `..\luas\2130460.lua`, outside the repo.
 
 ### `zaku getraw` — the raw path — **built 2026-10-21**
 

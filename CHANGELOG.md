@@ -491,6 +491,122 @@ GreenLuma research surfaced, and it decides scope:
 The operator was asked which, and has not answered. Do not start either path
 before that is settled.
 
+### Re-read 2026-10-20 - three SMD claims corrected, and the chunk half is shown after all
+
+The 2026-10-19 entry above was re-verified against current source. Its framing
+survives -- the manifest half is hubcap-free and the owned/unowned fork still
+gates everything -- but **three sentences about SMD are wrong** and **one
+conclusion is now too pessimistic**. Nothing above is rewritten; this is the
+correction beneath it.
+
+**Three SMD claims corrected.** SMD's own source and README changed since the
+entry was written:
+
+- **`CDNClient` is used -- for the URL, not the bytes.** The entry says the
+  manifest body is fetched "**not** through the CM-authenticated `CDNClient`".
+  It is still a bare `http_utils.get_request_raw` (`httpx.get`) for the body, but
+  `smd/manifest/downloader.py:download_single_manifest` now calls
+  `cdn_client.get_content_server()` to build `{cdn_host}`. So `CDNClient` selects
+  the content server; it still does not move the manifest bytes. The distinction
+  the entry draws is right in spirit and wrong on the detail.
+- **The Steam client does not move SMD's bytes.** The entry says "the real Steam
+  client (or SteamTools) then uses [the depotcache] to pull bytes". SMD's own
+  README now lists **`aria2` / `axel`** as the transfer (`third_party/aria2c`,
+  and `axel` on Linux), and its title is struck through -- "Download ~~and
+  decrypt~~ … apparently you don't need to decrypt them for it to work".
+- **SMD requires GreenLuma.** Its README's Pre-requisites now say "This program
+  **requires that GreenLuma is installed**", and the feature list adds AppList
+  management. The entry implies SMD is a hubcap-free specimen end to end; it is
+  prior art for the *manifest technique*, not for a GreenLuma-free path.
+
+**The chunk half is shown, by tools the entry did not read.** The entry's
+sub-problem table says `chunk transfer (.NET removal)` is **still open** --
+"nothing read this session demonstrates a working anonymous chunk path". That is
+true *of the repos read in that session*. It is not true in general:
+
+- **`MCbabel/Steam-Manifest-Downloader`** (`smd.mcbabel.de`, v1.5.0, Rust + Tauri
+  v2, GPL-2.0) ships a **default built-in Rust engine** (`steam-vent`) that does
+  "anonymous login, manifest request codes, **chunk download and chunk
+  decryption, all in process, with no .NET involved". DepotDownloaderMod (.NET 9)
+  is the *optional* engine. Its own FAQ: "The pure Rust pipeline does chunk
+  download and decryption in process and needs nothing extra."
+- **`landaire/steamroom`** (Rust crate, `steamroom` on crates.io) implements the
+  same path: CM over TCP/WebSocket, manifest parse/decrypt, **chunk decrypt +
+  decompress** (AES-256-CBC, Valve LZMA, Valve zstd, zip), CDN server pool. No
+  .NET. Its `FEATURES.md` table is a feature-by-feature comparison with
+  DepotDownloader.
+
+So the third sub-problem is **not open**: two independent pure-Rust tools
+demonstrate an anonymous chunk path with no `.NET`. What remains open is only the
+**GMRC entitlement response**, which no client-side tool changes -- see below.
+
+| sub-problem | status (corrected) |
+|---|---|
+| hubcap / `.lua` metadata | **solved in theory** -- anonymous PICS `get_product_info` replaces hubcap entirely |
+| manifest decrypt | **solved in theory** -- SMD's `crypto.py`, zaku's `cdn.py`, and `steamroom` are three implementations of one format |
+| chunk transfer (.NET removal) | **shown** -- `steam-vent` (MCbabel SMD) and `steamroom` download, decrypt and decompress chunks with no `.NET`; gated only by the GMRC response |
+
+**The gate is sharper, not removed.** The owned/unowned fork above is unchanged,
+but the third-party descriptions drawn from the web pin the mechanism down
+(depotdownloader.com's manifest deep dive, SteamDB's original
+`GetManifestRequestCode` write-up): since May 2022 the CDN needs a short-lived
+request code issued per `(app, depot, manifest, branch)`; `0` is a refusal; codes
+are gated on the asking account's entitlement and are returned identically to all
+users. SteamDB: the manifest id must exist in appinfo for the branch, and an
+older id returns `AccessDenied`. The **January 2025 lockdown** stopped codes for
+deep history on most games. Consequences:
+
+- **owned** -> a code is issued -> a `.NET`-free transfer is demonstrably real
+  (`steam-vent` / `steamroom`); the one testable unknown is a spike against one
+  real owned app.
+- **unowned / old** -> code `0`, server-side, keyed to entitlement not IP.
+  Retries, VPNs and tool swaps do not change it (`depotdownloader.com`,
+  "troubleshooting/manifest-request-code"). This is the wall, and it is a policy
+  wall, not a technique one.
+
+**cs.rin.ru, read this session (members-only).** `f=20` (Developer Forum) and
+`f=22` (Steam Content Sharing) require a login; the index is public and a plain
+`curl` of it returns 401. Read with a member session, the forum is a
+**file-distribution and request channel**, not a mechanism source: searches for
+`GetManifestRequestCode` and `hubcap` return **0 matches**. Per-game `[Info]`
+threads post "Clean Steam Files … Depots & Manifests: `<depot>` - `<name>`
+[Manifest `<GID>`]", and a central "Steam metadata (manifest and ACF) files -
+share and request" thread brokers manifest files. The one Thread-3-relevant
+release is **`[Release] Manifesto -- Steam3 Manifest+Chunk generator`**
+(`t=159676`, frickinfire, 2026-07-12, `.NET`): it **generates** Steam3 chunks and
+an *unsigned* manifest from local content for TIN/Steam3 emulators, with options
+`--depot-key`, `--pack-format vz|zip|raw`, `--lzma-dict`, `--lzma-fastbytes`,
+`--lzma-algorithm`, `--chunk-size`. That is the generation side of the exact
+VZ/LZMA chunk container `cdn.py` and `steamroom` describe -- a fourth independent
+statement of the format, not a download path.
+
+**A hubcap specimen is on disk, outside the repo.** `..\luas\2130460.lua`
+(FATAL FRAME / PROJECT ZERO: Mask of the Lunar Eclipse) is a real hubcap output
+("Created by Hubcap Manifest", `hubcapmanifest.com`): inline depot keys
+(`addappid(2130461, 1, "ebca96…")`, shared depots 228988/228990 from app 228980,
+five DLCs) and **commented-out** manifest ids (`-- setManifestid(2130461,
+"3008367655729204016", 13867802106)`). It sits beside the `zaku` repo, not inside
+it, so there is nothing to commit; it is recorded as the live shape the
+metadata/entitlement half consumes.
+
+**Resolved, and it closes the thread: the mode is moot for this tool.** The
+owned-vs-unowned question the 2026-10-19 entry gated everything on was answered by
+the operator on 2026-10-20: *"the whole point of the tool is to download unowned
+games."* That is the **unowned** branch, where GMRC returns `0` server-side, keyed
+to entitlement -- for exactly the titles the tool exists to fetch. A `.NET`-free
+chunk engine would therefore fetch none of the catalogue. Consequences:
+
+- the **manifest half stays useful** and is already covered -- `cdn.fetch_manifest`
+  (`manifest.luastools.xyz`) is an anonymous GET, and `zaku get`/`zaku auto` take
+  the provider package path, sidestepping GMRC entirely;
+- the **chunk half is walled** for the tool's purpose. `steam-vent` and `steamroom`
+  remain the proof that a `.NET`-free chunk path *exists*; they are not a plan,
+  because it is reachable only for owned content.
+
+So Thread 3 is **closed**, not parked. Nothing was built, and nothing is scheduled.
+If the tool's scope ever moves to owned content, the plan is a single spike of one
+Rust engine against one owned app -- no new research needed.
+
 ## 2026-10-19, latest - `verify` stops asking steamcmd, and a depot kept with no evidence stops reading as one that was confirmed
 
 Two backlog items from `PLAN.md` section -1, both proved by reverting the fix.

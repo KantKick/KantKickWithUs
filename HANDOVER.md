@@ -17,7 +17,7 @@ start another by accident.
 |---|---|---|---|
 | 1 | attribution: what a patched folder says about who patched it | **landed 2026-10-20**: both placements, write-if-absent | section 1 |
 | 2 | Higurashi Ch.3 downloader, platform tier | **fixed 2026-10-19**: evidence split landed; the tier's non-firing remains a hypothesis | section 2 |
-| 3 | a hubcap-free, `.lua`-free, `.NET`-free download path | **research only**, no code; manifest half shown, chunk half not; gated on an unanswered question | section 2b |
+| 3 | a hubcap-free, `.lua`-free, `.NET`-free download path | **closed 2026-10-20**: the tool targets unowned titles, where GMRC returns `0`, so the chunk half is moot; the manifest half is already covered | section 2b |
 
 Read `CHANGELOG.md` for the findings and `README.md` for the user-visible
 behaviour. `PROJECT.md` holds the repo's own engineering rules -- read the
@@ -176,13 +176,14 @@ zaku get 472870 --provider "C:\Steam\config\stplug-in\472870.lua" \
 
 ---
 
-## 2b. A hubcap-free, `.lua`-free, `.NET`-free download path - researched, not built
+## 2b. A hubcap-free, `.lua`-free, `.NET`-free download path - researched, then closed
 
 **The ask** (implicit in the current stack): `zaku get` depends on three outside
 things -- hubcap/`ryuu` `.lua` for metadata, the `.lua` key tables for entitlement,
 and a `.NET` **DepotDownloaderMod** subprocess per depot for bytes. Can any of them
 go, and is a pure-Python transfer real? **No code was written.** This is the
-findings record.
+findings record, and it ends with the thread **closed** (see the gate section): the
+tool targets unowned titles, where the transfer path is blocked server-side.
 
 ### What was read
 
@@ -190,14 +191,18 @@ Five repos at source:
 
 | repo | url | bears on the question? |
 |---|---|---|
-| SMD | https://github.com/jericjan/SMD | **yes** — hubcap-free manifest fetch/decrypt |
+| SMD (`jericjan`) | https://github.com/jericjan/SMD | **yes** — hubcap-free manifest fetch/decrypt |
+| MCbabel SMD | https://github.com/MCbabel/Steam-Manifest-Downloader | **yes** — default Rust engine `steam-vent`: anonymous login → GMRC → **chunk download + decrypt, no `.NET`** |
+| steamroom | https://github.com/landaire/steamroom | **yes** — pure-Rust crate: chunk download/decrypt/decompress, CDN pool |
 | DepotDownloaderMod | https://github.com/SteamAutoCracks/DepotDownloaderMod | the `.NET` binary zaku drives today |
 | steam2-winfsp | https://github.com/dr3murr/steam2-winfsp | no — WinFSP mount helper |
 | Aether | https://github.com/michelegoku3/Aether | no — greenluma-style unlocker |
-| steam2_downloader | https://github.com/extremebleem/steam2_downloader | no — greenluma-style unlocker |
+| steam2_downloader | https://github.com/extremebleem/steam2_downloader | no — Steam2 torrent browser/extractor (needs .NET 10; no Steam3 path) |
 
-**Only SMD bears on the question**; the other four are greenluma-style unlockers or
-WinFSP mount helpers and add nothing.
+**SMD (`jericjan`) proves the manifest half; MCbabel SMD and steamroom show the
+chunk half.** The other repos add nothing. (The 2026-10-19 read named only three
+"no" repos and missed the two Rust ones; see the `### Re-read 2026-10-20` note in
+`CHANGELOG.md`.)
 
 ### What SMD proves
 
@@ -208,41 +213,97 @@ manifest tool that is hubcap-free by construction, and its source says so:
 |---|---|
 | `smd/steam_client.py` | anonymous PICS replaces hubcap: `SteamClient.anonymous_login()` then `get_product_info(app_ids)` |
 | `smd/manifest/id_resolver.py` | gid read from `depots[depot_id].manifests.public.gid`; fallbacks walk `depotfromapp` and DLC `listofdlc` |
-| `smd/manifest/downloader.py:download_single_manifest` | manifest body is a plain `httpx.get` of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}` -- **not** via CM `CDNClient` |
+| `smd/manifest/downloader.py:download_single_manifest` | the manifest body is a plain `httpx.get` (`http_utils.get_request_raw`) of `{cdn}/depot/{d}/manifest/{m}/5/{req_code}`; `CDNClient` is used only to pick the content server (`cdn_client.get_content_server()`), not to move the bytes |
 | `smd/http_utils.py:get_gmrc` | the request code is fetched from a **base64-obfuscated third-party endpoint** (+ Morrenus fallback) -- a crutch, not self-computed |
 | `smd/manifest/crypto.py:decrypt_filename` | its own AES ECB-IV-then-CBC manifest decryptor, same construction as `cdn.parse_manifest` |
 
 **And what it does not:** `download_manifests` writes
-`depotcache/{d}_{m}.manifest` and stops. No chunk loop, no chunk decrypt. The
-Steam client moves the bytes. So SMD is prior art for the **manifest** half only.
+`depotcache/{d}_{m}.manifest` and stops. No chunk loop, no chunk decrypt. Its own
+README lists **`aria2` / `axel`** as the transfer (`third_party/aria2c`, `axel` on
+Linux), so it is not a manifest-only tool whose bytes the Steam client moves --
+aria2/axel move them -- but it still has no chunk loop of its own. So SMD is prior
+art for the **manifest** half only.
+
+**And what it needs:** SMD's README pre-requisites say "This program **requires
+that GreenLuma is installed**", and its features add AppList management. It is not
+a GreenLuma-free specimen; it is prior art for the manifest *technique*, and the
+chunk half is shown elsewhere (below).
 
 ### The three sub-problems, separated
 
-| sub-problem | status after reading SMD |
+| sub-problem | status |
 |---|---|
 | hubcap / `.lua` metadata | **solved in theory** -- anonymous PICS replaces hubcap |
-| manifest decrypt | **solved in theory** -- two independent implementations of one format |
-| chunk transfer (`.NET` removal) | **OPEN** -- unshown by anything read; needs a spike |
+| manifest decrypt | **solved in theory** -- three independent implementations of one format |
+| chunk transfer (`.NET` removal) | **shown** -- `steam-vent` (MCbabel SMD) and `steamroom` download, decrypt and decompress chunks with no `.NET`; gated only by the GMRC response |
 
 `cdn.py`'s surviving half (`manifest.luastools.xyz`, `README.md` line 416) is the
 right half: SMD's bare-`httpx` manifest GET is a second confirmation the URL is
 static, and zaku may not even need the GMRC endpoint for manifests it mirrors.
 
+**The chunk half is shown by two pure-Rust tools.** `MCbabel/Steam-Manifest-Downloader`
+(`smd.mcbabel.de`, v1.5.0) ships a **default built-in Rust engine (`steam-vent`)**:
+"anonymous login, manifest request codes, chunk download and chunk decryption, all
+in process, with no .NET involved"; DepotDownloaderMod (.NET 9) is the *optional*
+engine. `landaire/steamroom` (Rust crate) implements the same: manifest
+parse/decrypt, chunk decrypt + decompress (AES-256-CBC, Valve LZMA, Valve zstd,
+zip), CDN server pool. Neither needs `.NET`. So the old "chunk transfer — OPEN,
+unshown by anything read" is retired; what remains is the GMRC entitlement
+response.
+
 ### The blocker is a question, not a technique
 
 SMD's auto path reads gids from appinfo, which carries them for **owned or
 public** content; for unowned it degrades to manual/steamdb. That is the same fork
-the GreenLuma research hit:
+the GreenLuma research hit. The web (depotdownloader.com's manifest deep dive,
+SteamDB's `GetManifestRequestCode` write-up) pins the mechanism: since May 2022 a
+short-lived request code is issued per `(app, depot, manifest, branch)`, gated on
+the asking account's entitlement, identical for all users; `0` is a refusal; the
+**January 2025 lockdown** stopped codes for deep history on most games; the gate
+is server-side and keyed to entitlement, not IP, so retries/VPNs/tool swaps do
+not move it.
 
-- **owned** -> GreenLuma irrelevant. Plan = PICS metadata + luastools manifest +
-  a spike of `valvepython/steam.CDNClient` or `bitalizer/depot-dl` against one
-  real owned app to retire the `.NET` subprocess.
-- **unowned** -> GreenLuma/SteamTools entitlement forging in scope; blocker moves
-  to sourcing keys + manifests, unsolved by any public tool.
+- **owned** -> a code is issued -> a `.NET`-free transfer is demonstrated
+  (`steam-vent` / `steamroom`). Plan = PICS metadata + luastools manifest + a spike
+  of one Rust engine against one real owned app to retire the `.NET` subprocess.
+- **unowned / old** -> code `0`, server-side; entitlement forging enters scope and
+  the blocker is sourcing keys + manifests, unsolved by any public tool.
 
-**The operator has not answered owned-vs-unowned. Do not start either path before
-that is settled.** If owned, the one testable unknown is the chunk spike, and it
-can be run without touching zaku.
+**Resolved 2026-10-20: the tool targets *unowned* titles, so the mode is moot, not
+deferred.** The operator settled the question this was gated on -- "the whole point
+of the tool is to download unowned games" -- and that lands squarely on the
+**unowned** branch. GMRC returns `0` server-side, keyed to entitlement, for exactly
+the games this tool exists to fetch; no client-side work moves it. So a `.NET`-free
+chunk engine, even built perfectly, would fetch **none** of the target catalogue:
+
+- the **manifest half stays useful** and is already covered -- the luastools mirror
+  (`cdn.fetch_manifest`) is a plain anonymous GET, and `zaku get`/`zaku auto` take
+  the provider package path, which sidesteps GMRC entirely;
+- the **chunk half is walled** for the tool's purpose. The two Rust tools remain the
+  proof that a `.NET`-free chunk path *exists* -- they are not a plan, because the
+  path is only reachable for content the account owns, which is not what this tool
+  downloads.
+
+Thread 3 is therefore **closed**, not parked. Do not build the mode. If the tool's
+scope ever changes to owned content, the spike described above is the whole plan and
+needs no new research.
+
+**cs.rin.ru was read this session and adds no mechanism.** `f=20` (Developer
+Forum) and `f=22` (Steam Content Sharing) are members-only (index public; plain
+`curl` -> 401). Read with a session, it is a file-distribution/request channel --
+searches for `GetManifestRequestCode` and `hubcap` return 0 matches. The one
+Thread-3-relevant release is **`Manifesto -- Steam3 Manifest+Chunk generator`**
+(`t=159676`, frickinfire, 2026-07-12, `.NET`), which **generates** Steam3 chunks
+and an unsigned manifest from local content for TIN/Steam3 emulators (`--depot-key`,
+`--pack-format vz|zip|raw`, `--lzma-dict`, `--lzma-algorithm`, `--chunk-size`) --
+the generation side of the same VZ/LZMA container `cdn.py` and `steamroom`
+describe, not a download path.
+
+**A hubcap specimen is on disk, outside the repo.** `..\luas\2130460.lua` (FATAL
+FRAME / PROJECT ZERO: Mask of the Lunar Eclipse) is a real hubcap output with
+inline depot keys and commented-out `setManifestid(...)` lines -- the live shape
+of the metadata/entitlement half. It is beside the `zaku` repo, not inside it, so
+nothing is committed.
 
 ---
 
@@ -387,20 +448,12 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > Do not change the fail-open policy, `plan.py`'s no-network contract, or the
 > three-tier order.
 >
-> **Thread 3, hubcap-free/.lua-free/.NET-free download.** Section 2b.
-> **Research only, no code, and gated on an unanswered question: does zaku
-> archive content the account owns, or content it does not?** Do not start
-> either branch before the operator answers it. If owned, the single testable
-> unknown is a chunk-path spike (`valvepython/steam.CDNClient` or
-> `bitalizer/depot-dl`) against one real owned app, runnable without touching
-> zaku.
+> **Thread 3, hubcap-free/.lua-free/.NET-free download.** Section 2b.**Research
+> only, no code** -- and the gate is now *answered*: the tool targets **unowned**
+> titles, so the `.NET`-free chunk mode stays **closed** (§2b's "Resolved"
+> subsection). Do not build it. The manifest half stays useful and is already
+> covered by the provider path.
 >
-> Either way: a new seam goes in **`run()` in `zaku_check.py` *and* in the seam
-> list in `_redability.py`** -- an uncalled seam is indistinguishable from a check
-> that cannot fail, which is written into the comments in both files already. Use
-> a fixture built from real data rather than a synthetic list, so the fixture
-> cannot drift into agreeing with the code under test, and probe the guard rather
-> than the helper.
 >
 > **Thread 4, `zaku getraw`.** Section 2c.**Built and tested** -- the raw path
 > (an app id and `depot:manifest` pairs in, no lua) ships in `fetch.py`,
@@ -416,3 +469,10 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > view or the Games panel. The copies stay in the folder on purpose; do not
 > "clean them up" afterwards, and do not let the extras count climb past five
 > without a reason.
+>
+> Either way: a new seam goes in **`run()` in `zaku_check.py` *and* in the seam
+> list in `_redability.py`** -- an uncalled seam is indistinguishable from a check
+> that cannot fail, which is written into the comments in both files already. Use
+> a fixture built from real data rather than a synthetic list, so the fixture
+> cannot drift into agreeing with the code under test, and probe the guard rather
+> than the helper.
