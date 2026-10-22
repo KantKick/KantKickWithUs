@@ -1408,15 +1408,16 @@ def _manifest_source_checks(record) -> None:
     _MIRROR = "https://manifest.luastools.xyz/"
     _CODE = "https://gmrc.wudrm.com/"
     _HOST = "https://steampipe.akamaized.net/"
+    _ARCHIVE = "https://archive.org/download/manifest-hub-repo/"
 
-    def _route(answers: dict[str, bytes | None], source: str):
+    def _route(answers: dict[str, bytes | None], source: str, app_id: int = 0):
         """`(raw, where, asked)` for one route, with the network stubbed."""
         stub = _Http(answers)
         saved = cdn.http_get
         cdn.http_get = stub
         try:
             raw, where = _fetch_mod.fetch_manifest(658621, 2378265908064537538,
-                                                   "", source)
+                                                   "", source, app_id)
         finally:
             cdn.http_get = saved
         return raw, where, stub.asked
@@ -1460,12 +1461,94 @@ def _manifest_source_checks(record) -> None:
             _raw is None and not any(u.startswith(_HOST) for u in _asked),
             str(_asked))
 
+    # And the same rule holds with the app id known, where the archive *would*
+    # be a route: a mirror that could not answer is a fault, so neither the
+    # archive nor the content host is asked. Without an app id the archive is
+    # skipped for a different reason, which is why this case is separate.
+    _raw, _where, _asked = _route(
+        {_MIRROR: None, _ARCHIVE: _zipped.getvalue(),
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()},
+        "auto", 658620)
+    _record("manifest source: 'auto' does not ask the archive when the mirror "
+            "could not answer",
+            _raw is None
+            and not any(u.startswith(_ARCHIVE) for u in _asked)
+            and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
     _raw, _where, _asked = _route(
         {_MIRROR: _zipped.getvalue(), _CODE: b"16792115632213543258",
          _HOST: _zipped.getvalue()}, "auto")
     _record("manifest source: 'auto' does not fall back when the mirror had "
             "the build",
             _raw is not None and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    # ---------------------------------------------------------------------
+    # The archive route: a second host, no key, no account, no token, and it
+    # is keyed by **app** rather than by depot.
+    _raw, _where, _asked = _route({_ARCHIVE: _zipped.getvalue()}, "archive",
+                                   658620)
+    _record("manifest source: 'archive' asks the archive, and not the mirror",
+            _raw is not None
+            and _asked == [_ARCHIVE + "branches.zip/branches/658620/"
+                           "658621_2378265908064537538.manifest"],
+            str(_asked))
+
+    _raw, _where, _asked = _route({_ARCHIVE: _zipped.getvalue()}, "archive", 0)
+    _record("manifest source: 'archive' with no app id asks nobody, because "
+            "there is no route to ask",
+            _raw is None and _asked == [], str(_asked))
+
+    # **No route to try is not an absence.** With no app id the archive cannot
+    # be asked, and `auto` must go on to the content host rather than stop as if
+    # the archive had answered "not here".
+    _raw, _where, _asked = _route(
+        {_MIRROR: b"", _ARCHIVE: _zipped.getvalue(),
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()}, "auto")
+    _record("manifest source: 'auto' still reaches the content host when the "
+            "app id is unknown",
+            _raw is not None
+            and any(u.startswith(_HOST) for u in _asked)
+            and not any(u.startswith(_ARCHIVE) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: b"", _ARCHIVE: b"",
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()},
+        "auto", 658620)
+    _record("manifest source: 'auto' asks the content host when the archive "
+            "said it did not have the build",
+            _raw is not None and any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: b"", _ARCHIVE: None,
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()},
+        "auto", 658620)
+    _record("manifest source: 'auto' does not fall back when the archive could "
+            "not answer",
+            _raw is None and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: b"", _ARCHIVE: _zipped.getvalue(),
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()},
+        "auto", 658620)
+    _record("manifest source: 'auto' tries the archive before the content host",
+            _raw is not None
+            and any(u.startswith(_ARCHIVE) for u in _asked)
+            and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: _zipped.getvalue(), _ARCHIVE: _zipped.getvalue(),
+         _CODE: b"16792115632213543258", _HOST: _zipped.getvalue()},
+        "auto", 658620)
+    _record("manifest source: 'auto' does not try the archive when the mirror "
+            "had the build",
+            _raw is not None
+            and not any(u.startswith(_ARCHIVE) for u in _asked),
             str(_asked))
 
     # ---------------------------------------------------------------------

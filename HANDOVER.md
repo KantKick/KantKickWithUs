@@ -451,10 +451,62 @@ handed to `str(value)` emits `--add ['C:\a.txt', 'C:\b.txt']` -- one bogus path
 that looks like a value. `_argv` now iterates a list and emits `--add a --add b`;
 `zaku_check` asks this directly.
 
-## 3. What the last two sessions committed
+## 2e. The archive manifest source - landed 2026-10-21
+
+**This is the second unlocked part of §2b, and it is shipped.** `PLAN.md` §6
+item 1 said the repository had one manifest host and no redundancy; the
+Internet Archive holds a per-file snapshot of ManifestHub at
+
+```
+https://archive.org/download/manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest
+```
+
+and that is now `--manifest-source archive`, with `auto` trying it **between**
+the mirror and the content host. `cdn.MANIFEST_MIRRORS` and
+`cdn.ARCHIVE_MIRRORS` are the two tables; `fetch._try_mirror` and
+`fetch._try_archive` feed the ladder in `fetch.fetch_manifest`.
+
+**Why it is before the content host, and not after.** The archive serves the
+same pre-decrypted bytes the mirror does -- measured: depot 658621 / manifest
+2378265908064537538, **140,655 bytes**, sha256 `8b506229...`, byte-identical to
+both the mirror and the provider's own `.manifest` sidecar. The content host
+serves the encrypted original and needs the depot key. Putting the archive
+first keeps `auto` a no-key route whenever either keyless host has the build.
+
+**What it costs, and what it does not do.** It needs no key, no account and no
+token; it hands the archive the app id and manifest id, because both are in the
+path. It is **keyed by app**, which a depot id does not imply, so `app_id` is
+threaded through the manifest fetch for this route only. Its per-depot coverage
+is uneven -- 472872 and 472873 answer 503 consistently (three attempts each),
+472871 answers 200 -- so it is a **redundancy source, not a primary**.
+
+**Two defects were found by writing the checks, and both are worth carrying
+forward.**
+
+1. **An unaskable route was being read as an absence.** With no app id the
+   archive has no URL to build, but `cdn.fetch_manifest` appended
+   `MIRROR_MISSING` after trying nothing, so `auto` stopped instead of going on
+   to the content host. It now leaves `outcome` empty when no template could be
+   used, and `fetch._try_archive` returns `may_try=True` for that case. The
+   distinction is the whole design, so it is checked directly.
+2. **A mutation that could not go red.** It edited the `may_try` guard after the
+   mirror call, but `if raw: return` above it already returned on success, so
+   the rule it claimed to break was never reached. It was retargeted at the
+   mirror-fault guard, and a separate mutation now covers the no-app-id
+   fallthrough.
+
+**Files:** `cdn.py` (`ARCHIVE_MIRRORS`, `tried` in `fetch_manifest`),
+`fetch.py` (`MANIFEST_SOURCES`, `_try_archive`, the ladder), `zakuro_cli.py`
+(`--manifest-source` choices and help, `zaku provider`), `zaku_check.py`
+(`_manifest_source_checks`, now 37 checks), `_redability.py` (ten
+manifest-source mutations). `CHANGELOG.md` has the long form.
+
+## 3. What the recent sessions committed
 
 | commit | what |
 |---|---|
+| *the commit this file ships with* | the archive manifest source, the no-app-id fallthrough, and the checks and mutations that hold both |
+| `d4751b0` | a second route to a manifest: `gmrc.py`, the request-code fetch, and `--manifest-source {mirror,cdn,auto}` |
 | `903b910` | `autopatch` runs Steamless over **every** executable with no detection gate; folder name as last-resort app id; `Outcome.unpacked`; `fix._plan` describes the real pass. Two bugs found by writing the tests, not by running them: `--dry-run` was rewriting the game, and one of three new probes could not go red at all. |
 | `1b65b8b` | both patchers infer the app id and generate `[app::dlcs]` from the store. |
 
@@ -473,18 +525,19 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-10-21 run that added `zaku archive --add/--tag` (seven
-new checks), then the 2026-10-21 run that added `zaku getraw` and the page's
+Read off the 2026-10-21 run that added the archive host (eight new checks),
+then the 2026-10-21 run that added `zaku archive --add/--tag` (seven new
+checks), then the 2026-10-21 run that added `zaku getraw` and the page's
 one-tab-one-view rework:
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1552** total, 1535 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
+| `zaku_check` | **1596** total, 1579 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
 | `prep_check` | **57** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2091**, or **2139** with `manifest_check` | |
-| `_redability` | **254** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall`, `webpage` and `getraw` seams are registered but carry no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline, so the new seams run standalone only |
+| | **2135**, or **2183** with `manifest_check` | |
+| `_redability` | **270** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall`, `webpage` and `getraw` seams are registered but carry no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline, so the ten `manifest source` mutations were measured through its `--emit` child and verified-restore loop |
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
 fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.
@@ -496,8 +549,8 @@ operator after `903b910` landed, and the operator confirmed it works.**
 
 ## 5. Copy-paste prompt for the next agent
 
-> Read `HANDOVER.md` in full before starting. There are **five** threads in it,
-> sections 1, 2, 2b, 2c and 2d; **pick the one you were asked for and do not
+> Read `HANDOVER.md` in full before starting. There are **six** threads in it,
+> sections 1, 2, 2b, 2c, 2d and 2e; **pick the one you were asked for and do not
 > start the others.**
 >
 > **Thread 1, attribution** is the most recent request, but **nothing is
@@ -535,6 +588,14 @@ operator after `903b910` landed, and the operator confirmed it works.**
 > view or the Games panel. The copies stay in the folder on purpose; do not
 > "clean them up" afterwards, and do not let the extras count climb past five
 > without a reason.
+>
+> **Thread 6, the archive manifest source.** Section 2e.**Built and tested** --
+> `archive` is a fourth `--manifest-source`, keyed by app, and `auto` tries it
+> between the mirror and the content host. Do not re-implement it and do not
+> reorder the ladder: the archive serves the mirror's pre-decrypted bytes, the
+> content host does not. The one rule to keep is that an unaskable route (no
+> app id) is not an absence; both the `cdn.py` `tried` flag and the
+> `fetch._try_archive` return value exist for that.
 >
 > Either way: a new seam goes in **`run()` in `zaku_check.py` *and* in the seam
 > list in `_redability.py`** -- an uncalled seam is indistinguishable from a check

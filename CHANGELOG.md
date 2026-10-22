@@ -4,12 +4,13 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2127** across the three suites the docs name
-(`zaku_check` 1588 -- 1571 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2135** across the three suites the docs name
+(`zaku_check` 1596 -- 1579 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2175** with
+`prep_check` 57, `selftest` 482), **2183** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run that made the manifest source
+inside `zaku_check`. Read off the 2026-10-21 run that added the archive host
+(eight new checks), then the 2026-10-21 run that made the manifest source
 a choice (twenty-nine new checks), then the 2026-10-21 run that made the
 platform tier read the package's own manifest (eight new checks), then the
 2026-10-21 run
@@ -32,15 +33,18 @@ two host-dependent counts before this change.)
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 244 -> **264**, all red, plus 8 bar mutations, 8 web mutations,
+450. Mutations 244 -> **270**, all red, plus 8 bar mutations, 8 web mutations,
 the 17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, the **7 added the same day** for the vendored RUNE
 payload, the RUNE backend and the proxy DRM method, the **4 added on
 2026-10-19** -- one reverting the `verify` reorder, three folding the platform
 evidence split back -- the **6 added on 2026-10-20** for the patched-folder
 credit, the **2 added on 2026-10-21** for the platform tier reading the
-package's own manifest, and the **8 added the same day** for the request-code
-route and the choice of route. (This line previously carried **194/194**, a figure the
+package's own manifest, the **8 added the same day** for the request-code
+route and the choice of route, and the **6 added the same day** for the archive
+host and the no-app-id fallthrough -- the ten `manifest source` labels were
+re-measured for this commit, all red. (This line previously carried
+**194/194**, a figure the
 `MUTATIONS` list had already outgrown; the count is read off
 `_redability.py`'s own "matched none of N mutation labels" line.)
 
@@ -69,6 +73,91 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-21 - the archive, as a second host for the same bytes
+
+### What landed
+
+**`archive` is a fourth manifest source**, and `auto` now tries it between the
+mirror and the content host:
+
+| value | where the manifest comes from | who is in the path |
+|---|---|---|
+| `mirror` | `manifest.luastools.xyz` -- **the default** | the mirror |
+| `archive` | the Internet Archive's snapshot of ManifestHub, served per file out of the snapshot's zip | the archive |
+| `cdn` | a request code from a third-party service, then the content host | the service, and Valve |
+| `auto` | the mirror, then the archive, then the content host | each only if the one before it said it did not have the build |
+
+The route is
+`https://archive.org/download/manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest`.
+It needs **no key, no account and no token**, which is the redundancy
+`PLAN.md` section 5 said the repository lacked.
+
+**The archive is keyed by app, not by depot.** A depot id does not imply the
+app that owns it, so `app_id` is threaded to the manifest fetch -- but only for
+this route. When it is not known, the archive has no route to try, and that is
+**not an absence**: `auto` continues to the content host rather than stopping.
+`cdn.fetch_manifest` now leaves `outcome` empty when no template could be used,
+and `fetch._try_archive` returns `may_try=True` for that case, so the
+distinction is made in one place and read in another.
+
+**The bytes are the mirror's bytes.** Measured: the archive's copy of depot
+658621 / manifest 2378265908064537538 is **140,655 bytes**, sha256
+`8b506229...`, byte-identical to what `manifest.luastools.xyz` serves and to the
+provider's own `.manifest` sidecar. Both are pre-decrypted, which is why the
+archive can stand in for the mirror in `auto` **before** the content host,
+whose copy is the encrypted original and needs the depot key.
+
+**Coverage is uneven, which is why it is a redundancy source and not a
+primary.** Measured the same day: depots **472872 and 472873 answer 503
+consistently** -- three attempts each, not a transient -- while **472871
+answers 200**. A second host that is incomplete is still a second host; it is
+not a replacement.
+
+### What went wrong, and how the suite caught it
+
+- **`auto` stopped when the archive had no app id.** The archive route's
+  "nothing was tried" answer was being reported as `MIRROR_MISSING`, so `auto`
+  treated an unaskable route as an absence and returned instead of trying the
+  content host. Fixed in `cdn.fetch_manifest` (a `tried` flag) and
+  `fetch._try_archive`; a check now asks the no-app-id case directly.
+- **One of the new mutations was blind.** It edited the `may_try` guard, but
+  the `if raw: return` above it already returned when the mirror succeeded, so
+  nothing could fire. The check it named was also the wrong rule. It was
+  retargeted at the mirror-fault guard, and a second mutation was added for the
+  no-app-id fallthrough.
+- **The archive's own fault/absence distinction** is now a check on each side:
+  an archive absence continues to the content host, an archive fault does not.
+
+### What was checked, and how it was shown red
+
+Four checks for the archive route and four for the rules around it, all offline
+through the same `cdn.http_get` stub as the rest of the seam -- **37 checks in
+`_manifest_source_checks`, all passing**.
+
+Ten `manifest source` mutations were re-measured with the driver's own
+apply -> `--emit` -> verified-restore loop, each firing its named check, **10 of
+10 red**:
+
+| mutation | went red via |
+|---|---|
+| `auto` falls back on a mirror fault | `does not fall back when the mirror could not answer` |
+| `auto` never falls back | `asks the content host when the mirror said it did not have that build` |
+| `cdn` asks the mirror as well | `does not ask the mirror at all` |
+| an absence is read as a fault | `asks the content host when the mirror said it did not have that build` |
+| the archive is skipped when the app id is known | `'archive' asks the archive, and not the mirror` |
+| the app id is not put in the archive's path | `'archive' asks the archive, and not the mirror` |
+| `auto` never tries the archive | `'auto' tries the archive before the content host` |
+| `auto` tries the archive when the mirror had the build | `'auto' does not try the archive when the mirror had the build` |
+| no app id is read as an absence | `'auto' still reaches the content host when the app id is unknown` |
+| the archive fault is read as an absence | `'auto' does not fall back when the archive could not answer` |
+
+### The counts
+
+`zaku_check` **1596** (1579 passed, and the same 17 environment failures -- 15
+service-dependent `fetch`/`login` and the two host-dependent ones), `prep_check`
+**57**, `selftest` **482**, `manifest_check` **48**. Mutations **270**, the ten
+`manifest source` labels red in this run. Read off this session's runs.
 
 ## 2026-10-21 - a second route to a manifest, and the choice of which one
 

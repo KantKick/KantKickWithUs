@@ -620,6 +620,34 @@ MANIFEST_MIRRORS = (
     "https://manifest.luastools.xyz/m/{depot}/{manifest}",
 )
 
+# **A second mirror, and it needs no key, no account and no token.**
+#
+# The Internet Archive holds a snapshot of the ManifestHub repository, and it
+# serves the individual files out of the snapshot's zip by path. So the same
+# manifests are on a second host, with no API key, no CAPTCHA and no OAuth --
+# which is the redundancy `PLAN.md` section 5 has said this repository lacks.
+#
+# It is keyed by **app**, not by depot: a depot id does not imply the app that
+# owns it, so the app id has to be plumbed through to reach it. A template with
+# `{app}` in it is skipped when the app id is not known -- there is no route to
+# try, which is not the same as a route that failed.
+#
+# **It is a redundancy source, not a primary.** It is a third-party mirror of a
+# third-party repository, and its coverage is uneven: measured 2026-10-21, the
+# Higurashi depots 472872 and 472873 answer 503 consistently -- three attempts
+# each, not a transient -- while 472871 answers 200. The snapshot is what it
+# is.
+#
+# **The bytes are the mirror's bytes.** Measured: the archive's copy of depot
+# 658621 / manifest 2378265908064537538 is 140,655 bytes with sha256
+# `8b506229...`, which is byte-for-byte the copy `manifest.luastools.xyz`
+# serves -- and the same hash this file's comment below records as identical to
+# a provider's own sidecar. Both serve the build pre-decrypted.
+ARCHIVE_MIRRORS = (
+    "https://archive.org/download/manifest-hub-repo/branches.zip/branches/"
+    "{app}/{depot}_{manifest}.manifest",
+)
+
 # **What a mirror fetch that failed actually means.** The two are different
 # answers and the difference matters: a mirror that answered and did not have
 # the build is an *absence*, and a mirror that did not answer is a *fault*. A
@@ -662,7 +690,8 @@ def has_magic(raw: bytes) -> bool:
 def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
                    mirrors: Iterable[str] = MANIFEST_MIRRORS,
                    cache: bool = True,
-                   outcome: list[str] | None = None) -> tuple[bytes | None, str]:
+                   outcome: list[str] | None = None,
+                   app_id: int = 0) -> tuple[bytes | None, str]:
     """Manifest bytes for one build. `(raw, where)`, where is "" on failure.
 
     The cache is consulted first, and a cache hit is verified the same way a
@@ -675,10 +704,18 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
     it is a successful download of a depot nobody wanted, and it would be
     discovered only by comparing the wrong bytes afterwards.
 
+    **`app_id` is for the mirrors that are keyed by app.** A template with
+    `{app}` in it is skipped when the app id is not known, because there is no
+    route to try -- which is not the same as a route that failed, and the
+    difference is what tells a caller with another route whether to try it.
+
     **`outcome`, when given, is a one-element list the reason for a failure is
     written into**: `MIRROR_MISSING` when every mirror answered and none of them
     had this build, `MIRROR_FAILED` when a mirror did not answer usefully. It
-    is an out-parameter rather than a third return value because the second
+    is left empty when **no template could be used at all** -- an app-keyed
+    mirror with no app id has no route to try, which is neither an absence nor
+    a fault, and a caller with another route must be able to tell that apart.
+    It is an out-parameter rather than a third return value because the second
     return value is the *source* of the bytes, and a caller that got a reason
     where it expected a source would read it as a URL. A caller with another
     route to try needs the difference -- see the note above the constants.
@@ -691,8 +728,15 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
             return cached, f"cache {cache_dir(out)}/{manifest_name(depot_id, manifest_id)}"
 
     incomplete = False
+    tried = False
     for template in mirrors:
-        url = template.format(depot=depot_id, manifest=manifest_id)
+        if "{app}" in template and not app_id:
+            # No route to try: the app id is what the route is keyed by, and a
+            # depot id does not imply it. Skipping is not failing.
+            continue
+        tried = True
+        url = template.format(depot=depot_id, manifest=manifest_id,
+                               app=int(app_id))
         body = http_get(url, timeout=MIRROR_TIMEOUT)
         if body is None:
             # The request did not complete. That is a fault, not an absence: it
@@ -716,13 +760,20 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
             cache_manifest(out, depot_id, manifest_id, body)
         return body, url
 
+    if not tried:
+        # **Nothing was asked, so there is no answer to report.** This is not an
+        # absence and not a fault, and the caller with another route must be
+        # told the difference -- otherwise `auto` stops before the content host
+        # merely because the archive is keyed by an app id it was not given.
+        return None, ""
+
     if outcome is not None:
         outcome.append(MIRROR_FAILED if incomplete else MIRROR_MISSING)
     if incomplete:
-        log.warn(f"a mirror did not answer for depot {depot_id} "
+        log.warn(f"a source did not answer for depot {depot_id} "
                  f"manifest {manifest_id}")
     else:
-        log.warn(f"no mirror had a manifest for depot {depot_id} "
+        log.warn(f"no source had a manifest for depot {depot_id} "
                  f"manifest {manifest_id}")
     return None, ""
 

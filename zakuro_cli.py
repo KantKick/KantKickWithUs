@@ -645,7 +645,8 @@ def _free_space_check(dest: Path, needed: int) -> None:
 
 
 def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
-                      out_dir: Path, source: str = "mirror") -> Path | None:
+                      out_dir: Path, source: str = "mirror",
+                      app_id: int = 0) -> Path | None:
     """A usable `<depot>_<manifest>.manifest`, fetched if need be. Or `None`.
 
     **Two ways to get one, and the order matters.** Beside the lua first: a file
@@ -656,7 +657,9 @@ def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
     unanswerable.
 
     `source` is which route the network fetch uses, and it is the same choice
-    the appid route makes -- see `fetch.MANIFEST_SOURCES`.
+    the appid route makes -- see `fetch.MANIFEST_SOURCES`. `app_id` is for the
+    routes that are keyed by app, because a depot id does not imply the app
+    that owns it.
 
     The fetched bytes are checked by `fetch.fetch_manifest` against the depot and
     manifest actually asked for, and re-read here as well. That check is not
@@ -684,10 +687,11 @@ def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
              f"Steam for it, which needs an entitlement this session may not "
              f"have")
     target = cdn.cache_dir(out_dir) / cdn.manifest_name(depot_id, manifest_id)
-    raw, where = fetch.fetch_manifest(depot_id, manifest_id, str(out_dir), source)
+    raw, where = fetch.fetch_manifest(depot_id, manifest_id, str(out_dir), source,
+                                      app_id)
     if not raw:
         log.warn(f"could not fetch the manifest listing for depot {depot_id} "
-                 f"manifest {manifest_id} ({where or 'no mirror answered'}); "
+                 f"manifest {manifest_id} ({where or 'no source answered'}); "
                  f"the download will have to ask Steam for it, which fails "
                  f"with HTTP 401 on a build this session does not own")
         return None
@@ -764,7 +768,8 @@ def _plan_from_lua(ctx: Context, lua: Path, out_root: Path | str = ""):
         # Fetched when absent, not merely reported missing: see the docstring
         # above for what asking Steam by number costs.
         sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root,
-                                    getattr(ctx.args, "manifest_source", "mirror"))
+                                    getattr(ctx.args, "manifest_source", "mirror"),
+                                    plan.appid)
         if sidecar is not None:
             manifest_files[depot_id] = sidecar
 
@@ -2042,7 +2047,9 @@ def cmd_luatools(ctx: Context) -> int:
                 fetched = _manifest_sidecar(entry.depot_id, entry.manifest_id,
                                             pkg.lua, ctx.root,
                                             getattr(ctx.args, "manifest_source",
-                                                    "mirror"))
+                                                    "mirror"),
+                                            (plan.appid if plan else 0)
+                                            or asked_appid)
                 if fetched is not None:
                     files[entry.depot_id] = fetched
             sidecar = files.get(entry.depot_id)
@@ -4034,13 +4041,20 @@ def cmd_provider(ctx: Context) -> int:
         if _source == "mirror":
             log.note("  the mirror, and nothing else. One HTTPS GET, no third "
                      "party in the path")
+        elif _source == "archive":
+            log.note("  the Internet Archive's snapshot of ManifestHub -- a "
+                     "second host with no key, keyed by app id, and uneven "
+                     "per-depot coverage")
         elif _source == "cdn":
             log.note("  a request code from a third-party service, then the "
                      "manifest from Valve's own content host. The service "
                      "learns which manifests you ask for")
         else:
-            log.note("  the mirror, then the content host -- and the second "
-                     "only when the mirror said it did not have that build")
+            log.note("  the mirror, then the archive, then the content host -- "
+                     "each later one only when the one before it said it did "
+                     "not have the build. The archive is skipped when the app "
+                     "id is not known, and a route that could not answer is "
+                     "reported rather than worked around")
     return fetch.OK
 
 
@@ -4621,9 +4635,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                      help="a Steam library root, or its steamapps folder")
 
     # **Where a manifest is fetched from.** Its own shared parent, because the
-    # two routes that download depots are separate parsers -- `getplan` for
+    # routes that download depots are separate parsers -- `getplan` for
     # `get`/`getraw`/`plan`/`auto`, and `luatools` -- and a flag declared on one
-    # of them would leave the other unable to reach it. One parent, so a third
+    # of them would leave the other unable to reach it. One parent, so a further
     # route cannot inherit the same drift.
     #
     # It is not on `common` or `out` for the reason `--library` is not: every
@@ -4634,13 +4648,16 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                               choices=list(fetch.MANIFEST_SOURCES),
                               help="where to fetch a manifest the package does "
                                    "not carry: 'mirror' (the default, one HTTPS "
-                                   "GET), 'cdn' (a request code from a "
-                                   "third-party service, then the manifest from "
-                                   "Valve's own content host), or 'auto' (the "
-                                   "mirror, then the content host, and the "
-                                   "second only when the mirror said it did "
-                                   "not have that build rather than that it "
-                                   "could not answer)")
+                                   "GET), 'archive' (the Internet Archive's "
+                                   "snapshot of ManifestHub -- a second host "
+                                   "with no key, keyed by app id), 'cdn' (a "
+                                   "request code from a third-party service, "
+                                   "then the manifest from Valve's own content "
+                                   "host), or 'auto' (the mirror, then the "
+                                   "archive, then the content host, and each "
+                                   "later one only when the one before it said "
+                                   "it did not have that build rather than that "
+                                   "it could not answer)")
     # **The three that tune how bytes arrive, and nothing else.** They were
     # declared on `depots` alone, which left the two routes that do the most
     # downloading -- `luatools` and `get` -- unable to reach `-cellid` or

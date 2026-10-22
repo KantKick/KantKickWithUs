@@ -265,7 +265,7 @@ def build(package: provider_mod.Package, options: Options,
         exclude=options.exclude,
         include_language=options.include_language,
         listing=manifest_listing(options.out, package.manifests,
-                                  options.manifest_source),
+                                  options.manifest_source, package.appid),
     )
 
 
@@ -274,11 +274,12 @@ def build(package: provider_mod.Package, options: Options,
 # There is more than one place a manifest can be fetched from, and which one is
 # used is the operator's choice, not this tool's. The default is the one that
 # has always been used and needs nothing but one HTTPS GET.
-MANIFEST_SOURCES = ("mirror", "cdn", "auto")
+MANIFEST_SOURCES = ("mirror", "archive", "cdn", "auto")
 
 
 def fetch_manifest(depot_id: int, manifest_id: int, out: str = "",
-                   source: str = "mirror") -> tuple[bytes | None, str]:
+                   source: str = "mirror",
+                   app_id: int = 0) -> tuple[bytes | None, str]:
     """Manifest bytes for one build, from the source the operator chose.
 
     `(raw, where)`, where is "" on failure.
@@ -286,44 +287,101 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: str = "",
     | source | what it does |
     |---|---|
     | `mirror` | the mirror, and nothing else. **The default**, and byte-for-byte what this tool has always done |
+    | `archive` | the Internet Archive's snapshot of the ManifestHub repository -- a second host, no key, no account, no token. **It needs the app id**, because a depot id does not imply the app that owns it |
     | `cdn` | the request-code route: a code from a third-party service, then the manifest from Valve's own content host. `gmrc.py` has the long form, and the reasons it is not the default |
-    | `auto` | the mirror, and then `cdn` |
+    | `auto` | the mirror, then the archive, then the content host |
 
     **`auto` falls back only on an absence, not on a fault.** A mirror that
-    answered and did not have the build is an absence, and the other route is
+    answered and did not have the build is an absence, and the next route is
     worth trying. A mirror that is *broken* is a fault, and it is reported
-    rather than worked around -- and the reason is not tidiness: **the two
-    routes do not serve the same bytes.** The mirror's copy is pre-decrypted and
-    needs no depot key; the content host's copy is the original, with the
-    filenames encrypted, and needs the key. Falling back on a mirror fault
+    rather than worked around -- and the reason is not tidiness: **the routes do
+    not all serve the same bytes.** The mirror's copy and the archive's copy are
+    pre-decrypted and need no depot key; the content host's copy is the
+    original, with the filenames encrypted, and needs the key. Falling back on a
+    mirror fault
     would silently turn a listing that needs no key into one that does, and the
     operator would find out from a depot that refuses to decrypt rather than
     from a line that says where the bytes came from.
+
+    The archive route is tried before the content host because it needs no third
+    party beyond the archive itself and it serves the *same* pre-decrypted
+    bytes the mirror does -- so it can stand in for the mirror without
+    changing anything about the result.
     """
     if source == "cdn":
         return gmrc.fetch_manifest(depot_id, manifest_id, out=out)
+    if source == "archive":
+        raw, where, _may_try = _try_archive(depot_id, manifest_id, out, app_id)
+        return raw, where
+    raw, where, may_try = _try_mirror(depot_id, manifest_id, out)
+    if raw:
+        return raw, where
+    if source != "auto" or not may_try:
+        return raw, where
+    raw, where, may_try = _try_archive(depot_id, manifest_id, out, app_id)
+    if raw:
+        return raw, where
+    if not may_try:
+        return raw, where
+    return _try_cdn(depot_id, manifest_id, out)
+
+
+def _try_mirror(depot_id: int, manifest_id: int, out: str
+                ) -> tuple[bytes | None, str, bool]:
+    """`(raw, where, may_try_the_next_route)` for the mirror.
+
+    `may_try_the_next_route` is the absence/fault distinction, and it is the
+    whole of what `auto` is built on.
+    """
     note: list[str] = []
     raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out, outcome=note)
-    if raw or source != "auto":
-        return raw, where
-    if not note or note[0] != cdn.MIRROR_MISSING:
-        return raw, where
-    log.note(f"no mirror had depot {depot_id} manifest {manifest_id}; "
+    if raw:
+        return raw, where, False
+    absent = bool(note) and note[0] == cdn.MIRROR_MISSING
+    return None, where, absent
+
+
+def _try_archive(depot_id: int, manifest_id: int, out: str, app_id: int
+                 ) -> tuple[bytes | None, str, bool]:
+    """`(raw, where, may_try_the_next_route)` for the archive route.
+
+    With no app id there is no archive URL to build -- the route is keyed by
+    the app, and a depot id does not imply it. That is **not** an absence, so
+    the flag is `True`: a caller with another route should try it, rather than
+    stopping because a route it could not even attempt had nothing.
+    """
+    if not app_id:
+        return None, "", True
+    note: list[str] = []
+    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out,
+                                    mirrors=cdn.ARCHIVE_MIRRORS, outcome=note,
+                                    app_id=app_id)
+    if raw:
+        return raw, where, False
+    absent = bool(note) and note[0] == cdn.MIRROR_MISSING
+    return None, where, absent
+
+
+def _try_cdn(depot_id: int, manifest_id: int, out: str
+             ) -> tuple[bytes | None, str]:
+    """The content host. The last route, and the only one with a request code in it."""
+    log.note(f"no route had depot {depot_id} manifest {manifest_id}; "
              "asking the content host instead")
     return gmrc.fetch_manifest(depot_id, manifest_id, out=out)
 
 
-def _route(source: str) -> Callable[[int, int, str], tuple[bytes | None, str]]:
+def _route(source: str, app_id: int = 0
+           ) -> Callable[[int, int, str], tuple[bytes | None, str]]:
     """The chosen route, as the `(depot, manifest, out)` callable `cdn` wants."""
 
     def get(depot: int, manifest: int, out: str = "") -> tuple[bytes | None, str]:
-        return fetch_manifest(depot, manifest, out, source)
+        return fetch_manifest(depot, manifest, out, source, app_id)
 
     return get
 
 
 def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
-                     source: str = "mirror",
+                     source: str = "mirror", app_id: int = 0,
                      ) -> Callable[[int, int, str], tuple[list[str], str]]:
     """A depot's own file listing, for `plan.build_plan` to weigh.
 
@@ -366,7 +424,7 @@ def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
         return lambda depot, manifest, key: ([], "no --out, so no manifest")
 
     by_depot = dict(sidecars or {})
-    route = _route(source)
+    route = _route(source, app_id)
 
     def listing(depot: int, manifest: int, key_hex: str) -> tuple[list[str], str]:
         entries, why = cdn.read_manifest(
@@ -659,7 +717,8 @@ def run_one(appid: int, options: Options, *, emit=None,
         # depot nobody can read is reported in a second rather than after a
         # multi-gigabyte download of nothing.
         manifest_file, manifest_source = _manifest_for(row, Path(options.out),
-                                                       options.manifest_source)
+                                                       options.manifest_source,
+                                                       appid)
         if not manifest_file:
             why = (f"depot {row.depot_id}: no manifest for build "
                    f"{row.manifest_id} from the package or the mirror")
@@ -1018,7 +1077,8 @@ def log_event(path: Path | str | None, event: dict[str, Any]) -> None:
 # --------------------------------------------------------------- one depot
 
 def _manifest_for(row: plan_mod.DepotPlan, out: Path,
-                  source: str = "mirror") -> tuple[Path | None, str]:
+                  source: str = "mirror",
+                  app_id: int = 0) -> tuple[Path | None, str]:
     """The manifest file for one depot, from a sidecar or from the mirror.
 
     `(None, "")` when there is no manifest anywhere. `None` and not `Path("")`:
@@ -1036,7 +1096,8 @@ def _manifest_for(row: plan_mod.DepotPlan, out: Path,
     if row.sidecar is not None and Path(row.sidecar).is_file():
         return Path(row.sidecar), f"package {Path(row.sidecar).name}"
 
-    raw, where = fetch_manifest(row.depot_id, row.manifest_id, str(out), source)
+    raw, where = fetch_manifest(row.depot_id, row.manifest_id, str(out), source,
+                                app_id)
     if not raw:
         return None, ""
     cached = Path(cdn.cache_dir(out)) / cdn.manifest_name(row.depot_id,

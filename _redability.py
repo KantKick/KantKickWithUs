@@ -2752,16 +2752,16 @@ MUTATIONS = [
         "mirror could not answer, which turns a listing that needs no depot "
         "key into one that does",
         "fetch.py",
-        "    if not note or note[0] != cdn.MIRROR_MISSING:\n        return raw, where",
-        "    if False:\n        return raw, where",
+        "    absent = bool(note) and note[0] == cdn.MIRROR_MISSING",
+        "    absent = True",
         "does not fall back when the mirror could not answer",
     ),
     (
         "manifest source: 'auto' does not fall back at all, so the mirror is "
         "the only source and the choice is a lie",
         "fetch.py",
-        '    if raw or source != "auto":\n        return raw, where',
-        '    if raw or source != "auto" or True:\n        return raw, where',
+        '    if source != "auto" or not may_try:\n        return raw, where',
+        '    if source != "auto" or not may_try or True:\n        return raw, where',
         "asks the content host when the mirror said it did not have that build",
     ),
     (
@@ -2782,6 +2782,67 @@ MUTATIONS = [
         "        outcome.append(MIRROR_FAILED if incomplete else MIRROR_MISSING)",
         "        outcome.append(MIRROR_FAILED)",
         "asks the content host when the mirror said it did not have that build",
+    ),
+    (
+        "manifest source: the archive route is skipped even when the app id is "
+        "known, so the second host is never asked",
+        "cdn.py",
+        '        if "{app}" in template and not app_id:',
+        '        if "{app}" in template:',
+        "asks the archive, and not the mirror",
+    ),
+    (
+        "manifest source: the app id is not put in the archive's path, so the "
+        "route asks for a build that is not there",
+        "cdn.py",
+        "        url = template.format(depot=depot_id, manifest=manifest_id,\n"
+        "                               app=int(app_id))",
+        "        url = template.format(depot=depot_id, manifest=manifest_id,\n"
+        "                               app=0)",
+        "asks the archive, and not the mirror",
+    ),
+    (
+        "manifest source: 'auto' never tries the archive, so the second host is "
+        "not the redundancy it was added for",
+        "fetch.py",
+        "    raw, where, may_try = _try_archive(depot_id, manifest_id, out, app_id)",
+        "    raw, where, may_try = (None, \"\", False)",
+        "tries the archive before the content host",
+    ),
+    (
+        "manifest source: 'auto' tries the archive even when the mirror had the "
+        "build, so a second host is asked for nothing",
+        "fetch.py",
+        "    raw, where, may_try = _try_mirror(depot_id, manifest_id, out)\n"
+        "    if raw:\n        return raw, where\n"
+        "    if source != \"auto\" or not may_try:\n        return raw, where",
+        "    raw, where, may_try = _try_mirror(depot_id, manifest_id, out)\n"
+        "    if source != \"auto\":\n        return raw, where",
+        "does not try the archive when the mirror had the build",
+    ),
+    (
+        "manifest source: with no app id the archive's unanswered route is read "
+        "as an absence, so the content host is never asked",
+        "fetch.py",
+        "    if not app_id:\n        return None, \"\", True",
+        "    if not app_id:\n        return None, \"\", False",
+        "still reaches the content host when the app id is unknown",
+    ),
+    (
+        "manifest source: the archive's fault is read as an absence, so a second "
+        "host that did not answer sends the fetch to the content host",
+        "fetch.py",
+        "    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out,\n"
+        "                                    mirrors=cdn.ARCHIVE_MIRRORS, outcome=note,\n"
+        "                                    app_id=app_id)\n"
+        "    if raw:\n        return raw, where, False\n"
+        "    absent = bool(note) and note[0] == cdn.MIRROR_MISSING",
+        "    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out,\n"
+        "                                    mirrors=cdn.ARCHIVE_MIRRORS, outcome=note,\n"
+        "                                    app_id=app_id)\n"
+        "    if raw:\n        return raw, where, False\n"
+        "    absent = True",
+        "does not fall back when the archive could not answer",
     ),
 
 ]

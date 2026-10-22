@@ -1,10 +1,11 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-17: **1895** checks green across the three suites the docs
-> name (`zaku_check` 1356, `prep_check` 57, `selftest` 482), **1943** with
+> Status as of 2026-10-21: **2135** checks green across the three suites the docs
+> name (`zaku_check` 1596, `prep_check` 57, `selftest` 482), **2183** with
 > `manifest_check` 48, which is the only one of those four not already inside
-> `zaku_check`. Mutations 194/194 red.
+> `zaku_check`. Mutations 270, all red; the ten `manifest source` labels were
+> re-measured on 2026-10-21.
 >
 > **This header carried 1732 and then 1776, and both were stale on the day they
 > were read** — the 2026-10-15 run said 1262 and this morning's said 1318, and the four guards added with it took it to 1318. It is
@@ -751,20 +752,21 @@ against the *requested* depot and manifest id already, which limits the damage t
 
 ---
 
-### 6. Where a manifest comes from - **landed 2026-10-21, and it opens two more**
+### 6. Where a manifest comes from - **landed 2026-10-21, the archive with it**
 
 The manifest fetch had **one** source, `cdn.MANIFEST_MIRRORS`, with exactly one
 entry. One mirror being down took down every `.lua`-package download, and
 `PLAN.md` section 5 has said so since it was written.
 
-There are now **three** routes, and which one runs is the operator's choice
-(`--manifest-source {mirror,cdn,auto}`, default `mirror`):
+There are now **four** routes, and which one runs is the operator's choice
+(`--manifest-source {mirror,archive,cdn,auto}`, default `mirror`):
 
 | | what it is | in the path |
 |---|---|---|
 | `mirror` | `manifest.luastools.xyz` -- unchanged, and the default | the mirror |
+| `archive` | the Internet Archive's per-file snapshot of ManifestHub, keyed by app | the archive |
 | `cdn` | a request code from a third-party service, then the manifest from Valve's own content host | the request-code service |
-| `auto` | the mirror, then the content host | the mirror, and the service only if the mirror said it did not have that build |
+| `auto` | the mirror, then the archive, then the content host | each only if the one before it said it did not have that build |
 
 **The correction this rests on is in `HANDOVER.md` section 2b**: a request code
 does **not** have to come from Steam, and `cdn.py`'s own claim that it cannot
@@ -772,17 +774,22 @@ fetch a manifest without the CM session that issued it was false. It was tested
 and it was measured. What has not changed is the **chunk** half -- that still
 needs a CM-issued token, so `DepotDownloaderMod` still does the bytes.
 
-**Two things are still open, and both are worth doing next.**
+**The archive landed, and it is a redundancy source rather than a primary.**
+`https://archive.org/download/manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest`
+needs no key, no account and no token. It is keyed by **app**, which the depot
+id does not imply, so it runs only where the app id is known; without one it is
+skipped and `auto` goes on to the content host -- an unaskable route is not an
+absence, and getting that wrong was one of the two defects the new checks
+caught. The other was a mutation that could not go red. Its coverage is uneven
+(472872 and 472873 answer 503 consistently, 472871 answers 200), but where it
+answers the bytes are the mirror's: depot 658621 / manifest
+2378265908064537538, 140,655 bytes, sha256 `8b506229...`, pre-decrypted like
+the mirror and unlike the content host. That is why `auto` puts it before the
+content host.
 
-1. **A second mirror that needs no key.** `archive.org` serves the ManifestHub
-   repository as a per-file mirror of the zip
-   (`.../manifest-hub-repo/branches.zip/branches/<app>/<depot>_<manifest>.manifest`),
-   with no API key, no CAPTCHA and no OAuth. It is a third-party mirror of a
-   third-party repository, and its per-depot coverage is uneven -- 472872 and
-   472873 answer 503 consistently -- so it is a **redundancy source, not a
-   primary**. It needs the **app id**, which the depot id does not imply, so it
-   is consulted where the app id is known rather than inside `read_manifest`.
-2. **The key pools do not compare themselves.** `keys.py` is first-writer-wins
+**One thing is still open, and it is worth doing next.**
+
+1. **The key pools do not compare themselves.** `keys.py` is first-writer-wins
    and records provenance; `ManifestHub`'s `depotkeys.json` is a second pool
    that would let agreement be the evidence. Measured against the pool on this
    host: **175,741** agree, **4** genuinely disagree (depots 2473120, 2473121,

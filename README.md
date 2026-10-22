@@ -584,18 +584,30 @@ zaku get 472870 --provider ./472870.lua --manifest-source cdn
 | value | where the manifest comes from | who is in the path |
 |---|---|---|
 | `mirror` | `https://manifest.luastools.xyz/m/{depot}/{manifest}` — **the default**, and byte-for-byte what this tool has always done | the mirror |
+| `archive` | the Internet Archive's snapshot of ManifestHub: `.../manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest` | the archive |
 | `cdn` | a request code from a third-party service, then the manifest from `steampipe.akamaized.net` | the request-code service, and Valve |
-| `auto` | the mirror, and then the content host | the mirror, and -- only if it is needed -- the request-code service |
+| `auto` | the mirror, then the archive, then the content host | the mirror, and each later host only if it is needed |
 
 **`auto` falls back only on an absence, not on a fault.** A mirror that
-answered and did not have the build is an absence, and the other route is worth
+answered and did not have the build is an absence, and the next route is worth
 trying. A mirror that is *broken* is a fault, and it is reported rather than
-worked around — and the reason is not tidiness: **the two routes do not serve
-the same bytes.** The mirror's copy is pre-decrypted and needs no depot key; the
-content host's copy is the original, with the filenames encrypted, and needs the
-key. Falling back on a mirror fault would silently turn a listing that needs no
-key into one that does, and the operator would find out from a depot that
-refuses to decrypt rather than from a line that says where the bytes came from.
+worked around — and the reason is not tidiness: **the routes do not all serve
+the same bytes.** The mirror's copy and the archive's copy are pre-decrypted and
+need no depot key; the content host's copy is the original, with the filenames
+encrypted, and needs the key. Falling back on a fault would silently turn a
+listing that needs no key into one that does, and the operator would find out
+from a depot that refuses to decrypt rather than from a line that says where the
+bytes came from. **The archive is tried before the content host** because it
+serves the same pre-decrypted bytes the mirror does, so it can stand in for the
+mirror without changing anything about the result.
+
+**The archive is keyed by app, not by depot**, so it is used only where the app
+id is known; without one it is skipped and `auto` goes on to the content host.
+Its coverage is uneven — measured 2026-10-21, Higurashi depots 472872 and 472873
+answer 503 consistently while 472871 answers 200 — so it is a **redundancy
+source, not a primary**. Where it does answer, its bytes were byte-identical to
+the mirror's: depot 658621 / manifest 2378265908064537538, 140,655 bytes, sha256
+`8b506229...`.
 
 **Where the choice is set.** `--manifest-source` is on `zaku get`, `zaku getraw`,
 `zaku plan`, `zaku auto` and `zaku luatools`; `defaults.manifest_source` in
@@ -606,7 +618,10 @@ the source in force and what each one costs, without downloading anything.
 are wanted, which is a list of the builds being chased. The codes are
 per-request and ephemeral — every call returns a different code for the same
 manifest — and nothing stores one. The mirror needs no key and learns nothing
-per fetch beyond the manifest id it was asked for.
+per fetch beyond the manifest id it was asked for. The archive also needs no key
+and no account, but it does learn the app id and the manifest id, because both
+are in the path; it is the one route that is a third-party *host* of the bytes
+rather than a party in the fetch.
 
 
 
