@@ -258,11 +258,12 @@ def build(package: provider_mod.Package, options: Options,
         only=options.only,
         exclude=options.exclude,
         include_language=options.include_language,
-        listing=manifest_listing(options.out),
+        listing=manifest_listing(options.out, package.manifests),
     )
 
 
-def manifest_listing(out: str) -> Callable[[int, int, str], tuple[list[str], str]]:
+def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
+                     ) -> Callable[[int, int, str], tuple[list[str], str]]:
     """A depot's own file listing, for `plan.build_plan` to weigh.
 
     **This is the whole of the module's half of the platform fix**, and it lives
@@ -273,6 +274,16 @@ def manifest_listing(out: str) -> Callable[[int, int, str], tuple[list[str], str
     mirror -- so a run that has fetched a depot once never asks again. Nothing but
     the manifest is fetched: the listing is paths and sizes, so a foreign-platform
     depot is identified before a single content byte moves.
+
+    **`sidecars` is the package's own manifests, keyed by depot.** It is the one
+    that was missing: the download path had always preferred the package's
+    manifest (`_manifest_for`), so a package that shipped its manifests was
+    fetched from them -- but the *listing* that decides which depots are for
+    another platform went to the mirror instead, and a mirror that is down or
+    slow answers "I do not have it", which reads as "this depot's contents are
+    unknown" and keeps a depot that the package could have placed exactly. That
+    is the 1.26 GiB of Higurashi Ch.3 content that came down for a Windows
+    folder, and the fix is to read what was shipped before asking anyone.
 
     **No `out`, no listing.** `cdn.read_manifest` resolves a sidecar as
     `<out>/<depot>_<manifest>.manifest`, and `Path("")` is `.`, so an empty
@@ -293,8 +304,11 @@ def manifest_listing(out: str) -> Callable[[int, int, str], tuple[list[str], str
     if not out:
         return lambda depot, manifest, key: ([], "no --out, so no manifest")
 
+    by_depot = dict(sidecars or {})
+
     def listing(depot: int, manifest: int, key_hex: str) -> tuple[list[str], str]:
-        entries, why = cdn.read_manifest(depot, manifest, key_hex, out)
+        entries, why = cdn.read_manifest(
+            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)))
         return [entry.path for entry in entries.values()], why
 
     return listing

@@ -2690,6 +2690,24 @@ MUTATIONS = [
         "    if True:\n        step(\"app info\")",
         "no steamcmd at all",
     ),
+    (
+        "manifest listing: the package's own manifest is not consulted, so a "
+        "package that shipped its manifests is still asked the network for the "
+        "listing that decides which depots are for another platform",
+        "fetch.py",
+        "            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)))",
+        "            depot, manifest, key_hex, out)",
+        "the plan's listing is the package's own manifest",
+    ),
+    (
+        "manifest listing: the package's manifest is adopted without checking "
+        "which build it describes, so a sidecar for one depot becomes another "
+        "depot's listing",
+        "cdn.py",
+        "            if body and _manifest_is(body, depot_id, manifest_id):",
+        "            if body:",
+        "a package manifest for a different build is refused",
+    ),
 
 ]
 

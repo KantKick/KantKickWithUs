@@ -139,6 +139,18 @@ So the fix is **a fetch-side sidecar preference**, not a `plan.py` tier change:
 `fetch.py` should prefer manifests sitting beside the lua/package over asking the
 mirror.
 
+**Landed 2026-10-21.** `fetch.manifest_listing` now reads the package's own
+manifest first, before the `<out>` root, before the cache and before the mirror,
+and checks it against the depot and manifest being asked for before adopting it.
+The tier, the fail-open policy, the no-network contract and the three-tier order
+are all unchanged; the fix is where §2 said it belonged.
+
+**This is the row in the table above, and it is the whole answer.** "The tier
+missed the package-local manifest sidecars and was forced through the mirror,
+which is a different fetch path" — that is the mechanism, and it has been closed
+at the fetch side. It is *not* a claim about the original Ch.3 run: that run's
+output is not on disk and §2 says it is unrecoverable.
+
 The `plan.py` work from the old section 5 is still unbuilt and still wanted:
 **A** (split the single `unread` bucket at `plan.py:744` into "had a name/oslist"
 and "no evidence at all", the second much louder and naming the three fixes),
@@ -160,7 +172,7 @@ depot in a Windows folder and a false positive leaves a folder with no game in i
 | the note to split | `plan.py:744` (the `unread` list, `:637`, `:719`) |
 | the tier gate | `plan.py:697` -- `elif listing is not None and row.manifest_id > 0:` |
 | the tier | `plan.py:481` `platform_from_listing` |
-| the listing injection | `fetch.py:240` `build()` -> `fetch.py:264` `manifest_listing()` |
+| the listing injection | `fetch.py:241` `build()` -> `fetch.py:265` `manifest_listing()` |
 | **where the fix belongs** | `fetch.py`, sidecar preference over the mirror |
 | the contaminated folder | `C:\Users\Mfree\zakuro-depots\Higurashi When They Cry Hou - Ch.3 Tatarigoroshi` |
 | its manifest cache | `C:\Users\Mfree\zakuro-depots\.zaku\depotcache\` (all three present) |

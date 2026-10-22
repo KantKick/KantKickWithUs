@@ -1095,6 +1095,110 @@ def _platform_checks(record) -> None:
                 str(_crypt))(4019221, 4927832881993919989, "")[0] == [])
 
     # ---------------------------------------------------------------------
+    # The package's own manifest, which is what this listing was missing.
+    #
+    # The download path has always preferred it (`fetch._manifest_for`), so a
+    # package that shipped its manifests was fetched from them. The *listing* --
+    # the one that decides which depots belong to another platform -- went to
+    # the mirror instead, and a mirror that is down or has no such build
+    # answers "I do not have it", which reads as "this depot's contents are
+    # unknown" and keeps a depot the package could have placed exactly. That is
+    # the 1.26 GiB of Higurashi Ch.3 content that came down for a Windows
+    # folder.
+    #
+    # The network is stubbed in every check here. A check that reaches a real
+    # mirror is a check that depends on a third party, and one that goes red
+    # when the third party is down is a check reporting on the wrong thing.
+    #
+    # The stub **counts** its calls rather than raising, because a raise takes
+    # the whole seam down with it and the driver that measures these mutations
+    # looks for a *named check* going red -- a crash names no check, so it reads
+    # as a mutation that fired nothing.
+    class _Stub:
+        """A stand-in for `cdn.fetch_manifest` that counts its calls."""
+
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def __call__(self, *_a, **_k):
+            self.calls += 1
+            return (b"", "")
+
+    def _listing_counted(out: str, sidecars, depot: int, manifest: int,
+                         key: str = ""):
+        """`(paths, why, calls)` with the mirror replaced by a counting stub."""
+        stub = _Stub()
+        saved = cdn.fetch_manifest
+        cdn.fetch_manifest = stub
+        try:
+            paths, why = _fetch_mod.manifest_listing(out, sidecars)(depot, manifest,
+                                                                    key)
+        finally:
+            cdn.fetch_manifest = saved
+        return paths, why, stub.calls
+
+    _pkg_dir = _fixture({})
+    shutil.copyfile(Path(__file__).with_name("real_658621.manifest"),
+                    _pkg_dir / cdn.manifest_name(658621, 2378265908064537538))
+    _pkg_sidecar = _pkg_dir / cdn.manifest_name(658621, 2378265908064537538)
+
+    _pkg_paths, _pkg_why, _pkg_calls = _listing_counted(
+        str(_fixture({})), {658621: _pkg_sidecar}, 658621, 2378265908064537538)
+    _record("manifest listing: the package's own manifest is the listing",
+            "BGI.exe" in _pkg_paths, f"{len(_pkg_paths)} paths, {_pkg_why}")
+    _record("manifest listing: and with it in hand the network is never reached",
+            _pkg_calls == 0, f"{_pkg_calls} call(s) to the mirror")
+    _record("manifest listing: and it says the listing came from the package",
+            "package" in _pkg_why, _pkg_why)
+
+    # A sidecar is keyed by depot, and the build the plan wants can be a
+    # different one from the one the package shipped. Adopting the wrong build's
+    # listing would put a wrong answer in front of the platform check.
+    #
+    # The fixture is the *encrypted* manifest, read with its own key: adopted,
+    # it yields 288 real paths, so the check can tell "refused" from "read and
+    # found nothing".
+    _wrong_dir = _fixture({})
+    shutil.copyfile(Path(__file__).with_name("real_4019221.manifest"),
+                    _wrong_dir / cdn.manifest_name(4019221, 4927832881993919989))
+    _wrong_paths, _wrong_why, _wrong_calls = _listing_counted(
+        str(_fixture({})),
+        {658621: _wrong_dir / cdn.manifest_name(4019221, 4927832881993919989)},
+        658621, 2378265908064537538, _manifest_check.ENCRYPTED_KEY)
+    _record("manifest listing: a package manifest for a different build is refused",
+            _wrong_paths == [], f"{len(_wrong_paths)} paths, {_wrong_why}")
+
+    _none_paths, _none_why, _none_calls = _listing_counted(
+        str(_fixture({})), {}, 658621, 2378265908064537538)
+    _record("manifest listing: with no package manifest the listing is empty, "
+            "rather than wrong",
+            _none_paths == [], f"{len(_none_paths)} paths, {_none_why}")
+
+    # The wiring, which is the "a flag that is accepted and dropped" class: the
+    # package's manifests have to reach the listing the plan is built with, or
+    # every check above is about a function nothing calls.
+    _wire_dir = _fixture({})
+    shutil.copyfile(Path(__file__).with_name("real_658621.manifest"),
+                    _wire_dir / cdn.manifest_name(658621, 2378265908064537538))
+    (_wire_dir / "658620.lua").write_text(REAL_LUA, encoding="utf-8")
+    _wire_pkg = _package(_wire_dir, 658620)
+    _wire_opts = _fetch_mod.Options(out=str(_fixture({})),
+                                    use_config_vdf=False, use_keydb=False)
+    _wire_stub = _Stub()
+    _wire_saved = cdn.fetch_manifest
+    cdn.fetch_manifest = _wire_stub
+    try:
+        _wire_plan = _fetch_mod.build(_wire_pkg, _wire_opts)
+    finally:
+        cdn.fetch_manifest = _wire_saved
+    _record("manifest listing: the plan's listing is the package's own manifest",
+            _wire_plan.depot(658621).os_evidence == "listing",
+            f"os_evidence={_wire_plan.depot(658621).os_evidence!r}")
+    _record("manifest listing: and building the plan asked the network for "
+            "nothing",
+            _wire_stub.calls == 0, f"{_wire_stub.calls} call(s) to the mirror")
+
+    # ---------------------------------------------------------------------
     # The two committed manifests again, this time as the corpus for the rule
     # rather than for the reader: a real Windows depot that must not be refused.
     for _name, _depot, _manifest, _key in (

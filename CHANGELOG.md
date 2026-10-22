@@ -4,12 +4,14 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2091** across the three suites the docs name
-(`zaku_check` 1552 -- 1535 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2098** across the three suites the docs name
+(`zaku_check` 1559 -- 1542 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2139** with
+`prep_check` 57, `selftest` 482), **2146** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run that added `zaku archive
+inside `zaku_check`. Read off the 2026-10-21 run that made the platform tier
+read the package's own manifest (eight new checks), then the 2026-10-21 run
+that added `zaku archive
 --add/--tag` (seven new checks), then the 2026-10-21 run for `zaku getraw` and
 the page's one-tab-one-view rework (fourteen new checks), then the 2026-10-21
 run for the platform-aware SteamCMD install (ten new checks), then the
@@ -28,13 +30,14 @@ two host-dependent counts before this change.)
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 244 -> **254**, all red, plus 8 bar mutations, 8 web mutations,
+450. Mutations 244 -> **256**, all red, plus 8 bar mutations, 8 web mutations,
 the 17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, the **7 added the same day** for the vendored RUNE
 payload, the RUNE backend and the proxy DRM method, the **4 added on
 2026-10-19** -- one reverting the `verify` reorder, three folding the platform
-evidence split back -- and the **6 added on 2026-10-20** for the patched-folder
-credit. (This line previously carried **194/194**, a figure the
+evidence split back -- the **6 added on 2026-10-20** for the patched-folder
+credit, and the **2 added on 2026-10-21** for the platform tier reading the
+package's own manifest. (This line previously carried **194/194**, a figure the
 `MUTATIONS` list had already outgrown; the count is read off
 `_redability.py`'s own "matched none of N mutation labels" line.)
 
@@ -63,6 +66,97 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-21 - the platform tier now reads the package's own manifest, which is the thing it missed
+
+### What landed
+
+`fetch.manifest_listing()` -- the callable `plan.build_plan` asks for a depot's
+file listing, and the only thing that decides whether a depot belongs to another
+platform -- went to the **mirror**, even when the package had shipped the
+manifest itself. The download path had always preferred the package's sidecar
+(`fetch._manifest_for`), so a package that carried its manifests was *fetched*
+from them, but the *listing* that decided which depots to fetch was asked of a
+third party.
+
+It now reads the package's manifest first, before anything touches the network.
+
+| | before | after |
+|---|---|---|
+| 1 | the mirror | **the package's own manifest** |
+| 2 | `<out>/<depot>_<manifest>.manifest` | the same |
+| 3 | `<out>/.zaku/depotcache/` | the same |
+| 4 | the mirror | the mirror |
+
+**The package's sidecar is checked against the build asked for.** The package's
+sidecars are keyed by depot and the build the plan wants can be a different one
+from the one that was shipped, so a sidecar that does not describe the depot and
+manifest being asked for is refused -- and the refusal is logged, not silent.
+Adopting another build's listing would put a wrong answer in front of the very
+check that decides which depots a title downloads at all.
+
+### Why it matters, and what it is not
+
+`HANDOVER.md` §2 settled the Higurashi Ch.3 question and named the cause in one
+row of its table: **"the tier missed the package-local manifest sidecars and was
+forced through the mirror, which is a different fetch path."** This is that row,
+fixed. The 1.26 GiB of macOS and Linux content that came down for a Windows
+folder is the consequence of a listing that was never read from where it was
+already sitting.
+
+It is not a claim about the Ch.3 run: that run's output is not on disk, and
+`HANDOVER.md` §2 says the original output is unrecoverable. What is fixed is the
+path the next run takes.
+
+### What was checked, and how it was shown red
+
+Eight checks, in `zaku_check._platform_checks`, all **offline by construction**:
+the mirror is replaced by a stub that counts its calls, so a check that reaches
+the network is visible rather than merely slow.
+
+- the package's own manifest is the listing;
+- and with it in hand the network is never reached -- **the call count is the
+  claim**, because a check that only asserts the answer would still pass on a
+  host where the mirror happens to have the build;
+- and the reason says where the listing came from;
+- a package manifest for a different build is refused;
+- with no package manifest the listing is empty rather than wrong;
+- the plan's listing is the package's own manifest -- **the wiring**, which is
+  the "a flag that is accepted and dropped" class this repository has now
+  recorded four times;
+- and building the plan asked the network for nothing.
+
+Two `_redability.py` mutations, both red:
+
+| mutation | went red via |
+|---|---|
+| the package's manifest is not consulted | `the plan's listing is the package's own manifest` -- `os_evidence='none'` |
+| the package's manifest is adopted without checking which build it describes | `a package manifest for a different build is refused` -- 288 paths |
+
+**A note on how the second one was made red, because it is the same trap twice.**
+The first version of the "the network is never reached" check raised from the
+stub instead of counting its calls. A raise takes the whole seam down with it,
+and the driver measures a mutation by looking for a *named check* going red -- a
+crash names no check, so the driver reported "nothing fired at all" and the
+mutation looked blind. **The stub counts now, and the checks fail as recorded
+failures rather than as a crash.**
+
+### The counts
+
+`zaku_check` **1559** (1542 passed, and the same 17 environment failures -- 15
+service-dependent `fetch`/`login` and the two host-dependent ones), `prep_check`
+**57**, `selftest` **482**, `manifest_check` **48`. Read off this session's run.
+
+**The mutation driver cannot run on this host, and that is not new.** Its
+baseline is red before it measures anything: `run_fixes_checks()` reports **15
+failures** on a clean tree, all of them the lua.tools service answering "no fix
+is published for 3768760" for a title whose fix needs a credential this box
+does not hold. The driver returns at the baseline gate, so it measured nothing
+at all. The two mutations above were measured with the driver's *own* mechanism
+-- mutate the file, spawn the driver's own `--emit` child, look for the expected
+check name among the failures, restore and verify the restore -- with the
+baseline gate skipped. The gate is left exactly as it was: a driver that measured
+against a red baseline would be measuring the wrong tree.
 
 ## 2026-10-21 - `zaku steamcmd install`: the archive and the binary are the platform's
 

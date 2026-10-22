@@ -830,12 +830,29 @@ listing could not be read is **named on the plan** rather than silently kept, so
 "kept" is never mistaken for a verdict.
 
 **What it costs.** One manifest fetch per depot that survives the naming tiers,
-before any content byte moves. The sidecar beside the package wins, then
+before any content byte moves. **The package's own manifest wins** — then
 `<out>/.zaku/depotcache/`, then the mirror — so a second run reads rather than
-refetches. `plan.py` is still the no-network module its first line claims to be:
+refetches, and a package that shipped its manifests is not asked about them.
+`plan.py` is still the no-network module its first line claims to be:
 the listing arrives through an injected `listing` callable and `fetch.py` is the
 only thing that touches a disk or a socket. `zaku luatools --os` filters by depot
 **name** only and is unchanged.
+
+**Fixed 2026-10-21: the tier was asking the mirror for a listing the package
+already had.** The download path always preferred the package's sidecar
+(`fetch._manifest_for`), so a package carrying its manifests was *fetched* from
+them — but the *listing*, which is the thing that decides which depots belong
+to another platform, went to `manifest.luastools.xyz` instead. `HANDOVER.md` §2
+settled the Higurashi Ch.3 question and named the cause in one row of its table:
+**"the tier missed the package-local manifest sidecars and was forced through the
+mirror, which is a different fetch path."** That row is fixed.
+
+The package's sidecar is **checked against the build being asked for** before it
+is adopted, because the sidecars are keyed by depot and the build the plan
+wants can be a different one from the one that was shipped. A sidecar that does
+not describe the depot and manifest asked for is refused, and the refusal is
+logged rather than silent — adopting another build's listing would put a wrong
+answer in front of the check that decides which depots a title downloads at all.
 
 #### Fixed 2026-10-19: a depot kept with *no* evidence was reported as one resting on a name
 

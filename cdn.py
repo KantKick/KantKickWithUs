@@ -1122,13 +1122,23 @@ def parse_manifest(raw: bytes, key_hex: str = "") -> tuple[dict[str, FileEntry],
 
 
 def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
-                  out: Path | str = "") -> tuple[dict[str, FileEntry], str]:
+                  out: Path | str = "", *,
+                  sidecar: Path | str | None = None) -> tuple[dict[str, FileEntry], str]:
     """A depot's file listing, from a sidecar or a mirror. `({}, reason)` on failure.
 
     This is the whole of what this module still does on the download path, and
     it is genuinely useful on its own: the listing is what tells a person what a
     depot holds, how big it is, and whether a build is the one they asked for --
     all before a byte is fetched.
+
+    **The package's own manifest is read first, and the network is not touched
+    until there is nothing local.** `sidecar` is the file the provider shipped
+    beside the lua -- the one the plan was built against -- and it is checked
+    against the depot and manifest actually asked for, because the package's
+    sidecar is keyed by depot and the build the plan wants can be a different
+    one. Adopting a sidecar that describes another build would put a wrong
+    listing in front of the platform check, and that check is what decides
+    which depots a title downloads at all.
 
     The plaintext path is tried first. Only ~1.5% of depots encrypt filenames, so
     the common case needs no key at all and never should be gated behind one; the
@@ -1138,13 +1148,27 @@ def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
     """
     raw = b""
     source = ""
-    sidecar = Path(out).expanduser() / manifest_name(depot_id, manifest_id)
-    if sidecar.is_file():
-        try:
-            raw = sidecar.read_bytes()
-            source = f"sidecar {sidecar.name}"
-        except OSError:
-            raw = b""
+    if sidecar is not None:
+        beside = Path(sidecar).expanduser()
+        if beside.is_file():
+            try:
+                body = beside.read_bytes()
+            except OSError:
+                body = b""
+            if body and _manifest_is(body, depot_id, manifest_id):
+                raw = body
+                source = f"package {beside.name}"
+            elif body:
+                log.warn(f"{beside.name} does not describe depot {depot_id} "
+                         f"manifest {manifest_id}; not using it")
+    if not raw:
+        local = Path(out).expanduser() / manifest_name(depot_id, manifest_id)
+        if local.is_file():
+            try:
+                raw = local.read_bytes()
+                source = f"sidecar {local.name}"
+            except OSError:
+                raw = b""
     if not raw:
         raw, source = fetch_manifest(depot_id, manifest_id, out=out)
     if not raw:
