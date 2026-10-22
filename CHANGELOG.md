@@ -4,13 +4,15 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2098** across the three suites the docs name
-(`zaku_check` 1559 -- 1542 passed and 17 environment failures, 15
+Repo: this directory. Tests: **2127** across the three suites the docs name
+(`zaku_check` 1588 -- 1571 passed and 17 environment failures, 15
 service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2146** with
+`prep_check` 57, `selftest` 482), **2175** with
 `manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run that made the platform tier
-read the package's own manifest (eight new checks), then the 2026-10-21 run
+inside `zaku_check`. Read off the 2026-10-21 run that made the manifest source
+a choice (twenty-nine new checks), then the 2026-10-21 run that made the
+platform tier read the package's own manifest (eight new checks), then the
+2026-10-21 run
 that added `zaku archive
 --add/--tag` (seven new checks), then the 2026-10-21 run for `zaku getraw` and
 the page's one-tab-one-view rework (fourteen new checks), then the 2026-10-21
@@ -30,14 +32,15 @@ two host-dependent counts before this change.)
 `:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 244 -> **256**, all red, plus 8 bar mutations, 8 web mutations,
+450. Mutations 244 -> **264**, all red, plus 8 bar mutations, 8 web mutations,
 the 17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, the **7 added the same day** for the vendored RUNE
 payload, the RUNE backend and the proxy DRM method, the **4 added on
 2026-10-19** -- one reverting the `verify` reorder, three folding the platform
 evidence split back -- the **6 added on 2026-10-20** for the patched-folder
-credit, and the **2 added on 2026-10-21** for the platform tier reading the
-package's own manifest. (This line previously carried **194/194**, a figure the
+credit, the **2 added on 2026-10-21** for the platform tier reading the
+package's own manifest, and the **8 added the same day** for the request-code
+route and the choice of route. (This line previously carried **194/194**, a figure the
 `MUTATIONS` list had already outgrown; the count is read off
 `_redability.py`'s own "matched none of N mutation labels" line.)
 
@@ -66,6 +69,151 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-21 - a second route to a manifest, and the choice of which one
+
+### The finding, and what it corrects
+
+Two claims in this repository were taken on faith from the web and are false. Both
+were about the request code, and both are now measured:
+
+| | where it was claimed | what is true |
+|---|---|---|
+| "a request code on its own cannot fetch a manifest without the CM session that issued it" | `cdn.py`'s own `_parse_code` docstring, until today | **false** |
+| "that URL 404s, because it was never how manifests are fetched" | `cdn.py`'s comment above `MANIFEST_MIRRORS`, until today | **false** -- the URL was right; a *valid* code was the missing part |
+
+Measured on depot 472871 / manifest 7768828227208668591 -- a title this tool has
+no licence to, and the one behind the Higurashi Ch.3 run:
+
+```
+GET https://gmrc.wudrm.com/manifest/7768828227208668591
+  -> 200, a bare decimal -- a request code, with no session and no entitlement
+GET https://steampipe.akamaized.net/depot/472871/manifest/7768828227208668591/5/<code>
+  -> 200, 154,764 bytes, a zip wrapping the 193,034-byte manifest
+```
+
+The manifest's header says `filenames_encrypted=True` -- the **original**. The
+mirror serves the same build pre-decrypted at 140,742 bytes with
+`filenames_encrypted=False`. Decrypted with the depot key it yields **914 paths**,
+the identical path set the mirror's copy gives.
+
+**`HANDOVER.md` section 2b's closure was right about Steam's own GMRC and wrong
+about what that means.** The code does not have to come from Steam. What has not
+changed is the **chunk** half: chunks still need a CDN auth token from a CM
+session, `zaku` still drives DepotDownloaderMod for the bytes, and the two Rust
+engines are still prior art rather than a plan.
+
+### What landed
+
+**`gmrc.py`, new.** The request-code route, **rebuilt rather than copied**. The
+shape was read out of two public tools that use it -- `jericjan/SMD` and
+`mcbabel/Steam-Manifest-Downloader` -- and the *protocol* is a fact about Valve's
+content server and cannot be invented. What was not taken is any of their code,
+and the module says so on its face:
+
+| | theirs | here | why |
+|---|---|---|---|
+| the request-code URL | a NaCl-"encrypted" constant with the key committed beside it | a plain HTTPS constant | the encryption is theatre -- the author says so in the source -- and a constant committed next to its own key is a costume |
+| the response | read as a string and used | parsed by `cdn._parse_code`, and anything that is not an unsigned decimal is refused | a response body that is not a code must never reach a URL |
+| the manifest fetch | `timeout=None`, no status check | `cdn.http_get`, then `has_magic` and `_manifest_is` | a 404 HTML page saved as `.manifest` is a poisoning failure |
+| the transport | plain HTTP to the service | **HTTPS only** | a request code is a bearer credential for that build; the same service answers over HTTPS with the same code |
+| key sources | first writer wins | not this module's business -- `keys.py` compares | a wrong key that wins silently surfaces later as a chunk SHA mismatch |
+| anything else | a vendored 79 MB downloader, a DLL sideloader, a telemetry call | none | `zaku` installs the downloader on demand and sends nothing anywhere |
+
+**A zipped manifest is a manifest.** Steam's content host serves one wrapped --
+the entry is literally named `z` -- and the mirror serves the same build
+unwrapped. `manifest.read_from_bytes` unwrapped it for the header check and
+`cdn.parse_manifest` did not, so the two routes disagreed about what a manifest
+is: the header said "a manifest" and the listing said "no file listing", which
+reads as a corrupt build rather than as a wrapper. `manifest._unwrap_zip` is now
+`manifest.unwrap_zip`, because two modules need it.
+
+**The choice: `--manifest-source {mirror,cdn,auto}`.**
+
+| value | where the manifest comes from | who is in the path |
+|---|---|---|
+| `mirror` | the mirror -- **the default**, byte-for-byte what this tool has always done | the mirror |
+| `cdn` | a request code from a third-party service, then the content host | the request-code service, and Valve |
+| `auto` | the mirror, and then the content host | the mirror, and -- only if it is needed -- the request-code service |
+
+**`auto` falls back only on an absence, not on a fault**, and that rule is the
+whole design. A mirror that answered and did not have the build is an absence;
+a mirror that is broken is a fault. **The two routes do not serve the same
+bytes** -- the mirror's copy is pre-decrypted and needs no depot key, the content
+host's copy is the original and does -- so falling back on a fault would silently
+turn a listing that needs no key into one that does, and the operator would find
+out from a depot that refuses to decrypt rather than from a line that says where
+the bytes came from.
+
+**How the two answers are told apart** is the one design decision worth naming.
+`cdn.http_get` returns `None` when the request did not complete and **empty
+bytes** when the server answered "there is nothing here" (404 or 410). That one
+distinction is what `auto` needs, and it did not need a new return value: the
+second return value of `fetch_manifest` is the *source* of the bytes, and a
+caller that got a reason where it expected a source would read it as a URL. So
+the reason goes into an `outcome` list the caller passes in, and the existing
+contract -- `(None, "")` on failure -- is unchanged.
+
+**The flag is on `zaku get`, `getraw`, `plan`, `auto` and `luatools`**; it is on
+its own shared parent, because the two routes that download depots are separate
+parsers and a flag declared on one of them would leave the other unable to reach
+it. `defaults.manifest_source` in `config.json` sets it for good and the flag
+beats the file. `zaku provider` reports the source in force and what each one
+costs, without downloading anything.
+
+### The wiring, which is the class this repository keeps meeting
+
+A flag that is accepted and dropped is worse than a flag that is missing, and
+this repository has now recorded that four times. So the checks are about the
+value **reaching its consumer**, not about the flag parsing:
+
+- the flag reaches the parser, and an invalid source is refused;
+- the config file's default reaches the parser, and the flag beats it;
+- the option carries the choice to the route.
+
+### What was checked, and how it was shown red
+
+Twenty-nine checks in a new seam, `zaku_check._manifest_source_checks`, all
+**offline by construction**: `cdn.http_get` is replaced by a stub that answers
+from a table, so no check in this seam depends on a third party being up -- which
+matters more here than anywhere else, because this is the one route that talks to
+a service nobody here owns.
+
+- the request code is parsed, not trusted: a bare decimal, one inside a JSON
+  envelope, an error page (refused), a word (refused), and a code longer than a
+  uint64 (refused);
+- the services are asked over HTTPS and never over plain HTTP;
+- the content host is Valve's and the path is the one it serves a manifest on;
+- a manifest from the content host is taken, and it is the build that was asked
+  for;
+- a zipped manifest is unwrapped and read;
+- a body that is not a manifest is refused;
+- **a manifest for a different build is refused** -- the defence that matters, so
+  a substituted code cannot make this tool accept a different build;
+- the manifest is cached, and the cache hands it back;
+- and the choice: `mirror` asks nobody else; `cdn` does not ask the mirror at
+  all; `auto` asks the content host when the mirror said it did not have the
+  build, and **does not** when the mirror could not answer, and **does not**
+  when the mirror had the build.
+
+Eight `_redability.py` mutations, all red:
+
+| mutation | went red via |
+|---|---|
+| the response is used as it comes instead of being parsed | `an error page is not a code` |
+| a manifest for a different build is adopted | `a manifest for a different build is refused` -- 111,239 bytes |
+| the services are asked over plain HTTP | `the services are asked over https` |
+| a zipped manifest is not unwrapped | `a zipped manifest is unwrapped and read` -- 0 paths |
+| `auto` falls back on a mirror fault | `does not fall back when the mirror could not answer` |
+| `auto` never falls back | `asks the content host when the mirror said it did not have that build` |
+| `cdn` asks the mirror as well | `does not ask the mirror at all` |
+| an absence is read as a fault | `asks the content host when the mirror said it did not have that build` |
+
+### The counts
+
+`zaku_check` **1588** (1571 passed, and the same 17 environment failures -- 15
+service-dependent `fetch`/`login` and the two host-dependent ones), `prep_check`
+**57**, `selftest` **482**, `manifest_check` **48**. Read off this session's run.
 
 ## 2026-10-21 - the platform tier now reads the package's own manifest, which is the thing it missed
 

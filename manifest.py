@@ -172,12 +172,18 @@ def _sections(data: bytes):
         at += length
 
 
-def _unwrap_zip(raw: bytes) -> bytes | None:
+def unwrap_zip(raw: bytes) -> bytes | None:
     """The first entry of a zipped manifest, or `None`.
 
     A manifest served inside a zip is a real thing that happens -- the entry is
     literally named `z` -- and it is detected by the `PK` header rather than by
     extension, because the wrapper is frequently saved with a `.manifest` name.
+
+    **Public because two modules need it**: this one reads the header, and
+    `cdn` reads the listing out of the same bytes. Steam's own content host
+    serves a manifest wrapped; the mirror serves the same build unwrapped, and a
+    parser that unwraps in one place and not the other would say the two routes
+    disagree about what a manifest is.
     """
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
@@ -206,7 +212,7 @@ def read_from_bytes(raw: bytes, source: str = "<bytes>") -> ManifestInfo | None:
     zipped = raw[:2] == b"PK"
     if zipped:
         try:
-            raw = _unwrap_zip(raw)
+            raw = unwrap_zip(raw)
         except (OSError, zipfile.BadZipFile):
             return None
     for magic, payload in _sections(raw):
@@ -240,7 +246,7 @@ def read(path: Path | str) -> ManifestInfo | None:
 
     zipped = raw[:2] == b"PK"
     if zipped:
-        inner = _unwrap_zip(raw)
+        inner = unwrap_zip(raw)
         if inner is None:
             return None
         raw = inner

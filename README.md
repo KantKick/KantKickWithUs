@@ -450,9 +450,24 @@ source.
 ```
 
 An earlier version of `cdn.py` guessed a `steampipe.akamaized.net` chunk URL from
-a "request code" fetched from a third-party mirror. That code is not computable
-offline, the URL 404s, and the guess has been deleted rather than left as a
-fallback â€” a fallback that cannot work is a trap.
+a "request code" fetched from a third-party mirror. The *guess* was deleted — a
+fallback that cannot work is a trap — and the comment explaining why was wrong
+in a way that mattered. It said the URL "404s, because it was never how
+manifests are fetched", and that a request code "cannot fetch a manifest without
+the CM session that issued it". **Both were tested on 2026-10-21 and both are
+false:**
+
+```
+GET https://steampipe.akamaized.net/depot/472871/manifest/7768828227208668591/5/<code>
+  -> 200, 154,764 bytes, a zip wrapping the 193,034-byte manifest
+```
+
+where `<code>` came from a **third-party** request-code service, not from a CM
+session, and the account owns nothing. The URL was never the problem; a *valid*
+code was, and the code does not have to come from Steam.
+
+That is now a route: `gmrc.py`. It is **not** the default, and it is not free —
+see *Choosing where a manifest comes from* below.
 
 What survives in `cdn.py` is the half that is genuinely useful and testable:
 
@@ -462,6 +477,7 @@ What survives in `cdn.py` is the half that is genuinely useful and testable:
 | `cdn.cache` | `<out>/.zaku/depotcache/{depot}_{manifest}.manifest`, content-addressed, so a second run reads rather than refetches. A cache hit is verified as strictly as a fresh fetch — a poisoned or truncated entry is refetched, never trusted. |
 | `cdn.parse_manifest` | The payload is plain protobuf. Field numbers come from SteamKit's generated schema, not from a guess. **Whether the filenames are encrypted is read from the manifest's own metadata, not guessed** — see below. |
 | `cdn.tally` | What is on disk against what the manifest says: `files`, `verified`, `missing`, `wrong`. This is what answers "did that download work". One entry's worth of it is `cdn.census_entry`, which both `tally` and `verify_depot.py` go through. |
+| `gmrc.fetch_manifest` | The request-code route: a code from a third-party service, then the manifest from Valve's own content host. **Opt-in** — see *Choosing where a manifest comes from*. |
 
 ### Filenames are sometimes ciphertext, and it is stated in the file
 
@@ -504,13 +520,30 @@ imply they are:
 
 - **It fetches the request code from a third-party server**, a base64-obfuscated
   endpoint with a Morrenus fallback. It never computes one from its own CM session.
-  A zaku that wants no third-party dependency would have to do the real CM path,
-  not copy that line `cdn.py` already deleted.
+  A zaku that wants no third-party dependency would have to do the real CM path.
+  **`gmrc.py` does the same thing and says so**: the code is bought, not computed.
 - **The request code is the real gate.** Since May 2022 the CDN needs a
   short-lived code issued per `(app, depot, manifest, branch)`, gated on the asking
   account's entitlement and returned identically to all users; `0` is a refusal,
   server-side and keyed to entitlement not IP. The January 2025 lockdown stopped
   codes for deep history on most games.
+
+**The second bullet is about *Steam's* GMRC, and that is not the whole of it.**
+Steam's own request-code service is entitlement-gated. A **third-party** one is
+not: the services `gmrc.py` uses will issue a code for a manifest the account
+does not own, and Valve's content server accepts it. Measured 2026-10-21, on
+depot 472871 / manifest 7768828227208668591 — a title this tool has no licence to:
+
+| | |
+|---|---|
+| the code | `GET https://gmrc.wudrm.com/manifest/7768828227208668591` → a bare decimal, **over HTTPS** (the plain-HTTP form works and is refused on purpose: a request code is a bearer credential for that build) |
+| the manifest | `GET https://steampipe.akamaized.net/depot/472871/manifest/7768828227208668591/5/<code>` → 200, 154,764 bytes, a zip wrapping the 193,034-byte manifest |
+| what it is | the **original**, with `filenames_encrypted=True` — the mirror serves the same build pre-decrypted, at 140,742 bytes with `filenames_encrypted=False` |
+| that it is the same build | decrypted with the depot key it reads **914 paths**, the identical path set the mirror's pre-decrypted copy gives |
+
+**The codes are per-request and ephemeral.** Every call returns a different code
+for the same manifest. They are not a credential, not a cache key, and nothing
+stores one.
 
 The **chunk half is not a wall**: two independent pure-Rust tools do it with no
 `.NET`. [`MCbabel/Steam-Manifest-Downloader`](https://github.com/MCbabel/Steam-Manifest-Downloader)
@@ -523,14 +556,57 @@ open question is entitlement, not mechanism.
 
 Whether any of it matters depends on a question the operator **has** now
 answered: *"the whole point of the tool is to download unowned games."* That is
-the **unowned** branch, where GMRC returns `0` server-side, keyed to
-entitlement -- for exactly the titles the tool exists to fetch, so a
+the **unowned** branch, where **Steam's own** GMRC returns `0` server-side,
+keyed to entitlement -- for exactly the titles the tool exists to fetch, so a
 `.NET`-free chunk engine would fetch none of the catalogue. The manifest half
 stays useful and is already covered (`cdn.fetch_manifest` is an anonymous GET,
 and `zaku get`/`zaku auto` take the provider package path). The thread is
 **closed**, not parked: the two Rust tools are the proof that a `.NET`-free
 chunk path *exists*, not a plan for this tool. `CHANGELOG.md` has the re-read
 and `HANDOVER.md` section 2b has the long form.
+
+**One correction to that, dated 2026-10-21, and it is a correction of the
+*closure* rather than of the reading.** The paragraph above is right about
+Steam's GMRC and wrong about what that means, because the request code does not
+have to come from Steam. A third-party service will issue one for a manifest
+the account does not own, and Valve's content server accepts it -- measured, in
+the table above. **The route exists; what it costs is a third party in the
+path**, which is a decision for the operator rather than a fact about the
+mechanism. It is therefore a **choice**, and the default is the route that has
+no third party in it.
+
+### Choosing where a manifest comes from
+
+```bash
+zaku get 472870 --provider ./472870.lua --manifest-source cdn
+```
+
+| value | where the manifest comes from | who is in the path |
+|---|---|---|
+| `mirror` | `https://manifest.luastools.xyz/m/{depot}/{manifest}` — **the default**, and byte-for-byte what this tool has always done | the mirror |
+| `cdn` | a request code from a third-party service, then the manifest from `steampipe.akamaized.net` | the request-code service, and Valve |
+| `auto` | the mirror, and then the content host | the mirror, and -- only if it is needed -- the request-code service |
+
+**`auto` falls back only on an absence, not on a fault.** A mirror that
+answered and did not have the build is an absence, and the other route is worth
+trying. A mirror that is *broken* is a fault, and it is reported rather than
+worked around — and the reason is not tidiness: **the two routes do not serve
+the same bytes.** The mirror's copy is pre-decrypted and needs no depot key; the
+content host's copy is the original, with the filenames encrypted, and needs the
+key. Falling back on a mirror fault would silently turn a listing that needs no
+key into one that does, and the operator would find out from a depot that
+refuses to decrypt rather than from a line that says where the bytes came from.
+
+**Where the choice is set.** `--manifest-source` is on `zaku get`, `zaku getraw`,
+`zaku plan`, `zaku auto` and `zaku luatools`; `defaults.manifest_source` in
+`config.json` sets it for good; the flag beats the file. `zaku provider` reports
+the source in force and what each one costs, without downloading anything.
+
+**What it costs, plainly.** The request-code service is told which manifest ids
+are wanted, which is a list of the builds being chased. The codes are
+per-request and ephemeral — every call returns a different code for the same
+manifest — and nothing stores one. The mirror needs no key and learns nothing
+per fetch beyond the manifest id it was asked for.
 
 
 

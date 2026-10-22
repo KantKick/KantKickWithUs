@@ -751,6 +751,49 @@ against the *requested* depot and manifest id already, which limits the damage t
 
 ---
 
+### 6. Where a manifest comes from - **landed 2026-10-21, and it opens two more**
+
+The manifest fetch had **one** source, `cdn.MANIFEST_MIRRORS`, with exactly one
+entry. One mirror being down took down every `.lua`-package download, and
+`PLAN.md` section 5 has said so since it was written.
+
+There are now **three** routes, and which one runs is the operator's choice
+(`--manifest-source {mirror,cdn,auto}`, default `mirror`):
+
+| | what it is | in the path |
+|---|---|---|
+| `mirror` | `manifest.luastools.xyz` -- unchanged, and the default | the mirror |
+| `cdn` | a request code from a third-party service, then the manifest from Valve's own content host | the request-code service |
+| `auto` | the mirror, then the content host | the mirror, and the service only if the mirror said it did not have that build |
+
+**The correction this rests on is in `HANDOVER.md` section 2b**: a request code
+does **not** have to come from Steam, and `cdn.py`'s own claim that it cannot
+fetch a manifest without the CM session that issued it was false. It was tested
+and it was measured. What has not changed is the **chunk** half -- that still
+needs a CM-issued token, so `DepotDownloaderMod` still does the bytes.
+
+**Two things are still open, and both are worth doing next.**
+
+1. **A second mirror that needs no key.** `archive.org` serves the ManifestHub
+   repository as a per-file mirror of the zip
+   (`.../manifest-hub-repo/branches.zip/branches/<app>/<depot>_<manifest>.manifest`),
+   with no API key, no CAPTCHA and no OAuth. It is a third-party mirror of a
+   third-party repository, and its per-depot coverage is uneven -- 472872 and
+   472873 answer 503 consistently -- so it is a **redundancy source, not a
+   primary**. It needs the **app id**, which the depot id does not imply, so it
+   is consulted where the app id is known rather than inside `read_manifest`.
+2. **The key pools do not compare themselves.** `keys.py` is first-writer-wins
+   and records provenance; `ManifestHub`'s `depotkeys.json` is a second pool
+   that would let agreement be the evidence. Measured against the pool on this
+   host: **175,741** agree, **4** genuinely disagree (depots 2473120, 2473121,
+   3029930, 3929250 -- four out of 288,381), **13** depots the pool has blank
+   that ManifestHub fills, and **3,388** the other way, which is why the pool
+   stays first and ManifestHub is a corroborator rather than a replacement.
+   The **112,600 empty values** in ManifestHub have to be dropped at fetch
+   time, or they poison those depots permanently through first-writer-wins.
+
+---
+
 ## Deliberately not built
 
 Worth stating so nobody re-derives it:

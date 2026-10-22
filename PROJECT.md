@@ -132,11 +132,11 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1559 (1542 pass, 17 env)
+python zaku_check.py                         # 1588 (1571 pass, 17 env)
 python prep_check.py                         # 57
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 256 mutations, each shown red
+python _redability.py                        # 264 mutations, each shown red
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -151,10 +151,19 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2098 checks across those three suites, 2146 with `manifest_check` added** - no
+**2127 checks across those three suites, 2175 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Corrected on 2026-10-21, which makes the **eleventh**. `zaku_check` is **1559**
+> Corrected on 2026-10-21, which makes the **twelfth**. `zaku_check` is **1588**
+> (1571 pass, and the same 17 environment failures -- 15 service-dependent
+> `fetch`/`login` and the two host-dependent ones), `prep_check` **57**,
+> `selftest` **482**, `manifest_check` **48** - read off this session's run, not
+> carried forward. The previous line said **2098 / 2146** with `zaku_check` at
+> **1559** and the same 17 failures, so it had aged by **29** checks - the ones
+> added for the manifest source being a choice. The figure to trust is the one
+> off a run, and the date is what says which run.
+>
+> **Corrected on 2026-10-21, which makes the **eleventh**. `zaku_check` is **1559**
 > (1542 pass, and the same 17 environment failures -- 15 service-dependent
 > `fetch`/`login` and the two host-dependent ones), `prep_check` **57**,
 > `selftest` **482**, `manifest_check` **48** - read off this session's run, not

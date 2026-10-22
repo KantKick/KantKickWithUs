@@ -40,6 +40,7 @@ import buildinfo_check
 import fixes_check
 import gamedirs
 import goldberg
+import gmrc as gmrc_mod
 import jobs as jobs_mod
 import keys as keys_mod
 import log as log_mod
@@ -1244,6 +1245,273 @@ def _platform_checks(record) -> None:
             f"manifest cache ({len(_replayed)} of 3 present, no network)",
             len(_replayed) == 3 and not _wrong, "; ".join(_wrong)[:96]
             or "absent on this host; the committed fixture above is the guard")
+
+
+# ============================================================  manifest sources
+
+def _manifest_source_checks(record) -> None:
+    """The request-code route to Steam's content host, and the choice of route.
+
+    Split out of `run()` for `_redability.py`, and for the reason that file's
+    own comments give twice: **an uncalled seam is indistinguishable from a
+    check that cannot fail.**
+
+    Everything here is offline by construction. `cdn.http_get` is replaced by a
+    stub that answers from a table, so no check in this seam depends on a third
+    party being up -- which matters more here than anywhere else in the
+    repository, because this is the one route that talks to a service nobody
+    here owns.
+    """
+    _record = record
+
+    # ---------------------------------------------------------------------
+    # The request code, parsed rather than trusted.
+    class _Http:
+        """A stand-in for `cdn.http_get` that answers from a table."""
+
+        def __init__(self, answers: dict[str, bytes]) -> None:
+            self.answers = answers
+            self.asked: list[str] = []
+
+        def __call__(self, url: str, timeout: int = 0, headers=None):
+            self.asked.append(url)
+            for prefix, body in self.answers.items():
+                if url.startswith(prefix):
+                    return body
+            return None
+
+    def _code_from(body: bytes) -> tuple[str, str]:
+        saved = cdn.http_get
+        cdn.http_get = _Http({"https://gmrc.wudrm.com/": body})
+        try:
+            return gmrc_mod.request_code(7768828227208668591)
+        finally:
+            cdn.http_get = saved
+
+    _code, _where = _code_from(b"16792115632213543258")
+    _record("request code: a bare decimal is one",
+            _code == "16792115632213543258", f"{_code!r}")
+    _code, _where = _code_from(b'{"content":"16792115632213543258"}')
+    _record("request code: and one inside a json envelope is one",
+            _code == "16792115632213543258", f"{_code!r}")
+    _code, _where = _code_from(b"<html><body>502 Bad Gateway</body></html>")
+    _record("request code: an error page is not a code",
+            _code == "", f"{_code!r}")
+    _code, _where = _code_from(b'{"content":"not-a-number"}')
+    _record("request code: and neither is a word in one",
+            _code == "", f"{_code!r}")
+    _code, _where = _code_from(b"1" * 25)
+    _record("request code: a code longer than a uint64 is refused",
+            _code == "", f"{len(_code)} digits")
+
+    # The service is asked over HTTPS and never over plain HTTP. A request code
+    # is a bearer credential for that build, and the same service answers over
+    # HTTPS with the same code.
+    _record("request code: the services are asked over https",
+            all(url.startswith("https://") for url in gmrc_mod.REQUEST_CODE_SERVICES),
+            ", ".join(gmrc_mod.REQUEST_CODE_SERVICES))
+
+    _record("request code: the content host is Valve's, and the path is the one "
+            "it serves a manifest on",
+            gmrc_mod.manifest_url(472871, 7768828227208668591, "12345")
+            == "https://steampipe.akamaized.net/depot/472871/manifest/"
+               "7768828227208668591/5/12345",
+            gmrc_mod.manifest_url(472871, 7768828227208668591, "12345"))
+
+    # ---------------------------------------------------------------------
+    # The manifest that comes back is held to the mirror's standard.
+    #
+    # The fixture is a real manifest -- this repository commits two -- and the
+    # bytes are wrapped in a zip the way Steam's content host wraps them.
+    _plain = (Path(__file__).with_name("real_658621.manifest")).read_bytes()
+    _zipped = io.BytesIO()
+    with zipfile.ZipFile(_zipped, "w") as _zf:
+        _zf.writestr("z", _plain)
+
+    def _fetch(answers: dict[str, bytes], out: Path | str = ""):
+        saved = cdn.http_get
+        cdn.http_get = _Http(answers)
+        try:
+            return gmrc_mod.fetch_manifest(658621, 2378265908064537538, out=out)
+        finally:
+            cdn.http_get = saved
+
+    _raw, _src = _fetch({
+        "https://gmrc.wudrm.com/": b"16792115632213543258",
+        "https://steampipe.akamaized.net/": _zipped.getvalue(),
+    })
+    _record("request code: a manifest from the content host is taken",
+            _raw is not None and len(_raw) == len(_zipped.getvalue()),
+            f"{len(_raw) if _raw else 0} bytes")
+    _record("request code: and it is the build that was asked for",
+            _raw is not None
+            and cdn._manifest_is(_raw, 658621, 2378265908064537538),
+            "the header names the depot and the manifest")
+
+    # **A zipped manifest is a manifest.** Steam's content host wraps it and the
+    # mirror does not, so a parser that unwraps in one place and not the other
+    # would say the two routes disagree about what a manifest is.
+    _entries, _why = cdn.parse_manifest(_zipped.getvalue(), "")
+    _record("request code: a zipped manifest is unwrapped and read",
+            len(_entries) == 39, f"{len(_entries)} paths, {_why}")
+
+    _raw, _src = _fetch({
+        "https://gmrc.wudrm.com/": b"16792115632213543258",
+        "https://steampipe.akamaized.net/": b"<html>not a manifest</html>",
+    })
+    _record("request code: a body that is not a manifest is refused",
+            _raw is None, f"{len(_raw) if _raw else 0} bytes")
+
+    # The defence that matters: a code that answers for a *different* build must
+    # not be able to make this tool accept one.
+    _other = (Path(__file__).with_name("real_4019221.manifest")).read_bytes()
+    _raw, _src = _fetch({
+        "https://gmrc.wudrm.com/": b"16792115632213543258",
+        "https://steampipe.akamaized.net/": _other,
+    })
+    _record("request code: a manifest for a different build is refused",
+            _raw is None, f"{len(_raw) if _raw else 0} bytes")
+
+    _raw, _src = _fetch({"https://gmrc.wudrm.com/": b""})
+    _record("request code: and no service answering is not a manifest",
+            _raw is None, f"{len(_raw) if _raw else 0} bytes")
+
+    # The cache. The bytes are content-addressed by (depot, manifest), so a
+    # cached copy is always the same build and is worth consulting first.
+    _cache_out = _fixture({})
+    _raw, _src = _fetch({
+        "https://gmrc.wudrm.com/": b"16792115632213543258",
+        "https://steampipe.akamaized.net/": _zipped.getvalue(),
+    }, out=str(_cache_out))
+    _record("request code: a manifest from the content host is cached",
+            (cdn.cache_dir(_cache_out)
+             / cdn.manifest_name(658621, 2378265908064537538)).is_file(),
+            str(_cache_out))
+    _cached = cdn.cached_manifest(str(_cache_out), 658621, 2378265908064537538)
+    _record("request code: and the cache hands it back",
+            _cached is not None and len(_cached) == len(_zipped.getvalue()),
+            f"{len(_cached) if _cached else 0} bytes")
+
+    # ---------------------------------------------------------------------
+    # The choice: which route, and when the second one is tried.
+    #
+    # `auto` is the one with a rule in it, and the rule is the point:
+    # **the second route is tried when the mirror said it did not have the
+    # build, and not when the mirror could not answer.** The two routes do not
+    # serve the same bytes -- the mirror's copy is pre-decrypted and needs no
+    # depot key, the content host's copy is the original and does -- so falling
+    # back on a mirror *fault* would turn a listing that needs no key into one
+    # that does, and the operator would find out from a depot that refuses to
+    # decrypt rather than from a line that says where the bytes came from.
+    import fetch as _fetch_mod                                    # noqa: PLC0415
+
+    _MIRROR = "https://manifest.luastools.xyz/"
+    _CODE = "https://gmrc.wudrm.com/"
+    _HOST = "https://steampipe.akamaized.net/"
+
+    def _route(answers: dict[str, bytes | None], source: str):
+        """`(raw, where, asked)` for one route, with the network stubbed."""
+        stub = _Http(answers)
+        saved = cdn.http_get
+        cdn.http_get = stub
+        try:
+            raw, where = _fetch_mod.fetch_manifest(658621, 2378265908064537538,
+                                                   "", source)
+        finally:
+            cdn.http_get = saved
+        return raw, where, stub.asked
+
+    _raw, _where, _asked = _route({_MIRROR: _zipped.getvalue()}, "mirror")
+    _record("manifest source: 'mirror' is the mirror and nothing else",
+            _raw is not None and _asked == [_MIRROR + "m/658621/2378265908064537538"],
+            str(_asked))
+
+    _raw, _where, _asked = _route({_MIRROR: b""}, "mirror")
+    _record("manifest source: 'mirror' with nothing there asks nobody else",
+            _raw is None and _asked == [_MIRROR + "m/658621/2378265908064537538"],
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_CODE: b"16792115632213543258", _HOST: _zipped.getvalue()}, "cdn")
+    _record("manifest source: 'cdn' does not ask the mirror at all",
+            _raw is not None and not any(u.startswith(_MIRROR) for u in _asked),
+            str(_asked))
+    _record("manifest source: 'cdn' asks the request-code service and the "
+            "content host",
+            any(u.startswith(_CODE) for u in _asked)
+            and any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: b"", _CODE: b"16792115632213543258",
+         _HOST: _zipped.getvalue()}, "auto")
+    _record("manifest source: 'auto' asks the content host when the mirror said "
+            "it did not have that build",
+            _raw is not None and any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    # **The rule.** A mirror that could not answer is a fault, not an absence,
+    # and the second route must not be tried.
+    _raw, _where, _asked = _route(
+        {_MIRROR: None, _CODE: b"16792115632213543258",
+         _HOST: _zipped.getvalue()}, "auto")
+    _record("manifest source: 'auto' does not fall back when the mirror could "
+            "not answer",
+            _raw is None and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    _raw, _where, _asked = _route(
+        {_MIRROR: _zipped.getvalue(), _CODE: b"16792115632213543258",
+         _HOST: _zipped.getvalue()}, "auto")
+    _record("manifest source: 'auto' does not fall back when the mirror had "
+            "the build",
+            _raw is not None and not any(u.startswith(_HOST) for u in _asked),
+            str(_asked))
+
+    # ---------------------------------------------------------------------
+    # The wiring: the flag reaches the parser, the config file reaches the
+    # parser, and the option carries the choice. A flag that is accepted and
+    # dropped is the class this repository has now recorded four times.
+    import zakuro_cli                                             # noqa: PLC0415
+
+    _parser = zakuro_cli.build_parser({})
+    _record("manifest source: the flag reaches the parser",
+            _parser.parse_args(["get", "--manifest-source", "cdn"]
+                                ).manifest_source == "cdn")
+    _record("manifest source: and with no flag it is the mirror",
+            _parser.parse_args(["get"]).manifest_source == "mirror")
+
+    _refused = False
+    import contextlib                                           # noqa: PLC0415
+    import io as _io                                             # noqa: PLC0415
+    with contextlib.redirect_stderr(_io.StringIO()):
+        try:
+            _parser.parse_args(["get", "--manifest-source", "nonsense"])
+        except SystemExit:
+            _refused = True
+    _record("manifest source: and a source that is not one of them is refused",
+            _refused)
+
+    _cfg = _fixture({"config.json": '{"defaults": {"manifest_source": "cdn"}}'})
+    _cfg_parser = zakuro_cli.build_parser(zakuro_cli.load_config(
+        ["--config", str(_cfg / "config.json")]))
+    _record("manifest source: the config file's default reaches the parser",
+            _cfg_parser.parse_args(["get"]).manifest_source == "cdn")
+    _record("manifest source: and the flag beats the config file",
+            _cfg_parser.parse_args(["get", "--manifest-source", "auto"]
+                                   ).manifest_source == "auto")
+
+    _opts = _fetch_mod.Options(manifest_source="cdn")
+    _record("manifest source: the option carries the choice to the route",
+            _opts.manifest_source == "cdn", _opts.manifest_source)
+
+    # And the command that reports it.
+    _said: list[str] = []
+    with log_mod.using_sink(_said.append):
+        _cli("provider")
+    _record("manifest source: `zaku provider` reports the source in force",
+            any("manifest source: mirror" in line for line in _said),
+            "; ".join(_said[-3:])[:96])
 
 
 # =====================================================================  autocrack
@@ -6190,6 +6458,8 @@ def run() -> list[tuple[str, bool]]:
                                 use_keydb=False).depot(658621).manifest_id == 999)
 
     _platform_checks(_record)
+
+    _manifest_source_checks(_record)
 
     _record("plan: a runtime depot is skipped",
             plan_mod.classify(1, "", "Shared") == plan_mod.RUNTIME)

@@ -53,6 +53,7 @@ import buildinfo
 import cdn
 import depotdownloader as dd
 import entitlement
+import gmrc
 import jobs as jobs_mod
 import keys as keys_mod
 import library
@@ -104,6 +105,11 @@ class Options:
     steam_root: str = ""
     library: str = ""
     connections: int = 0
+    # Where a manifest is fetched from when the package does not carry one.
+    # `mirror` is the default and is what this tool has always done; `cdn` and
+    # `auto` are the request-code route, which is a third party in the path and
+    # is therefore the operator's decision rather than the tool's.
+    manifest_source: str = "mirror"
     # Flags handed straight to DepotDownloaderMod, already resolved by
     # `zakuro_cli.depots_extra_flags`. This is what makes `-cellid` and
     # `-use-lancache` reachable from `zaku get` at all: `_run_depot` builds its
@@ -258,11 +264,66 @@ def build(package: provider_mod.Package, options: Options,
         only=options.only,
         exclude=options.exclude,
         include_language=options.include_language,
-        listing=manifest_listing(options.out, package.manifests),
+        listing=manifest_listing(options.out, package.manifests,
+                                  options.manifest_source),
     )
 
 
+# ---------------------------------------------------------- where a manifest comes from
+#
+# There is more than one place a manifest can be fetched from, and which one is
+# used is the operator's choice, not this tool's. The default is the one that
+# has always been used and needs nothing but one HTTPS GET.
+MANIFEST_SOURCES = ("mirror", "cdn", "auto")
+
+
+def fetch_manifest(depot_id: int, manifest_id: int, out: str = "",
+                   source: str = "mirror") -> tuple[bytes | None, str]:
+    """Manifest bytes for one build, from the source the operator chose.
+
+    `(raw, where)`, where is "" on failure.
+
+    | source | what it does |
+    |---|---|
+    | `mirror` | the mirror, and nothing else. **The default**, and byte-for-byte what this tool has always done |
+    | `cdn` | the request-code route: a code from a third-party service, then the manifest from Valve's own content host. `gmrc.py` has the long form, and the reasons it is not the default |
+    | `auto` | the mirror, and then `cdn` |
+
+    **`auto` falls back only on an absence, not on a fault.** A mirror that
+    answered and did not have the build is an absence, and the other route is
+    worth trying. A mirror that is *broken* is a fault, and it is reported
+    rather than worked around -- and the reason is not tidiness: **the two
+    routes do not serve the same bytes.** The mirror's copy is pre-decrypted and
+    needs no depot key; the content host's copy is the original, with the
+    filenames encrypted, and needs the key. Falling back on a mirror fault
+    would silently turn a listing that needs no key into one that does, and the
+    operator would find out from a depot that refuses to decrypt rather than
+    from a line that says where the bytes came from.
+    """
+    if source == "cdn":
+        return gmrc.fetch_manifest(depot_id, manifest_id, out=out)
+    note: list[str] = []
+    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out, outcome=note)
+    if raw or source != "auto":
+        return raw, where
+    if not note or note[0] != cdn.MIRROR_MISSING:
+        return raw, where
+    log.note(f"no mirror had depot {depot_id} manifest {manifest_id}; "
+             "asking the content host instead")
+    return gmrc.fetch_manifest(depot_id, manifest_id, out=out)
+
+
+def _route(source: str) -> Callable[[int, int, str], tuple[bytes | None, str]]:
+    """The chosen route, as the `(depot, manifest, out)` callable `cdn` wants."""
+
+    def get(depot: int, manifest: int, out: str = "") -> tuple[bytes | None, str]:
+        return fetch_manifest(depot, manifest, out, source)
+
+    return get
+
+
 def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
+                     source: str = "mirror",
                      ) -> Callable[[int, int, str], tuple[list[str], str]]:
     """A depot's own file listing, for `plan.build_plan` to weigh.
 
@@ -305,10 +366,12 @@ def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
         return lambda depot, manifest, key: ([], "no --out, so no manifest")
 
     by_depot = dict(sidecars or {})
+    route = _route(source)
 
     def listing(depot: int, manifest: int, key_hex: str) -> tuple[list[str], str]:
         entries, why = cdn.read_manifest(
-            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)))
+            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)),
+            fetch=route)
         return [entry.path for entry in entries.values()], why
 
     return listing
@@ -595,7 +658,8 @@ def run_one(appid: int, options: Options, *, emit=None,
         # Step 5: the manifest, before the process. Fetching it first means a
         # depot nobody can read is reported in a second rather than after a
         # multi-gigabyte download of nothing.
-        manifest_file, manifest_source = _manifest_for(row, Path(options.out))
+        manifest_file, manifest_source = _manifest_for(row, Path(options.out),
+                                                       options.manifest_source)
         if not manifest_file:
             why = (f"depot {row.depot_id}: no manifest for build "
                    f"{row.manifest_id} from the package or the mirror")
@@ -953,7 +1017,8 @@ def log_event(path: Path | str | None, event: dict[str, Any]) -> None:
 
 # --------------------------------------------------------------- one depot
 
-def _manifest_for(row: plan_mod.DepotPlan, out: Path) -> tuple[Path | None, str]:
+def _manifest_for(row: plan_mod.DepotPlan, out: Path,
+                  source: str = "mirror") -> tuple[Path | None, str]:
     """The manifest file for one depot, from a sidecar or from the mirror.
 
     `(None, "")` when there is no manifest anywhere. `None` and not `Path("")`:
@@ -964,12 +1029,14 @@ def _manifest_for(row: plan_mod.DepotPlan, out: Path) -> tuple[Path | None, str]
     The sidecar wins when both exist: it came with the package and is what the
     plan was built against, so its manifest id and the one being fetched are
     guaranteed to be the same build. A mirror is only consulted when the provider
-    shipped nothing.
+    shipped nothing -- and "a mirror" here is whichever route the operator chose,
+    so the download and the plan that produced it cannot disagree about where a
+    manifest came from.
     """
     if row.sidecar is not None and Path(row.sidecar).is_file():
         return Path(row.sidecar), f"package {Path(row.sidecar).name}"
 
-    raw, where = cdn.fetch_manifest(row.depot_id, row.manifest_id, out=out)
+    raw, where = fetch_manifest(row.depot_id, row.manifest_id, str(out), source)
     if not raw:
         return None, ""
     cached = Path(cdn.cache_dir(out)) / cdn.manifest_name(row.depot_id,

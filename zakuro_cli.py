@@ -645,7 +645,7 @@ def _free_space_check(dest: Path, needed: int) -> None:
 
 
 def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
-                      out_dir: Path) -> Path | None:
+                      out_dir: Path, source: str = "mirror") -> Path | None:
     """A usable `<depot>_<manifest>.manifest`, fetched if need be. Or `None`.
 
     **Two ways to get one, and the order matters.** Beside the lua first: a file
@@ -655,7 +655,10 @@ def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
     because "why did this take thirty seconds" is a question a silent fetch makes
     unanswerable.
 
-    The fetched bytes are checked by `cdn.fetch_manifest` against the depot and
+    `source` is which route the network fetch uses, and it is the same choice
+    the appid route makes -- see `fetch.MANIFEST_SOURCES`.
+
+    The fetched bytes are checked by `fetch.fetch_manifest` against the depot and
     manifest actually asked for, and re-read here as well. That check is not
     defensive padding: fetching a mirror's idea of a *different* build is a
     successful download of a depot nobody asked for, and the only moment it can be
@@ -681,7 +684,7 @@ def _manifest_sidecar(depot_id: int, manifest_id: int, lua: Path,
              f"Steam for it, which needs an entitlement this session may not "
              f"have")
     target = cdn.cache_dir(out_dir) / cdn.manifest_name(depot_id, manifest_id)
-    raw, where = cdn.fetch_manifest(depot_id, manifest_id, out=out_dir)
+    raw, where = fetch.fetch_manifest(depot_id, manifest_id, str(out_dir), source)
     if not raw:
         log.warn(f"could not fetch the manifest listing for depot {depot_id} "
                  f"manifest {manifest_id} ({where or 'no mirror answered'}); "
@@ -760,7 +763,8 @@ def _plan_from_lua(ctx: Context, lua: Path, out_root: Path | str = ""):
     for depot_id, manifest in sorted(plan.depots.items()):
         # Fetched when absent, not merely reported missing: see the docstring
         # above for what asking Steam by number costs.
-        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root)
+        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root,
+                                    getattr(ctx.args, "manifest_source", "mirror"))
         if sidecar is not None:
             manifest_files[depot_id] = sidecar
 
@@ -2036,7 +2040,9 @@ def cmd_luatools(ctx: Context) -> int:
             # against the first path and passed while the second was untouched.
             if not files.get(entry.depot_id) and pkg.lua is not None:
                 fetched = _manifest_sidecar(entry.depot_id, entry.manifest_id,
-                                            pkg.lua, ctx.root)
+                                            pkg.lua, ctx.root,
+                                            getattr(ctx.args, "manifest_source",
+                                                    "mirror"))
                 if fetched is not None:
                     files[entry.depot_id] = fetched
             sidecar = files.get(entry.depot_id)
@@ -3600,6 +3606,7 @@ def _fetch_options(ctx: Context, *, dry_run: bool = False) -> "fetch.Options":
         depotkey=ctx.args.depotkey,
         keys_file=ctx.args.keys_file,
         entitlement_mode=ctx.args.entitlement,
+        manifest_source=getattr(ctx.args, "manifest_source", "mirror") or "mirror",
         use_app_info=ctx.args.app_info,
         steam_root=ctx.args.steam_root,
         library=getattr(ctx.args, "library", ""),
@@ -4017,6 +4024,23 @@ def cmd_provider(ctx: Context) -> int:
         log.note("")
         log.note("a local directory works with no key at all: "
                  "--provider ./path/to/package")
+        # Where a manifest is fetched from, and what each choice costs. This is
+        # the one place the choice is visible without a download, because the
+        # other two sources are not "providers" in this sense -- they are
+        # routes to the same bytes.
+        _source = getattr(ctx.args, "manifest_source", "mirror") or "mirror"
+        log.note("")
+        log.note(f"manifest source: {_source}")
+        if _source == "mirror":
+            log.note("  the mirror, and nothing else. One HTTPS GET, no third "
+                     "party in the path")
+        elif _source == "cdn":
+            log.note("  a request code from a third-party service, then the "
+                     "manifest from Valve's own content host. The service "
+                     "learns which manifests you ask for")
+        else:
+            log.note("  the mirror, then the content host -- and the second "
+                     "only when the mirror said it did not have that build")
     return fetch.OK
 
 
@@ -4321,7 +4345,8 @@ def load_config(argv: Sequence[str]) -> dict[str, Any]:
                          ("defaults.include_shared", "include_shared"),
                          ("defaults.validate", "validate"),
                          ("defaults.max_threads", "max_threads"),
-                         ("defaults.max_running", "max_running")):
+                         ("defaults.max_running", "max_running"),
+                         ("defaults.manifest_source", "manifest_source")):
         group, _, key = source.partition(".")
         value = section(group).get(key)
         if value not in (None, ""):
@@ -4595,6 +4620,27 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     lib.add_argument("--library", default="",
                      help="a Steam library root, or its steamapps folder")
 
+    # **Where a manifest is fetched from.** Its own shared parent, because the
+    # two routes that download depots are separate parsers -- `getplan` for
+    # `get`/`getraw`/`plan`/`auto`, and `luatools` -- and a flag declared on one
+    # of them would leave the other unable to reach it. One parent, so a third
+    # route cannot inherit the same drift.
+    #
+    # It is not on `common` or `out` for the reason `--library` is not: every
+    # command that uses those reaches further than a manifest, and a flag
+    # accepted and ignored is worse than a flag that is missing.
+    manifestsrc = shared(add_help=False)
+    manifestsrc.add_argument("--manifest-source", default="mirror",
+                              choices=list(fetch.MANIFEST_SOURCES),
+                              help="where to fetch a manifest the package does "
+                                   "not carry: 'mirror' (the default, one HTTPS "
+                                   "GET), 'cdn' (a request code from a "
+                                   "third-party service, then the manifest from "
+                                   "Valve's own content host), or 'auto' (the "
+                                   "mirror, then the content host, and the "
+                                   "second only when the mirror said it did "
+                                   "not have that build rather than that it "
+                                   "could not answer)")
     # **The three that tune how bytes arrive, and nothing else.** They were
     # declared on `depots` alone, which left the two routes that do the most
     # downloading -- `luatools` and `get` -- unable to reach `-cellid` or
@@ -4777,7 +4823,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     # `auth=True` so `--steam-user`/`--steam-pass` exist, but the credentials are
     # only *sent* when `--login` is given. The default is LuaTools' own: an
     # anonymous session plus depot keys, which needs no login and no Steam Guard.
-    p = sub.add_parser("luatools", parents=[auth, out, tuning],
+    p = sub.add_parser("luatools", parents=[auth, out, tuning, manifestsrc],
                        help="download a LuaTools package (a .zip, a folder, a "
                             ".lua or a .manifest), one process per depot")
     p.add_argument("package", help="the <appid>.zip LuaTools serves, or an "
@@ -4828,7 +4874,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     # the CDN, so a dry run is a rehearsal of the real thing rather than a second
     # implementation that drifts from it. Any flag one needs and the other does not
     # would be a sign the two have parted ways.
-    getplan = shared(add_help=False)
+    getplan = shared(add_help=False, parents=[manifestsrc])
     getplan.add_argument("app", nargs="?", default="",
                          help="an app id, or a game name to look up")
     getplan.add_argument("--provider", default="",
@@ -4975,7 +5021,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "than a failure when one is not stored")
     p.set_defaults(func=cmd_auto, auth=False)
 
-    p = sub.add_parser("provider", parents=[out],
+    p = sub.add_parser("provider", parents=[out, manifestsrc],
                        help="list manifest sources and their state")
     p.add_argument("action", nargs="?", default="list",
                    choices=["list", "status"])

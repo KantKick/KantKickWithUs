@@ -273,7 +273,7 @@ def write(game_dir: Path | str, record: Record) -> Path:
     reasoning does not transfer: this file is a *claim about what is on disk*,
     and a truncated one that still parses as a record would name a build that
     was never fully fetched. So each copy goes to a `.part` beside its target and
-    is `replace`d into place -- the shape `cdn._cache_manifest` uses, and
+    is `replace`d into place -- the shape `cdn.cache_manifest` uses, and
     `crackzip.build`'s, for exactly this reason.
 
     The JSON copy is written **first**. If the pair is interrupted the readable

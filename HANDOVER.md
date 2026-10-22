@@ -300,6 +300,60 @@ Thread 3 is therefore **closed**, not parked. Do not build the mode. If the tool
 scope ever changes to owned content, the spike described above is the whole plan and
 needs no new research.
 
+### Corrected 2026-10-21: the closure was right about Steam's GMRC and wrong about what that means
+
+**One sentence in the paragraph above was falsified, and it is the sentence the
+closure rests on.** It says a request code is refused "server-side, keyed to
+entitlement" -- which is true of **Steam's own** request-code service and false of
+the whole route. The code does not have to come from Steam.
+
+Measured on 2026-10-21, on depot 472871 / manifest 7768828227208668591 -- a title
+this tool has no licence to, and the one behind the Higurashi Ch.3 run:
+
+```
+GET https://gmrc.wudrm.com/manifest/7768828227208668591
+  -> 200, a bare decimal -- a request code, issued with no session and no entitlement
+GET https://steampipe.akamaized.net/depot/472871/manifest/7768828227208668591/5/<code>
+  -> 200, 154,764 bytes, a zip wrapping the 193,034-byte manifest
+```
+
+The manifest's header says `depot 472871 / manifest 7768828227208668591 /
+filenames_encrypted=True` -- the **original**, where the mirror serves the same
+build pre-decrypted at 140,742 bytes with `filenames_encrypted=False`. Decrypted
+with the depot key it yields **914 paths**, the identical path set the mirror's
+pre-decrypted copy gives.
+
+**So the two claims that were closed against are now measured, and both need
+restating:**
+
+| | before | after |
+|---|---|---|
+| "a request code cannot fetch a manifest without the CM session that issued it" (`cdn.py`'s own docstring, until 2026-10-21) | taken on faith from the web | **false** -- a code from a third party fetches it, with no session |
+| "that URL 404s, because it was never how manifests are fetched" (`cdn.py`'s comment, until 2026-10-21) | taken on faith from the web | **false** -- the URL is right; a *valid* code was the missing part |
+
+**What has NOT changed.** The **chunk** half is still not a route for this tool:
+chunks still need a CDN auth token from a CM session, `zaku` still drives
+DepotDownloaderMod for the bytes, and the two Rust engines are still prior art
+rather than a plan. `gmrc.py` fetches a **manifest**; it does not fetch content.
+And the codes are **per-request and ephemeral** -- every call returns a different
+code for the same manifest -- so they are not a credential and not a cache key.
+
+**What this changes is that the route is now a choice, and the choice has a
+price.** A request-code service is told which manifest ids are wanted. That is a
+list of the builds being chased, handed to somebody else's infrastructure, and it
+is why `--manifest-source` **defaults to `mirror`** and why `auto` falls back only
+on an absence rather than on a fault. See *Choosing where a manifest comes from* in
+`README.md`, and `gmrc.py` for the long form.
+
+**One more measurement, for whoever reads this next.** The chunk fetch was tried
+and does not need a token either -- `GET https://steampipe.akamaized.net/depot/472871/chunk/<sha>`
+returns 270,528 bytes with no token at all -- but the payload did not decompress,
+because `cdn.decompress` implements the `VZa`/`zv` variant and the content host
+serves the `VZa` + CRC32 + LZMA-alone one. **So "chunk fetch needs no token" is
+measured and "chunk decrypts to the right file" is not.** That is a one-function
+gap in `cdn.decompress`, not an unknown, and it is not needed by anything this
+tool does today.
+
 **cs.rin.ru was read this session and adds no mechanism.** `f=20` (Developer
 Forum) and `f=22` (Steam Content Sharing) are members-only (index public; plain
 `curl` -> 401). Read with a session, it is a file-distribution/request channel --

@@ -79,6 +79,12 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                   # and one that is popped but not *called* is the "nothing fired at
                   # all" case documented above.
                   "plan", "zaku_check", "fetch", "cdn", "fix", "library",
+                    # `gmrc` joins it for the request-code route. It is the module
+                    # the mutations aim at, so it has to be popped for the new
+                    # source to be read -- and it is popped *with* `cdn`, because
+                    # `gmrc` imports it, and a `cdn` that stays cached is a `gmrc`
+                    # measured against the unmutated primitives.
+                    "gmrc",
                     # `goldberg` and `authtime` join it for the interface
                     # mutations, and `autopatch` for its own: a second deployment
                     # is measured by `zaku_check._autopatch_checks`, and a
@@ -125,6 +131,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     # wrapper let it through. A crashing mutation is red, and the loudest possible
     # red is fine; silently losing the other 130 checks is not.
     for seam, label in ((zaku_check._platform_checks, "platform"),
+                        (zaku_check._manifest_source_checks, "manifestsource"),
                         (zaku_check._fetch_job_checks, "fetchjobs"),
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
@@ -2707,6 +2714,74 @@ MUTATIONS = [
         "            if body and _manifest_is(body, depot_id, manifest_id):",
         "            if body:",
         "a package manifest for a different build is refused",
+    ),
+    (
+        "request code: the response is used as it comes instead of being "
+        "parsed, so an error page becomes a request code",
+        "gmrc.py",
+        '        code = cdn._parse_code(body.decode("utf-8", "replace"))',
+        '        code = body.decode("utf-8", "replace").strip()',
+        "an error page is not a code",
+    ),
+    (
+        "request code: a manifest for a different build is adopted, so a "
+        "substituted code can swap the build under the caller",
+        "gmrc.py",
+        "        if not cdn._manifest_is(body, depot_id, manifest_id):",
+        "        if False:",
+        "a manifest for a different build is refused",
+    ),
+    (
+        "request code: the services are asked over plain http, which hands the "
+        "code to anyone on the path",
+        "gmrc.py",
+        '    "https://gmrc.wudrm.com/manifest/{manifest}",',
+        '    "http://gmrc.wudrm.com/manifest/{manifest}",',
+        "the services are asked over https",
+    ),
+    (
+        "request code: a zipped manifest is not unwrapped, so the content "
+        "host's manifest reads as a build with no file listing",
+        "cdn.py",
+        '    if raw[:2] == b"PK":\n        inner = manifest_mod.unwrap_zip(raw)',
+        '    if False:\n        inner = manifest_mod.unwrap_zip(raw)',
+        "a zipped manifest is unwrapped and read",
+    ),
+    (
+        "manifest source: 'auto' falls back to the content host even when the "
+        "mirror could not answer, which turns a listing that needs no depot "
+        "key into one that does",
+        "fetch.py",
+        "    if not note or note[0] != cdn.MIRROR_MISSING:\n        return raw, where",
+        "    if False:\n        return raw, where",
+        "does not fall back when the mirror could not answer",
+    ),
+    (
+        "manifest source: 'auto' does not fall back at all, so the mirror is "
+        "the only source and the choice is a lie",
+        "fetch.py",
+        '    if raw or source != "auto":\n        return raw, where',
+        '    if raw or source != "auto" or True:\n        return raw, where',
+        "asks the content host when the mirror said it did not have that build",
+    ),
+    (
+        "manifest source: 'cdn' asks the mirror as well, so the route the "
+        "operator chose is not the route that runs",
+        "fetch.py",
+        '    if source == "cdn":\n        return gmrc.fetch_manifest(depot_id, '
+        'manifest_id, out=out)',
+        '    if source == "cdn":\n        cdn.fetch_manifest(depot_id, '
+        'manifest_id, out=out)\n        return gmrc.fetch_manifest(depot_id, '
+        'manifest_id, out=out)',
+        "does not ask the mirror at all",
+    ),
+    (
+        "manifest source: a mirror that answered and did not have the build is "
+        "read as a fault, so the second route is never tried",
+        "cdn.py",
+        "        outcome.append(MIRROR_FAILED if incomplete else MIRROR_MISSING)",
+        "        outcome.append(MIRROR_FAILED)",
+        "asks the content host when the mirror said it did not have that build",
     ),
 
 ]

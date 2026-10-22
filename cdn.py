@@ -91,7 +91,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import log
 import manifest as manifest_mod
@@ -524,7 +524,15 @@ decrypt_filenames = decrypt_filename
 
 def http_get(url: str, timeout: int = MIRROR_TIMEOUT,
              headers: dict[str, str] | None = None) -> bytes | None:
-    """GET a URL. `None` on any failure, including an HTTP error status.
+    """GET a URL.
+
+    **`None` when the request did not complete** -- a timeout, a DNS failure, a
+    connection refused, a status the server did not want to talk about.
+    **Empty bytes when the server answered "there is nothing here"** (404 or
+    410), which is a different answer from a request that never completed, and
+    the difference matters to a caller with another route to try: a mirror that
+    says it does not have this build is an *absence*, and a mirror that could
+    not be reached is a *fault*.
 
     Never raises for a network condition: a mirror that is down is an outcome to
     report, and the caller has other mirrors and a cache to try. The warning is
@@ -536,6 +544,9 @@ def http_get(url: str, timeout: int = MIRROR_TIMEOUT,
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
+        if exc.code in (404, 410):
+            log.note(f"{url} -> HTTP {exc.code}")
+            return b""
         log.warn(f"{url} -> HTTP {exc.code}")
         return None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -548,9 +559,13 @@ def _parse_code(text: str) -> str:
 
     Kept because it is the only thing here that can be tested offline, and
     because a response body is still worth parsing before it is called garbage.
-    It no longer has a caller on the download path: every source that answered
-    with one is retired (see `MANIFEST_MIRRORS`), and a request code on its own
-    cannot fetch a manifest without the CM session that issued it.
+
+    **It has a caller again.** The docstring here used to say it did not, and
+    why: "a request code on its own cannot fetch a manifest without the CM
+    session that issued it". That was tested on 2026-10-21 and it is false -- a
+    request code from a third-party service fetches the manifest from Steam's
+    own content host with no session at all. The route is `gmrc.py`, and
+    `HANDOVER.md` section 2b has the measurement.
     """
     stripped = text.strip()
     if stripped.isdigit() and len(stripped) <= 24:
@@ -575,10 +590,8 @@ def _parse_code(text: str) -> str:
 # upstream had and the fork deleted.
 #
 # Upstream's headless equivalent fetched a *request code* from a mirror, then
-# `GET steampipe.akamaized.net/depot/<d>/manifest/<m>/5/<code>` -- and that URL
-# 404s, because it was never how manifests are fetched. DepotDownloaderMod fetches
-# them over SteamKit2's TCP content protocol with a CM-issued CDN auth token. The
-# fork deleted those mirrors and the guess with them, and added this instead:
+# `GET steampipe.akamaized.net/depot/<d>/manifest/<m>/5/<code>`. The fork deleted
+# those mirrors and the guess with them, and added this instead:
 #
 #     GET https://manifest.luastools.xyz/m/{depot}/{manifest}
 #     -> raw manifest bytes. No request code, no session, no key.
@@ -587,12 +600,35 @@ def _parse_code(text: str) -> str:
 # (sha256 8b506229...) to the `.manifest` sidecar a provider had already shipped
 # for depot 658621 / manifest 2378265908064537538.
 #
+# **This comment was wrong about one thing, and it was wrong in a way that
+# mattered.** It said the upstream URL "404s, because it was never how manifests
+# are fetched", and that a request code "cannot fetch a manifest without the CM
+# session that issued it". Both were tested on 2026-10-21 and both are false:
+#
+#     GET https://steampipe.akamaized.net/depot/472871/manifest/7768828227208668591/5/<code>
+#     -> 200, 154,764 bytes, a zip wrapping the 193,034-byte manifest
+#
+# where `<code>` came from a **third-party** request-code service, not from a CM
+# session, and the account owns nothing. The URL was never the problem; a
+# *valid* code was, and the code does not have to come from Steam. See
+# `gmrc.py`, which is the route, and `HANDOVER.md` section 2b for the long form.
+#
 # **This only makes the manifest readable.** Chunks still need a CDN auth token
 # from a CM session, which is why the download is a DepotDownloaderMod
 # subprocess -- see `fetch.py`. The mirror removes a request, not the session.
 MANIFEST_MIRRORS = (
     "https://manifest.luastools.xyz/m/{depot}/{manifest}",
 )
+
+# **What a mirror fetch that failed actually means.** The two are different
+# answers and the difference matters: a mirror that answered and did not have
+# the build is an *absence*, and a mirror that did not answer is a *fault*. A
+# caller with another route to try (see `fetch.fetch_manifest`) falls back on an
+# absence and reports a fault, because the two routes do not serve the same
+# bytes -- the mirror's copy is pre-decrypted and the content host's copy is
+# the original, which needs the depot key.
+MIRROR_MISSING = "no mirror had that build"
+MIRROR_FAILED = "a mirror did not answer"
 
 # Where fetched manifests are kept. Under `--out` rather than next to the game so
 # `zaku get` leaves one directory, and named `<depot>_<manifest>.manifest`
@@ -625,7 +661,8 @@ def has_magic(raw: bytes) -> bool:
 
 def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
                    mirrors: Iterable[str] = MANIFEST_MIRRORS,
-                   cache: bool = True) -> tuple[bytes | None, str]:
+                   cache: bool = True,
+                   outcome: list[str] | None = None) -> tuple[bytes | None, str]:
     """Manifest bytes for one build. `(raw, where)`, where is "" on failure.
 
     The cache is consulted first, and a cache hit is verified the same way a
@@ -637,24 +674,34 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
     mirror's idea of a build when we asked for a different one is not a failure,
     it is a successful download of a depot nobody wanted, and it would be
     discovered only by comparing the wrong bytes afterwards.
+
+    **`outcome`, when given, is a one-element list the reason for a failure is
+    written into**: `MIRROR_MISSING` when every mirror answered and none of them
+    had this build, `MIRROR_FAILED` when a mirror did not answer usefully. It
+    is an out-parameter rather than a third return value because the second
+    return value is the *source* of the bytes, and a caller that got a reason
+    where it expected a source would read it as a URL. A caller with another
+    route to try needs the difference -- see the note above the constants.
     """
     depot_id, manifest_id = int(depot_id), int(manifest_id)
 
     if cache and out:
-        cached = cache_dir(out) / manifest_name(depot_id, manifest_id)
-        if cached.is_file():
-            try:
-                raw = cached.read_bytes()
-            except OSError:
-                raw = b""
-            if _manifest_is(raw, depot_id, manifest_id):
-                return raw, f"cache {cached}"
-            log.warn(f"{cached.name} in the cache does not match; refetching")
+        cached = cached_manifest(out, depot_id, manifest_id)
+        if cached is not None:
+            return cached, f"cache {cache_dir(out)}/{manifest_name(depot_id, manifest_id)}"
 
+    incomplete = False
     for template in mirrors:
         url = template.format(depot=depot_id, manifest=manifest_id)
         body = http_get(url, timeout=MIRROR_TIMEOUT)
+        if body is None:
+            # The request did not complete. That is a fault, not an absence: it
+            # says nothing about whether the mirror has this build, and a
+            # caller with another route must not read it as "not here".
+            incomplete = True
+            continue
         if not body:
+            # The server answered "there is nothing here". An absence.
             continue
         if not has_magic(body):
             log.warn(f"{url} returned {len(body)} bytes that are not a manifest")
@@ -666,10 +713,17 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: Path | str = "",
         log.note(f"manifest {depot_id}/{manifest_id} from {url} "
                  f"({len(body)} bytes)")
         if cache and out:
-            _cache_manifest(out, depot_id, manifest_id, body)
+            cache_manifest(out, depot_id, manifest_id, body)
         return body, url
 
-    log.warn(f"no mirror had a manifest for depot {depot_id} manifest {manifest_id}")
+    if outcome is not None:
+        outcome.append(MIRROR_FAILED if incomplete else MIRROR_MISSING)
+    if incomplete:
+        log.warn(f"a mirror did not answer for depot {depot_id} "
+                 f"manifest {manifest_id}")
+    else:
+        log.warn(f"no mirror had a manifest for depot {depot_id} "
+                 f"manifest {manifest_id}")
     return None, ""
 
 
@@ -681,10 +735,38 @@ def _manifest_is(raw: bytes, depot_id: int, manifest_id: int) -> bool:
     return info.depot_id == depot_id and info.manifest_id == manifest_id
 
 
-def _cache_manifest(out: Path | str, depot_id: int, manifest_id: int,
-                    raw: bytes) -> Path | None:
+def cached_manifest(out: Path | str, depot_id: int,
+                    manifest_id: int) -> bytes | None:
+    """The cached bytes for one build, if the cache holds them.
+
+    A truncated file saved under the right name is exactly the failure this
+    refuses, so the cached bytes are checked the same way a fresh fetch is --
+    and a cached file that does not match is reported and ignored, not used.
+
+    Split out of `fetch_manifest` because the second route to a manifest needs
+    it too, and two copies of "read the cache" are two copies that can drift.
+    """
+    if not out:
+        return None
+    cached = cache_dir(out) / manifest_name(int(depot_id), int(manifest_id))
+    if not cached.is_file():
+        return None
+    try:
+        raw = cached.read_bytes()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    if not _manifest_is(raw, int(depot_id), int(manifest_id)):
+        log.warn(f"{cached.name} in the cache does not match; refetching")
+        return None
+    return raw
+
+
+def cache_manifest(out: Path | str, depot_id: int, manifest_id: int,
+                   raw: bytes) -> Path | None:
     """Write the manifest to the cache. Never fatal on failure."""
-    target = cache_dir(out) / manifest_name(depot_id, manifest_id)
+    target = cache_dir(out) / manifest_name(int(depot_id), int(manifest_id))
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_suffix(".part")
@@ -1076,6 +1158,19 @@ def parse_manifest(raw: bytes, key_hex: str = "") -> tuple[dict[str, FileEntry],
     if not has_magic(raw):
         return {}, "these bytes are not a manifest"
 
+    # **A manifest served inside a zip is a real thing.** Steam's own content
+    # host serves one wrapped -- the entry is literally named `z` -- while the
+    # mirror serves the same build unwrapped, and `manifest.read_from_bytes`
+    # unwraps it for the header check. This parser has to unwrap it too, or the
+    # two routes disagree about what a manifest is: the header says "a
+    # manifest" and the listing says "no file listing", which reads as a
+    # corrupt build rather than as a wrapper.
+    if raw[:2] == b"PK":
+        inner = manifest_mod.unwrap_zip(raw)
+        if not inner:
+            return {}, "the zipped manifest could not be opened"
+        raw = inner
+
     payload = b""
     for magic, body in sections(raw):
         if magic == PAYLOAD_MAGIC:
@@ -1123,7 +1218,9 @@ def parse_manifest(raw: bytes, key_hex: str = "") -> tuple[dict[str, FileEntry],
 
 def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
                   out: Path | str = "", *,
-                  sidecar: Path | str | None = None) -> tuple[dict[str, FileEntry], str]:
+                  sidecar: Path | str | None = None,
+                  fetch: Callable[[int, int, str], tuple[bytes | None, str]] | None = None
+                  ) -> tuple[dict[str, FileEntry], str]:
     """A depot's file listing, from a sidecar or a mirror. `({}, reason)` on failure.
 
     This is the whole of what this module still does on the download path, and
@@ -1139,6 +1236,10 @@ def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
     one. Adopting a sidecar that describes another build would put a wrong
     listing in front of the platform check, and that check is what decides
     which depots a title downloads at all.
+
+    **`fetch` is the route to the network**, so a caller with more than one
+    route chooses here rather than this module knowing about the others. It
+    defaults to the mirror; `fetch.py` passes the one the operator chose.
 
     The plaintext path is tried first. Only ~1.5% of depots encrypt filenames, so
     the common case needs no key at all and never should be gated behind one; the
@@ -1170,7 +1271,8 @@ def read_manifest(depot_id: int, manifest_id: int, key_hex: str,
             except OSError:
                 raw = b""
     if not raw:
-        raw, source = fetch_manifest(depot_id, manifest_id, out=out)
+        get = fetch or fetch_manifest
+        raw, source = get(depot_id, manifest_id, out)
     if not raw:
         return {}, f"no manifest for depot {depot_id} manifest {manifest_id}"
 
