@@ -134,6 +134,23 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                         (zaku_check._manifest_source_checks, "manifestsource"),
                         (zaku_check._keypool_checks, "keypool"),
                         (zaku_check._fetch_job_checks, "fetchjobs"),
+                          # The completed-depot record under `--out`. Its own seam
+                          # because the claims are about a file on disk and about
+                          # `run_one` skipping a depot *before* it starts a
+                          # process: the `fetchjobs` seam stubs the same
+                          # downloader and watches phases, so a record that
+                          # matched on the depot id rather than the build, or a
+                          # skip that ignored `--validate`, leaves every check in
+                          # it green.
+                        (zaku_check._checkpoint_checks, "checkpoint"),
+                          # The stall watch, which stops a child that produces
+                          # nothing for two minutes and retries the depot. Its own
+                          # seam because the claims are about wall clock and about
+                          # a kill that must **not** happen -- a child writing
+                          # without printing, and one hashing what is already on
+                          # disk -- and both are measured by running real child
+                          # processes with the timeout shortened.
+                        (zaku_check._watchdog_checks, "watchdog"),
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
                         (zaku_check._config_home_checks, "confighome"),
@@ -1124,6 +1141,152 @@ MUTATIONS = [
         "code=\"steam_library_fix\", dest=dest, library=candidate,",
         "code=\"steam_library_fix\", dest=\"\", library=candidate,",
         "the refusal names the destination it refused",
+    ),
+    (
+        "checkpoint: the record matches on the depot id alone, so a new build is "
+        "served by the old one's note",
+        "checkpoint.py",
+        '    if _as_int(entry.get("manifest")) != int(manifest):',
+        '    if False:',
+        "another build of the same depot is not covered by that record",
+    ),
+    (
+        "checkpoint: a file written by another version is read anyway, so an "
+        "unrecognised shape is trusted",
+        "checkpoint.py",
+        '    if _as_int(data.get("version")) != VERSION:',
+        '    if False:',
+        "a file from another version is ignored rather than misread",
+    ),
+    (
+        "checkpoint: a record is trusted over the folder, so a depot whose files "
+        "were deleted is never fetched again",
+        "fetch.py",
+        '                        and census["files"] == census["expected"]):',
+        '                        and True):',
+        "a folder that lost a file is fetched again",
+    ),
+    (
+        "checkpoint: --validate is ignored and the depot is skipped anyway, which "
+        "is the flag doing nothing",
+        "fetch.py",
+        "        if not options.validate:",
+        "        if True:",
+        "--validate ignores the record and fetches the depot again",
+    ),
+    (
+        "watchdog: a child that produces nothing is waited on forever, which is "
+        "the hung content server the watch exists for",
+        "depotdownloader.py",
+        "                if (not asked and not hashing.is_set()\n"
+        "                        and now - last_activity >= STUCK_TIMEOUT):",
+        "                if False:",
+        "a child that says nothing and writes nothing is stopped instead of "
+        "waited on",
+    ),
+    (
+        "watchdog: a child that is hashing is killed for it, so every retry "
+        "redoes the same hashing from the start",
+        "depotdownloader.py",
+        "                if (not asked and not hashing.is_set()\n"
+        "                        and now - last_activity >= STUCK_TIMEOUT):",
+        "                if (not asked and now - last_activity >= STUCK_TIMEOUT):",
+        "a child that says it is validating is not stopped, because hashing "
+        "prints nothing and kills nothing but time",
+    ),
+    (
+        "watchdog: bytes on disk are not treated as production, so a download "
+        "that has no per-file output is killed for being quiet",
+        "depotdownloader.py",
+        "                    if size != last_size:\n"
+        "                        last_size = size\n"
+        "                        last_activity = now",
+        "                    if size != last_size:\n"
+        "                        last_size = size",
+        "a child that writes without printing is left alone, because bytes "
+        "moving is production even when nothing is said",
+    ),
+    (
+        "watchdog: a stall is reported as the operator's stop, so the depot is "
+        "dropped instead of retried",
+        "depotdownloader.py",
+        "    was_cancelled = returncode != 0 and _asked_to_stop(cancel)",
+        "    was_cancelled = returncode != 0",
+        "and it is not reported as the operator's stop, which is what makes it "
+        "retryable rather than dropped",
+    ),
+    (
+        "watchdog: a stall is not retried, so a dropped connection costs the "
+        "whole depot",
+        "fetch.py",
+        "    if report.get(\"stuck\"):",
+        "    if False:",
+        "so the depot is tried again rather than dropped",
+    ),
+    (
+        "watchdog: the retry after a stall does not validate, so the files the "
+        "killed child left at full length are skipped and reported complete",
+        "fetch.py",
+        "            validate=bool(options.validate) or force_validate,",
+        "            validate=bool(options.validate),",
+        "a retry after a stall is a validating one, so the full-length files it "
+        "left get hashed instead of skipped",
+    ),
+    (
+        "watchdog: the stall is never carried to the next try, so the forced "
+        "validation never happens",
+        "fetch.py",
+        "                                force_validate=bool(report.get(\"stuck\")))",
+        "                                force_validate=False)",
+        "the first try does not validate, and every try after a stall does",
+    ),
+    (
+        "watchdog: a refusal-shaped line from earlier in a stalled run becomes "
+        "the reported reason, so the retry is withheld",
+        "fetch.py",
+        "    elif result.stuck:",
+        "    elif False:",
+        "the stall is the reported reason, not a refusal the same run printed "
+        "earlier",
+    ),
+    (
+        "retry: a genuine refusal is retried three times, so the one sentence "
+        "saying why is buried under two delays",
+        "fetch.py",
+        "    if why.startswith(dd.UNRECOGNISED):",
+        "    if True:",
+        "a refusal is not retried, because Steam says the same thing every time",
+    ),
+    (
+        "retry: every gap is the same length, so a host that is down is asked "
+        "again as quickly as one that dropped a single chunk",
+        "fetch.py",
+        "        wait = RETRY_BACKOFF * attempt",
+        "        wait = RETRY_BACKOFF",
+        "and each gap is longer than the one before it",
+    ),
+    (
+        "retry: there is one attempt and no loop, so a depot lost to a dropped "
+        "stream stays lost",
+        "fetch.py",
+        "RETRY_ATTEMPTS = 3",
+        "RETRY_ATTEMPTS = 1",
+        "a dropped connection is tried again, and the retry is what made the "
+        "depot arrive",
+    ),
+    (
+        # Single line on purpose: `zakuro_cli.py` arrives with CRLF endings
+        # from a checkout, so a multi-line pattern here would SKIP rather than
+        # measure. This one restores the defect exactly -- the early `--out`
+        # guard stops being reported, the `Refusal` escapes `main()` again, and
+        # the interpreter prints `SystemExit.code` (the label) instead of the
+        # sentence the operator needs.
+        "refusal: the early --out refusal escapes main() again, so the process "
+        "prints its code and not the sentence",
+        "zakuro_cli.py",
+        "        except Refusal as exc:",
+        "        except ZeroDivisionError as exc:",
+        "a refused --out is reported, not raised out of main()",
     ),
     (
         "refusal: what was refused is not recorded, so 'fix' and 'download' are "

@@ -88,6 +88,7 @@ import library                            # noqa: E402
 import log                                # noqa: E402
 import luatools                           # noqa: E402
 import manifest as manifest_mod           # noqa: E402
+import onlinefix                          # noqa: E402
 import probe                               # noqa: E402
 import safepath                           # noqa: E402
 import parallel                           # noqa: E402
@@ -97,7 +98,8 @@ import probe as probe_mod                 # noqa: E402
 import provider as provider_mod          # noqa: E402
 import ryuufixes                          # noqa: E402
 import steamapi                           # noqa: E402
-import steamcmd                           # noqa: E402
+import steamcmd                             # noqa: E402
+import steamcmd_pics                        # noqa: E402
 import steamless_unpack                   # noqa: E402
 import tools as tools_mod                 # noqa: E402
 
@@ -295,21 +297,62 @@ def resolve_appid(ctx: Context, query: str, folder: str = "") -> tuple[int, str]
     return info.appid, info.name
 
 
+def _appinfo_route() -> str:
+    """Which route to take: `auto`, `steamcmd` or `pics`.
+
+    A bad value is an error rather than a silent `auto`, for the reason every
+    other setting in this tool is: `ZC_APPINFO=pic` reading as "work it out
+    yourself" means a run on a host without steamcmd fails with the wrong advice.
+    """
+    wanted = os.environ.get("ZC_APPINFO", "").strip().lower() or "auto"
+    if wanted not in ("auto", "steamcmd", "pics"):
+        raise SystemExit(
+            f"ZC_APPINFO={wanted!r} is not one of auto, steamcmd, pics")
+    return wanted
+
+
 def load_appinfo(ctx: Context, appid: int) -> appinfo_mod.AppInfo:
     """App info for an app id, or a clear failure.
 
-    SteamCMD is asked first and only source. The alternative -- a local
-    `appcache/appinfo.vdf` -- is binary KeyValues, which this tool does not parse
-    (`vdf.loads_binary` explains why), so an answer from there would be a second
-    format and a second set of ways to be wrong.
+    SteamCMD is asked first: it is Valve's own tool, it is authoritative, and on
+    this platform it is free. What it is not is always installable, so the
+    fallback is PICS -- the same answers over a Steam CM, anonymously, which is
+    what `steamcmd/api` does in Python (`steamcmd_pics` explains the shape).
+
+    The local `appcache/appinfo.vdf` is still not a source: it is binary
+    KeyValues, which this tool does not parse (`vdf.loads_binary` explains why),
+    so an answer from there would be a second format and a second set of ways to
+    be wrong. PICS renders the *text* `parse_app_info_print` already reads, which
+    is the difference that makes it a route rather than a second format.
+
+    `ZC_APPINFO=pics` forces the fallback, `ZC_APPINFO=steamcmd` refuses it, and
+    anything else tries steamcmd first -- see `_appinfo_route`.
     """
+    wanted = _appinfo_route()
+    missing = ""
+    if wanted != "pics":
+        try:
+            return steamcmd.discover(appid, creds=ctx.creds, home=ctx.steam_home,
+                                     exe=ctx.steamcmd_exe)
+        except steamcmd.SteamCmdMissing as exc:
+            if wanted == "steamcmd":
+                raise SystemExit(str(exc)) from exc
+            missing = str(exc)
+        except steamcmd.SteamCmdRefused as exc:
+            # A refusal is an answer: steamcmd ran and Valve said no. Falling
+            # through to PICS would ask the same server a second time and report
+            # whichever error came last.
+            raise SystemExit(str(exc)) from exc
+
     try:
-        info = steamcmd.discover(appid, creds=ctx.creds, home=ctx.steam_home,
-                                 exe=ctx.steamcmd_exe)
-    except steamcmd.SteamCmdMissing as exc:
+        info = steamcmd_pics.fetch(appid)
+    except steamcmd_pics.PicsUnavailable as exc:
+        prefix = f"{missing} " if missing else ""
+        raise SystemExit(
+            f"{prefix}PICS is the fallback for this and it cannot run: {exc}") from exc
+    except steamcmd_pics.PicsRefused as exc:
         raise SystemExit(str(exc)) from exc
-    except steamcmd.SteamCmdRefused as exc:
-        raise SystemExit(str(exc)) from exc
+    log.note(f"app info for {appid} came from PICS, anonymously")
     return info
 
 
@@ -970,9 +1013,15 @@ def cmd_app(ctx: Context) -> int:
     info = None
     try:
         info = load_appinfo(ctx, appid)
-    except SystemExit:
+    except SystemExit as exc:
         # The name is known and the id came from the caller; carry on and let
         # app_update be the judge rather than requiring metadata we do not need.
+        # The reason still gets shown, though: with two routes there are two
+        # different fixes -- install steamcmd, or install the `steam` package --
+        # and a generic warning that names neither is how a stopped fallback ends
+        # up looking like a bug in the download.
+        if exc.code:
+            log.note(str(exc.code))
         log.warn("no app info; going straight to app_update")
 
     dest = appinfo_mod.destination(
@@ -3575,6 +3624,55 @@ def cmd_fixapply(ctx: Context) -> int:
     return fixapply.OK if outcome.ok else fixapply.FAILED
 
 
+def cmd_onlinefix(ctx: Context) -> int:
+    """Install a prebuilt online fix from online-fix.me.
+
+    The translation of DepotDL's `OnlineFixService`: search, take the best title
+    match, follow the download link to the file host, fetch the archive, unpack it
+    with the site's password, undo a STAR emulator, and copy the result in.
+
+    `--dry-run` stops before anything is written but still unpacks, because the
+    only honest answer to "what would this write" is the archive's own file list.
+    """
+    as_json = bool(getattr(ctx.args, "json", False))
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
+    query = (getattr(ctx.args, "search", "") or "").strip()
+    if query:
+        step("searching online-fix.me")
+        hits = sorted(onlinefix.search(query), key=lambda hit: -hit.ratio)
+        if as_json:
+            print(json.dumps([hit.to_dict() for hit in hits], indent=2))
+        else:
+            for hit in hits[:10]:
+                log.say(f"{hit.ratio:5.0%}  {hit.title}  {hit.url}")
+        return 0
+    if not getattr(ctx.args, "game", ""):
+        raise SystemExit("onlinefix needs a game directory, or --search TEXT")
+    step("searching online-fix.me")
+    result = onlinefix.install(
+        Path(ctx.args.game),
+        getattr(ctx.args, "name", "") or "",
+        dry_run=dry_run,
+        keep=getattr(ctx.args, "keep", "") or "",
+        emit=lambda line: log.note(line),
+    )
+    if as_json:
+        print(json.dumps(result.to_dict(), indent=2))
+    elif result.ok:
+        verb = "would write" if dry_run else "wrote"
+        step(f"{result.title}: {verb} {len(result.written)} file(s)")
+        if result.removed:
+            log.say("removed the STAR emulator: "
+                    + ", ".join(result.removed[:6]))
+        if result.marker:
+            log.say(f"marker: {result.marker}")
+    else:
+        print(result.reason, file=sys.stderr)
+    if not result.ok:
+        return 2
+    return 0
+
+
 def cmd_tools(ctx: Context) -> int:
     """Report on, or install, the external binaries."""
     action = ctx.args.action
@@ -5260,6 +5358,23 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_fixapply, auth=False)
 
+    p = sub.add_parser("onlinefix", help="install a prebuilt online fix from "
+                                          "online-fix.me: search, download, "
+                                          "unpack, and put it in a game folder")
+    p.add_argument("game", nargs="?", default="",
+                   help="the game directory to install into")
+    p.add_argument("--name", default="", metavar="TITLE",
+                   help="title to search for. Default: the folder's own name, "
+                        "which is right when it was named after the game")
+    p.add_argument("--search", default="", metavar="TEXT",
+                   help="only search, and list the ranked matches")
+    p.add_argument("--keep", default="", metavar="PATH",
+                   help="copy the downloaded archive here before it is deleted")
+    p.add_argument("--dry-run", action="store_true",
+                   help="unpack and list what would be written, then stop")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_onlinefix, auth=False)
+
     p = sub.add_parser("tools", parents=[out], help="install or report on tools")
     p.add_argument("action", nargs="?", default="status",
                    choices=["status", "install", "manifest"])
@@ -5645,9 +5760,21 @@ def _main(*, parsed_args, parser, args_in) -> int:
     # `guard_destination` runs and refuses with its code. Refusing per job
     # rather than at startup is also what lets the page *show* the refusal
     # instead of refusing to exist.
+    #
+    # **Reported from here, because this call is above the `try` below.** A
+    # `Refusal` assigns `self.code`, and `SystemExit.code` is the attribute the
+    # interpreter prints for an uncaught one -- so raised outside a handler it
+    # printed `steam_library_download` and stopped: no destination, no library,
+    # and none of the three sentences that say what to do next. Measured
+    # 2026-10-23 on a config whose `out` was a library, where `zaku getraw
+    # --dry-run` answered with the label alone and exit 1.
     if getattr(args, "out", "") and args.func is not cmd_web:
-        guard_destination(args.out,
-                          getattr(args, "allow_in_steam_library", False))
+        try:
+            guard_destination(args.out,
+                              getattr(args, "allow_in_steam_library", False))
+        except Refusal as exc:
+            log.error(str(exc))
+            return 1
 
     log.say(f"zaku {VERSION} -- {log.elapsed()}")
     if not creds.anonymous:

@@ -38,6 +38,7 @@ import fix as fix_mod
 import fixjournal
 import buildinfo_check
 import fixes_check
+import pics_check
 import gamedirs
 import goldberg
 import gmrc as gmrc_mod
@@ -541,6 +542,118 @@ HIGURASHI_410893 = [
 ]
 
 
+def _onlinefix_checks(record) -> None:
+    """`onlinefix`: the parts that can be wrong without a network.
+
+    The translation of DepotDL's `OnlineFixService`. Nothing here fetches: the
+    pages, the listing and the anchor labels are recorded from a measured run on
+    2026-10-23, because a check that needs the site is a check that goes red when
+    somebody else changes their markup.
+    """
+    _record = record
+    import onlinefix as ofx
+    import tempfile
+
+    # --- the encoding. The site is `charset=windows-1251`; decoding it as UTF-8
+    # turns every label into replacement characters, which is exactly how a
+    # scraper concludes there is no download button on the page.
+    page = ('<a href="https://online-fix.me/games/17662-dungeon-defenders-po-seti.html">'
+            "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0444\u0438\u043a\u0441 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430</a>")
+    raw = page.encode("cp1251")
+    _record("onlinefix: cp1251 bytes decode to the real label",
+            "\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0444\u0438\u043a\u0441" in ofx.decode(raw, "windows-1251"))
+    try:
+        raw.decode("utf-8")
+        _utf8_failed = False
+    except UnicodeDecodeError:
+        _utf8_failed = True
+    _record("onlinefix: the page is not UTF-8, so the charset header is load-bearing",
+            _utf8_failed)
+    _record("onlinefix: and a wrong charset header still falls back to the label",
+            "\u0421\u043a\u0430\u0447\u0430\u0442\u044c" in ofx.decode(raw, "utf-8"))
+
+    # --- ranking. The threshold is the C# one (0.5) and is what stops a search
+    # for one game installing another game's fix.
+    _record("onlinefix: an exact title scores 1.0",
+            ofx.ratio("Dungeon Defenders", "Dungeon Defenders") == 1.0)
+    _record("onlinefix: an unrelated title is under the threshold",
+            ofx.ratio("Dungeon Defenders", "Forza Horizon 6") < ofx.MATCH_THRESHOLD)
+    hits = [ofx.Hit("Dungeon Defenders", "u1", 0.95),
+            ofx.Hit("Dungeon Defenders II", "u2", 0.70)]
+    _record("onlinefix: best takes the higher score", ofx.best(hits).url == "u1")
+    _record("onlinefix: best refuses a weak field",
+            ofx.best([ofx.Hit("Something Else", "u3", 0.30)]) is None)
+
+    # --- the results page, with the duplicate anchor a DLE theme emits for the
+    # comment link. Counting that as a second result is how a match gets chosen
+    # twice and downloaded twice.
+    results = ('<div id="dle-content">'
+               '<a href="https://online-fix.me/games/a/1-x.html">Portal 2</a>'
+               '<a href="https://online-fix.me/games/a/1-x.html#comment">Portal 2</a>'
+               '<a href="https://online-fix.me/games/b/2-y.html">Portal</a></div>')
+    found = ofx.search_hits(results, "Portal 2")
+    _record("onlinefix: two games in the results, one duplicate removed",
+            len(found) == 2)
+    _record("onlinefix: and no fragment survives as a hit",
+            all("#" not in hit.url for hit in found))
+
+    # --- the download link, read from the markup rather than clicked by a browser
+    _record("onlinefix: the fix link is read from the anchor",
+            ofx.fix_link(page, "https://online-fix.me/") ==
+            "https://online-fix.me/games/17662-dungeon-defenders-po-seti.html")
+    _record("onlinefix: a page without the label yields no link",
+            ofx.fix_link('<a href="/x">\u0421\u043a\u0430\u0447\u0430\u0442\u044c \u0438\u0433\u0440\u0443</a>',
+                         "https://online-fix.me/") == "")
+
+    # --- a real Apache listing from the uploads host, measured 2026-10-23
+    listing = ('<a href="../">../</a>'
+               '<a href="Fix%20Repair/">Fix Repair/</a>'
+               '<a href="Dungeon.Defenders.v9.7.2-OFME.rar">archive</a>')
+    dirs, files = ofx.listing_links(
+        listing,
+        "https://uploads.online-fix.me:2053/uploads/Dungeon%20Defenders/")
+    _record("onlinefix: the listing yields one folder and one archive",
+            len(dirs) == 1 and len(files) == 1)
+    _record("onlinefix: and the parent link is ignored",
+            all(".." not in folder for folder in dirs))
+
+    # --- STAR removal. Both halves matter: the backup is restored, and the
+    # emulator's own litter goes, because a fix beside STAR is two Steam APIs in
+    # one process.
+    with tempfile.TemporaryDirectory() as tmp:
+        game = Path(tmp)
+        (game / "steam_api64.dll").write_bytes(b"star")
+        (game / "steam_api64.dll.bak").write_bytes(b"original")
+        (game / "STAR").mkdir()
+        (game / "STAR" / "x.txt").write_text("x")
+        (game / "Launch.bat").write_text("@echo off")
+        removed = ofx.remove_star(game)
+        _record("onlinefix: STAR removal restores the original DLL",
+                (game / "steam_api64.dll").read_bytes() == b"original")
+        _record("onlinefix: and removes the STAR folder and its launcher",
+                not (game / "STAR").exists()
+                and not (game / "Launch.bat").exists())
+        _record("onlinefix: and reports each path it removed", len(removed) == 3)
+
+    # --- the merge, which is the only thing that writes into a game folder
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "src"
+        (source / "sub").mkdir(parents=True)
+        (source / "sub" / "a.dll").write_bytes(b"x")
+        target = Path(tmp) / "game"
+        target.mkdir()
+        written = ofx.merge(source, target)
+        _record("onlinefix: merge copies a nested file",
+                (target / "sub" / "a.dll").is_file())
+        _record("onlinefix: and reports it relative to the game",
+                [Path(item).as_posix() for item in written] == ["sub/a.dll"])
+        dry_target = Path(tmp) / "dry"
+        dry_target.mkdir()
+        listed = ofx.merge(source, dry_target, dry_run=True)
+        _record("onlinefix: a dry run lists the file and writes nothing",
+                len(listed) == 1 and not (dry_target / "sub" / "a.dll").exists())
+
+
 def _platform_checks(record) -> None:
     """`plan.os_matches`, on its own, so a mutation driver can call it directly.
 
@@ -570,6 +683,37 @@ def _platform_checks(record) -> None:
     _record("os: another platform's tag is skipped", not skipped)
     kept, why = plan_mod.os_matches("windows", "Game [linux]", "windows")
     _record("os: an oslist outranks a name tag", kept)
+
+    # --- oslist: three spellings, one field
+    #
+    # An exact-member test against the raw string saw `win64 linux32 + macos` as
+    # one token and no platform at all, and saw `Windows,OSX` as not-macOS -- so
+    # a macOS depot could be dropped from a macOS plan. The table is shino's
+    # deleted TestSplitOSList as behaviour, not code: six rows, each an input
+    # Steam actually writes.
+    import appinfo as appinfo_mod
+
+    for raw, want in (
+        ("", ""),
+        ("windows", "windows"),
+        ("Windows,OSX", "windows,macos"),
+        ("win64 linux32 + macos", "windows,linux,macos"),
+        ("windows,win,unknown", "windows"),
+        ("steamos", ""),
+    ):
+        _record(f"oslist: {raw!r} normalises to {want!r}",
+                appinfo_mod.normalize_oslist(raw) == want)
+
+    _record("oslist: is_linux reads a space-separated list",
+            appinfo_mod.Depot(depot_id=410892,
+                              oslist="win64 linux32 + macos").is_linux)
+    _record("oslist: OSX is macOS, not Linux",
+            not appinfo_mod.Depot(depot_id=410893,
+                                  oslist="Windows,OSX").is_linux)
+    kept, _why = plan_mod.os_matches("Windows,OSX", "Depot", "macos")
+    _record("os: OSX counts as macOS, so the depot is kept", kept)
+    kept, _why = plan_mod.os_matches("windows,linux", "Depot", "macos")
+    _record("os: a list without macOS still skips", not kept)
 
     # --- os: the lua.tools vocabulary, which PLATFORM_TAGS matched none of
     #
@@ -3910,6 +4054,40 @@ def _guard_refusal_checks(record) -> None:
            zakuro_cli.guard_destination(game_in_lib, True, what="fix")
            == game_in_lib)
 
+    # **The refusal has to be *printed*, not only carried.** The early guard in
+    # `_main` sits above that function's `SystemExit` handler, and a `Refusal`
+    # assigns `self.code` -- which shadows `SystemExit.code`, the attribute the
+    # interpreter prints for an uncaught one. So a refusal raised there escaped
+    # `main()` and the process printed `steam_library_download` and nothing
+    # else: no destination, no library, and none of the sentences explaining
+    # the flag that unblocks it. Measured 2026-10-23 against a config whose
+    # `out` was a library, where `zaku getraw --dry-run` answered with the
+    # label alone.
+    #
+    # Driven through `main()` rather than through `guard_destination`, because
+    # the defect is in the reporting path, not in the guard.
+    import contextlib
+    import io
+    _err = io.StringIO()
+    _escaped = None
+    _code = 0
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_err):
+        try:
+            _code = zakuro_cli.main(["getraw", "--app-id", "4783782",
+                                     "--depot", "4783782:1",
+                                     "--out", str(lib), "--dry-run"])
+        except SystemExit as exc:
+            _escaped = exc
+    _printed = _err.getvalue()
+    record("fix: a refused --out is reported, not raised out of main()",
+           _escaped is None and _code == 1,
+           f"escaped={_escaped!r} code={_code}")
+    record("fix: and what it prints is the sentence, not the refusal's code",
+           "Point --out somewhere else" in _printed
+           and "steam_library_download" not in _printed,
+           _printed[:120])
+
 
 def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
     """`fix.submit_many`: the queue a UI drives, and the phases a job reports.
@@ -6163,12 +6341,508 @@ def _fetch_job_checks(record) -> None:
     record("get: and the bytes the child reported reach the job",
            receiver.done == 8192, f"done={receiver.done}")
 
+    # --- retries: three tries, longer gaps, and never for a refusal.
+    #
+    # Asserted on the *decision*, because that is the half that can be wrong in a
+    # way nobody sees until it costs something. A retry granted to a refusal
+    # re-asks Steam three times for a depot it has already declined, and buries
+    # the one sentence that says why; a retry withheld from a dropped connection
+    # loses a depot that a second ask would have fetched. The three failures a
+    # retry cannot fix are asserted too, since each is a message the operator
+    # needs now rather than two seconds later.
+    _real_download = dd_mod.download_depot
+    _real_tally = fetch_mod.cdn.tally
+    _real_wait = fetch_mod._wait_between_attempts
+    _waits: list[float] = []
+    _counts = {"files": 2, "bytes": 8192, "expected": 2,
+               "verified": 2, "missing": [], "wrong": []}
+
+    def _fake_wait(seconds, cancel) -> bool:
+        _waits.append(seconds)
+        return True
+
+    def _attempt_with(stub) -> dict:
+        dd_mod.download_depot = stub
+        _waits.clear()
+        return fetch_mod._run_depot(row, plan, Path(opts.out) / "dest",
+                                    Path(row.sidecar or "x"), None,
+                                    "ff" * 32, opts, None, Path(opts.out))
+
+    def _ok_depot(appid, depot, dest, **kw):
+        return dd_mod.DepotResult(appid=appid, ok=True,
+                                  depots=[depot.depot_id],
+                                  manifests={depot.depot_id: depot.manifest_id},
+                                  bytes_on_disk=8192, seconds=0.1)
+
+    fetch_mod.cdn.tally = lambda *a, **k: dict(_counts)
+    fetch_mod._wait_between_attempts = _fake_wait
+    _tries: list[int] = []
+    try:
+        def _drops_once(appid, depot, dest, **kw):
+            _tries.append(1)
+            if len(_tries) == 1:
+                raise RuntimeError("connection reset by peer")
+            return _ok_depot(appid, depot, dest, **kw)
+
+        _rep = _attempt_with(_drops_once)
+        record("retry: a dropped connection is tried again, and the retry is "
+               "what made the depot arrive",
+               _rep["ok"] and _rep.get("attempts") == 2 and len(_tries) == 2,
+               f"ok={_rep['ok']} attempts={_rep.get('attempts')} "
+               f"calls={len(_tries)}")
+        record("retry: the report says which attempt succeeded, so a run log "
+               "can show that it took two",
+               _rep.get("attempt") == 2, str(_rep.get("attempt")))
+
+        def _always_drops(appid, depot, dest, **kw):
+            _tries.append(1)
+            raise RuntimeError("timed out")
+
+        _tries.clear()
+        _rep = _attempt_with(_always_drops)
+        record("retry: the attempts stop at three, so a broken route cannot "
+               "loop",
+               _rep.get("attempts") == 3 and len(_tries) == 3,
+               f"attempts={_rep.get('attempts')} calls={len(_tries)}")
+        record("retry: and each gap is longer than the one before it",
+               _waits == [2.0, 4.0], str(_waits))
+
+        def _refused(appid, depot, dest, **kw):
+            _tries.append(1)
+            return dd_mod.DepotResult(appid=appid, ok=False, code=1,
+                                      refused="No manifest request code was "
+                                              "returned",
+                                      depots=[depot.depot_id],
+                                      manifests={depot.depot_id:
+                                                 depot.manifest_id})
+
+        _tries.clear()
+        _rep = _attempt_with(_refused)
+        record("retry: a refusal is not retried, because Steam says the same "
+               "thing every time",
+               _rep.get("attempts") == 1 and len(_tries) == 1 and not _waits,
+               f"attempts={_rep.get('attempts')} calls={len(_tries)}")
+
+        # The bucket the retry exists for: a non-zero exit whose reason is not in
+        # `_refusal`'s vocabulary -- a dropped chunk stream, a 502 from a content
+        # server, a manifest request that timed out. The line below is the one
+        # `_refusal` makes up in that case, taken from its own constant so the two
+        # cannot drift apart.
+        def _unrecognised(appid, depot, dest, **kw):
+            _tries.append(1)
+            if len(_tries) == 1:
+                return dd_mod.DepotResult(
+                    appid=appid, ok=False, code=1,
+                    refused=dd_mod.UNRECOGNISED + "1 with no recognised refusal "
+                            "line; the reason is in the log below)",
+                    depots=[depot.depot_id],
+                    manifests={depot.depot_id: depot.manifest_id})
+            return _ok_depot(appid, depot, dest, **kw)
+
+        _tries.clear()
+        _rep = _attempt_with(_unrecognised)
+        record("retry: an exit with no recognised refusal is treated as "
+               "transient and tried again",
+               _rep["ok"] and _rep.get("attempts") == 2 and len(_tries) == 2,
+               f"ok={_rep['ok']} attempts={_rep.get('attempts')} "
+               f"calls={len(_tries)}")
+
+        def _cancelled(appid, depot, dest, **kw):
+            _tries.append(1)
+            return dd_mod.DepotResult(appid=appid, ok=False, cancelled=True,
+                                      code=143,
+                                      depots=[depot.depot_id],
+                                      manifests={depot.depot_id:
+                                                 depot.manifest_id})
+
+        _tries.clear()
+        _rep = _attempt_with(_cancelled)
+        record("retry: a stopped depot is not retried, which is what makes a "
+               "stop mean stop",
+               _rep.get("attempts") == 1 and len(_tries) == 1,
+               f"attempts={_rep.get('attempts')}")
+
+        def _not_executable(appid, depot, dest, **kw):
+            _tries.append(1)
+            raise PermissionError("Access is denied")
+
+        _tries.clear()
+        _rep = _attempt_with(_not_executable)
+        record("retry: a binary the OS will not run is not retried three "
+               "times",
+               _rep.get("attempts") == 1 and len(_tries) == 1,
+               f"attempts={_rep.get('attempts')}")
+
+        # The downloader said it was done and the manifest disagreed. A second
+        # pass compares the same bytes against the same manifest, so this is a
+        # key or a truncated file rather than a fault worth re-asking about.
+        _counts.update({"verified": 0, "missing": ["a"], "wrong": []})
+        _tries.clear()
+        _rep = _attempt_with(_ok_depot)
+        record("retry: a folder that does not match its manifest is reported, "
+               "not retried",
+               _rep.get("attempts") == 1 and not _rep["ok"]
+               and _rep.get("fatal"),
+               f"attempts={_rep.get('attempts')} why={_rep.get('why')!r}")
+        _counts.update({"verified": 2, "missing": [], "wrong": []})
+    finally:
+        dd_mod.download_depot = _real_download
+        fetch_mod.cdn.tally = _real_tally
+        fetch_mod._wait_between_attempts = _real_wait
+
     # A console run binds no job, and all of the above has to be inert there.
     record("get: no job bound means no phase machinery runs",
            fetch_mod._job() is None)
     fetch_mod._phase(None, "ignored")
     fetch_mod._progress(None, 5, 10)
     record("get: _phase and _progress are no-ops without a job", True)
+
+
+def _checkpoint_checks(record) -> None:
+    """The completed-depot record: what it matches on, and when it is ignored.
+
+    Its own seam because the claims are about a *file* -- `<out>/.zaku/
+    completed.json` -- and about `run_one`'s decision to skip a depot before
+    starting a process for it. The `fetchjobs` seam stubs the same downloader but
+    asserts phases and a byte counter, so a record that matched on the depot id
+    instead of the build, or a skip that ignored `--validate`, would leave every
+    one of those checks green.
+
+    Self-contained: it builds its own source, its own `--out` and its own copy of
+    the census, so the driver gets the same coverage without the rest of `run()`.
+    """
+    import dataclasses
+    import checkpoint as cp_mod
+    import depotdownloader as dd_mod
+    import fetch as fetch_mod
+
+    root = Path(tempfile.mkdtemp(prefix="zaku-checkpoint-"))
+    out = root / "out"
+    out.mkdir()
+
+    record("checkpoint: a folder nobody has fetched into has no record",
+           cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID) is None)
+    written = cp_mod.mark(out, 658620, 658621, REAL_MANIFEST_ID,
+                          dest=root / "game", files=39, bytes=4194304)
+    hit = cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID) or {}
+    record("checkpoint: a finished depot is recorded under the out root and read "
+           "back",
+           bool(written) and hit.get("manifest") == REAL_MANIFEST_ID, str(hit))
+
+    # **The build, not the depot id.** A record keyed on the depot alone is the one
+    # shape that fails silently: the files are all there and all the right size,
+    # and they are the previous build.
+    record("checkpoint: another build of the same depot is not covered by that "
+           "record",
+           cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID + 1) is None)
+    record("checkpoint: nor is another app's depot that happens to share the id",
+           cp_mod.completed(out, 658621, 658621, REAL_MANIFEST_ID) is None)
+    cp_mod.mark(out, 658620, 658621, REAL_MANIFEST_ID + 1, dest=root / "game")
+    record("checkpoint: a later build replaces the earlier one instead of sitting "
+           "beside it",
+           cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID) is None
+           and cp_mod.completed(out, 658620, 658621,
+                                REAL_MANIFEST_ID + 1) is not None)
+    cp_mod.mark(out, 658620, 658621, REAL_MANIFEST_ID, dest=root / "game")
+    record("checkpoint: forgetting one depot leaves the rest of the app alone",
+           cp_mod.mark(out, 658620, 658622, REAL_MANIFEST_ID) is True
+           and cp_mod.forget(out, 658620, 658621) == 1
+           and cp_mod.completed(out, 658620, 658621,
+                                REAL_MANIFEST_ID) is None,
+           str(cp_mod.load(out))[:120])
+
+    # A file on disk is not a typed interface. Both of these are read by hand in a
+    # terminal often enough that a half-written one is a real possibility.
+    target = cp_mod.path(out)
+    target.write_text("{not json", encoding="utf-8")
+    record("checkpoint: a corrupt file reads as no record rather than raising",
+           cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID) is None
+           and cp_mod.mark(out, 658620, 658621, REAL_MANIFEST_ID) is True)
+    target.write_text(json.dumps({"version": 99, "apps": {"658620": {
+        "depots": {"658621": {"manifest": REAL_MANIFEST_ID}}}}}),
+        encoding="utf-8")
+    record("checkpoint: a file from another version is ignored rather than "
+           "misread",
+           cp_mod.completed(out, 658620, 658621, REAL_MANIFEST_ID) is None)
+    cp_mod.mark(out, 658620, 658621, REAL_MANIFEST_ID, dest=root / "game")
+    record("checkpoint: and the next write puts it back at this version",
+           json.loads(target.read_text(encoding="utf-8")).get("version") == 1)
+
+    # Same rule as the build record beside it: a filesystem that will not take a
+    # note about a download must not turn that download into a failure.
+    blocked = root / "blocked"
+    blocked.mkdir()
+    (blocked / ".zaku").write_text("a file where the directory goes",
+                                    encoding="utf-8")
+    record("checkpoint: a record that cannot be written answers False instead of "
+           "raising",
+           cp_mod.mark(blocked, 1, 2, 3) is False
+           and cp_mod.completed(blocked, 1, 2, 3) is None)
+
+    # --- and the loop that uses it: a second run must not hand the downloader a
+    # depot the first one finished, and `--validate` must.
+    opts = fetch_mod.Options(
+        provider=str(_fixture({"658620.lua": REAL_LUA,
+                               f"658621_{REAL_MANIFEST_ID}.manifest": ""})),
+        out=str(root / "run"), use_config_vdf=False, use_keydb=False,
+        entitlement_mode="off", dry_run=False, depotkey="ff" * 32,
+        # `Options.validate` defaults to True -- "do not trust a resume unless
+        # told to" -- and the CLI passes `--validate`, which is off unless asked
+        # for. A check that left it at the default would be measuring the
+        # no-skip path and calling it the product.
+        validate=False,
+        depotdownloader=str(_fixture({"nope/DepotDownloaderMod.exe": ""})))
+    Path(opts.out).mkdir(parents=True, exist_ok=True)
+
+    calls: list[int] = []
+
+    def _download(appid, depot, dest, **kw):
+        calls.append(int(depot.depot_id))
+        return dd_mod.DepotResult(appid=appid, ok=True,
+                                  depots=[depot.depot_id],
+                                  manifests={depot.depot_id: depot.manifest_id},
+                                  bytes_on_disk=8192, seconds=0.1)
+
+    # One census for both readers: `_run_depot` counts with the hashing fields and
+    # the skip check uses the size-only ones, and a stub that served one of them
+    # would make the other pass by absence.
+    census = {"depot": 658621, "manifest": REAL_MANIFEST_ID, "dir": "",
+              "source": "package", "files": 2, "verified": 2, "expected": 2,
+              "bytes": 8192, "expected_bytes": 8192, "wrong": [],
+              "missing": [], "unsafe": [], "empty_absent": []}
+    real_dd = dd_mod.download_depot
+    real_tally = fetch_mod.cdn.tally
+    old_library = os.environ.get("ZAKURO_LIBRARY_DIR")
+    os.environ["ZAKURO_LIBRARY_DIR"] = str(root / "library")
+    dd_mod.download_depot = _download
+    fetch_mod.cdn.tally = lambda *a, **k: dict(census)
+    try:
+        first = fetch_mod.run_one(658620, opts)
+        record("checkpoint: a run that fetched a depot records it as complete",
+               first.ok and calls == [658621]
+               and cp_mod.completed(opts.out, 658620, 658621,
+                                    REAL_MANIFEST_ID) is not None,
+               f"ok={first.ok} calls={calls}")
+
+        calls.clear()
+        second = fetch_mod.run_one(658620, opts)
+        record("checkpoint: the next run of that build starts no downloader for "
+               "it at all",
+               second.ok and calls == [], f"ok={second.ok} calls={calls}")
+        record("checkpoint: and it still counts as a depot this folder holds, so "
+               "a complete folder is not a failed run",
+               658621 in second.depots_ok and second.files == 2,
+               f"ok={second.depots_ok} files={second.files}")
+
+        calls.clear()
+        fetch_mod.run_one(658620, dataclasses.replace(opts, validate=True))
+        record("checkpoint: --validate ignores the record and fetches the depot "
+               "again",
+               calls == [658621], f"calls={calls}")
+
+        # The record is not the authority on whether the files are still there.
+        calls.clear()
+        census.update({"files": 1, "missing": ["a.txt"]})
+        fetch_mod.run_one(658620, opts)
+        record("checkpoint: a folder that lost a file is fetched again, because "
+               "the record is never trusted on its own",
+               calls == [658621], f"calls={calls}")
+        census.update({"files": 2, "missing": []})
+    finally:
+        dd_mod.download_depot = real_dd
+        fetch_mod.cdn.tally = real_tally
+        if old_library is None:
+            os.environ.pop("ZAKURO_LIBRARY_DIR", None)
+        else:
+            os.environ["ZAKURO_LIBRARY_DIR"] = old_library
+
+
+def _watchdog_checks(record) -> None:
+    """The stall watch: a child that produces nothing is stopped and retried.
+
+    Its own seam, and its checks run **real child processes** with
+    `depotdownloader.STUCK_TIMEOUT` shortened to half a second. That is the only
+    way to state the claim: the code under test is a thread watching a clock and
+    a pipe, and a stub returning `stuck=True` would say nothing about whether a
+    silent child is ever actually killed -- which is the defect this exists for.
+    A content server that stops answering holds the pipe open, `_run_child`'s read
+    loop blocks on it, and before this the run waited for as long as the socket
+    stayed up.
+
+    **Two of these are about a kill that must not happen**, and they are why the
+    seam is here rather than in the retry checks next door. A child writing bytes
+    without printing, and a child hashing what is already on disk, are both
+    silent and both working; a watch that killed them would turn a healthy
+    download into a loop of restarts against the same unchanged build.
+    """
+    import sys
+    import tempfile
+    import threading
+    import time
+
+    import depotdownloader as dd_mod
+    import fetch as fetch_mod
+
+    py = sys.executable
+    dest = Path(tempfile.mkdtemp(prefix="zaku-watchdog-"))
+    real_timeout = dd_mod.STUCK_TIMEOUT
+    real_sample = dd_mod.SAMPLE_INTERVAL
+    dd_mod.STUCK_TIMEOUT = 0.5
+    dd_mod.SAMPLE_INTERVAL = 0.05
+
+    def _child(*source: str) -> list[str]:
+        return [py, "-u", "-c", "\n".join(source)]
+
+    def _run(argv: list[str], *, cancel=None):
+        """`_run_child` and how long it took, which is half of every claim here."""
+        started = time.monotonic()
+        result = dd_mod._run_child(argv, dest, cancel=cancel)
+        return result, time.monotonic() - started
+
+    silent = _child("import time",
+                    "print('Downloading depot 1', flush=True)",
+                    "time.sleep(5)")
+    try:
+        (lines, code, _size, cancelled, stuck), took = _run(silent)
+        record("watchdog: a child that says nothing and writes nothing is "
+               "stopped instead of waited on",
+               stuck and code != 0 and took < 4,
+               f"stuck={stuck} code={code} took={took:.1f}s lines={lines}")
+        record("watchdog: and it is not reported as the operator's stop, which "
+               "is what makes it retryable rather than dropped",
+               cancelled is False, f"cancelled={cancelled}")
+
+        # Silent, but writing. The size is the only thing that says so, and a watch
+        # reading only the child's output would kill a working download.
+        writes = _child("import os, time",
+                        f"p = {str(dest)!r}",
+                        "for i in range(6):",
+                        "    open(os.path.join(p, 'f'), 'ab').write(b'x' * 1024)",
+                        "    time.sleep(0.15)")
+        (lines, code, size, _cancelled, stuck), took = _run(writes)
+        record("watchdog: a child that writes without printing is left alone, "
+               "because bytes moving is production even when nothing is said",
+               not stuck and code == 0 and size > 0,
+               f"stuck={stuck} code={code} size={size} took={took:.1f}s")
+
+        # Silent for twice the timeout, but hashing. Legitimate, and the retry
+        # would redo exactly the same hashing from the start.
+        hashing = _child("import time",
+                         "print('Validating depot 1 ...', flush=True)",
+                         "time.sleep(1.2)",
+                         "print('done', flush=True)")
+        (lines, code, _size, _cancelled, stuck), took = _run(hashing)
+        record("watchdog: a child that says it is validating is not stopped, "
+               "because hashing prints nothing and kills nothing but time",
+               not stuck and code == 0 and lines[-1:] == ["done"],
+               f"stuck={stuck} code={code} lines={lines} took={took:.1f}s")
+
+        # A stop arriving inside the stall window still wins, and is a stop.
+        flag = {"stop": False}
+
+        def _stopper() -> None:
+            time.sleep(0.3)
+            flag["stop"] = True
+
+        threading.Thread(target=_stopper, daemon=True).start()
+        (lines, code, _size, cancelled, stuck), took = _run(
+            silent, cancel=lambda: flag["stop"])
+        record("watchdog: a stop inside the stall window is still a stop, not a "
+               "stall",
+               cancelled and not stuck and took < 4,
+               f"cancelled={cancelled} stuck={stuck} took={took:.1f}s")
+
+        # The policy half, against a stubbed child: a stall is retried, and the
+        # retry is forced to validate because the killed one left full-length
+        # files that are not finished.
+        import types
+
+        row = types.SimpleNamespace(depot_id=658621, manifest_id=REAL_MANIFEST_ID,
+                                    role="content")
+        plan = types.SimpleNamespace(appid=658620, tokens={})
+        opts = fetch_mod.Options(out=str(dest), validate=False)
+        real_download = dd_mod.download_depot
+        real_depot_for = fetch_mod._depot_for
+        real_attempt = fetch_mod._attempt_depot
+        real_wait = fetch_mod._wait_between_attempts
+        seen: list[dict] = []
+
+        def _stalled_child(appid, depot, target, **kw):
+            seen.append(kw)
+            return dd_mod.DepotResult(
+                appid=appid, ok=False, code=1, stuck=True,
+                # A refusal-shaped line from *earlier in the same run*. It must
+                # not become the reason, or the retry is withheld over a message
+                # about something that did not stop the child.
+                refused="No manifest request code was returned",
+                depots=[row.depot_id], manifests={row.depot_id: row.manifest_id})
+
+        dd_mod.download_depot = _stalled_child
+        fetch_mod._depot_for = lambda depot, appid: object()
+        try:
+            report = fetch_mod._attempt_depot(row, plan, dest, Path("m"), None,
+                                              "ff" * 32, opts, None, dest,
+                                              force_validate=True)
+            record("watchdog: a retry after a stall is a validating one, so the "
+                   "full-length files it left get hashed instead of skipped",
+                   seen and seen[0].get("validate") is True,
+                   str(seen[0].get("validate") if seen else "not called"))
+            record("watchdog: the stall is the reported reason, not a refusal the "
+                   "same run printed earlier",
+                   report["stuck"] and "produced nothing" in report["why"],
+                   f"stuck={report['stuck']} why={report['why']!r}")
+            record("watchdog: so the depot is tried again rather than dropped",
+                   bool(fetch_mod._retry_reason(report)),
+                   repr(fetch_mod._retry_reason(report)))
+
+            seen.clear()
+            fetch_mod._attempt_depot(row, plan, dest, Path("m"), None,
+                                     "ff" * 32, opts, None, dest)
+            record("watchdog: no force and no --validate means the child is not "
+                   "told to validate",
+                   seen and seen[0].get("validate") is False,
+                   str(seen[0].get("validate") if seen else "not called"))
+        finally:
+            dd_mod.download_depot = real_download
+            fetch_mod._depot_for = real_depot_for
+
+        # `_run_depot`'s wiring: the flag it passes is the *previous* attempt's
+        # verdict, so the forced validation lands on the retry and not on the first
+        # try.
+        forced: list[bool] = []
+        tally_calls = {"n": 0}
+
+        def _attempt(appid, depot, target, manifest_file, keys_file, key_hex,
+                     options, cancel, out_root, on_bytes=None,
+                     force_validate=False):
+            forced.append(force_validate)
+            if len(forced) < 3:
+                return {"depot": 658621, "ok": False, "stuck": True,
+                        "why": "nothing produced", "cancelled": False,
+                        "fatal": False, "raised": False}
+            return {"depot": 658621, "ok": True, "stuck": False, "why": "",
+                    "cancelled": False, "fatal": False, "raised": False,
+                    "files": 1, "bytes": 8192, "verified": 1, "missing": 0,
+                    "wrong": 0}
+
+        fetch_mod._attempt_depot = _attempt
+        fetch_mod._wait_between_attempts = lambda seconds, cancel: True
+        try:
+            final = fetch_mod._run_depot(row, plan, dest, Path("m"), None,
+                                         "ff" * 32, opts, None, dest)
+            record("watchdog: the first try does not validate, and every try "
+                   "after a stall does",
+                   forced == [False, True, True], str(forced))
+            record("watchdog: a stall that clears on the second try is a "
+                   "fetched depot, not a failure",
+                   final["ok"] and final["attempts"] == 3,
+                   f"ok={final['ok']} attempts={final.get('attempts')}")
+        finally:
+            fetch_mod._attempt_depot = real_attempt
+            fetch_mod._wait_between_attempts = real_wait
+    finally:
+        dd_mod.STUCK_TIMEOUT = real_timeout
+        dd_mod.SAMPLE_INTERVAL = real_sample
 
 
 def _keypool_checks(record) -> None:
@@ -6743,6 +7417,7 @@ def run() -> list[tuple[str, bool]]:
                                 use_keydb=False).depot(658621).manifest_id == 999)
 
     _platform_checks(_record)
+    _onlinefix_checks(_record)
 
     _manifest_source_checks(_record)
 
@@ -7022,6 +7697,16 @@ def run() -> list[tuple[str, bool]]:
     # mutation driver calls directly. Called here too so `zaku get` owns its own
     # behaviour in the full suite.
     _fetch_job_checks(_record)
+
+    # The completed-depot record, and the skip it authorises, in `_checkpoint_checks`
+    # -- which the mutation driver calls directly too.
+    _checkpoint_checks(_record)
+
+    # The stall watch, in `_watchdog_checks`: a child that produces nothing is
+    # stopped and retried with `-validate` forced on, and a child that is hashing
+    # is left alone. Its own seam because the claims are about wall clock and about
+    # a kill that must not happen, measured by running real children.
+    _watchdog_checks(_record)
 
     # `steam_interfaces.txt` -- which names are found, and whether the file is
     # written at all -- is in `_interface_checks`, which the driver also calls
@@ -10602,6 +11287,13 @@ def run() -> list[tuple[str, bool]]:
     # `--cellid` and dropping it, `download_depot` having no `extra` at all, and
     # a `Zakuinfo.txt` that would have made every re-run re-validate 53 GiB.
     buildinfo_check._checks(_record)
+
+    # The optional PICS route and the `load_appinfo` seam that chooses it. Fifth
+    # file, same reasoning, with one addition: this is the only suite that
+    # exercises the fallback at all, because every other check fakes app info
+    # *above* the seam. It is also entirely offline -- `fetch_text` takes a client
+    # factory, so no check in it needs Valve's servers or the `steam` package.
+    pics_check._checks(_record)
 
     return list(CHECKS)
 
