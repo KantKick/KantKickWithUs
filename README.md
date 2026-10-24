@@ -1332,9 +1332,10 @@ load-time `GetProcAddress` failure rather than a warning.
 `engines.proxy_ready()` reports whether the pair is present, readable, the right
 architecture, exporting something from each of the two DLLs it answers for, **and
 forwarding everything the local `System32` copy of those DLLs exports.**
-Override the location with `$ZAKU_PROXY_DIR`. There is deliberately no
-`--proxy-dir` flag yet: a flag that relocates an engine nothing deploys is an
-option with nothing to select.
+Override the location with `$ZAKU_PROXY_DIR`. There is no `--proxy-dir` flag:
+the engine does deploy — `fix.py` takes this path whenever the tree holds no
+`steam_api` DLL — so the flag is a gap to fill rather than an option that would
+have nothing to select.
 
 #### Which name a proxy is deployed under
 
@@ -1369,14 +1370,16 @@ the unpack rather than after it, and that is now a check.
 
 **Known limit: delay-load imports are not read.** `imports()` walks the ordinary
 import directory only, so a game that delay-loads `winmm.dll` is reported as
-importing neither and refused. That is the conservative direction, and nothing
-deploys the proxy yet, so it has never been wrong in the field. It is written
-down because it is the kind of limit that otherwise gets rediscovered by a game.
+importing neither and refused. That is the conservative direction — a delay-load
+title is refused rather than half-patched — and it is written down because it is
+the kind of limit that otherwise gets rediscovered by a game.
 
-Nothing calls `proxy_target` yet: C13 deploys, and C15 chooses between swapping
-a Steamworks DLL and proxying. Wiring it into `zaku scan` earlier would put that
-decision in the detector, and a scan line reading "needs the proxy" is wrong for
-every title that has a `steam_api` DLL to swap.
+`proxy_target` has two callers: `fix._proxy_name`, which both the decision and
+the dry-run plan consult so a plan cannot describe a run that does something
+else, and `goldberg._apply_proxy`, per executable. **The choice between swapping
+a Steamworks DLL and proxying lives in `fix.py`, not in the detector** — a `zaku
+scan` line reading "needs the proxy" would be wrong for every title that has a
+`steam_api` DLL to swap, and `scan` still does not say it.
 
 
 The twelve gaps above are *fine*, and a check that refused them would be wrong.
@@ -1481,7 +1484,7 @@ process.
 | engine | needs |
 |---|---|
 | gbe_fork | nothing; it is a DLL |
-| coldloader-proxy | nothing; it is a DLL — but **Windows**, because readiness measures its forward coverage against the local `System32`/`SysWOW64` and refuses on a host that has neither. Needs a Windows loader path for the name it is deployed as, and our `coldloader.dll` beside it — **not yet deployed** |
+| coldloader-proxy | nothing; it is a DLL — but **Windows**, because readiness measures its forward coverage against the local `System32`/`SysWOW64` and refuses on a host that has neither. Needs a Windows loader path for the name it is deployed as, and our `coldloader.dll` beside it. **Deployed** by `goldberg.apply_proxy`; proven on `BGI.exe` (2053 files, restore identical) |
 | coldloader (ours) | nothing at run time; it is a DLL built from source in this repository. Rebuilding it needs **MSVC** — the Visual Studio Build Tools with the C++ workload — and nothing else; `python loader/build.py` refuses with that message rather than falling back to a prebuilt binary |
 | Steamless | **.NET Framework ≥ 4.5.2** (ships by default on Windows 10/11), and **Windows** — the CLI is a Windows PE, and on other hosts the tool says so rather than failing as an opaque exec error |
 
@@ -1565,15 +1568,26 @@ Two consequences worth knowing:
 Finding this needed a real title. Nothing about it is visible from a fixture
 written to agree with the reader.
 
-**The coldclient path is not implemented.** `vendor/gbe_fork/` ships
-`steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x86.exe` and
-`steamclient_extra_*.dll`, and none of it is used. That is deliberate rather than
-an oversight: detection being wrong about such a game was the actual harm, and
-that is now fixed. The apply mode needs a game to test against, and this is a
-rare category — 0 of the 41 executables in a real game library import it.
+**A `steamclient` title is served by the proxy, not by gbe_fork's own loader.**
+`vendor/gbe_fork/` ships `steamclient.dll`, `steamclient64.dll`,
+`steamclient_loader_x86.exe` and `steamclient_extra_*.dll`. The two client DLLs
+**are** used: `goldberg._apply_proxy` deploys `steamclient[64].dll` beside our
+`coldloader.dll`, and the loader is what brings that client into the process.
+`steamclient_loader_x86.exe` and the `extra_*` DLLs are not used at all — the
+proxy replaces that route rather than calling it.
 
-Nothing in your library is affected either way. This is insurance against a wrong
-answer, not a fix for a broken game.
+So the two shapes read:
+
+| tree | what runs |
+|---|---|
+| no `steam_api` DLL, imports `winmm` or `version` | proxy as that name + our `coldloader.dll` + emulated `steamclient[64].dll` |
+| imports `steam_api` **and** `steamclient` | the swap only, and `fix._unmet` says so: two emulators in one process would both answer the same calls |
+
+That second case is the only one still half-served, and it is named rather than
+quietly patched. The category is rare — 0 of the 41 executables in a real game
+library import it. Detection being wrong about such a game — `nothing needed`,
+exit 0 — was the actual harm, and that is fixed; this is about the deployment
+that follows it.
 
 ### Download and patch in one queue
 

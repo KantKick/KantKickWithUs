@@ -91,6 +91,55 @@ payload, the RUNE backend and the proxy DRM method.
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
 
+## 2026-10-23 - the README said the coldclient path was unimplemented, and the proxy deploys it
+
+**A second stale claim in the same area, found by the same pass.** `README.md`
+read: *"The coldclient path is not implemented. `vendor/gbe_fork/` ships
+`steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x86.exe` and
+`steamclient_extra_*.dll`, and none of it is used."*
+
+Two of those four files are used. `goldberg._apply_proxy` places
+`steamclient[64].dll` beside our `coldloader.dll` (`goldberg.py:1162`), and the
+loader is exactly what brings that client into the process — that is the whole
+purpose of the third deployment. What is unused is `steamclient_loader_x86.exe`
+and the `steamclient_extra_*.dll` set: gbe_fork's own coldclient route, which the
+proxy replaces rather than calls.
+
+The README now states the two shapes instead: no `steam_api` DLL and a
+`winmm`/`version` import gets proxy + loader + emulated client; a game importing
+`steam_api` **and** `steamclient` gets the swap only, with `fix._unmet` saying
+why (two emulators in one process would both answer the same calls). The rare
+category and the detection history are kept, because both are still true.
+
+**Also corrected in `PROJECT.md`:** two references to `zaku/README.md` for a file
+that is `README.md` from the repo root. A path that does not open is the same
+class of error as a sentence that is wrong, just easier to notice.
+
+## 2026-10-23 - the README said the coldloader proxy does not deploy, and it does
+
+**Three lines in `README.md` disagreed with `fix.py`.** The section on
+`proxy_target` ended with *"Nothing calls `proxy_target` yet: C13 deploys, and
+C15 chooses between swapping a Steamworks DLL and proxying"*, the delay-load
+paragraph said *"nothing deploys the proxy yet, so it has never been wrong in
+the field"*, and the engine requirements table marked `coldloader-proxy` as
+**not yet deployed**.
+
+All three are stale. `fix.py:629` calls `goldberg.apply_proxy` whenever the tree
+holds no `steam_api` DLL and an executable imports `winmm` or `version`, and
+`_proxy_name` consults `prep.proxy_target` for both the decision and the dry-run
+plan. The path is proven on `BGI.exe`: `coldloader.dll running as pid 21060`,
+2053 files on restore, none added or changed.
+
+The third line was the one with a reason attached — *"a flag that relocates an
+engine nothing deploys is an option with nothing to select"* — and the reason had
+stopped being true. There is still no `--proxy-dir`, and `$ZAKU_PROXY_DIR` is
+what covers the case today; the README now calls the flag a gap rather than a
+refusal of a pointless option.
+
+**What the detector still must not do is unchanged**, and is kept: choosing
+between swap and proxy belongs in `fix.py`, because a scan line saying "needs the
+proxy" would be wrong for every title with a `steam_api` DLL to swap.
+
 ## 2026-10-23 - the fix archive has a second credential, and only one of them is proven
 
 ### The finding

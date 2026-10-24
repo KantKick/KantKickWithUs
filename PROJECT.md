@@ -405,7 +405,7 @@ so it wants a checkout, not a bare source tree.
 ## Orientation: read these in this order
 
 1. **This file** — the map.
-2. **`zaku/README.md`** — the reference. Long, but it is where the *why* lives.
+2. **`README.md`** — the reference. Long, but it is where the *why* lives.
    The sections most worth your time:
    - *Two import families* — why `steam_api` and `steamclient` are separate
    - *The template is not copied wholesale* — the vendored `steam_settings/` is a
@@ -598,7 +598,7 @@ big to inline.
 
 1. `zaku scan --all-under "C:\Games"` — see what the tool thinks of a real library.
 2. `zaku fix "<dir>" --dry-run` — see what it would do, touching nothing.
-3. Read `zaku/README.md` § *The template is not copied wholesale*. That one
+3. Read `README.md` § *The template is not copied wholesale*. That one
    paragraph is why `goldberg.py` has an allowlist instead of copying the
    vendored `steam_settings/`, and getting it wrong produces a crack that looks
    correct and reports the game as app `1337`.
