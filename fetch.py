@@ -51,6 +51,7 @@ from typing import Any, Callable, Sequence
 import appinfo as appinfo_mod
 import buildinfo
 import cdn
+import checkpoint as checkpoint_mod
 import depotdownloader as dd
 import entitlement
 import gmrc
@@ -700,6 +701,11 @@ def run_one(appid: int, options: Options, *, emit=None,
     # finishes, so it is collected here rather than reconstructed afterwards from a
     # log file the next run will overwrite.
     fetched: dict[int, dict[str, Any]] = {}
+    # Depots this run actually handed to the downloader. Counted separately from
+    # `depots_ok`, which also holds the ones a previous run finished -- a build
+    # record is written by a fetch, and re-writing it on a visit would put a second
+    # line in `library.jsonl` for a run that moved no bytes.
+    downloaded = 0
 
     for row in plan.depots:
         if row.skipped:
@@ -739,6 +745,73 @@ def run_one(appid: int, options: Options, *, emit=None,
                 break
             continue
 
+        # **Finished in a previous run, at this same build?** Checked after the
+        # manifest and before the process, because the record is not trusted on
+        # its own: what decides the skip is a *census* of every file the manifest
+        # names, and that needs the manifest. One `stat` per file, no hashing --
+        # "recorded as done" and "still on disk" are different claims and only the
+        # second is worth anything after a folder has been edited by hand.
+        #
+        # `--validate` turns it off. That flag is what somebody types when they do
+        # not believe the folder, and a skip that ignored it would answer a
+        # question nobody asked.
+        #
+        # `expected` has to be non-zero too: a manifest this run could not read
+        # names no files, and "nothing is missing" out of no files is not a
+        # finished depot.
+        if not options.validate:
+            done = checkpoint_mod.completed(options.out, appid, row.depot_id,
+                                            row.manifest_id)
+            if done is not None:
+                census = cdn.tally(row.depot_id, row.manifest_id,
+                                   resolution.keys.get(row.depot_id) or "",
+                                   target, out=Path(options.out),
+                                   verify=False)
+                # Two terms, and they are enough. `files` counts the manifest
+                # paths present at their recorded size; `expected` is how many
+                # the manifest names. A missing file, a truncated one and an
+                # `unsafe` path -- one the manifest's own escaping rules refuse
+                # -- all leave `files` short, so an equality that holds means
+                # every path is really there. `expected` on its own is the trap:
+                # an unreadable manifest names nothing, and "nothing is missing"
+                # out of no files is not a finished depot.
+                if (census["expected"]
+                        and census["files"] == census["expected"]):
+                    outcome.depots_ok.append(row.depot_id)
+                    outcome.files += census["files"]
+                    outcome.bytes_on_disk += census["bytes"]
+                    # Shaped like `_run_depot`'s report so the build record and the
+                    # run log read the same for a depot that was already there as
+                    # for one that arrived: `checkpoint` is what says which it was.
+                    # `source` stays the manifest's own provenance rather than
+                    # becoming "checkpoint", because that column answers where the
+                    # build was read from, not who wrote the files.
+                    fetched[row.depot_id] = {
+                        "depot": row.depot_id, "manifest": row.manifest_id,
+                        "role": row.role, "ok": True,
+                        "files": census["files"], "bytes": census["bytes"],
+                        "seconds": 0.0, "transferred": 0, "refused": "",
+                        "code": 0, "cancelled": False, "attempts": 0,
+                        "built": str(done.get("built") or ""),
+                        "checkpoint": True, "source": manifest_source}
+                    log.note(f"depot {row.depot_id}: already complete at "
+                             f"manifest {row.manifest_id} "
+                             f"({census['files']} files, "
+                             f"{human(census['bytes'])}); not fetched")
+                    log_event(journal, {"at": time.time(),
+                                        "event": "already_done",
+                                        "depot": row.depot_id,
+                                        "manifest": row.manifest_id})
+                    continue
+                if census["expected"]:
+                    stale = (f"{len(census['missing'])} file(s) are not on disk "
+                             f"at their manifest sizes")
+                else:
+                    stale = ("its manifest could not be read, so the folder "
+                             "could not be checked")
+                log.note(f"depot {row.depot_id}: recorded as complete, but "
+                         f"{stale}; fetching it again")
+
         origin = resolution.origins.get(row.depot_id) or "unknown"
         log.note(f"depot {row.depot_id} manifest {row.manifest_id} [{row.role}] "
                  f"key from {origin}; manifest from {manifest_source}")
@@ -752,12 +825,21 @@ def run_one(appid: int, options: Options, *, emit=None,
                             resolution.keys.get(row.depot_id) or "", options,
                             cancel, Path(options.out), report)
 
+        downloaded += 1
         outcome.files += result.get("files", 0)
         outcome.bytes_on_disk += result.get("bytes", 0)
         log_event(journal, {"at": time.time(), "event": "depot_done", **result})
 
         if result["ok"]:
             outcome.depots_ok.append(row.depot_id)
+            # Written from what the census measured, not from what the child
+            # reported: a resumed run transfers 0 bytes into a depot that is
+            # complete, and a record saying so would be skipped forever after.
+            checkpoint_mod.mark(options.out, appid, row.depot_id,
+                                row.manifest_id, dest=target,
+                                files=int(result.get("files") or 0),
+                                bytes=int(result.get("bytes") or 0),
+                                built=str(result.get("built") or ""))
             # `source` is where the manifest came from -- the package's own
             # sidecar, or the mirror -- which is the fact the record carries about
             # it. Everything else in `result` is what the depot itself reported.
@@ -822,11 +904,18 @@ def run_one(appid: int, options: Options, *, emit=None,
     # Which build this folder now holds. After the run has been decided and only
     # if it succeeded, for the reason in `_write_record`: a record written over a
     # half-finished download is read by `verify` as authority.
-    if outcome.ok:
+    if outcome.ok and downloaded:
         _write_record(appid, outcome, plan, resolution, options, fetched)
         log_event(journal, {"at": time.time(), "event": "record",
                             "appid": appid, "dest": outcome.dest,
                             "depots": list(outcome.depots_ok)})
+    elif outcome.ok:
+        # Every depot came from the checkpoint. `_write_record` is for the fetch
+        # that produced the bytes, and this run moved none: the record already
+        # says what the folder holds, and `library.jsonl` is a history of fetches
+        # rather than of visits.
+        log.note("every depot was already complete, so the build record was left "
+                 "as it was")
 
     # After `outcome.ok` is settled, not before. Written earlier it always logged
     # `ok: false` -- the field's default, because at that point nothing had
@@ -1303,11 +1392,11 @@ def _tool_name(options: Options) -> str:
         return "DepotDownloaderMod"
 
 
-def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
-               manifest_file: Path, keys_file: Path | None, key_hex: str,
-               options: Options, cancel, out_root: Path,
-               on_bytes=None) -> dict[str, Any]:
-    """One depot through DepotDownloaderMod. Returns a report dict, never raises.
+def _attempt_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
+                   manifest_file: Path, keys_file: Path | None, key_hex: str,
+                   options: Options, cancel, out_root: Path,
+                   on_bytes=None, force_validate: bool = False) -> dict[str, Any]:
+    """One *attempt* at one depot through DepotDownloaderMod, never raising.
 
     The return is one dict rather than the driver's own dataclass because it goes
     straight into the run log, and a dataclass would have to be converted at the
@@ -1331,6 +1420,14 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
     keys file and the child reads it from there, so the key is not in this
     process's argv, not in the child's argv, and not in `ps` output for any user
     on the box.
+
+    `force_validate` turns `-validate` on for this attempt whatever the operator
+    asked for, and the retry path is the only caller that sets it. A child this
+    code stopped mid-file leaves it at full length and part-written -- depot files
+    are preallocated -- and without `-validate` the next attempt sees the right
+    size, skips the file, and reports success over a hole. The census would catch
+    that afterwards, as a failure, which is the wrong verdict for a stall that one
+    more pass fixes.
     """
     report: dict[str, Any] = {"depot": int(row.depot_id),
                               "manifest": int(row.manifest_id),
@@ -1338,7 +1435,20 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
                               "ok": False, "files": 0, "bytes": 0,
                               "seconds": 0.0, "why": "", "refused": "",
                               "code": 0, "cancelled": False, "argv": [],
-                              "log": ""}
+                              # Set by the three failures a retry cannot fix -- a
+                              # missing binary, one the OS will not execute, and
+                              # a manifest comparison that disagreed with the
+                              # bytes on disk. `_retry_reason` reads it instead
+                              # of matching on the message, so improving the
+                              # wording cannot silently turn a fatal failure
+                              # into a retried one.
+                              "fatal": False, "raised": False, "log": "",
+                              # Set when the child produced nothing for
+                              # `depotdownloader.STUCK_TIMEOUT` and was stopped.
+                              # Read by `_retry_reason` instead of matching a
+                              # message: a stall is retryable and its tail says
+                              # nothing about why.
+                              "stuck": False}
 
     started = time.time()
     try:
@@ -1362,7 +1472,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
             # against the manifest it was just handed, and without the flag a
             # resumed run skips every existing file, finds nothing wrong, and
             # exits 0 over a half-written directory.
-            validate=bool(options.validate),
+            validate=bool(options.validate) or force_validate,
             cancel=None if cancel is None else cancel,
             # `-cellid` and `-use-lancache` had no route here until
             # `download_depot` grew `extra`. See `Options.extra`.
@@ -1372,6 +1482,7 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
         )
     except dd.DepotDownloaderMissing as exc:
         report["why"] = str(exc)
+        report["fatal"] = True
         report["seconds"] = time.time() - started
         return report
     except PermissionError as exc:
@@ -1386,14 +1497,20 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
                          f"A downloaded executable is the likely cause -- "
                          f"Unblock-File on it, or point --depotdownloader at a "
                          f"build you trust")
+        report["fatal"] = True
         report["seconds"] = time.time() - started
         return report
     except Exception as exc:  # noqa: BLE001 - one depot must not end the run
         report["why"] = f"{type(exc).__name__}: {exc}"
+        # Not Steam's answer: the spawn, the pipe or this process failed. That
+        # is the other half of the transient bucket, so `_retry_reason` retries
+        # it -- a `refused` string is only ever set from the child's own output.
+        report["raised"] = True
         report["seconds"] = time.time() - started
         return report
 
     report.update(ok=bool(result.ok), cancelled=bool(result.cancelled),
+                  stuck=bool(result.stuck),
                   code=int(result.code), refused=result.refused,
                   argv=list(result.argv), log=result.log_path,
                   seconds=round(result.seconds, 1),
@@ -1421,12 +1538,130 @@ def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
         report["wrong"] = len(counted["wrong"])
         if counted["missing"] or counted["wrong"]:
             report["ok"] = False
+            report["fatal"] = True
             report["why"] = (
                 f"{len(counted['missing'])} file(s) absent and "
                 f"{len(counted['wrong'])} present but not matching the manifest, "
                 f"after the downloader reported success")
+    elif result.stuck:
+        # The stall is the reason, and the tail is misleading here: a child that
+        # went quiet mid-file ends on whatever it last printed, which is usually a
+        # progress line that reads like a working download.
+        report["why"] = (f"produced nothing for {dd.STUCK_TIMEOUT:g}s (no output "
+                         f"and no new bytes), so it was stopped")
     else:
         report["why"] = result.refused or _tail_reason(result.tail)
+    return report
+
+
+# **How many tries one depot gets, and how long the gaps are.**
+#
+# DepotDL's shape -- three attempts with `2 s x attempt` between them -- kept
+# because it covers the failures that a second ask actually fixes: a chunk stream
+# that drops mid-file, a CDN host that answers 502 once, a manifest request that
+# times out. All of those arrive as a non-zero exit with no recognised refusal,
+# which is the bucket `depotdownloader._refusal` leaves in `why`.
+#
+# The other direction is the one worth stating: **a refusal is never retried.**
+# Steam declining a key, a build or a request code says the same sentence every
+# time, so attempts two and three only postpone the message the operator needs,
+# and `-validate` re-hashes whatever did arrive in between.
+RETRY_ATTEMPTS = 3
+RETRY_BACKOFF = 2.0
+
+
+def _retry_reason(report: dict[str, Any]) -> str:
+    """Why this failure may be tried again, or `""` when it must not be.
+
+    Read off the *report*, because `depotdownloader` has already classified the
+    child and the classification is the policy:
+
+    - `fatal`, `ok` or `cancelled` -- nothing a second attempt changes.
+    - `stuck` -- the child produced nothing for two minutes and was stopped. The
+      one failure this code caused on purpose, and the one a second attempt has
+      the best chance with: the connection that went quiet is not the one the
+      retry opens.
+    - a **recognised refusal** (`refused` holding one of Steam's own lines) --
+      said the same way every time, so retrying only buries it.
+    - an **unrecognised** failure (`why` starting with
+      `depotdownloader.UNRECOGNISED`) or one that never reached the child at all
+      (`raised`) -- a dropped stream, a 502, a spawn that failed. This is the
+      bucket the retry exists for.
+    - anything else -- no reason at all, which is what a stand-in result looks
+      like rather than what the tool produces (`_refusal` always returns a line
+      for a non-zero exit). Reported, not retried.
+    """
+    if report.get("ok") or report.get("cancelled") or report.get("fatal"):
+        return ""
+    if report.get("stuck"):
+        # Above the refusal check, deliberately. A refusal exits at once and says
+        # so, so a run that went silent for two minutes was not refused anything;
+        # any refusal-shaped line still in its output is from earlier in the same
+        # run, and retrying would be withheld over a message about something that
+        # did not stop it.
+        return str(report.get("why") or "the downloader stalled")
+    why = str(report.get("why") or "")
+    if report.get("raised"):
+        return why or "the downloader could not be run"
+    if why.startswith(dd.UNRECOGNISED):
+        return why
+    return ""
+
+
+def _wait_between_attempts(seconds: float, cancel) -> bool:
+    """Sleep in slices, so a stop during the wait is still honoured.
+
+    Returns False when the caller stopped, so the loop does not start another
+    child process for a run the operator has already cancelled. A plain
+    `time.sleep` would have held a Ctrl-C for two seconds and then retried anyway,
+    which is the one thing a stop must never do.
+    """
+    waited = 0.0
+    while waited < seconds:
+        if cancel is not None and cancel():
+            return False
+        time.sleep(min(0.25, seconds - waited))
+        waited += 0.25
+    return True
+
+
+def _run_depot(row: plan_mod.DepotPlan, plan: plan_mod.Plan, target: Path,
+               manifest_file: Path, keys_file: Path | None, key_hex: str,
+               options: Options, cancel, out_root: Path,
+               on_bytes=None) -> dict[str, Any]:
+    """One depot through DepotDownloaderMod, tried again while a retry can help.
+
+    `_attempt_depot` is one pass; this is the policy around it. The signature and
+    the return value are unchanged, so every caller and every check that stands
+    in for `download_depot` keeps working -- the report simply carries `attempt`
+    and `attempts` now, which is how a run log says "this one took three tries".
+
+    A stopping run is checked between attempts as well as inside the child: a
+    cancel that arrives while this is waiting must not be followed by another
+    process, and the depot's report is returned as it stands.
+    """
+    report: dict[str, Any] = {}
+    attempt = 0
+    for attempt in range(1, RETRY_ATTEMPTS + 1):
+        # `-validate` is forced on after a stall, and only after one: the stopped
+        # child left full-length files that are not finished, and the next attempt
+        # would otherwise skip every one of them by size and call the depot done.
+        # See `_attempt_depot`'s `force_validate`.
+        report = _attempt_depot(row, plan, target, manifest_file, keys_file,
+                                key_hex, options, cancel, out_root, on_bytes,
+                                force_validate=bool(report.get("stuck")))
+        report["attempt"] = attempt
+        if attempt >= RETRY_ATTEMPTS:
+            break
+        reason = _retry_reason(report)
+        if not reason:
+            break
+        wait = RETRY_BACKOFF * attempt
+        log.warn(f"depot {report['depot']}: {reason} -- trying again in "
+                 f"{wait:.0f}s (attempt {attempt + 1} of {RETRY_ATTEMPTS})")
+        if not _wait_between_attempts(wait, cancel):
+            break
+    report["attempts"] = attempt
     return report
 
 

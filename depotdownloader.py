@@ -85,6 +85,32 @@ CANCEL_POLL_INTERVAL = 0.25
 # because a directory walk is real work and a stale bar is nobody's problem.
 SAMPLE_INTERVAL = 2.0
 
+# **How long a child may produce nothing before it is stopped and the depot
+# retried.** Two minutes, the ceiling DepotDL's `DownloadService` uses, and long
+# enough that no honest phase of a download sits silent for it: a login, a
+# manifest request and a content-server handshake are seconds, and a transfer
+# says so as it goes.
+#
+# "Producing nothing" is measured from two signals, because either alone lies.
+# The destination's size is what progress is shown from, and on its own it would
+# be no signal at all here: depot files are preallocated, so a file is full
+# length the moment it is created and a stalled depot and a moving one have the
+# same total. The child's own output is the other, and on its own it would miss a
+# download that transfers quietly. Neither moving for this long is a stall.
+#
+# The one phase whose silence is legitimate is validation. `-validate` re-hashes
+# what is already on disk, which writes nothing and can print nothing for minutes
+# on a large depot; killing that would redo exactly the same hashing on the
+# retry, three times, and then report a depot that was never at fault. So the
+# check stands down as soon as the child says it is validating -- `_VALIDATING`.
+# A stop is still honoured throughout: only the *automatic* kill yields.
+STUCK_TIMEOUT = 120.0
+
+# The line a child prints when it starts hashing what is already on disk. Anchored
+# to the start of the line because "Validating" also appears inside progress and
+# error text, and one of those must not be mistaken for the phase.
+_VALIDATING = re.compile(r"^\s*Validating\b", re.IGNORECASE)
+
 # `DepotDownloader` writes one line per depot as it goes. Some forks print a
 # progress percentage and some do not, so progress is counted from the lines that
 # appear rather than parsed for a number that may not be there.
@@ -101,6 +127,15 @@ _DOWNLOAD_LINE = re.compile(
 # the message that does not say what went wrong. When a run fails with a non-zero
 # code and no line here matches, that is said outright rather than left as a
 # guess -- see `download`.
+# **The prefix of the one reason `_refusal` makes up rather than finds.** It
+# exists so a caller can tell "Steam refused this, in words it uses" from "the
+# child died for a reason this version has not been taught" -- which is the
+# difference between `fetch` retrying a depot and reporting it. A constant rather
+# than a substring in two files: the two would drift, and the drift would show up
+# as a retry of a genuine refusal, three times, with the reason buried.
+UNRECOGNISED = "(exit "
+
+
 _REFUSED = re.compile(
     r"(No manifest request code was returned"
     r"|Unable to download manifest"
@@ -971,6 +1006,12 @@ class DepotResult:
     ok: bool = False
     code: int = 0
     cancelled: bool = False
+    # The child produced nothing for `STUCK_TIMEOUT` and was stopped. Separate
+    # from `cancelled`, because the two look identical in an exit code and mean
+    # opposite things to a caller: a stop is what the operator asked for and ends
+    # the run, while a stall is what the link did and is worth another attempt.
+    # Reported as a cancelled depot it would be silently dropped.
+    stuck: bool = False
     depots: list[int] = field(default_factory=list)
     manifests: dict[int, int] = field(default_factory=dict)
     bytes_on_disk: int = 0
@@ -1002,6 +1043,7 @@ class DepotResult:
             "appid": self.appid,
             "ok": self.ok,
             "cancelled": self.cancelled,
+            "stuck": self.stuck,
             "code": self.code,
             "depots": list(self.depots),
             "manifests": {str(k): v for k, v in sorted(self.manifests.items())},
@@ -1082,7 +1124,7 @@ def download(appid: int, depots: Sequence[appinfo_mod.Depot], dest: Path, *,
         log.note(f"  depot {depot.depot_id} manifest {depot.manifest_id}"
                  + (f"  [{depot.name}]" if depot.name else ""))
 
-    lines, returncode, final_size, was_cancelled = _run_child(
+    lines, returncode, final_size, was_cancelled, was_stalled = _run_child(
         argv, dest, cancel=cancel, report=report)
 
     blob = "\n".join(lines)
@@ -1097,6 +1139,7 @@ def download(appid: int, depots: Sequence[appinfo_mod.Depot], dest: Path, *,
         # to decide what to re-run.
         ok=(returncode == 0 and not refused and not was_cancelled),
         cancelled=was_cancelled,
+        stuck=was_stalled,
         code=returncode,
         depots=[d.depot_id for d in chosen],
         manifests={d.depot_id: d.manifest_id for d in chosen},
@@ -1143,7 +1186,7 @@ def _refusal(lines: Sequence[str], returncode: int) -> str:
     # assume the worst -- a network fault, a corrupt tool -- rather than the
     # far more likely answer, which is a refusal phrased in a way this
     # version has not been taught.
-    return (f"(exit {returncode} with no recognised refusal line; "
+    return (f"{UNRECOGNISED}{returncode} with no recognised refusal line; "
             f"the reason is in the log below)")
 
 
@@ -1211,10 +1254,10 @@ def _write_log(log_to: str, blob: str) -> str:
 
 def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
                  interactive: bool = False,
-                 stdin_text: str = "") -> tuple[list[str], int, int, bool]:
+                 stdin_text: str = "") -> tuple[list[str], int, int, bool, bool]:
     """Run one DepotDownloader and collect what it said.
 
-    `(lines, returncode, bytes_on_disk, cancelled)`.
+    `(lines, returncode, bytes_on_disk, cancelled, stalled)`.
 
     Factored out because a manifest-addressed download needs **one process per
     depot**, not one process for the lot, and the reason is a property of the tool
@@ -1289,6 +1332,16 @@ def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
     # loop for as long as it takes to die.
     probe = as_callable(cancel)
 
+    # When the child last produced anything: a line of its output, or bytes in the
+    # destination. Written by both threads -- the read loop on `lines`, the
+    # watchdog on the size -- and a float either way, moving only forward, so it
+    # needs no lock. See `STUCK_TIMEOUT` for what it is for.
+    last_activity = time.monotonic()
+    # The one phase an automatic kill stands down for, and the flag that says a
+    # stall was the reason this run ended.
+    hashing = threading.Event()
+    stalled = threading.Event()
+
     def measure() -> int:
         """Destination size, reported to whoever asked for progress."""
         nonlocal final_size
@@ -1305,7 +1358,8 @@ def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
         return size
 
     def cancel_watch() -> None:
-        """Ask the child to stop when a stop is requested, and measure progress.
+        """Stop the child when a stop is requested or it has stalled, and
+        measure progress.
 
         A watchdog, because the main thread is blocked reading the child's
         stdout. DepotDownloader prints per file, so polling cancel from the read
@@ -1313,22 +1367,59 @@ def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
         depot for validation, at which point Ctrl-C appears to do nothing at all
         and the user's next move is to kill the process tree by hand.
 
-        The stop check and the directory walk are on different cadences: the
-        first is one boolean read and can be frequent, the second is real work
-        and does not need to be.
+        **Three cadences, deliberately different.** The stop check is one boolean
+        read and runs four times a second. The stall check is arithmetic on a
+        clock and needs no more than that. The directory walk is real work, so it
+        is on a timer when there is a bar to feed and only while the child is
+        quiet when there is not -- a stall watchdog that needed a progress display
+        to be running would be absent from exactly the console runs where a hung
+        depot costs the most.
+
+        **A stalled child is stopped, not waited for.** Silence is not slow: a
+        content server that stops answering holds the pipe open, the read loop
+        blocks on it, and without this the run sits there for as long as the
+        socket stays up. Two minutes of nothing is enough to conclude that, and
+        what did arrive stays on disk for the retry.
         """
+        nonlocal last_activity
         with log.using_sink(job_sink):
             last_sample = 0.0
+            last_size = -1
             asked = False
             while not stopped.is_set():
                 now = time.monotonic()
-                if report is not None and now - last_sample >= SAMPLE_INTERVAL:
+                # **When the walk is worth its cost.** With a bar to feed it runs on
+                # its timer, which is what it always did. With none -- a console
+                # run -- walking a 40,000-file destination every two seconds for a
+                # progress display nobody asked for would be a real cost paid for
+                # nothing. There it runs only once the child has gone quiet, which
+                # is the only time the size still has something to say: a child
+                # that is printing is alive, and silence is the question.
+                due = (now - last_sample if report is not None
+                       else now - last_activity) >= SAMPLE_INTERVAL
+                if due:
                     last_sample = now
-                    measure()
+                    size = measure()
+                    if size != last_size:
+                        last_size = size
+                        last_activity = now
                 if probe is not None and not asked and probe():
                     asked = True
                     log.warn("stop requested; asking DepotDownloader to stop "
                              "(what it has already written stays resumable)")
+                    _terminate(proc)
+                    return
+                # `asked` guards this too: a stop that has already terminated the
+                # child must not be followed by a second terminate, and the loop
+                # below would otherwise keep noticing a stall that is the stop's
+                # own doing.
+                if (not asked and not hashing.is_set()
+                        and now - last_activity >= STUCK_TIMEOUT):
+                    asked = True
+                    stalled.set()
+                    log.warn(f"nothing produced for {STUCK_TIMEOUT:g}s -- no "
+                             f"output and no new bytes. Stopping it; what it has "
+                             f"written stays resumable and the depot is retried")
                     _terminate(proc)
                     return
                 stopped.wait(CANCEL_POLL_INTERVAL)
@@ -1341,6 +1432,12 @@ def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
         for line in proc.stdout:
             line = line.rstrip()
             lines.append(line)
+            # A line is a sign of life even when no byte moves -- the tool prints
+            # what it is doing before it does it, and a depot it has to ask the
+            # CDN about twice still says so.
+            last_activity = time.monotonic()
+            if _VALIDATING.match(line):
+                hashing.set()
             if len(lines) > 4000:
                 del lines[:2000]
             # Only forward lines that mean something. DepotDownloader is extremely
@@ -1371,11 +1468,14 @@ def _run_child(argv: Sequence[str], dest: Path, *, cancel=None, report=None,
     # done".
     returncode = proc.returncode or 0
     was_cancelled = returncode != 0 and _asked_to_stop(cancel)
+    # Only a stall this code acted on. A child that exited non-zero for its own
+    # reasons took output with it, and a silent one is not a stalled one.
+    was_stalled = stalled.is_set()
     # One last measurement, so a bar that stopped short of where the run
     # actually got to does not end the job looking "almost done".
     if report is not None:
         measure()
-    return lines, returncode, final_size, was_cancelled
+    return lines, returncode, final_size, was_cancelled, was_stalled
 
 
 def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
@@ -1429,7 +1529,7 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
                       extra=extra)
 
     started = time.time()
-    lines, returncode, final_size, was_cancelled = _run_child(
+    lines, returncode, final_size, was_cancelled, was_stalled = _run_child(
           argv, dest, cancel=cancel, report=report, interactive=interactive,
           stdin_text=creds.guard_code)
 
@@ -1438,6 +1538,7 @@ def download_depot(appid: int, depot: appinfo_mod.Depot, dest: Path, *,
           appid=int(appid),
           ok=(returncode == 0 and not refused and not was_cancelled),
           cancelled=was_cancelled,
+          stuck=was_stalled,
           code=returncode,
           depots=[depot.depot_id],
           manifests={depot.depot_id: depot.manifest_id},
