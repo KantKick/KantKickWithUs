@@ -132,11 +132,11 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1620
+python zaku_check.py                         # 1638
 python prep_check.py                         # 58
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 270 mutations, a child process each
+python _redability.py                        # 278 mutations, a child process each
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
@@ -152,16 +152,18 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2160 checks across those three suites, 2208 with `manifest_check` added** - no
+**2178 checks across those three suites, 2226 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Corrected on 2026-10-23. `zaku_check` is **1620** (1620 passed, **no**
+> Corrected on 2026-10-23. `zaku_check` is **1638** (1638 passed, **no**
 > environment failures), `prep_check` **58**, `selftest` **482**,
-> `manifest_check` **48** -- read off this session's runs. **2160** across the
-> three, **2208** with `manifest_check`. The 25 checks added that morning are the
+> `manifest_check` **48** -- read off this session's runs. **2178** across the
+> three, **2226** with `manifest_check`. The 25 checks added that morning are the
 > offline `_keypool_checks` for ManifestHub corroboration; the Ryuu JSON switch
 > later the same day took `fixes_check` from 149 to 146 (25 page-parser checks
-> became 22 catalogue checks). `_redability` now carries **270** mutation labels.
+> became 22 catalogue checks), and the Ryuu API-key work added 18 more, so
+> `zaku_check` calls **164** of `fixes_check`'s checks and the suite records 892
+> when run on its own. `_redability` now carries **278** mutation labels.
 >
 > Corrected on 2026-10-22, twice. `zaku_check` is **1598** (1598 pass, and **no**
 > environment failures), `prep_check` **58**, `selftest` **482**,

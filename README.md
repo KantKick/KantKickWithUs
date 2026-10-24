@@ -2568,18 +2568,37 @@ So the catalogue is **read as JSON** and the archive fetched. `/api/fixes` and
 `/api/fixes/list` both 404 -- what the site actually serves is under `/files/`.
 A fix with extra steps carries the note as an `extra_steps` string on the entry
 (2 of the 520 do), which is why there is no second link shape to parse. Ryuu
-names three credential routes in its own error; the cookie is the one a Discord
-login produces, and it is the one proven here.
+names three credential routes in its own error — `Login`, `auth_key`,
+`auth_code` — and **two are implemented, both measured**:
+
+| route | what it is | state |
+|---|---|---|
+| `Login` | the `session` cookie a Discord login sets | **measured**: `206 application/zip` on an archive, 2026-10-23 |
+| `auth_key` | the generator key `/api` documents (`X-Auth-Key` header, or `?auth_key=`) | **measured**: `206 application/zip` on an archive with only the header — and a full 12,228,026-byte fetch on the key alone, cookie suppressed, 2026-10-23 |
+| `auth_code` | named by the 401 only | not implemented: nothing public documents it, and a guess is a credential spent on a request that cannot work |
+
+**The key is sent as a header, never as `?auth_key=`.** The query form is
+documented too, and a key in a query string is a key in somebody's access log.
+Both are sent when both are held — a bogus key beside a working cookie still
+downloaded the 12,228,026-byte Forza Horizon 6 archive on 2026-10-23, so the
+server does not let an unusable key veto a valid session — and a 401 says which
+credential was refused instead of telling everybody to log in again.
 
 ```
-zaku auth ryuu --cookie <value>         # once. never echoed back
-zaku auth status                        # whether one is stored. never its value
-zaku auth logout                        # removes it
+zaku auth ryuu --cookie <value>         # the proven route. never echoed back
+zaku auth ryuu --key <value>            # the generator key, sent as X-Auth-Key
+zaku auth status                        # whether either is stored. never the values
+zaku auth logout                        # removes both
 
-zaku fixes 3768760 --ryuu --dry-run     # what would be fetched, and where
+zaku fixes 3768760 --ryuu --dry-run     # what would be fetched, and where. needs no credential
 zaku fixes 3768760 --ryuu --out DIR     # fetch it, verified, then print the fixapply line
+zaku fixes 3768760 --ryuu --ryuu-key K  # ... using this key instead of the stored one
 zaku fixes 3768760 --ryuu --slot fix    # the only slot Ryuu publishes; 'manifest' is refused
 ```
+
+`ZY_RYUU_KEY` wins over the stored key when both exist, which is the same
+precedence `ZY_FIXES_TOKEN` has over the lua.tools session: a variable somebody
+exported by hand should not lose to a file they may not know about.
 
 **`--slot` is honoured, and `manifest` is refused with the reason.** Ryuu's fixes are
 archives with no lua pinning a build, so there is no manifest to fetch — and that is
@@ -2632,13 +2651,26 @@ down in `PLAN.md`, and then **declined at the operator's instruction**, because 
 means lifting a session token out of somebody else's credential store. What
 `zaku auth ryuu` reads is what you paste into it.
 
+### Both credential routes, both measured
+
+**Ryuu's `auth_key`.** `ZY_RYUU_KEY` (`X-Auth-Key`) is what `provider.py` uses
+for the *manifest* endpoint, and it downloads a **fix archive** too: measured
+2026-10-23, `206 application/zip` from the header alone, then a full
+12,228,026-byte archive fetched with the session cookie suppressed. That it was
+ever in doubt is worth recording -- a wrong key and no key answer the identical
+401, so no amount of probing could separate them, and the route stayed documented
+as unverified until there was a real key to spend.
+
+**The two are not the same session.** `/api/download/440` answers `403 Invalid
+or expired session` to the very cookie that fetches an archive, so the services
+are separate on one host -- which is why the *key* is the credential that works
+on both, and the reason it is the one to reach for when a browser is not handy.
+
 ### Not built
 
-**Ryuu's other two credential routes.** `ZY_RYUU_KEY` (`X-Auth-Key`) is what
-`provider.py` uses for the *manifest* endpoint, and Ryuu's 401 still names
-`auth_key` as accepted -- but a bad key and no key answer identically, so nothing
-here can confirm it works. It is documented as unverified rather than removed.
-`auth_code` is named by the server and implemented nowhere.
+**Ryuu's `auth_code`.** Named by the server's 401 and documented nowhere. A
+guessed credential is a request that cannot work, and one that could leak if it
+did -- so it is not attempted until there is something to read.
 
 **LuaTools' own credential file.** `%AppData%\LuaToolsGui\auth.dat` is
 DPAPI-encrypted to the current user and holds the same session this tool can get
@@ -2779,7 +2811,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZC_DDM_TOOLS` | `~/.local/share/zakuro-cli/tools` | where DepotDownloaderMod is looked for |
 | `ZC_HOME` | `~/.local/share/zakuro-cli` | where `tools install` puts things |
 | `ZC_MAX_RUNNING` | 2 | downloads in flight together |
-| `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key`. **Unverified**: Ryuu's own 401 names three accepted routes (`Login`, `auth_key`, `auth_code`) and a bad key and no key answer identically, so nothing here can confirm this header still works. `zaku auth ryuu` stores a login cookie instead, and that route is proven live |
+| `ZY_RYUU_KEY` | | `generator.ryuu.lol` — `X-Auth-Key`. Used for the manifest endpoint and, since 2026-10-23, for a fix archive too; it wins over a key stored with `zaku auth ryuu --key`. **The archive half is unverified**: Ryuu's 401 names `auth_key` and a bad key and no key answer identically, so nothing here can confirm the archive accepts it. The `Login` cookie is the proven route |
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
 | `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest. Measured: this expires in an hour (the live service issued `expires_in` 3599), so `zaku auth luatools --code` stores a session that renews itself instead — and this variable still wins over the store when both are present |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
@@ -3272,7 +3304,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1620 checks over the modules above. It **runs** aes_check,
+zaku_check.py       1638 checks over the modules above. It **runs** aes_check,
                     prep_check, fixes_check and buildinfo_check itself -- the
                     line here used to say it did not, which was the opposite of
                     the truth and had been for a while.
@@ -3336,24 +3368,26 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1620 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1638 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 270 mutations, each shown to turn a check red
+python _redability.py    # 278 mutations, each shown to turn a check red
 ```
 
-**2160 checks across the three main suites above; 2208 with `manifest_check`.**
+**2178 checks across the three main suites above; 2226 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 146 (fixes) and 183 (buildinfo) are **already inside the 1620** —
+58 (prep), 164 (fixes) and 183 (buildinfo) are **already inside the 1638** —
 adding them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional. (These figures are read off the **2026-10-23** runs: the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
-Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks. The
-`2091`/`2139` this block carried before that were the 2026-10-21 figures and had
-aged by **72** checks, 71 in `zaku_check` and one in `prep_check`.)
+Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
+18 for Ryuu's API key -- 164 in `fixes_check` now, and 892 when it is run on its
+own rather than through `zaku_check`. The `2091`/`2139` this block carried before
+that were the 2026-10-21 figures and had aged by **72** checks, 71 in `zaku_check`
+and one in `prep_check`.)
 
 Both numbers are in these docs deliberately, because a total is only meaningful
 next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which is

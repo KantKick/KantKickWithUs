@@ -4,10 +4,10 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2160** across the three suites the docs name
-(`zaku_check` 1620 -- **1620 passed, no environment failures** -- `prep_check`
-58, `selftest` 482), **2208** with `manifest_check` 48, which is the only one of
-the four that is not already inside `zaku_check`. Mutations **270**.
+Repo: this directory. Tests: **2178** across the three suites the docs name
+(`zaku_check` 1638 -- **1638 passed, no environment failures** -- `prep_check`
+58, `selftest` 482), **2226** with `manifest_check` 48, which is the only one of
+the four that is not already inside `zaku_check`. Mutations **278**.
 
 > **Corrected 2026-10-22.** This line read **2135 / 2183** with `zaku_check` at
 > **1596 -- 1579 passed and 17 environment failures**. Fifteen were `fetch` and
@@ -90,6 +90,106 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-23 - the fix archive has a second credential, and only one of them is proven
+
+### The finding
+
+Ryuu's 401 on a fix archive has always said more than "log in":
+
+    {"error":"Login, auth_key, or auth_code required.","status":"unauthorized"}
+
+Three routes, and the tool implemented exactly one of them. The catalogue became
+public JSON earlier today, which left the archive as the only thing still needing
+a browser: log in with Discord, open devtools, copy the `session` cookie, paste it
+into `zaku auth ryuu --cookie`. That is a working route and a bad only route.
+
+**What `/api` actually documents**, read on 2026-10-23: four endpoints
+(`/api/download/{appid}`, `/requestupdate`, `/request`, `/requestbranch`) and no
+fix endpoint at all. Every one of them says `Auth: session / auth_key parameter /
+X-Auth-Key header`, which is the same three-way choice the archive's 401 names.
+So the key route exists in the service's own documentation for the generator, and
+the archive names it too -- but nothing proves the two are the same credential.
+They are not the same *session*, and that is measurable: `/api/download/440`
+answers `403 Invalid or expired session` with the fix-site cookie that downloads
+an archive (`206 application/zip`) on the same host. Two auth domains, one key.
+
+**The route was treated as unproven until the key already on this host was
+spent.** A bogus key and no key answer the identical 401 on the archive, so
+probing cannot distinguish "accepted and wrong" from "ignored" and no amount of
+careful requests would have settled it. What settled it was noticing that
+`ZY_RYUU_KEY` was already exported in the shell, and using it:
+
+    HEAD /fixes/007.first.light-voices38.zip   X-Auth-Key: <the key>   206 application/zip
+    HEAD /api/download/440                     X-Auth-Key: <the key>   206 application/zip
+
+Then the full path, with the cookie suppressed in-process so it could not carry
+the request: `zaku fixes 2483190 --ryuu` printed `credential: API key
+(X-Auth-Key)` and wrote the 12,228,026-byte archive. **The key is the easier route
+and it works** -- no browser, no cookie to copy, one line in a shell profile.
+
+The episode is worth keeping for the shape of the mistake rather than the fix: the
+same 401 that made the route unprovable by probing is what named it in the first
+place, and the credential needed to try it was already in the environment. "No key
+exists here" was true of the *store* and false of the shell.
+
+`auth_code`, the third name, is still not implemented: nothing public documents
+it, and a guessed credential is a request that cannot work plus a leak if it
+could.
+
+### What landed
+
+- **`ryuufixes.fetch(..., key=)`** sends the key as **`X-Auth-Key`**, never as
+  `?auth_key=`. The query form is documented too and is a key in somebody's
+  access log -- the same reason `provider.py` takes the header route. Both are
+  sent when both are held, because the server decides; measured, a bogus key
+  beside a valid cookie still downloaded the 12,228,026-byte Forza Horizon 6
+  archive, so an unusable key does not veto a valid session.
+- **A 401 now says which credential was spent.** `_get` no longer carries the
+  "log in and paste the cookie" sentence -- it has headers, not a credential -- and
+  `fetch` appends the sentence that matches: key refused (wrong, expired, or not
+  valid for archives), cookie refused, or both refused. "Your key is wrong" and
+  "your session expired" stop being the same message.
+- **`zaku auth ryuu --key`** stores a key beside the cookie in its own file, with
+  the same `0600`, the same never-printed rule and the same empty-value refusal.
+  `ZY_RYUU_KEY` still wins over the file, as `ZY_FIXES_TOKEN` wins for lua.tools.
+  `zaku auth status` reports whether the key exists; `logout` removes it.
+- **`zaku fixes <appid> --ryuu-key K`** spends a key for one run.
+- **The refusal moved to where a credential is spent.** It used to fire before
+  anything was listed, so `--dry-run` -- and the question "what fixes exist for
+  this game" -- demanded a login that `listings()` never uses. It now fires when
+  an archive is about to be fetched, and `--dry-run` works with no credential at
+  all.
+
+### What was checked
+
+- **18 new checks**, `fixes_check` 146 -> 164 inside `zaku_check` (892 when run
+  on its own): which header each credential becomes, that both go out when both
+  are held, that no key ever reaches a URL, that a download with nothing is
+  refused **without a request**, that a dry run needs nothing, that a 401 names
+  the credential actually used, and that the key resolved from the store reaches
+  `fetch` rather than being dropped at the call (`--slot` was the last bug of
+  that shape here).
+- **8 new mutations**, each measured through `_redability.py --only`, all red:
+  key header dropped, cookie dropped when a key is present, the empty-credential
+  guard off, the 401 note collapsed back to "log in", the environment losing to
+  the file, an empty key accepted, the refusal moved back before the listing, and
+  the key resolved but never passed on.
+- **A check that was wrong, not the code.** The first version of the 401 check
+  patched `_get` -- which is the function that turns a 401 into `Unauthenticated`
+  -- so it reported `wrong type: HTTPError`. It patches `urlopen` now, like the
+  check beside it.
+- **Live, both routes**: `206 application/zip` with the stored cookie; `206`
+  from `X-Auth-Key` alone; and a full 12,228,026-byte fetch on the key alone with
+  the cookie suppressed. A bogus key beside the valid cookie still downloaded, so
+  an unusable key does not veto a valid session.
+
+### What this does not do
+
+It does not make a fix fetchable with **no** credential -- the archive is gated,
+and the catalogue is the only public half. It also does not implement
+`auth_code`, or retry a key that Ryuu refuses: a 401 on the key says the key was
+refused, which is a credential to replace rather than a request to repeat.
 
 ## 2026-10-23 - the deleted page parser was still arguing its own case
 

@@ -1205,6 +1205,210 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
                 "the archive is named after the fix",
                 got.name == "x.zip" and got.parent == missing, str(got))
 
+    # ---------------------------------------------- the second credential
+    #
+    # `X-Auth-Key` is the route `/api` documents and the archive's own 401 names.
+    # What is asked here is only the part that can be asked offline: which header
+    # a given credential becomes, and what the refusal says when one is spent.
+    # Whether Ryuu accepts a key on an archive is **not** assertable here and is
+    # not claimed -- a wrong key and no key answer the identical 401.
+    seen: dict[str, str] = {}
+
+    def _capture(url, headers=None, timeout=60):
+        seen.clear()
+        seen.update(headers or {})
+        body = b"<html>not a zip</html>"
+        return 200, body, {"Content-Length": str(len(body))}
+
+    def _headers_for(**kwargs) -> dict[str, str]:
+        """The headers `fetch` sends for these credentials.
+
+        The body is not a zip on purpose: the headers are captured before the
+        archive is validated, so the validation is what ends the call and the
+        credential is what this reads.
+        """
+        real = ryuufixes._get
+        ryuufixes._get = _capture
+        try:
+            with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+                try:
+                    ryuufixes.fetch(fake, Path(tmp) / "out", dest_is_dir=True,
+                                    **kwargs)
+                except ryuufixes.Unreachable:
+                    pass
+        finally:
+            ryuufixes._get = real
+        return dict(seen)
+
+    key_only = _headers_for(key="THE-KEY")
+    _record("ryuufixes: an API key is sent as X-Auth-Key, and no cookie with it",
+            key_only.get(ryuufixes.KEY_HEADER) == "THE-KEY"
+            and "Cookie" not in key_only, str(key_only))
+    cookie_only = _headers_for(cookie="THE-COOKIE")
+    _record("ryuufixes: a session is still sent as the cookie, and no key with it",
+            cookie_only.get("Cookie") == "session=THE-COOKIE"
+            and ryuufixes.KEY_HEADER not in cookie_only, str(cookie_only))
+    both = _headers_for(cookie="THE-COOKIE", key="THE-KEY")
+    _record("ryuufixes: both credentials go out when both are held, because the "
+            "server decides",
+            both.get("Cookie") == "session=THE-COOKIE"
+            and both.get(ryuufixes.KEY_HEADER) == "THE-KEY", str(both))
+    _record("ryuufixes: the key is never put in the URL -- a query string is a "
+            "credential in somebody's access log",
+            all("auth_key" not in url for url in (
+                fake.url, ryuufixes.CATALOGUE)))
+
+    # **A download with no credential is refused before the request.** Asking the
+    # server without one spends a request to learn what is already known.
+    called: list[str] = []
+
+    def _never(url, headers=None, timeout=60):
+        called.append(url)
+        return 200, b"", {}
+
+    real_get = ryuufixes._get
+    ryuufixes._get = _never
+    try:
+        with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+            try:
+                ryuufixes.fetch(fake, Path(tmp) / "out", dest_is_dir=True)
+                said = ""
+            except ryuufixes.Unauthenticated as exc:
+                said = str(exc)
+            except Exception as exc:  # noqa: BLE001 - the wording is the check
+                said = str(exc)
+    finally:
+        ryuufixes._get = real_get
+    _record("ryuufixes: a download with no credential is refused, and the "
+            "refusal names both routes",
+            not called and "session cookie" in said
+            and ryuufixes.KEY_HEADER in said, said[:90])
+
+    # **And a dry run still works without one**, because it says where an archive
+    # would go and needs no credential to say it.
+    with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+        planned = ryuufixes.fetch(fake, Path(tmp) / "out", dry_run=True,
+                                  dest_is_dir=True)
+    _record("ryuufixes: a dry run needs no credential at all",
+            planned.name == "x.zip", str(planned))
+
+    # **A 401 says which credential was spent.** It used to tell everybody to
+    # paste a cookie, which is the wrong instruction for somebody holding a key.
+    # `urlopen` is patched rather than `_get`, because `_get` is what turns a 401
+    # into `Unauthenticated` -- replacing it would test the stub, not the path.
+    # The first version of this check did exactly that and reported "wrong type:
+    # HTTPError", which is the test being wrong rather than the code.
+    def _refused_with(**kwargs) -> str:
+        import urllib.error
+
+        real = ryuufixes.urllib.request.urlopen
+
+        def boom(*a, **k):
+            raise urllib.error.HTTPError(
+                "https://generator.ryuu.lol/fixes/x.zip", 401, "Unauthorized",
+                {}, None)
+        ryuufixes.urllib.request.urlopen = boom
+        try:
+            with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
+                ryuufixes.fetch(fake, Path(tmp) / "out", dest_is_dir=True,
+                                **kwargs)
+            return ""
+        except ryuufixes.Unauthenticated as exc:
+            return str(exc)
+        except Exception as exc:  # noqa: BLE001 - the wording is the check
+            return f"wrong type: {exc}"
+        finally:
+            ryuufixes.urllib.request.urlopen = real
+
+    key_refused = _refused_with(key="THE-KEY")
+    _record("ryuufixes: a 401 while a key was sent says the key was refused, "
+            "not to log in again",
+            ryuufixes.KEY_HEADER in key_refused
+            and "the key itself" in key_refused
+            and "--cookie" in key_refused, key_refused[-110:])
+    cookie_refused = _refused_with(cookie="THE-COOKIE")
+    _record("ryuufixes: a 401 while a cookie was sent still points at `zaku auth "
+            "ryuu --cookie`",
+            "--cookie" in cookie_refused
+            and ryuufixes.UNAUTHORIZED in cookie_refused, cookie_refused[-90:])
+
+    # --------------------------------------- where the refusal belongs
+    #
+    # A credential is spent by a download and by nothing else. `--dry-run` asks
+    # where an archive would go, which the public catalogue already answers, so it
+    # must not demand one -- and the refusal that remains must still name both
+    # routes. This branch used to refuse before it listed anything.
+    import types
+
+    import fixauth
+    import zakuro_cli
+
+    def _refusal_for(dry_run: bool) -> tuple[int, str]:
+        ctx = types.SimpleNamespace(args=types.SimpleNamespace(
+            game="2483190", out="", dry_run=dry_run, slot="", ryuu_key="",
+            json=False))
+        saved = (fixauth.load, fixauth.ryuu_key, ryuufixes.for_appid)
+        fixauth.load = lambda *a, **k: fixauth.Session()
+        fixauth.ryuu_key = lambda *a, **k: ""
+        ryuufixes.for_appid = lambda appid, cookie="": ryuufixes.RyuuGame(
+            appid="2483190", name="Forza Horizon 6",
+            fixes=[ryuufixes.RyuuFix(
+                appid="2483190", name="Forza Horizon 6",
+                filename="ForzaHorizon6.zip",
+                url="https://generator.ryuu.lol/fixes/ForzaHorizon6.zip")])
+        try:
+            return zakuro_cli._ryuu_for_appid(ctx, False), ""
+        except SystemExit as exc:
+            return -1, str(exc)
+        finally:
+            fixauth.load, fixauth.ryuu_key, ryuufixes.for_appid = saved
+
+    plan_code, _plan_said = _refusal_for(dry_run=True)
+    _record("ryuu cli: --dry-run plans an archive with no credential at all",
+            plan_code == 0, str(plan_code))
+    real_code, real_said = _refusal_for(dry_run=False)
+    _record("ryuu cli: and an actual download still refuses, naming both "
+            "routes",
+            real_code == -1 and "session cookie" in real_said
+            and ryuufixes.KEY_HEADER in real_said, real_said[:90])
+
+    # **The key reaches `fetch`, and this is the check for that.** A credential
+    # resolved and then dropped at the call is the "read and never used" failure
+    # this repo has already shipped once (`--slot`).
+    def _key_reaches_fetch() -> str:
+        ctx = types.SimpleNamespace(args=types.SimpleNamespace(
+            game="2483190", out="", dry_run=False, slot="", ryuu_key="",
+            json=False))
+        seen: dict[str, str] = {}
+        saved = (fixauth.load, fixauth.ryuu_key, ryuufixes.for_appid,
+                 ryuufixes.fetch)
+        fixauth.load = lambda *a, **k: fixauth.Session()
+        fixauth.ryuu_key = lambda *a, **k: "K-FROM-STORE"
+        ryuufixes.for_appid = lambda appid, cookie="": ryuufixes.RyuuGame(
+            appid="2483190", name="Forza Horizon 6",
+            fixes=[ryuufixes.RyuuFix(
+                appid="2483190", name="Forza Horizon 6",
+                filename="ForzaHorizon6.zip",
+                url="https://generator.ryuu.lol/fixes/ForzaHorizon6.zip")])
+
+        def _fake_fetch(fix, dest, cookie="", dry_run=False, **kw):
+            seen.update(kw)
+            seen["cookie"] = cookie
+            return Path(dest) / fix.filename
+
+        ryuufixes.fetch = _fake_fetch
+        try:
+            zakuro_cli._ryuu_for_appid(ctx, False)
+        except SystemExit as exc:
+            return f"refused: {exc}"
+        finally:
+            fixauth.load, fixauth.ryuu_key, ryuufixes.for_appid, \
+                ryuufixes.fetch = saved
+        return seen.get("key", "")
+
+    _record("ryuu cli: the key resolved from `ZY_RYUU_KEY` or the store reaches "
+            "the fetch", _key_reaches_fetch() == "K-FROM-STORE")
+
     _record("ryuufixes: a 401 is an authentication failure, not an outage",
             _unauth_is_distinct(ryuufixes))
 
@@ -1266,6 +1470,53 @@ def _auth_checks(_record: Callable[[str, bool, str], None]) -> None:
             refused = True
         _record("fixauth: storing an empty credential is refused rather than "
                 "overwriting a working one", refused)
+
+    # ------------------------------------------------ the second Ryuu credential
+    #
+    # The key is a different credential from the cookie: its own file, its own
+    # header, its own 401. These read the store; nothing here talks to Ryuu.
+    with tempfile.TemporaryDirectory(prefix="zaku-auth-") as tmp:
+        _record("fixauth: no stored API key reads as empty, not a raise",
+                fixauth.load_ryuu_key(tmp) == "")
+        fixauth.store_ryuu_key("KEY-VALUE", directory=tmp)
+        _record("fixauth: an API key survives the round trip",
+                fixauth.load_ryuu_key(tmp) == "KEY-VALUE")
+        _record("fixauth: the key and the session are separate files, so either "
+                "can be removed without guessing what is inside",
+                fixauth.ryuu_key_path(tmp) != fixauth.session_path(tmp)
+                and fixauth.load(tmp).value == "")
+        blob = (json.dumps(fixauth.describe_ryuu_key(tmp))
+                + fixauth.describe_ryuu_key_text(tmp))
+        _record("fixauth: the key descriptions never carry the key",
+                "KEY-VALUE" not in blob, blob[:80])
+        _record("fixauth: dropping the key says when there was none",
+                fixauth.drop_ryuu_key(tmp) and fixauth.drop_ryuu_key(tmp) is False)
+        try:
+            fixauth.store_ryuu_key("  ", directory=tmp)
+            refused = False
+        except ValueError:
+            refused = True
+        _record("fixauth: storing an empty API key is refused rather than "
+                "overwriting a working one", refused)
+
+    # `ZY_RYUU_KEY` wins over the file, for the reason `lua_token()` gives: a
+    # variable exported by hand should not lose to a file nobody mentioned.
+    with tempfile.TemporaryDirectory(prefix="zaku-auth-") as tmp:
+        fixauth.store_ryuu_key("FROM-FILE", directory=tmp)
+        saved = os.environ.get(fixauth.RYUU_KEY_ENV)
+        try:
+            os.environ[fixauth.RYUU_KEY_ENV] = "FROM-ENV"
+            env_wins = fixauth.ryuu_key(tmp) == "FROM-ENV"
+            os.environ[fixauth.RYUU_KEY_ENV] = "   "
+            blank_falls_through = fixauth.ryuu_key(tmp) == "FROM-FILE"
+        finally:
+            if saved is None:
+                os.environ.pop(fixauth.RYUU_KEY_ENV, None)
+            else:
+                os.environ[fixauth.RYUU_KEY_ENV] = saved
+    _record("fixauth: the environment wins over the stored key, and a blank "
+            "variable falls through to it",
+            env_wins and blank_falls_through)
 
     # Nothing reads another application's credential store. **Scans code lines
     # only, and skips comments** -- the first version of this check grepped the

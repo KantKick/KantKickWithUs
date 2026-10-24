@@ -3295,25 +3295,43 @@ def cmd_auth(ctx: Context) -> int:
 
     if action == "ryuu":
         value = (getattr(ctx.args, "cookie", "") or "").strip()
-        if not value:
-            print("paste the session cookie after --cookie", file=sys.stderr)
-            print(f"  log in at {fixauth.RYUU_BASE} once, then in your browser "
-                  f"press F12 -> Application -> Cookies -> {fixauth.RYUU_BASE} "
-                  f"-> copy the cookie named '{fixauth.COOKIE_NAME}'",
+        api_key = (getattr(ctx.args, "key", "") or "").strip()
+        if not value and not api_key:
+            # Neither is required to *browse* -- `zaku fixes` works as a guest --
+            # and only a download needs one, so the refusal names the two and
+            # says which of them has actually been measured.
+            print("store one of the two Ryuu credentials:", file=sys.stderr)
+            print(f"  session cookie: log in at {fixauth.RYUU_BASE} once, then "
+                  f"F12 -> Application -> Cookies -> {fixauth.RYUU_BASE} -> copy "
+                  f"'{fixauth.COOKIE_NAME}'", file=sys.stderr)
+            print("      zaku auth ryuu --cookie <VALUE>", file=sys.stderr)
+            print(f"  API key: from the generator, or already in "
+                  f"{fixauth.RYUU_KEY_ENV}", file=sys.stderr)
+            print("      zaku auth ryuu --key <KEY>", file=sys.stderr)
+            print("  the cookie is the one measured to download a fix archive; "
+                  "the key is documented for the generator API and named by the "
+                  "archive's 401, and has not been measured here",
                   file=sys.stderr)
             return 2
+        where: list[str] = []
         try:
-            session = fixauth.store(value, origin="ryuu")
+            if value:
+                session = fixauth.store(value, origin="ryuu")
+                where.append(str(fixauth.session_path()))
+            if api_key:
+                where.append(str(fixauth.store_ryuu_key(api_key)))
         except (ValueError, OSError) as exc:
             print(str(exc), file=sys.stderr)
             return 2
-        info = fixauth.describe()
         if as_json:
-            print(json.dumps({"stored": True, **info}, indent=1))
+            print(json.dumps({"stored": True, **fixauth.describe(),
+                              "key": fixauth.describe_ryuu_key()}, indent=1))
         else:
-            log.note(f"stored at {info['path']}")
-            log.note("  the value is not printed. `zaku auth logout` removes it.")
-        return 0 if session.value else 2
+            for path in where:
+                log.note(f"stored at {path}")
+            log.note("  the values are not printed and never will be. "
+                     "`zaku auth logout` removes them.")
+        return 0
 
     if action == "luatools":
         code = (getattr(ctx.args, "code", "") or "").strip()
@@ -3348,29 +3366,42 @@ def cmd_auth(ctx: Context) -> int:
     if action == "logout":
         wanted = (getattr(ctx.args, "service", "") or "").strip()
         removed = fixauth.logout()
+        # The key goes with the cookie: they are one service's credentials, and a
+        # logout that left a live key behind would report a removal it did not do.
+        removed_key = fixauth.drop_ryuu_key()
         removed_lua = False
         if wanted in ("", "luatools"):
             removed_lua = fixauth.drop_lua()
         if as_json:
-            print(json.dumps({"removed": removed, "luatools_removed": removed_lua,
+            print(json.dumps({"removed": removed, "key_removed": removed_key,
+                              "luatools_removed": removed_lua,
                               **fixauth.describe(),
+                              "key": fixauth.describe_ryuu_key(),
                               "luatools": fixauth.describe_lua()}, indent=1))
         elif removed:
             log.note(f"removed {fixauth.session_path()}")
-        else:
+        if removed_key:
+            log.note(f"removed {fixauth.ryuu_key_path()}")
+        if not (removed or removed_key):
             log.note("no stored credential to remove")
         if removed_lua:
             log.note(f"removed {fixauth.lua_session_path()}")
         return 0
 
     info = fixauth.describe()
+    key = fixauth.describe_ryuu_key()
     if as_json:
-        print(json.dumps({**info, "luatools": fixauth.describe_lua()}, indent=1))
+        print(json.dumps({**info, "key": key,
+                          "luatools": fixauth.describe_lua()}, indent=1))
     else:
         print(fixauth.describe_text())
         print("")
+        print(fixauth.describe_ryuu_key_text())
+        print("")
         print(fixauth.describe_lua_text())
-    return 1 if not (info["present"] or fixauth.describe_lua()["present"]) else 0
+    return 1 if not (info["present"] or key["present"]
+                     or key["from_env"]
+                     or fixauth.describe_lua()["present"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -3381,6 +3412,10 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
     login cookie, where lua.tools needs a bearer throughout. Merging them would
     give one command two unrelated credentials and one exit code for three
     distinct failures.
+
+    **Two credentials download an archive, and both are measured**: a session
+    cookie, and an `X-Auth-Key` API key, which needs no browser and is therefore
+    the easier of the two.
     """
     out = (getattr(ctx.args, "out", "") or "").strip()
     destination = Path(out).expanduser() if out else Path.cwd()
@@ -3407,12 +3442,17 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
             "will say so rather than guess. Use `--slot fix`, or nothing, to "
             "fetch the archive.")
 
+    # **Two credentials, both measured on the archive.** The key is the easier
+    # one: no browser, no cookie to copy, and `ZY_RYUU_KEY` is a line in a shell
+    # profile rather than a secret pasted once. Both are sent when both are held,
+    # because the server decides.
+    key = (getattr(ctx.args, "ryuu_key", "") or "").strip() or fixauth.ryuu_key()
     session = fixauth.load()
-    if not session.value:
-        raise SystemExit(
-            "no Ryuu credential is stored. Log in at "
-            f"{fixauth.RYUU_BASE} once, then run `zaku auth ryuu` and paste the "
-            f"session cookie.")
+    # **A credential is spent by a download and by nothing else.** This branch
+    # used to refuse before it listed anything, so `--dry-run` -- and the answer
+    # to "what fixes exist for this game" -- demanded a login that `listings()`
+    # never uses. The refusal is at the fetch instead, which is the only place it
+    # describes something that is actually about to happen.
 
     try:
         game = ryuufixes.for_appid(ctx.args.game, session.value)
@@ -3443,14 +3483,30 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
                      f"Unpack it yourself and pass the result with --from.")
         return 2
 
+    if not dry_run and not session.value and not key:
+        raise SystemExit(
+            "no Ryuu credential is stored. Either log in at "
+            f"{fixauth.RYUU_BASE} once and run `zaku auth ryuu --cookie` (a "
+            f"session cookie), or set `{fixauth.RYUU_KEY_ENV}` (or pass "
+            f"`--ryuu-key`) with an API key, which goes out as the "
+            f"{ryuufixes.KEY_HEADER} header. Either one downloads an archive, "
+            f"and both are measured; the key needs no browser.")
+
     written: list[Path] = []
+    if not dry_run:
+        # Which credential is about to be spent, never the value. `fetch` sends
+        # both when both are held, so naming both is the honest answer.
+        log.note("  credential: " + (
+            "session cookie and API key" if session.value and key
+            else "session cookie" if session.value
+            else "API key (X-Auth-Key)"))
     for fix in usable:
         if dry_run:
             step(f"would fetch {fix.filename} to {destination}")
             continue
         try:
             path = ryuufixes.fetch(fix, destination, session.value,
-                                   dest_is_dir=True)
+                                   dest_is_dir=True, key=key)
         except ryuufixes.Unreachable as exc:
             print(str(exc), file=sys.stderr)
             return 2
@@ -5100,7 +5156,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="ask Ryuu instead of lua.tools, and download the fix it "
                         "has for this app id, from its public catalogue. The "
                         "catalogue needs no login; the archive does, so this "
-                        "needs `zaku auth ryuu`")
+                        "needs a session cookie (`zaku auth ryuu --cookie`) or "
+                        "an API key (`ZY_RYUU_KEY`, `--ryuu-key`)")
+    p.add_argument("--ryuu-key", dest="ryuu_key", default="", metavar="KEY",
+                   help="with --ryuu: an API key, sent as X-Auth-Key instead of "
+                        "(or beside) the session cookie. Defaults to "
+                        f"`{fixauth.RYUU_KEY_ENV}` in the environment, then a "
+                        "key stored with `zaku auth ryuu --key`. Never printed")
     p.add_argument("--out", default="", metavar="DIR",
                    help="where --ryuu writes the archive (default: this "
                         "directory). Only used with --ryuu")
@@ -5153,6 +5215,10 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--cookie", default="", metavar="VALUE",
                    help="the session cookie to store, for `zaku auth ryuu`. "
                         "Never echoed back")
+    p.add_argument("--key", default="", metavar="KEY",
+                   help="an API key to store, for `zaku auth ryuu --key`. Sent "
+                        "as X-Auth-Key for a fix archive; the cookie is the "
+                        "credential proven to work there. Never echoed back")
     p.add_argument("--code", default="", metavar="CODE",
                    help="the 6-character code `/login` gives you, for "
                         "`zaku auth luatools`. Single-use and valid for five "

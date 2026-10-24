@@ -13,16 +13,31 @@ it is the note the site shows before the download, not a boolean. It is folded
 into `RyuuFix.steps`, with `RyuuFix.extra_steps` derived from it, so a caller
 does not have to know which shape the service sent.
 
-**The archives are still gated, and that is why the cookie still exists.**
+**The archives are gated, and the 401 names three routes rather than one.**
 
     GET /fixes                   302 -> /login?next=/fixes   (the HTML page)
     GET /files/fixes.json        200, no credential            (the catalogue)
     GET /fixes/<name>.zip        401 {"error":"Login, auth_key, or auth_code required."}
-    GET /fixes/<name>.zip        200 with a session cookie     (the archive)
+    GET /fixes/<name>.zip        206 with a session cookie     (the archive)
 
-So a login is needed to download a fix, and not to list them. `listings()` keeps
-its `cookie` parameter because every call site already holds one; it is ignored,
-and `fetch()` is the function that refuses without it.
+So a credential is needed to download a fix, and not to list them. `listings()`
+keeps its `cookie` parameter because every call site already holds one; it is
+ignored, and `fetch()` is the function that refuses without one.
+
+**Two of the three named routes are implemented, and both are measured.**
+`Login` is the session cookie a Discord login sets: `206 application/zip`.
+`auth_key` is the credential `/api` documents for the generator (`Auth: session /
+auth_key parameter / X-Auth-Key header`), and it opens a fix archive too --
+measured 2026-10-23 with the cookie suppressed, a full 12,228,026-byte archive
+fetched on the key alone. `fetch()` sends it as **`X-Auth-Key`**, never as
+`?auth_key=`: the query form is documented and is a key in somebody's access log.
+`auth_code` is not implemented: nothing public documents it, and a guess is a
+credential in a request that could not work.
+
+**A key and a cookie are not interchangeable, and the difference is kept.** When
+both are present both are sent, because the server decides; when the request is
+refused, the message says which credential was used, so "your key is wrong" and
+"your session expired" stop being the same sentence.
 
 **The parser refuses rather than returns nothing.** There is no schema and no
 version field on this endpoint, so a renamed field or an error page served with a
@@ -57,6 +72,10 @@ USER_AGENT = "zaku/1 (+https://localhost)"
 
 BASE = "https://generator.ryuu.lol"
 CATALOGUE = f"{BASE}/files/fixes.json"
+
+# The header `/api` documents for a generator key. Not the `?auth_key=` parameter
+# beside it -- see the module docstring.
+KEY_HEADER = "X-Auth-Key"
 
 TIMEOUT = 60
 
@@ -240,13 +259,15 @@ def _get(url: str, headers: dict[str, str] | None = None,
             body = exc.read()
         except Exception:  # noqa: BLE001 - the status is the story
             pass
-        text = body.decode("utf-8", "replace")
         if exc.code == 401:
+            # **No instruction here.** What a 401 means depends on which
+            # credential was sent, and this function is handed headers rather
+            # than a credential -- so the sentence that tells the operator what
+            # to do belongs to `fetch`, which knows. `_refusal_note` is that
+            # sentence, and appending it there is what keeps "log in again" off a
+            # message about a key.
             raise Unauthenticated(
-                f"Ryuu refused the request ({exc.code}): "
-                f"{UNAUTHORIZED}\n"
-                f"  Log in at {BASE} once, then `zaku auth ryuu` and paste the "
-                f"session cookie. Nothing has been written.") from exc
+                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}") from exc
         if exc.code == 404:
             raise Unreachable(f"{url} -> HTTP 404 (not there)") from exc
         raise Unreachable(f"{url} -> HTTP {exc.code} {text[:160]}") from exc
@@ -298,8 +319,48 @@ def for_appid(appid: int | str, cookie: str = "") -> RyuuGame:
 
 # ------------------------------------------------------------------ fetching
 
+def _credential_headers(cookie: str = "", key: str = "") -> dict[str, str]:
+    """The headers for a gated archive: a cookie, a key, or both.
+
+    Split out so the one place a credential becomes a header is also the one
+    place a check can look at. A key is never put in the URL -- see the module
+    docstring -- and an empty value sends no header at all rather than an empty
+    one, because `Cookie: session=` is a credential-shaped claim the server then
+    has to reject.
+    """
+    headers: dict[str, str] = {}
+    if cookie.strip():
+        headers["Cookie"] = f"session={cookie.strip()}"
+    if key.strip():
+        headers[KEY_HEADER] = key.strip()
+    return headers
+
+
+def _refusal_note(cookie: str = "", key: str = "") -> str:
+    """What a 401 means, given which credential was actually sent.
+
+    A 401 used to say "log in and paste the cookie" whatever had been sent, which
+    is wrong the moment a key is the credential: it tells the operator to go and
+    do the thing they had already found a way around. The three cases are
+    genuinely different and the sentence has to be too.
+    """
+    if key.strip() and cookie.strip():
+        return (f"  A session cookie and an API key were both sent "
+                f"({KEY_HEADER}). Ryuu refused both: the session has probably "
+                f"expired, and the key is wrong, expired, or does not cover fix "
+                f"archives. `zaku auth ryuu --cookie` replaces the session.")
+    if key.strip():
+        return (f"  An API key was sent as {KEY_HEADER}, which is the route "
+                f"measured to work here, so this refusal is the key itself: "
+                f"wrong, expired, or revoked. `zaku auth ryuu --key` replaces "
+                f"it; a session cookie (`zaku auth ryuu --cookie`) also works.")
+    return (f"  Log in at {BASE} once, then `zaku auth ryuu --cookie` and paste "
+            f"the session cookie -- or set `ZY_RYUU_KEY` with an API key.")
+
+
 def fetch(fix: RyuuFix, dest: Path | str, cookie: str = "",
-          dry_run: bool = False, *, dest_is_dir: bool = False) -> Path:
+          dry_run: bool = False, *, key: str = "",
+          dest_is_dir: bool = False) -> Path:
     """Download one fix archive to `dest`. **Verifies it before returning.**
 
     Three checks, in order, and each one is there because the failure it catches
@@ -335,6 +396,13 @@ def fetch(fix: RyuuFix, dest: Path | str, cookie: str = "",
     dependencies; 23 of the 520 fixes Ryuu publishes are rar. It is reported, not
     skipped, because "Ryuu has a fix for this game" and "this tool can use it"
     are different claims.
+
+    **Two credentials, either sufficient: a session cookie or an API key**
+    (`key`, sent as `X-Auth-Key`). Both are sent when both are given, and a
+    refusal names the one that was used. Refused with neither **after** the dry
+    run and **before** the request: a dry run says where an archive would go and
+    needs no credential, while asking the server without one spends a request to
+    learn what is already known.
     """
     if fix.is_rar:
         raise Unreachable(
@@ -356,7 +424,21 @@ def fetch(fix: RyuuFix, dest: Path | str, cookie: str = "",
     # the checks below pass.
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    _status, body, headers = _get(fix.url, {"Cookie": f"session={cookie.strip()}"})
+    auth = _credential_headers(cookie, key)
+    if not auth:
+        raise Unauthenticated(
+            f"{fix.filename} needs a Ryuu credential: a session cookie "
+            f"(`zaku auth ryuu --cookie`) or an API key (`{KEY_HEADER}`, from "
+            f"`ZY_RYUU_KEY`, `--ryuu-key` or `zaku auth ryuu --key`). Listing "
+            f"fixes needs neither. Nothing has been written.")
+
+    try:
+        _status, body, headers = _get(fix.url, auth)
+    except Unauthenticated as exc:
+        # The credential is known here and not in `_get`, so the actionable
+        # sentence is added at this level -- "your key was refused" and "log in
+        # again" are different problems and used to be the same message.
+        raise Unauthenticated(f"{exc}\n{_refusal_note(cookie, key)}") from exc
 
     declared = headers.get("Content-Length")
     if declared and declared.isdigit() and len(body) != int(declared):

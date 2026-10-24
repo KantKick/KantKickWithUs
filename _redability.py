@@ -822,6 +822,77 @@ MUTATIONS = [
         "becomes `steps`",
     ),
 
+    # ---- the second Ryuu credential. `X-Auth-Key` is the route `/api`
+    # documents and the archive's 401 names; none of these claims that Ryuu
+    # accepts it, only that this tool sends it as asked and says so when refused.
+    (
+        "ryuufixes: the API key is never put in a header, so a key-only fetch "
+        "goes out with no credential at all",
+        "ryuufixes.py",
+        "    if key.strip():\n        headers[KEY_HEADER] = key.strip()",
+        "    if False:\n        headers[KEY_HEADER] = key.strip()",
+        "sent as X-Auth-Key",
+    ),
+    (
+        "ryuufixes: the cookie is dropped when a key is present, so holding "
+        "both spends the unproven one",
+        "ryuufixes.py",
+        '    if cookie.strip():\n        headers["Cookie"] = f"session={cookie.strip()}"',
+        '    if cookie.strip() and not key.strip():\n        headers["Cookie"] = f"session={cookie.strip()}"',
+        "both credentials go out",
+    ),
+    (
+        "ryuufixes: a download with no credential asks the server anyway, so "
+        "a refusal arrives as somebody else's 401",
+        "ryuufixes.py",
+        "    if not auth:",
+        "    if False:",
+        "no credential is refused",
+    ),
+    (
+        "ryuufixes: a 401 while a key was spent tells the operator to log in "
+        "again, which is the wrong instruction for the credential they used",
+        "ryuufixes.py",
+        '    if key.strip():\n        return (f"  An API key was sent as {KEY_HEADER}, which is the route "',
+        '    if False:\n        return (f"  An API key was sent as {KEY_HEADER}, which is the route "',
+        "key was refused",
+    ),
+    (
+        "fixauth: the environment stops winning over the stored API key, so a "
+        "key exported for one run silently loses to a file",
+        "fixauth.py",
+        '    from_env = os.environ.get(RYUU_KEY_ENV, "").strip()\n    if from_env:',
+        '    from_env = ""\n    if from_env:',
+        "environment wins over the stored key",
+    ),
+    (
+        "fixauth: storing an empty API key is allowed, which wipes a working "
+        "one and reports success",
+        "fixauth.py",
+        '    if not token:\n        raise ValueError("refusing to store an empty API key: that would "',
+        '    if False:\n        raise ValueError("refusing to store an empty API key: that would "',
+        "empty API key is refused",
+    ),
+
+    (
+        "ryuu cli: the credential is demanded before the listing again, so "
+        "--dry-run needs a login it never uses",
+        "zakuro_cli.py",
+        "    if not dry_run and not session.value and not key:",
+        "    if not session.value and not key:",
+        "dry-run plans an archive",
+    ),
+    (
+        "ryuu cli: the key is resolved and then not passed to the fetch, so a "
+        "stored key buys nothing",
+        "zakuro_cli.py",
+        "            path = ryuufixes.fetch(fix, destination, session.value,\n"
+        "                                   dest_is_dir=True, key=key)",
+        "            path = ryuufixes.fetch(fix, destination, session.value,\n"
+        "                                   dest_is_dir=True)",
+        "reaches the fetch",
+    ),
+
     # ---- fixauth. The last of these is the one that matters most, and it is
     # the reason `describe()` returns a dict rather than the session.
     (

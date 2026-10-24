@@ -535,18 +535,18 @@ nothing.
 ## 4. Tests and counts
 
 Read off the 2026-10-23 runs: the morning's after the ManifestHub corroboration
-checks and the 25 offline `_keypool_checks`, the afternoon's after the Ryuu JSON
-switch, which took `fixes_check` from 149 to 146 (25 page-parser checks became 22
-catalogue checks):
+checks and the 25 offline `_keypool_checks`, then the afternoon's after the Ryuu
+JSON switch (25 page-parser checks became 22 catalogue checks), then the evening's
+after the Ryuu API key (18 more in `fixes_check`):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1620**, 0 failed | clean-tree run on 2026-10-23, after the ManifestHub corroboration checks and the Ryuu JSON switch |
+| `zaku_check` | **1638**, 0 failed | clean-tree run on 2026-10-23, after the ManifestHub corroboration checks, the Ryuu JSON switch and the Ryuu API key |
 | `prep_check` | **58** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2160**, or **2208** with `manifest_check` | |
-| `_redability` | **270** mutations | 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 9 stale patterns repaired; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
+| | **2178**, or **2226** with `manifest_check` | |
+| `_redability` | **278** mutations | 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
 
 **`_redability`'s baseline gate passes; the full sweep still has not run end to
 end.** On 2026-10-23 the gate twice reported failures a re-run did not
@@ -554,12 +554,22 @@ reproduce: first `875 passed, 2 failed` (`web: the right token is let in` and
 `web: the page is still serving after every one of those`), then `815 passed, 1
 failed`, `CRASH Unreachable: the fix catalogue answered HTTP 502`. Measured
 again in the driver's own configuration -- `run_fixes_checks()` inside
-`zaku_scratch.scratch()` -- it is **874 checks, 0 failed**, so the two `web`
+`zaku_scratch.scratch()` -- it is **892 checks, 0 failed**, so the two `web`
 failures were an interaction that did not recur, and the 502 was the external
 service rather than the tree. What still stops one run is the driver's shape:
-a child process per mutation, over an hour, at a tool timeout. The eight
-corroboration labels, the nine repaired ones and the six `ryuufixes` labels were
-each measured individually, and all six of the new ones went red.
+a child process per mutation, over an hour, at a tool timeout. The labels added
+since are measured through `--only`, which runs the real baseline and the real
+per-mutation child: 8 corroboration, 6 `ryuufixes`, and 8 for the Ryuu key, all
+red, the 9 repaired patterns included.
+
+**The Ryuu API key works, and it is the easier route.** `X-Auth-Key` from
+`ZY_RYUU_KEY` answered `206 application/zip` on an archive on its own, and with
+the session cookie suppressed the CLI fetched the full 12,228,026-byte Forza
+Horizon 6 archive on the key alone, 2026-10-23 (`credential: API key
+(X-Auth-Key)`). A bogus key sent beside the working cookie also downloaded it, so
+an unusable key does not veto a valid session -- which is why both are sent when
+both are held. **The cookie is not the same session as the key**: `/api/download`
+answers `403 Invalid or expired session` to it.
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
 fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.

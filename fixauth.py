@@ -11,11 +11,22 @@ That is not squeamishness. `gamefixes.py` already keeps a token out of
 `provider.py:404` passes a key straight into a URL, so a key that reached a log
 line would reach a third party's access logs too.
 
+**Why two credentials for one service.** Ryuu's own 401 names three routes --
+`Login`, `auth_key`, `auth_code` -- and they are not interchangeable. A Discord
+login hands you a *session cookie*, which is what the fix archive has been
+proven to accept. An *API key* is the credential the generator API documents
+(`Auth: session / auth_key parameter / X-Auth-Key header`, read off
+`generator.ryuu.lol/api` on 2026-10-23) and the one `provider.py` already sends
+for a lua. So both are stored, under their own files, and the difference is kept
+because a 401 means different things for each -- see `ryuu_key()`.
+
 **Why a store at all, when `ZY_RYUU_KEY` already exists.** Because the credential
 Ryuu issued here is a *session cookie*, not a key, and a cookie cannot be
 recovered once the browser closes it. `0412de3` recorded Ryuu's
 `X-Auth-Key` as unproven; it was not dead (see the module note below), but it is
-not what a Discord login hands you either.
+not what a Discord login hands you either. The key keeps its environment
+variable as the first source and gains a file only so it survives a new shell
+without the operator re-exporting anything, which is the same argument.
 
 **Why a file rather than the environment.** The environment variable route is
 still there and still wins — see `gamefixes.env_token`'s precedence. A file is
@@ -249,6 +260,151 @@ def describe_text(directory: Path | str = "") -> str:
     if info.get("warning"):
         lines.append(f"  !! {info['warning']}")
     lines.append("  the value is never printed. `zaku auth logout` removes it.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ryuu key
+#
+# **The key is a different credential from the cookie, and the difference is not
+# cosmetic.** The cookie is what a Discord login sets and what the archive has
+# been measured to accept (`206 application/zip`, 2026-10-23). The key is what
+# `/api` documents for the generator, and it opens an archive as well: measured
+# the same day with the cookie suppressed, a full 12,228,026-byte archive on the
+# key alone. Both are real routes, so a refusal names which one was spent -- "your
+# key is wrong" and "your session expired" are different problems.
+#
+# Sent as `X-Auth-Key` and never as `?auth_key=`: the query-string form is
+# documented and is a key in somebody's access log, which is the leak
+# `provider.py:404` has already been called out for in this file's own docstring.
+RYUU_KEY_HEADER = "X-Auth-Key"
+
+# Beside the cookie, same directory, its own file: one file one credential, so
+# `logout` can remove either without guessing which is inside.
+RYUU_KEY_FILE = "ryuu-key"
+
+# Spelled out rather than imported from `provider`, for the reason
+# `LUA_ENV_TOKEN` is: `zaku_check`'s environment guard matches string literals,
+# and a read hidden behind an imported constant is a variable the README table
+# stops having to account for. It is the same variable `provider.py` reads.
+RYUU_KEY_ENV = "ZY_RYUU_KEY"
+
+
+def ryuu_key_path(directory: Path | str = "") -> Path:
+    """Where a stored Ryuu API key lives. Beside the session, same directory."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / RYUU_KEY_FILE
+
+
+def _read_ryuu_key(directory: Path | str = "") -> dict[str, Any]:
+    """The key file as a dict, or `{}`. Never raises -- see `load()`."""
+    path = ryuu_key_path(directory)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        log.warn(f"{path} could not be read ({exc}); continuing with no Ryuu "
+                 f"API key. Delete it to clear the state.")
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def store_ryuu_key(value: str, *, directory: Path | str = "") -> Path:
+    """Write an API key. Returns the path, never the value.
+
+    Refuses an empty key for the reason `store()` refuses an empty cookie:
+    writing `""` over a working credential destroys it and reports success.
+    """
+    token = (value or "").strip()
+    if not token:
+        raise ValueError("refusing to store an empty API key: that would "
+                         "overwrite a working one and report success")
+    path = ryuu_key_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"value": token, "stored": time.time()}, indent=1),
+                    encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_ryuu_key(directory: Path | str = "") -> str:
+    """The stored API key, or `""`. The file only -- no environment read."""
+    token = _read_ryuu_key(directory).get("value", "")
+    return token.strip() if isinstance(token, str) else ""
+
+
+def ryuu_key(directory: Path | str = "") -> str:
+    """The Ryuu API key to send now, or `""` for none.
+
+    Two sources, in this order: **`ZY_RYUU_KEY` in the environment**, then the
+    stored file. The environment wins for the reason `lua_token()` gives: a
+    variable somebody exported by hand should not be silently ignored in favour
+    of a file they may not know exists. The file exists so a key does not have to
+    be re-exported in every new shell.
+    """
+    from_env = os.environ.get(RYUU_KEY_ENV, "").strip()
+    if from_env:
+        return from_env
+    return load_ryuu_key(directory)
+
+
+def drop_ryuu_key(directory: Path | str = "") -> bool:
+    """Delete the stored API key. False when there was none."""
+    path = ryuu_key_path(directory)
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{path} could not be removed: {exc}") from exc
+
+
+def describe_ryuu_key(directory: Path | str = "") -> dict[str, Any]:
+    """What `zaku auth status` says about the key. **No value, ever.**"""
+    path = ryuu_key_path(directory)
+    raw = _read_ryuu_key(directory)
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    try:
+        stored = float(raw.get("stored", 0) or 0)
+    except (TypeError, ValueError):
+        stored = 0.0
+    out = {"service": "ryuu-key", "path": str(path), "exists": path.is_file(),
+           "present": bool(load_ryuu_key(directory)), "stored": stored,
+           "mode": oct(mode) if mode else "", "env": RYUU_KEY_ENV,
+           "from_env": bool(os.environ.get(RYUU_KEY_ENV, "").strip())}
+    if out["present"] and mode and os.name != "nt" and mode & 0o077:
+        out["warning"] = (f"{path} is readable by others (mode {oct(mode)}); "
+                          f"a credential should be 0600")
+    return out
+
+
+def describe_ryuu_key_text(directory: Path | str = "") -> str:
+    """The key half of `zaku auth status`, in words that carry no value."""
+    info = describe_ryuu_key(directory)
+    if info["from_env"]:
+        return (f"ryuu key: {RYUU_KEY_ENV} is set in this environment, and wins "
+                f"over anything stored ({info['path']}).")
+    if not info["present"]:
+        return "\n".join([
+            "ryuu key: none stored.",
+            f"  expected at {info['path']}",
+            "  an API key downloads a fix archive on its own, and so does a "
+            "session cookie; either is enough",
+            f"      zaku auth ryuu --key <KEY>     (or set {RYUU_KEY_ENV})",
+        ])
+    lines = ["ryuu key: stored."]
+    if info["stored"]:
+        lines.append(f"  stored   "
+                     f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(info['stored']))}")
+    lines.append(f"  at       {info['path']}")
+    if info.get("warning"):
+        lines.append(f"  !! {info['warning']}")
+    lines.append(f"  sent as  {RYUU_KEY_HEADER}. The value is never printed.")
     return "\n".join(lines)
 
 
