@@ -4,10 +4,29 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2178** across the three suites the docs name
-(`zaku_check` 1638 -- **1638 passed, no environment failures** -- `prep_check`
-58, `selftest` 482), **2226** with `manifest_check` 48, which is the only one of
-the four that is not already inside `zaku_check`. Mutations **278**.
+Repo: this directory. Tests: **2242** distinct, read off the 2026-10-24 runs:
+`zaku_check` 1760 -- **1760 passed, no environment failures** -- which already
+contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 164 and
+`buildinfo_check` 183; plus `selftest` 482. **2290** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **294**.
+
+> **Corrected 2026-10-24.** This line read **2300**, and 2348 with
+> `manifest_check`, by adding `prep_check`'s 58 to a `zaku_check` total that
+> already runs them. Every per-suite figure in that sum was measured; only the
+> sum was wrong, and it was wrong in the direction of a larger number, which is
+> why nobody chasing a regression noticed. The distinct figures are 2242 and
+> 2290.
+
+> **2026-10-24.** The eleven `_watchdog_checks` are the only change to the counts
+> since the 1693 above: they were measured red one at a time against the seam they
+> target rather than through `_redability.py`, because that driver's per-mutation
+> child runs the whole fixes half and **one check in it hangs on a network call on
+> this host** -- "store search returned nothing usable; trying the suggest
+> endpoint", then no output for minutes, and a baseline killed at the tool timeout
+> measures nothing. The eight `watchdog:` mutations were measured by applying each
+> one and running `_watchdog_checks` alone; all eight red. That hang is a gap in
+> the driver, not in the code under test: a check with no timeout can hold an hour
+> of measurements hostage.
 
 > **Corrected 2026-10-22.** This line read **2135 / 2183** with `zaku_check` at
 > **1596 -- 1579 passed and 17 environment failures**. Fifteen were `fetch` and
@@ -90,6 +109,344 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-24 - the metadata that looked missing was a field, not a transport
+
+**The premise was wrong in a way that would have cost a dependency.**
+`Steam-Manifest-Downloader` reads PICS anonymously, so it needs no steamcmd at all, and the obvious
+reading is that zaku needs the same route because steamcmd is a Linux thing. It is not: Valve
+ships steamcmd for Windows, and zaku patches only on Windows. Worse, zaku already treats it as
+*the* source on this path — `load_appinfo` says "SteamCMD is asked first and only source", and a
+missing steamcmd is a `SystemExit` rather than a fallback — so a mirror would not be adding a
+capability. It would be adding a cached third copy of an answer Valve gives directly, operated by
+one person, in the exact slot `PORTING.md`'s API options table recommends leaving alone.
+
+**The gap those routes were being reached for is a parse line.** `parse_app_info_print` reads
+`oslist` (`appinfo.py:452`) and stops; `Depot` has no `osarch` field, and language is inferred
+from the depot's *name* (`_looks_like_language`). Both `osarch` and `config.language` are in the
+VDF body that line is already holding, so "zaku cannot tell which depot is the 64-bit one" was
+never a reason to adopt `api.steamcmd.net` — the answer was two lines from the one being read.
+That is also why `--osarch` and `--all-languages` exist only as pass-throughs to
+DepotDownloaderMod: zaku can hand the choice over, not make it. Field first, then `plan.py` can
+use it, then `depot_sources.rs`'s route has nothing left to offer.
+
+**SMD is GPL-2.0, which is stricter than either previous repo.** DepotDL's Apache-2.0 permits a
+translation with attribution; GPL-2.0 does not permit one at all into a differently-licensed
+work. So the `smd.md` inventory is behaviour, and the licence row went into `PORTING.md` next to
+Shino's AGPL note rather than being discovered mid-port.
+
+**Docs.** [`smd.md`](smd.md) is the twelve-feature triage; `PORTING.md` gained §10, the GPL row,
+two `Do not port` rows (the mirror, the intra-depot watermark) and a narrowed trigger for §6.
+Nothing was changed in code, so the counts above are the same run as the entry below.
+
+**Correction, same day — "operated by one person" was the wrong objection, and the mirror is not
+what this entry said it was.** `api.steamcmd.net` is [`steamcmd/api`](https://github.com/steamcmd),
+**MIT**, Python, with a Docker image, a helm chart and infra-as-code in the same org, so it can be
+read, forked and self-hosted. That removes the one risk `PORTING.md` names — an operator quietly
+losing an endpoint — because the recovery plan is `docker run`. Two further facts came out of
+reading it. Its cache is `CACHE_EXPIRATION=120`, two minutes, not days. And **it does not shell out
+to steamcmd**: `src/utils/steam.py` is `SteamClient().anonymous_login()` → `get_product_info` over
+ValvePython's `steam` package, which means the "third-party mirror" is anonymous PICS in Python —
+the route §6 priced at 1–2 days of hand-encoded protobuf. So §6's estimate is revised to roughly
+half a day plus a dependency, and C becomes the cheap route rather than the expensive one if a host
+ever has to drop steamcmd.
+
+**What survives the correction is the decision, not the reasoning that led to it.** The mirror still
+carries no field the VDF lacks, `load_appinfo` still has no reason to stop treating steamcmd as the
+only source, and the `appinfo` field is still the thing to write. Trust was never the blocker;
+the field was missing.
+
+## 2026-10-24 - a silent content server held the pipe open, so a depot could wait forever
+
+**The retry policy had no ceiling, and the one failure it could not see was the one
+that does not end.** `_run_depot` gives a depot three attempts, and those attempts
+only exist if the child *exits*: `_run_child` reads the child's stdout in a loop,
+so a content server that accepts the connection and then stops answering leaves
+the child alive and silent, the pipe open, and the read blocked. Nothing timed it
+out — not the retry loop, not the job, not Ctrl-C's neighbour. The run sat there
+for as long as the socket stayed up, and `DepotDL`'s own `DownloadService.cs`
+documents the 120 s stuck timeout this was ported from and never had.
+
+**Wall clock on its own would have been wrong in both directions.** The watchdog
+had to be able to say "produced nothing", and neither available signal says that
+by itself:
+
+- **The destination's size** is what progress is drawn from, and on its own it is
+  no signal at all here — depot files are preallocated, so a file is full length
+  the moment it is created and a stalled depot and a moving one have the same
+  total. That is the same preallocation that made 284 MB of holes report as a
+  completed download in the sibling tool.
+- **The child's output** misses the child that transfers quietly, and a kill on
+  that basis would turn a working download into a loop of restarts.
+
+So activity is either one: a new line, or a size that changed since the last
+sample. **`STUCK_TIMEOUT` is 120 s, and the sample now runs whether or not anybody
+is watching a bar** — before this the directory walk only happened when a job was
+bound, which is exactly the console run where a hung depot costs the most.
+
+**Validation stands the automatic kill down, and that part is not cosmetic.**
+`-validate` re-hashes what is already on disk: it writes nothing and can print
+nothing for minutes on a large depot. Killing that would redo the same hashing,
+three times, and then report a depot that was never at fault. The child's own
+"Validating" line is the signal (`_VALIDATING`, anchored, because the word also
+appears inside error text). `Ctrl-C` is unaffected: only the *automatic* kill
+yields.
+
+**And the retry after a stall validates, which is the half that decides whether
+the retry is honest.** A child stopped mid-file leaves that file at full length
+and part-written. Without `-validate`, the next attempt compares size against the
+manifest it was handed, matches, skips the file, and exits 0 over a hole — the
+precise trap `download_depot`'s own docstring documents for resume. So
+`_attempt_depot` grew `force_validate`, `_run_depot` passes the previous attempt's
+`stuck` verdict, and only the first try is unvalidated. The census would have
+caught the hole afterwards, as a *failure*, which is the wrong verdict for a
+stall that one more pass fixes.
+
+**A stall outranks a refusal-shaped line.** `_refusal` scans a whole run's output,
+so a stalled run can carry a refusal from earlier in the same process, and
+`_retry_reason` reading it would withhold the retry over a message about something
+that did not stop the child. A refusal exits at once and says so; two minutes of
+silence is not a refusal, and the report now names the stall instead of whatever
+line happened to be last.
+
+`DepotResult.stuck` carries it out, separate from `cancelled`, because one is what
+the operator asked for and ends the run while the other is what the link did and
+is worth another try. Reported as a cancel it would have been silently dropped,
+which is how a stall would have become a missing depot in the summary.
+
+**The first draft of the message said "nothing produced for 0s"**, because
+`STUCK_TIMEOUT:.0f` rounds a sub-second test timeout to zero. `:g` prints `120` and
+`0.5` both, and a log line that says `0s` is a lie in the one place somebody is
+reading to find out how long it waited.
+
+Eleven checks in `_watchdog_checks` — four of them running **real child
+processes** with the timeout shortened to half a second, because a stub returning
+`stuck=True` asserts nothing about whether a silent child is ever killed — and
+eight mutations, all red. Two of the checks are kills that must *not* happen: the
+quiet writer, which only the size signal saves, and the hashing child, which only
+the stand-down saves.
+
+## 2026-10-23 - a run that died on the fourth depot restarted the first three
+
+**Ported from DepotDL's `DepotCheckpoint.cs`.** A depot that finished at a given
+build is recorded under `<out>/.zaku/completed.json`, and a later run against the
+same `--out` does not fetch it again. Four depots where the last one fails used to
+mean re-fetching the other three; `zaku getraw` makes that the normal shape,
+because it is four independent depots in one shot.
+
+**Keyed on the manifest, not the depot id, which is where this departs from
+upstream on purpose.** A depot id does not say which build: the same depot is a
+different set of files every time Valve ships. A record that matched on the id
+alone would skip a build change, and the failure has no symptom — every file is
+present and every file is the right size, and it is the previous build.
+
+**A record is never trusted on its own.** Before skipping, `run_one` re-reads the
+manifest and runs `cdn.tally(verify=False)`: one `stat` per file the manifest
+names, no hashing. `files == expected` is the whole test, and it is enough
+because a missing file, a truncated one and a path the manifest's own escaping
+rules refuse all leave `files` short. `expected` alone would be the trap: an
+unreadable manifest names no files, and "nothing is missing" out of no files is
+not a finished depot.
+
+**`--validate` is the escape hatch**, so the flag that means "do not believe this
+folder" still means it. Note that `Options.validate` defaults to True in the
+dataclass and the CLI passes the flag, so a check that leaves it at the default
+is measuring the no-skip path — which is exactly what the first version of these
+checks did, and why the skip check failed at first.
+
+**The build record is written by a fetch, not by a visit.** A run where every
+depot came from the checkpoint leaves `Zakuinfo.txt` and `library.jsonl` alone:
+the record already names that build, and the history is a list of fetches rather
+than of visits. The skipped depots still land in `depots_ok` and in the run log
+(`event: already_done`), so a complete folder is never reported as a failed run
+and the summary says which depots it did not touch.
+
+Written atomically — a sibling and a rename — because half a record read as a
+whole one is a depot skipped at the wrong build, while a lost record costs one
+re-download. A record that cannot be written is a warning: the same rule as the
+build record beside it, a filesystem that will not take a note must not fail the
+download it is noting.
+
+Fifteen checks in `_checkpoint_checks` (the matching rules, the corrupt and
+wrong-version files, the unwritable path, and two real `run_one` calls — the
+second starting no downloader at all) and four mutations, all red.
+
+## 2026-10-23 - one dropped chunk lost the whole depot, so a depot is now tried three times
+
+**Ported from DepotDL's `DownloadService.cs`, which is the one thing upstream does
+here that `fetch.py` did not: it retries a depot.** Three attempts, `2 s x attempt`
+between them -- 2 s, then 4 s.
+
+zaku gave each depot exactly one DepotDownloaderMod process. A dropped chunk
+stream, a 502 from one content server, or a manifest request that timed out ended
+that depot for the run: the other depots still ran, the summary listed the
+casualty, and the only way forward was to run the whole command again.
+
+**The decision is the policy; the loop is four lines.** `depotdownloader._refusal`
+already classifies the child's output, so what to do about a failure is read off
+the report rather than re-derived from the message:
+
+| report | retried | why |
+|---|---|---|
+| `fatal` -- no binary, an OS that will not run it, or a manifest that disagreed with the bytes on disk | no | nothing a second pass changes, and the manifest comparison has already been made |
+| a recognised refusal in `refused` -- no request code, insufficient privileges, no depot key, not purchased | no | Steam says the same sentence every time; two delays bury the one line that says why |
+| `why` starting with `depotdownloader.UNRECOGNISED` -- an exit whose reason is not in that vocabulary | **yes** | this is the dropped stream and the 502 |
+| `raised` -- the spawn, the pipe or this process failed before the child answered | **yes** | the other half of the transient bucket |
+
+`UNRECOGNISED` is a new constant in `depotdownloader`, used to build the line
+`_refusal` makes up and read by `fetch._retry_reason`. Two files matching on the
+same literal would drift, and the drift would surface as a genuine refusal being
+asked for three times.
+
+**A stop is honoured during the wait.** `_wait_between_attempts` sleeps in
+quarter-second slices and returns False when the caller stopped, so a Ctrl-C
+arriving mid-backoff does not start another child process. A plain
+`time.sleep(4)` would have held the interrupt and then retried anyway.
+
+`fetch._run_depot` keeps its signature and return shape, and one pass is now
+`_attempt_depot`; the report carries `attempt` and `attempts`, so a run log says
+which depots took more than one try.
+
+**The check that objected was `get: a bound job is given the plan's total before
+any bytes move`, and it was right to.** Its stub returns a bare
+`DepotResult(code=1)`, and the first draft of the policy retried anything it could
+not classify -- three progress calls where that check expects the denominator set
+once. The shape that made it pass is the useful one: a report with no reason at
+all is what a stand-in produces, because `_refusal` always returns a line for a
+real non-zero exit. Nine checks in `_fetch_job_checks` -- the retry that succeeds,
+the cap at three, the growing gap, and the four cases that must not be retried --
+and three mutations, all red.
+
+## 2026-10-23 - a refusal printed its own code, so `--out` inside a library said nothing
+
+**Found by trying to use `zaku getraw`, which is the point: the route was tested
+and never run.** With the configured `out` (`C:\Games`) being a Steam library,
+`zaku getraw --app-id 4783782 --depot 4783782:2652132447606849432 --dry-run`
+exited 1 and wrote exactly one line to stderr:
+
+    steam_library_download
+
+No destination, no library, and none of the sentences -- "point `--out` somewhere
+else", "pass `--allow-in-steam-library`" -- that are the reason the refusal
+exists at all.
+
+**Why.** `Refusal` assigns `self.code`, and `SystemExit.code` is the attribute the
+interpreter prints for an *uncaught* `SystemExit`. Every command body runs inside
+`main`'s `except SystemExit`, which prints `str(exc)`, so the shadowing was
+invisible wherever this code did the printing. The early `--out` guard sits above
+that `try`, so its `Refusal` escaped `main()` and the interpreter printed it:
+the label, and nothing else. `Refusal`'s docstring says "every existing handler
+still sees `SystemExit`" -- this was the one case where that was not enough.
+
+**Fixed in the reporting, not in the guard.** The guard keeps its place and its
+reasoning; a `try`/`except Refusal` around it prints the sentence. The class is
+untouched: `code` is the machine-readable half and the web page and the checks
+both read it. Two checks in `_guard_refusal_checks` drive the real `main()`, so
+"reported, not raised" is measured rather than inferred, and one single-line
+mutation restores the escape and goes red.
+
+**The config it was found with is worth knowing:** `out` is `C:\Games`, which
+contains `steamapps`, so every download command refuses until `--out` is passed
+or the config changes. The guard is right; the message was the broken part.
+
+## 2026-10-23 - where Shino and DepotDL get their lua and manifests, and why the difference matters
+
+**Documentation pass, no code.** Both upstream repos were re-read for the one
+question that decides whether a port is a drop-in: what does it need handed to it,
+and what can it fetch?
+
+**Shino: the manifest file or nothing.** `resolveManifest` joins one path —
+`<dir>/<depot>_<gid>.manifest` — and opens it. No index, no alternative naming, no
+search, and no fetch in the download path. There are four ways that file arrives:
+`-lua` plus `-manifests-dir`; a bundle zip through the TUI (exactly one `.lua`
+≤ 16 MB, any number of `.manifest` ≤ 256 MB each, ≤ 2 GB total, extracted to a temp
+directory); the same bundle shape from a provider (ryuu, hubcap, shino.my); or the
+licence dump, which does fetch manifests via a request code but caches them only to
+build `shino-donation.zip` — nothing in the download path reads that cache.
+
+**DepotDL: three sources, one of them Steam.** The lua is a file or a zip import,
+parsed by regex, with keyless depots and the app's own depot dropped and
+`oslist`/`name` backfilled from `api_cache.json`. Manifests come from a directory
+indexed three ways per filename (`{depot}_{gid}`, `{depot}`, `{gid}`), from
+DepotDownloaderMod when the file is absent (it is given `-manifest <gid>` and
+fetches over its own session), or from a ryuu/hubcap zip fetched after a depot
+fails.
+
+**The difference is the whole reason Shino cannot be pointed at an appid.**
+DepotDL succeeds on a cold download because DDMod has a Steam session and a
+manifest fetch; Shino fails unless the exact `{depot}_{gid}.manifest` is already
+on disk, which is why every Shino path starts with a lua plus a bundle — and why
+its only self-served metadata needs a logged-in account. Neither repo solves the
+provider-less app without an account; that remains §6's PICS work.
+
+Recorded in `shino.md` §4 and `depotdl.md` §3, each with the file names and the
+measured limits, so the next read starts from the answer.
+
+## 2026-10-23 - the online-fix installer needs no browser, and four things the C# hides
+
+**Ported rather than reimplemented: `DepotDL.GUI/Services/OnlineFixService.cs`
+(Apache-2.0, 31 KB) became `onlinefix.py`.** Search `online-fix.me`, take the best
+title match above 0.5, open the game page, follow `Скачать фикс с сервера`, pick
+the archive on the uploads host, download it, unpack with the published password,
+undo a STAR emulator, copy the result in, write `.onlinefix_applied`.
+
+**The estimate was 4–6 hours for a Playwright port, and the browser is not
+needed at all.** The C# launches headless Chromium to click a button; the button
+is an anchor in the served HTML, and the file host is an Apache index that
+answers `urllib`. The port is stdlib: `urllib` and `http.cookiejar`. What took
+the time was what the C# hides:
+
+- **`charset=windows-1251`.** Decoded as UTF-8 the page is replacement
+  characters, and a scraper concludes the page has no download button.
+- **The GET search form is accepted and ignored.** `index.php?do=search&
+  subaction=search&story=` returns the latest articles — a search for "Dungeon
+  Defenders" returned The Crew Motorfest. Only the POST body filters, so a GET
+  port installs whatever was published that week.
+- **The root archive is the game, not the fix.** The host refuses it: *"You
+  cannot download game files directly from the server. You can access and
+  download only files that are located in Fix Repair folder."* Root-first is a
+  10 GB download and a 403; the fix is 17 MB in `Fix Repair/`.
+- **The listing sets `online_fix_auth`.** The archive answers 401 without the
+  cookie and 403 with only a Referer. One cookie jar for the run, and the listing
+  URL as Referer.
+
+Extraction is the one place a dependency was added, and it is optional: `zipfile`
+for `.zip`, 7-Zip or UnRAR for `.rar`/`.7z`, refused by name when neither is
+installed. STAR removal and the marker are kept in behaviour.
+
+Twenty checks in `zaku_check.py`: the charset fallback, the title threshold, the
+duplicate `#comment` anchor, the download label, a real uploads listing, STAR
+removal, and the merge with a dry run. **1667 passed, 0 failed**, and the command
+was run end to end against the live site: 17 MB `.rar`, 10 files, marker written.
+
+## 2026-10-23 - `oslist` was one token to an exact-match test, so `OSX` was never macOS
+
+**Two readers, two spellings, one field.** `appinfo.Depot.is_linux` was
+`"linux" in self.oslist.lower().split(",")`, and `plan.os_matches` did
+`target in listing` as a plain substring. Steam writes `oslist` three ways:
+`windows,linux`, `win64 linux32 + macos`, and legacy spellings (`OSX`, `win`,
+`win64`). The comma form happened to tokenise; the space form collapsed to one
+token; and `Windows,OSX` never counted as macOS. A macOS-only depot could be
+dropped from a macOS plan, and the substring test would only ever have caught it
+by accident.
+
+**The fix is a fold, not a new table.** `appinfo.normalize_oslist` maps
+`win`/`win32`/`win64` to `windows`, `linux32`/`linux64` to `linux`, and
+`osx`/`mac`/`macosx`/`mac64` to `macos`; it keeps first-seen order and drops
+`steamos` and unknown tokens, because an unrecognised word is not evidence of a
+platform. Both readers go through it, and `plan.os_matches` now compares whole
+tokens rather than substring matches.
+
+**Ten cases, and the table is the borrowed artefact.** shino's deleted
+`TestSplitOSList` is the specification — six rows, each an input Steam actually
+writes — ported as behaviour, not code. Two more assert `is_linux` on the space
+form and that `OSX` is not Linux; the last two prove `Windows,OSX` is kept for a
+macOS target and a list without macOS still skips. `1648 passed, 0 failed`.
+
+Found by reading `Bink-lab/Shino` `internal/lua` while cataloguing that repo.
+`PORTING.md` §1 costed this at 25 minutes on 2026-10-22 and it had not been done;
+it is now marked landed, its row struck through, and the TUI item beside it moved
+to `README.md` §Backlog so the two are not confused.
 
 ## 2026-10-23 - the README said the coldclient path was unimplemented, and the proxy deploys it
 
@@ -5788,6 +6145,86 @@ They all come back `nothing needed` so it is harmless, but no attempt is made to
 guess which of those is a real install â€” a wrong guess that skips a genuine game
 would be worse than one extra folder in the list.
 
+### PORTING §11 — Aether read: four failure modes, one fixture idea
+
+`michelegoku3/Aether` is a client-side toolkit (Tauri app + DLLs injected into Steam), so its DLL half
+is out of scope by construction. `docs/changelog.md` — 451 lines, hand-written, two releases — is
+the asset: four entries land on shapes this repo has. A version snapshot must fail closed instead of
+pinning partially; an installer that applied nothing is an error, not a success; a 64-bit GID handed
+to a browser as a JSON number rounds silently above 2^53; and `zaku_webapp.py` sends no
+`Content-Security-Policy` at all. Only the last two are unverified — they are written up as a test to
+add and a header to send, not as bug reports.
+
+The one structural idea there is `Tools/contract_fixtures/manifest/`: two valid and seven malformed
+blobs plus a `TABLE.md` of expected verdicts, asserted by both of the repo's validators. Corrected on
+re-reading `manifest_check.py`: it is not bare. Three real manifests sit beside it and empty,
+non-magic and truncated bytes are already refused with a specific reason. What it lacks is a
+malformed case that is not a prefix of a real file, so the borrow is three or four structural
+mutations with their reasons — an hour, not a corpus. Licence is custom non-commercial share-alike over GPL-3.0 SFF, but the
+maintainer gave permission (2026-10-24, recorded on the vault card), so that fixture set can be
+adapted rather than only reimplemented — attribution stays, because `Licenses/CREDITS.md` asks for it.
+Costed as ranked rows 10–11.
+
+### `pics` — app info without steamcmd, and the manifest shape it exposed
+
+`steamcmd_pics.py` asks PICS over an anonymous CM session and renders the answer as **VDF text for
+`parse_app_info_print`**, rather than mapping it onto `AppInfo` by hand. That choice is the whole
+design: one parser, so "steamcmd and PICS agree" holds by construction instead of by test.
+`load_appinfo` asks steamcmd first and falls back only on `SteamCmdMissing` — a refusal is an answer and
+must not be retried — and `ZC_APPINFO=auto|steamcmd|pics` decides. The one dependency is behind the
+fallback branch: `pip install "steam[client]"`.
+
+**Running it against the live CM found a bug in the path it shares with steamcmd.** App 480's modern
+manifest block names its fields:
+
+```
+"manifests" { "public" { "gid" "3183..." "size" "1906055" "download" "797632" } }
+```
+
+`parse_depots` iterated it as the old counter map (`"0" "3183..."`), so one depot with two branches
+came back as **six** — `797632` (a download count) and `1906055` (a size) standing in as manifest ids.
+A plan built from that asks DepotDownloader for manifest 797632 and is answered with silence. The
+named form is now read as one manifest per (depot, branch), carrying its `size`; the counter form
+stays, because older dumps use it and `zaku_check.py` covers both.
+
+**The dependency is not `pip install steam`.** Measured: a bare install omits `eventemitter`, `gevent`
+and `protobuf`, so the import fails on the first and `available()` would have said yes. It is
+`pip install "steam[client]"` — what `steamcmd/api` pins — and `available()` checks all three names.
+
+Verified live, 2026-10-24: app 480 → `Spacewar`, `Game`, `Spacewar` install dir, branches
+`public`/`previous`, two depots whose gids match `api.steamcmd.net` for the same app. `pics_check.py`
+is 49 offline checks — renderer round trip, escaping, response-metadata strip, refusal messages,
+session close on every path (including the failure paths), the named/counter shapes, and the seam's
+four routes. Four mutations were run against it and each turned the expected checks red.
+
+Two layout facts the run exposed, recorded in `PORTING.md` §3/sequence 7 rather than fixed here,
+because they are the priced `osarch`/`config.language` item: a depot's `oslist` lives under its
+`config` block, and a branch's `buildid` lives under `depots.branches` — `AppInfo.buildid` reads
+`common.buildid` and is therefore 0 for everything.
+
+### `appinfo` — `oslist` and `buildid` were read from the wrong home
+
+Two keys, one cause: both were looked for where old dumps put them. A live app info (app 480,
+2026-10-24, and 400/620 alongside it) carries a depot's `oslist` in its **`config` block** and a
+branch's `buildid` in **`depots/branches/<branch>`**; `common/buildid` is absent from everything
+current, so `AppInfo.buildid` was 0 for every app that is not old enough to still have it.
+
+- `parse_depots` reads `config/oslist` when the depot has none of its own. The top level still wins,
+  because older dumps use it. Measured live: Portal's depots now report `windows`/`macos`/`linux`
+  instead of nothing, which is what `role` and `plan.os_matches` had been guessing around.
+- `_branch_buildid` reads `depots/branches`, `public` first, any other branch before returning 0.
+  A number from the wrong branch is visibly wrong; 0 reads as "no build id". Measured live: app 480
+  → 3538192, Portal 2 → 25240193, Portal → 19017868.
+
+Seven checks in `pics_check.py` cover both homes in both directions — new shape read, old shape still
+preferred, and neither present degrading to 0/unknown instead of raising. Reverting either read turns
+three of them red.
+
+**Found while verifying, not fixed:** `Depot.role` treats every depot id below 1000 as `config`, and
+`choose()` skips those unless `--include-shared`. Portal's content depots are 402/403/404, so a
+default `zaku` run against an old Valve title selects no content depots at all. That is a threshold
+decision, not a parse bug, so it is written down rather than changed here.
+
 ---
 
 ## Open items
@@ -5797,6 +6234,7 @@ would be worse than one extra folder in the list.
 | **Achievements** | **Not ready to build, and `PLAN.md` Â§1 is wrong.** On 4019220 not one of the 32 names is in the game exe â€” a Unity/Mono title keeps them in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets` â€” and not one matches `ACH_\d+`. So the feature as specified would return zero for this title and report success. The 32 names, display names, descriptions and `hidden` flags are in `SOVEREIGN.ini` at `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` as ground truth. Needs a design decision before code. |
 | **Appid from a library** | `zaku fix --all-under` could resolve an appid from `appmanifest_<appid>.acf` and does not. Blocked on a real `.acf` fixture; `acf.py` refuses to fabricate one and there is no Steam library here to capture one from. |
 | **A rendering guard for `cmd_fix`** | The three restore guards drive `fix.game`, not the CLI's print condition, so they cannot catch a revert of it. Needs an output-capture seam. |
+| **Content depots below 1000** | `Depot.role` calls every depot id under `FIRST_APP_DEPOT` (1000) `config`, and `choose()` skips those unless `--include-shared`. Portal's content depots are 402/403/404, so a default run against an old Valve title selects **no content depot at all** (found 2026-10-24). The safe fix is not a lower threshold -- it is "if every manifest-bearing depot of an app is below 1000, they are content", since no real app ships only config depots. Operator decision. |
 | **ColdClient apply** | Detection only. Build when a title to test it against exists. |
 | **DLC** | `[app::dlcs]` written but **never executed** â€” DRAMAtical has no DLC. |
 | **UI** | Library contract is in place. `fix.many` does not yet expose `Job` objects for live progress or take a `cancel` callable â€” probably the first thing to change. |

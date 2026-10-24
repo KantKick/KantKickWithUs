@@ -42,6 +42,7 @@ zaku fix "<game dir>" --restore   # undo, exactly
 zaku crack "<game dir>"           # package that patch as a zip
 zaku fixes 2161700                 # what fixes exist for this title. No account needed
 zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
+zaku onlinefix "<game dir>"                # search online-fix.me, fetch its fix, install it
 zaku auth status                   # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
 zaku auth luatools --code ABC123   # store a lua.tools session from `/login`; renews itself
@@ -701,11 +702,43 @@ the depot contents land, and everything else the run produces goes under
 | `<out>/.zaku/logs/<appid>-<timestamp>.jsonl` | the run log |
 | `<out>/.zaku/logs/dd-<depot>.log` | DepotDownloaderMod's own log |
 | `<out>/.zaku/keys/keys-<appid>.txt` | `-depotkeys`, `0600` |
+| `<out>/.zaku/completed.json` | which depots finished here, at which manifest — so a re-run skips them (see below) |
 
 `fetch._work_dir` is the only thing that decides this. The keys file and the
 downloader logs used to go in the game's own folder, which put every depot key in
 the run in plaintext inside the directory the operator is about to patch, launch
 and hand to somebody else.
+
+**A depot that finished here is not fetched again.** `checkpoint.py` records it
+under `.zaku/completed.json`, keyed on **app, depot and manifest** — a depot id
+alone does not say which build, and a re-run of the same depot at a new manifest
+is a new download. Before skipping, `fetch.run_one` re-reads the manifest and
+stats every file the manifest names: one `stat` per file, no hashing. A record of
+a download and a folder that still holds it are different claims, and only the
+second one is worth acting on after somebody has deleted a file. `--validate`
+turns the skip off and fetches the depot as it always did; deleting
+`.zaku/completed.json` does the same for the whole root.
+
+**A depot that stops producing is restarted, not waited on.** Each depot gets three
+attempts, two seconds times the attempt between them, and a child that has produced
+_nothing_ for 120 s is stopped so the next attempt can start. Silent is not slow: a
+content server that stops answering holds the pipe open, `_run_child`'s read loop
+blocks on it, and before this the run waited for as long as the socket stayed up.
+"Nothing" is measured two ways, because either alone is misleading — the
+destination's size, which is no signal on its own since depot files are preallocated
+at full length the moment they are created, and the child's own output, which misses a
+transfer that runs quietly. Neither moving for the full window is a stall.
+
+A refusal is never retried: Steam declining a key, a build or a request code says the
+same sentence every time, so attempts two and three only postpone the message the
+operator needs. A stall is the opposite — the connection that went quiet is not the
+one the retry opens — so it is retried, and the retry passes `-validate`. That part is
+not optional: the stopped child left files at full length that are not finished, and
+without `-validate` the next attempt skips every one of them by size and reports
+success over a hole. Validation is also the one phase the watchdog stands down for,
+because hashing writes nothing and can print nothing for minutes on a large depot;
+killing that would redo the same hashing three times and then blame a depot that was
+never at fault. `Ctrl-C` is honoured throughout.
 
 One thing cannot be redirected, because DepotDownloaderMod creates it under `-dir`
 and offers no flag for it: its `.DepotDownloader` scratch directory. It is removed
@@ -835,8 +868,10 @@ inside each file** rather than on the folder's name. An explicit
 ### Choosing a platform: `--os`, and how a depot name is read
 
 A title usually ships one depot per platform, and the question is which of them to
-fetch. `oslist` is the primary signal and is often absent — Steam stopped
-declaring it years ago — so a depot that says nothing is **kept**, with a visible
+fetch. `oslist` is the primary signal and it is often absent: Steam stopped writing
+it on the depot itself, and current app info carries it in the depot's `config`
+block, which `parse_depots` reads — with the depot's own top-level field winning
+when a dump has both. A depot silent in both places is **kept**, with a visible
 reason, because guessing wrong in either direction is expensive.
 
 When there is no `oslist`, the **depot name** decides, from two vocabularies
@@ -3054,6 +3089,42 @@ none of them were reachable from a unit test:
 | binary KeyValues decoded to `str` before walking | a real `config.vdf` holds raw little-endian ints, so the decode raised on the first `LastUpdated` and the file was unreadable |
 | a binary KeyValues reader that returned only the tree | the caller never learned how far it had read, so each block was also re-read as a sibling of itself: `config.vdf` appeared to hold one depot where it holds thousands |
 
+### `zaku onlinefix` — the prebuilt fix, without an archive in hand
+
+```
+zaku onlinefix "<game dir>"                     # search, download, unpack, install
+zaku onlinefix --search "Dungeon Defenders"     # ranked matches; installs nothing
+zaku onlinefix "<game dir>" --dry-run           # unpack and list what would be written
+zaku onlinefix "<game dir>" --name "Title"      # when the folder is not named after it
+zaku onlinefix "<game dir>" --keep fix.rar      # keep the downloaded archive
+```
+
+Translated from DepotDL's `OnlineFixService.cs` (Apache-2.0, 31 KB). It searches
+online-fix.me, takes the best title match above 0.5 similarity, opens the game
+page, follows the link labelled `Скачать фикс с сервера`, picks the archive out of
+the uploads host, downloads it, unpacks it with the site's published password
+(`online-fix.me`), removes a STAR emulator if one is there, copies the result into
+the game folder, and writes `.onlinefix_applied`.
+
+**It needs no browser.** The C# drives a headless Chromium because it clicks the
+button by its text. Measured on 2026-10-23, the search results, game pages and
+file host are server-rendered: the button is a plain `<a href>`, and the file
+listing answers `urllib`. So there is no Chromium download, no Playwright and no
+login step — three things the C# pays for and this does not.
+
+The measurements that shaped it, because each one is a wrong answer avoided:
+
+| Fact | What it changed |
+|---|---|
+| The site is `charset=windows-1251` | decoding as UTF-8 turns every link label into replacement characters, and a scraper then reports "no download button" |
+| The GET search form is accepted and **ignored** | it answers with the latest articles, so a naive port installs whatever was published that week. The POST body is what filters |
+| The uploads root holds the game archive; the fix is in `Fix Repair/` | the host says so itself when asked for the root file: *"You cannot download game files directly from the server."* Root-first would fetch 10 GB and then 403 |
+| The listing sets `online_fix_auth`; the file is 401 without it, 403 with only a Referer | one cookie jar for the run, and the archive is fetched with the listing as its Referer |
+
+`.rar` needs 7-Zip or WinRAR, located the way `zaku archive` locates them; `.zip`
+goes through `zipfile`. With neither installed the command refuses by name rather
+than failing halfway.
+
 ## `zaku auto` — download, patch and fix, in that order
 
 ```
@@ -3298,6 +3369,7 @@ depotkeys.py        depot keys, from the lua, and from a config.vdf you name
 steamapi.py         app id <-> name, from the public store
 probe.py            which app is this folder
 steamcmd.py         the SteamCMD driver
+steamcmd_pics.py    app info over PICS, anonymously, when steamcmd is absent
 depotdownloader.py  the DepotDownloader driver, one depot per process
 tools.py            locating, installing and reporting on both
 parallel.py         resumable ranged HTTP fetch (ported; see its docstring)
@@ -3319,9 +3391,9 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1638 checks over the modules above. It **runs** aes_check,
-                    prep_check, fixes_check and buildinfo_check itself -- the
-                    line here used to say it did not, which was the opposite of
+zaku_check.py       1760 checks over the modules above. It **runs** aes_check,
+                    prep_check, pics_check, fixes_check and buildinfo_check itself --
+                    the line here used to say it did not, which was the opposite of
                     the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
@@ -3383,24 +3455,25 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1638 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1760 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 278 mutations, each shown to turn a check red
+python _redability.py    # 294 mutations, each shown to turn a check red
 ```
 
-**2178 checks across the three main suites above; 2226 with `manifest_check`.**
+**2242 distinct checks across the suites above; 2290 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 164 (fixes) and 183 (buildinfo) are **already inside the 1638** —
+58 (prep), 56 (pics), 164 (fixes) and 183 (buildinfo) are **already inside the 1760** —
 adding them again is what made the previous `1679` wrong. Only `manifest_check` is
-genuinely additional. (These figures are read off the **2026-10-23** runs: the
+genuinely additional. (These figures are read off the **2026-10-24** runs: the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
 Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
 18 for Ryuu's API key -- 164 in `fixes_check` now, and 892 when it is run on its
-own rather than through `zaku_check`. The `2091`/`2139` this block carried before
+own rather than through `zaku_check` -- and then 15 for the completed-depot
+checkpoint and 11 for the stall watch. The `2091`/`2139` this block carried before
 that were the 2026-10-21 figures and had aged by **72** checks, 71 in `zaku_check`
 and one in `prep_check`.)
 
@@ -3757,6 +3830,28 @@ What is still open is the part that was always uncertain: whether the two HKCU
 values upstream coldloader writes are load-bearing. They are **not**, for this
 title — nothing wrote one, the client loaded and the game ran — so the watchdog
 that undoes them was never built.
+
+### Terminal UI (shino) — backlogged 2026-10-23
+
+**Not wanted now, and the findings are recorded so nobody re-derives them.**
+`Bink-lab/Shino`'s `internal/tui` is the best-looking part of either repo and it
+changes no behaviour: bubbletea + lipgloss, one SGR sequence per character over
+seven gradient stops, `easeOutCubic` intro, per-stage frame rates (33/50/80/120
+ms), half-block cover art (`▀` with the top pixel as foreground and the bottom as
+background, two pixels per terminal cell), native file dialogs on Windows and
+macOS, compact layout under 52×14, mouse hit-testing, and a hand-drawn 5-row
+banner.
+
+Cost in Python: 1–2 days (`curses` or `rich`) plus a dependency either way, for
+zero functional gain over the current CLI.
+
+**The cheaper route to the same goal** is finishing the web view in
+`zaku_webapp.py`, where the gradient is CSS and the cover art is an `<img>` —
+which is why that is the item to promote first if this ever comes off the list.
+
+Licence: Shino is AGPL-3.0. The shapes above are facts and can be reimplemented;
+pasting `renderGradientText` or `thumbnailLines` verbatim would make this repo a
+derivative work.
 
 ## Not in this repository
 

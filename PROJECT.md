@@ -132,11 +132,11 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1638
+python zaku_check.py                         # 1760
 python prep_check.py                         # 58
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 278 mutations, a child process each
+python _redability.py                        # 294 mutations, a child process each
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
@@ -152,8 +152,15 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2178 checks across those three suites, 2226 with `manifest_check` added** - no
+**2242 distinct checks, 2290 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Updated 2026-10-24. `zaku_check` **1760** (1760 passed, no environment
+> failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
+> `manifest_check` **48** -- **2242**, **2290** with it. The seven new ones are
+> the `oslist`/`buildid` homes in `pics_check`; the eleven before them are
+> `_watchdog_checks`; `_redability` carries **294** labels. The 2300 this line
+> carried counted `prep_check` twice.
 
 > Corrected on 2026-10-23. `zaku_check` is **1638** (1638 passed, **no**
 > environment failures), `prep_check` **58**, `selftest` **482**,

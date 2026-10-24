@@ -510,10 +510,51 @@ forward.**
 (`_manifest_source_checks`, now 37 checks), `_redability.py` (ten
 manifest-source mutations). `CHANGELOG.md` has the long form.
 
+## 2f. A stalled depot, and a finished one - landed 2026-10-24
+
+**The retry policy could not see the one failure that does not end.**
+`_run_depot` gives a depot three attempts, and an attempt only exists if the
+child *exits*: `_run_child` reads the child's stdout in a loop, so a content
+server that accepts the connection and then stops answering leaves the child
+alive and silent, the pipe open and the read blocked. There was no timeout
+anywhere, and `DepotDL/Services/DownloadService.cs` documents the 120 s one this
+was ported from.
+
+**Two signals, because neither is a signal on its own.** The destination's size
+is what the progress bar is drawn from and is no evidence of progress at all
+here -- depot files are preallocated, so a file is full length the moment it is
+created. The child's output misses a transfer that runs quietly. So "produced
+nothing" means **neither** moved for `STUCK_TIMEOUT` (120 s), and the retrofitted
+size sample costs nothing on a console run because it only runs once the child
+has gone quiet.
+
+**The retry validates, and that is the half that decides whether it is honest.**
+A child stopped mid-file leaves the file at full length and part-written; without
+`-validate` the next attempt matches the size, skips it and exits 0 over a hole.
+`_attempt_depot` grew `force_validate`, fed from the previous attempt's `stuck`
+verdict, so only the first try is unvalidated. Validation is also the one phase
+the automatic kill stands down for -- hashing writes and prints nothing, and
+killing it would redo the same pass three times and blame a depot that was never
+at fault. `Ctrl-C` is unaffected.
+
+**A second depot record came with it:** `checkpoint.py` persists what finished
+where, so a run that dies on the fourth depot does not re-fetch the first three.
+Keyed on app + depot + **manifest**, and never trusted over the folder -- the skip
+is authorised by a `stat` census of every file the manifest names.
+
+**Files:** `depotdownloader.py` (`STUCK_TIMEOUT`, `_VALIDATING`, the activity
+tracking in `_run_child`, `DepotResult.stuck`), `fetch.py` (`force_validate`, the
+`stuck` branch in `_retry_reason`, `checkpoint_mod`), `checkpoint.py` (new),
+`zaku_check.py` (`_watchdog_checks`, eleven checks incl. four real child
+processes, and `_checkpoint_checks`), `_redability.py` (eight watchdog, four
+checkpoint mutations). `CHANGELOG.md` has the long form and `PORTING.md` §9 has
+the parity table.
+
 ## 3. What the recent sessions committed
 
 | commit | what |
 |---|---|
+| *uncommitted, this session* | §2f: the stall watch (120 s, two liveness signals, a validating retry) and `checkpoint.py`; `_watchdog_checks` and `_checkpoint_checks` with twelve mutations |
 | *the commit this file ships with* | the archive manifest source, the no-app-id fallthrough, and the checks and mutations that hold both |
 | `d4751b0` | a second route to a manifest: `gmrc.py`, the request-code fetch, and `--manifest-source {mirror,cdn,auto}` |
 | `903b910` | `autopatch` runs Steamless over **every** executable with no detection gate; folder name as last-resort app id; `Outcome.unpacked`; `fix._plan` describes the real pass. Two bugs found by writing the tests, not by running them: `--dry-run` was rewriting the game, and one of three new probes could not go red at all. |
@@ -534,19 +575,18 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-10-23 runs: the morning's after the ManifestHub corroboration
-checks and the 25 offline `_keypool_checks`, then the afternoon's after the Ryuu
-JSON switch (25 page-parser checks became 22 catalogue checks), then the evening's
-after the Ryuu API key (18 more in `fixes_check`):
+Read off the 2026-10-24 runs, which are the 2026-10-23 figures plus §2f's eleven
+`_watchdog_checks` and `_checkpoint_checks`' fifteen (the figures this file used
+to carry were 1638, and 1693 after the checkpoint, before the stall watch):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1638**, 0 failed | clean-tree run on 2026-10-23, after the ManifestHub corroboration checks, the Ryuu JSON switch and the Ryuu API key |
+| `zaku_check` | **1760**, 0 failed | clean-tree run on 2026-10-24, after the checkpoint, the stall watch and `pics_check` |
 | `prep_check` | **58** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2178**, or **2226** with `manifest_check` | |
-| `_redability` | **278** mutations | 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
+| | **2242**, or **2290** with `manifest_check` | distinct: `prep_check` is already inside `zaku_check` |
+| `_redability` | **294** mutations | 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
 
 **`_redability`'s baseline gate passes; the full sweep still has not run end to
 end.** On 2026-10-23 the gate twice reported failures a re-run did not
@@ -561,6 +601,17 @@ a child process per mutation, over an hour, at a tool timeout. The labels added
 since are measured through `--only`, which runs the real baseline and the real
 per-mutation child: 8 corroboration, 6 `ryuufixes`, and 8 for the Ryuu key, all
 red, the 9 repaired patterns included.
+
+**On 2026-10-24 the driver stopped for a new reason: a check with no timeout.**
+`--only "watchdog:"` ran the baseline, applied its second mutation, and then sat
+for minutes after `store search returned nothing usable; trying the suggest
+endpoint` with no output at all, so it was killed mid-mutation and
+`depotdownloader.py` was restored from the driver's own `.zaku-red` marker. That
+is a gap in the harness, not in the tree: a per-check (or per-child) timeout is
+what the driver is missing, and until it has one a single slow external service
+can hold an hour of measurement hostage and lose every verdict in the run. The
+eight `watchdog:` mutations were measured by applying each one and running
+`_watchdog_checks` alone, which is narrower than the driver and worth saying so.
 
 **The Ryuu API key works, and it is the easier route.** `X-Auth-Key` from
 `ZY_RYUU_KEY` answered `206 application/zip` on an archive on its own, and with
@@ -579,7 +630,7 @@ Himatsubushi` (app 526490) is patched and verified. **SIGNALIS at
 `C:\Users\Mfree\Downloads\ABDM\SIGNALIS` (app 1262350) was patched by the
 operator after `903b910` landed, and the operator confirmed it works.**
 
-### Open, and not started as of 2026-10-23
+### Open, and not started as of 2026-10-23 (item 2 landed 2026-10-24)
 
 Written down so the findings survive the session. None of these is authorized; do
 not start one without the operator saying so.
@@ -590,15 +641,19 @@ not start one without the operator saying so.
    cited. See the note above. The eight corroboration labels, the nine repaired ones and the six
    `ryuufixes` ones were measured individually; a 270/270 single run has not been
    cited.
-2. **Anonymous PICS appinfo.** Section 2b established that anonymous PICS
-   replaces hubcap for metadata, but the client was never built -- that section
-   closed the `.NET`-free *chunk* path, not this. On a cold appid with no package
-   and no working `steamcmd`, zaku can get a name and a DLC list
-   (`steamapi.py:44-47`, `:218`) but **not depot ids, branches or `oslist`** --
-   those come only from `steamcmd +app_info_print` or a local `.acf`
-   (`appinfo.py:12-14`). Shino and DepotDL both do anonymous PICS as a
-   first-class path. This is the one capability gap that fixes a live host
-   failure; the work is a CM client in Python, not a downloader change.
+2. **Anonymous PICS appinfo -- landed 2026-10-24, as a fallback.** Section 2b
+   established that anonymous PICS replaces hubcap for metadata, but that
+   section closed the `.NET`-free *chunk* path, not this. It is built now:
+   `steamcmd_pics.py` logs in anonymously over a CM and renders the answer as
+   the VDF text `parse_app_info_print` already reads, so both routes share one
+   parser. Its only trigger is `SteamCmdMissing` -- never a refusal -- and
+   `ZC_APPINFO=pics|steamcmd` forces either route (`README` § Environment).
+   Measured live on app 480, 2026-10-24, and that run moved two keys to their
+   current homes: a depot's `oslist` is read from its `config` block and a
+   branch's `buildid` from `depots/branches/<branch>` (see `CHANGELOG.md`,
+   2026-10-24). App info only: keys and manifest bytes are untouched, so the
+   transfer path did not change. The one new dependency is
+   `pip install "steam[client]"`, and the extra is not optional.
 3. **Interface.** DepotDL ships a conventional `Console.Clear()` dashboard
    (`DepotDL.CLI/Tui/`, ~3,256 lines); Shino then re-did the same screen as a
    Bubble Tea per-frame renderer. The second attempt is the better source if the
