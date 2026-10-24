@@ -982,301 +982,160 @@ def _chain_checks(_record: Callable[[str, bool, str], None]) -> None:
 
 # ------------------------------------------------------------------- ryuu
 
-# Real markup off Ryuu's fixes page, fetched 2026-10-09 with a login cookie.
-# **512 game cards, 520 fixes.** Three cards are kept whole because between them
-# they carry every shape the parser has to survive, and the two of them that
-# broke it:
+# Real records off Ryuu's catalogue, `GET /files/fixes.json`, fetched
+# 2026-10-23: **512 games, 520 fixes.** Two entries are kept whole because
+# between them they carry both shapes the parser has to read:
 #
-# - `3768760` **007 First Light** -- the plain shape. `<div class="fix-item">`
-#   with an `<a href>`, one `bypass` badge, no steps. A parser that only reads
-#   `data-dl-href` reports this title as having no fix at all.
-# - `2483190` **Forza Horizon 6** -- `class="fix-item fix-item--extra"`, the
-#   link on a `data-dl-href` attribute of the entry div, and a
-#   `fix-extra-steps-raw` span. **Three separate parser bugs came from this one
-#   card** and all three made it read as zero fixes or mislabel itself.
-# - `3764200` **Resident Evil Requiem** -- two fixes, the second a `.rar` with
-#   its own `extra_steps` badge, so the fixture holds both a card whose count
-#   must match and an archive this tool must refuse.
+# - `3768760` **007 First Light** -- the plain shape: one fix with a `Bypass`
+#   badge and no `extra_steps` at all.
+# - `2483190` **Forza Horizon 6** -- the entry the old page parser had three
+#   separate bugs on: `extra_steps` present as prose, with the `Extra Steps`
+#   badge alongside it.
 #
-# The real page's `data-fix-count` values are preserved exactly, because the
-# cross-check compares against them and a fixture that agreed with the parser
-# would make that check unable to fail.
-RYUU_FIXES_PAGE = """<!DOCTYPE html><html><body>
-<div class="game-card" id="game-3768760" data-name="007 First Light"
-     data-search="007 First Light 3768760" data-fix-count="1">
-  <div class="fix-list" data-appid="3768760" data-name="007 First Light">
-    <button class="fix-toggle" type="button"><div class="fix-toggle-count">
-      1 fix
-    </div></button>
-    <div class="fix-list-content">
-      <div class="fix-item">
-        <a href="https://generator.ryuu.lol/fixes/007.first.light-voices38.zip" class="fix-item-click">
-          <div class="fix-main"><div>
-            <div class="fix-name">007.first.light-voices38.zip</div>
-            <div class="fix-badges">
-              <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
-            </div>
-          </div></div>
-        </a>
-        <div class="fix-item-right">
-          <div class="fix-size">210.5 MB</div>
-          <div class="fix-vote-row" data-appid="3768760" data-filename="007.first.light-voices38.zip"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-<div class="game-card" id="game-2483190" data-name="Forza Horizon 6"
-     data-search="Forza Horizon 6 2483190" data-fix-count="1">
-  <div class="fix-list" data-appid="2483190" data-name="Forza Horizon 6">
-    <div class="fix-list-content">
-      <div class="fix-item fix-item--extra" data-dl-href="https://generator.ryuu.lol/fixes/ForzaHorizon6.zip" tabindex="0" role="button" aria-label="View steps before downloading ForzaHorizon6.zip">
-        <span class="fix-extra-steps-raw" hidden>Optional: Run Enable_Invites_FH6.bat to enable Xbox Invites</span>
-        <div class="fix-item-click">
-          <div class="fix-main"><div>
-            <div class="fix-name">ForzaHorizon6.zip</div>
-            <div class="fix-badges">
-              <span class="fix-badge badge-online" data-badge-key="online">Online</span>
-              <span class="fix-badge badge-tested" data-badge-key="tested">Tested</span>
-              <span class="fix-badge badge-extra-steps" data-badge-key="extra_steps">Extra Steps</span>
-            </div>
-          </div></div>
-        </div>
-        <div class="fix-item-right">
-          <div class="fix-size">11.7 MB</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-<div class="game-card" id="game-3764200" data-name="Resident Evil Requiem"
-     data-search="Resident Evil Requiem 3764200" data-fix-count="2">
-  <div class="fix-list" data-appid="3764200" data-name="Resident Evil Requiem">
-    <div class="fix-list-content">
-      <div class="fix-item">
-        <a href="https://generator.ryuu.lol/fixes/Resident.Evil.Requiem.HYPERVISOR.zip" class="fix-item-click">
-          <div class="fix-name">Resident.Evil.Requiem.HYPERVISOR.zip</div>
-          <div class="fix-badges">
-            <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
-            <span class="fix-badge badge-hypervisor" data-badge-key="hypervisor">Hypervisor</span>
-          </div>
-        </a>
-      </div>
-      <div class="fix-item fix-item--extra" data-dl-href="https://generator.ryuu.lol/fixes/Resident.Evil.Requiem.Crack.Only-voices38.rar" tabindex="0" role="button">
-        <span class="fix-extra-steps-raw" hidden>**Resident Evil Requiem - Build 22277314**</span>
-        <div class="fix-item-click">
-          <div class="fix-name">Resident.Evil.Requiem.Crack.Only-voices38.rar</div>
-          <div class="fix-badges">
-            <span class="fix-badge badge-bypass" data-badge-key="bypass">Bypass</span>
-            <span class="fix-badge badge-specific_version" data-badge-key="specific_version">Specific Version</span>
-            <span class="fix-badge badge-extra-steps" data-badge-key="extra_steps">Extra Steps</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-</body></html>"""
+# Whitespace is reflowed; **no value is altered**. The app ids, file names and
+# sizes are the live ones, so a check reading this fixture is reading what the
+# service actually publishes.
+RYUU_CATALOGUE = """[
+  {"appid": "3768760", "name": "007 First Light",
+   "fixes": [{"href": "https://generator.ryuu.lol/fixes/007.first.light-voices38.zip",
+              "filename": "007.first.light-voices38.zip",
+              "size": "210.5 MB", "badges": ["Bypass"]}]},
+  {"appid": "2483190", "name": "Forza Horizon 6",
+   "fixes": [{"href": "https://generator.ryuu.lol/fixes/ForzaHorizon6.zip",
+              "filename": "ForzaHorizon6.zip", "size": "11.7 MB",
+              "badges": ["Online", "Tested", "Extra Steps"],
+              "extra_steps": "Optional: Run Enable_Invites_FH6.bat to enable Xbox Invites"}]}
+]"""
 
 
 def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
     import ryuufixes
 
-    page = RYUU_FIXES_PAGE
-    # Parsed once so the per-game assertions below have something to read. A
-    # mutation that breaks the parser makes this raise, which is why every
-    # question that must survive that has its own guarded form further down.
+    payload = json.loads(RYUU_CATALOGUE)
+    # Parsed once so the assertions below have something to read. A mutation
+    # that breaks the parser makes this raise, which would propagate out of this
+    # function and hide every check behind it -- so the parse is caught, and
+    # every check below reads a guarded form rather than a raw index.
     try:
-        games = ryuufixes.parse_page(page)
+        games = ryuufixes.parse_catalogue(payload)
         by_id = {g.appid: g for g in games}
     except Exception:  # noqa: BLE001 - reported by the checks below, not here
         games, by_id = [], {}
-
-    # **Every parser question is asked inside a guard, and the regex questions
-    # come FIRST.** Both halves of that are load-bearing, and both were learned
-    # from six mutations reporting NOT RED:
-    #
-    #  * unguarded, a parser that raises propagates out of this function and the
-    #    driver reports "nothing fired at all" -- indistinguishable from a check
-    #    that cannot fail.
-    #  * ordered after `by_id[...]`, a mutation that *empties* the parse raises
-    #    KeyError at the first lookup, so the regex checks that would have named
-    #    it never run. That is how three went missing at once.
-    def _parses(html: str) -> bool:
-        try:
-            ryuufixes.parse_page(html)
-            return True
-        except Exception:  # noqa: BLE001 - the refusal IS the failure
-            return False
-
-    def _safe(fn, default=False):
-        """Run `fn`, treating any exception as `default`."""
-        try:
-            return fn()
-        except Exception:  # noqa: BLE001 - the failure is the missing answer
-            return default
-
-    # Each of these asks the *parser's own regexes* a question directly, so a
-    # broken one fails its own check instead of crashing the section.
-    _record("ryuufixes: the entry opener does not match fix-item-click or "
-            "fix-item-right, which live inside an entry",
-            _safe(lambda: (
-                ryuufixes._ITEM.match('<div class="fix-item-click">') is None
-                and ryuufixes._ITEM.match('<div class="fix-item-right">') is None
-                and ryuufixes._ITEM.match('<div class="fix-item">') is not None
-                and ryuufixes._ITEM.match(
-                    '<div class="fix-item fix-item--extra" data-dl-href="x">')
-                is not None)), "opener discriminates")
-
-    _record("ryuufixes: the entry terminator stops at the next entry and not at "
-            "fix-item-right",
-            _safe(lambda: ryuufixes._ITEM.search(
-                '<div class="fix-item"><div class="fix-name">a</div>'
-                '<div class="fix-item-right"><div class="fix-size">1</div></div>'
-                '<div class="fix-item"><div class="fix-name">b</div></div>'
-            ).group("body").count('class="fix-name"') == 1), "one entry body")
-
-    _record("ryuufixes: the extra-steps modifier is matched inside the class "
-            "attribute, which is a second token",
-            _safe(lambda: (
-                bool(ryuufixes._EXTRA_MODIFIER.search("fix-item fix-item--extra"))
-                and not bool(ryuufixes._EXTRA_MODIFIER.search("fix-item"))
-                and not bool(ryuufixes._EXTRA_MODIFIER.search("fix-item-right")))))
-
-    # Both link shapes, asked of the *assembly* rather than the matchers. The
-    # matcher check below cannot catch a mutation that removes one of the two
-    # `_LINK` / `_DL_ATTR` calls in `_parse_items`: both matchers still work, so
-    # it passes, while a whole class of fix silently disappears from the
-    # catalogue. That is the mutation that reported NOT RED twice.
-    def _link_from(card: str) -> list[str]:
-        # Slice from the card's `fix-list`, not from `id="game-..."`: the block
-        # has to start where the entry divs are, and `_parse_items` scans for
-        # `class="fix-item"`. Starting at the card opener meant the Forza
-        # check never reached its entry at all -- and reported NOT RED for a
-        # mutation that had in fact broken the link.
-        at = page.find(f'data-appid="{card}"')
-        if at < 0:
-            return []
-        block = page[at:]
-        nxt = block.find('<div class="game-card"', 1)
-        if nxt > 0:
-            block = block[:nxt]
-        try:
-            return [f.url for f in ryuufixes._parse_items(block)]
-        except Exception:  # noqa: BLE001
-            return []
-
-    _record("ryuufixes: a plain <a href> fix is assembled into a URL",
-            any(u.endswith("007.first.light-voices38.zip")
-                for u in _link_from("3768760")),
-            str(_link_from("3768760"))[:70])
-    _record("ryuufixes: a data-dl-href fix is assembled into a URL",
-            any(u.endswith("/ForzaHorizon6.zip")
-                for u in _link_from("2483190")),
-            str(_link_from("2483190"))[:70])
-
-    _record("ryuufixes: both link-shape matchers are present, one per shape",
-            _safe(lambda: bool(ryuufixes._LINK.search('<a href="https://x/y.zip">'))
-                  and bool(ryuufixes._DL_ATTR.search(
-                      ' data-dl-href="https://x/y.zip"'))))
-
-    _record("ryuufixes: the real page parses into its three games",
-            _parses(page) and len(games) == 3, f"{len(games)} games")
-    _record("ryuufixes: a game's name and appid come off the card",
-            by_id.get("3768760") is not None
-            and by_id["3768760"].name == "007 First Light")
 
     g007 = by_id.get("3768760")
     gforza = by_id.get("2483190")
     f007 = g007.fixes[0] if g007 and g007.fixes else ryuufixes.RyuuFix()
     forza = gforza.fixes if gforza else []
 
-    # Both link shapes, on the parsed cards. `f007` and `forza` are the guarded
-    # forms taken above, so a mutation that empties the parse reports *these*
-    # checks failed rather than raising `KeyError` on the next line.
-    _record("ryuufixes: a plain fix links by <a href>",
-            f007.url.endswith("007.first.light-voices38.zip")
-            and f007.filename == "007.first.light-voices38.zip", f007.url)
-    _record("ryuufixes: a fix with extra steps links by data-dl-href and is "
-            "not missed",
-            len(forza) == 1
-            and forza[0].url.endswith("/ForzaHorizon6.zip"),
-            f"{len(forza)} fix(es)")
-    _record("ryuufixes: the extra-steps modifier is the second class token, not "
-            "a suffix on the first",
+    _record("ryuufixes: the catalogue parses into the games it lists",
+            len(games) == 2, f"{len(games)} games")
+    _record("ryuufixes: an entry's appid and name come off the JSON",
+            g007 is not None and gforza is not None
+            and g007.name == "007 First Light"
+            and gforza.name == "Forza Horizon 6")
+    _record("ryuufixes: a fix's href, filename, size and badges come off the "
+            "entry",
+            f007.url.endswith("/007.first.light-voices38.zip")
+            and f007.filename == "007.first.light-voices38.zip"
+            and f007.size_text == "210.5 MB"
+            and f007.badges == ["Bypass"], f007.url)
+    # `extra_steps` is a *string* in the catalogue and the flag is derived from
+    # it. Reading the field as a boolean leaves `steps` empty; reading only the
+    # flag drops the note.
+    _record("ryuufixes: `extra_steps` is prose and becomes `steps`, with the "
+            "flag derived from it",
             len(forza) == 1 and forza[0].extra_steps
             and forza[0].steps.startswith("Optional:"),
-            f"extra={forza[0].extra_steps if forza else 'no card'}")
+            f"extra={forza[0].extra_steps if forza else 'no entry'}")
+    _record("ryuufixes: a fix with no note claims no extra steps",
+            not f007.extra_steps and f007.steps == "")
 
-    # The count cross-check is what turned three silent parser bugs into
-    # refusals. Asserted here so removing it is visible.
-    _record("ryuufixes: every card's parsed fix count equals the count the page "
-            "declares",
-            all(len(g.fixes) == int(m.group("count"))
-                for m in ryuufixes._CARD.finditer(page)
-                for g in games if g.appid == m.group("appid")),
-            f"{sum(len(g.fixes) for g in games)} parsed")
-    # The mutation turns the guard off, so the check has to notice by finding the
-    # page the guard would otherwise catch. Bumping the declared count is the
-    # faithful way to do that: it makes the *page* the thing that disagrees.
-    try:
-        ryuufixes.parse_page(page.replace(
-            'data-fix-count="1"', 'data-fix-count="4"', 1))
-        raised = False
-    except ryuufixes.Unreachable:
-        raised = True
-    _record("ryuufixes: a card whose parsed count disagrees with the page is a "
-            "refusal, not an empty answer", raised)
+    def _refusal(candidate) -> str:
+        """Why `parse_catalogue` refused this, or `""` if it parsed.
 
-    try:
-        ryuufixes.parse_page("<html><body>nothing here</body></html>")
-        drifted = False
-    except ryuufixes.Unreachable:
-        drifted = True
-    _record("ryuufixes: a page that is not the page is refused rather than "
-            "parsed into an empty catalogue", drifted)
-
-    # **A body carrying the marker but no card that `_CARD` can match.**
-    # Written as a *real* card whose attributes were renamed, rather than as a
-    # bare div, so this fixture exercises the SECOND guard and only it. The
-    # first version used a marker-only div, which the first guard catches -- so
-    # disabling the second changed nothing and the mutation reported NOT RED on
-    # a guard that was in fact still standing behind another one.
-    renamed = ('<div class="game-card" id="game-3768760" '
-               'data-title="007 First Light" data-total="1">'
-               '<div class="fix-list"><div class="fix-item">'
-               '<a href="https://generator.ryuu.lol/fixes/x.zip">x</a>'
-               '</div></div></div>')
-    def _refuses(html: str) -> bool:
-        """Did `parse_page` refuse this? `Unreachable` counts; anything else
-        (a parse, or a crash) does not."""
+        The *reason* is asserted, not just the refusal, because two guards here
+        overlap: a document that is not an array also fails the per-entry check
+        when it is iterated. An earlier version asked only "did it raise", so
+        the array guard could be disabled and the entry guard still caught the
+        fixture -- a check that could not go red for the defect it named.
+        """
         try:
-            ryuufixes.parse_page(html)
-            return False
-        except ryuufixes.Unreachable:
-            return True
+            ryuufixes.parse_catalogue(candidate)
+            return ""
+        except ryuufixes.Unreachable as exc:
+            return str(exc)
         except Exception:  # noqa: BLE001
-            return False
+            return ""
 
-    _record("ryuufixes: a card whose attributes were renamed is a refusal, not a "
-            "silently shorter list",
-            _refuses(renamed), "refused on a renamed card")
+    # **These refusals replace the page parser's count cross-check.** Without
+    # them a renamed field or an error page reads as "this game has no fix",
+    # which is a wrong answer wearing a straight face -- the failure the scrape
+    # used to guard against, and the reason it refused rather than returned an
+    # empty list.
+    _record("ryuufixes: a document that is not an array is refused",
+            "JSON array" in _refusal({"games": []}),
+            _refusal({"games": []})[:60])
+    _record("ryuufixes: an empty array is refused rather than reported as an "
+            "empty catalogue", "empty array" in _refusal([]))
+    _record("ryuufixes: an entry with no appid is a refusal, not a silently "
+            "shorter list", "no appid" in _refusal(
+                [{"name": "x", "fixes": []}]))
+    _record("ryuufixes: an entry with no fixes list is a refusal",
+            "no appid or no fixes list" in _refusal(
+                [{"appid": "1", "name": "x"}]))
+    _record("ryuufixes: a fix with no href is a refusal",
+            "no href" in _refusal([{"appid": "1", "name": "x",
+                                    "fixes": [{"filename": "x.zip"}]}]))
+    _record("ryuufixes: a fix with no filename is a refusal",
+            "no href or no filename" in _refusal(
+                [{"appid": "1", "name": "x",
+                  "fixes": [{"href": "https://x/y.zip"}]}]))
 
-    rars = [f for g in games for f in g.fixes if f.is_rar]
+    # **The transport half.** A body that is not JSON is asked of `listings`,
+    # because that is where the decode lives -- and an HTML error page served
+    # with a 200 is the response this has to survive.
+    real_get = ryuufixes._get
+    try:
+        ryuufixes._get = lambda url, headers=None, timeout=60: (
+            200, b"<html>not the catalogue</html>", {})
+        try:
+            ryuufixes.listings("")
+            html_refused = False
+        except ryuufixes.Unreachable:
+            html_refused = True
+        except Exception:  # noqa: BLE001 - a parse error is not a refusal
+            html_refused = False
+        _record("ryuufixes: an HTML body is refused rather than decoded into "
+                "an empty catalogue", html_refused)
+
+        # **And listing needs no credential.** The archive does; the catalogue
+        # does not, and an empty cookie used to raise `Unauthenticated` before
+        # any request was made. The transport is faked here and the bytes are
+        # the fixture, so this asks only whether `listings` insists on a cookie.
+        ryuufixes._get = lambda url, headers=None, timeout=60: (
+            200, RYUU_CATALOGUE.encode("utf-8"), {})
+        try:
+            no_cookie = [g.appid for g in ryuufixes.listings("")] \
+                == ["3768760", "2483190"]
+        except Exception:  # noqa: BLE001 - the failure is the missing answer
+            no_cookie = False
+        _record("ryuufixes: listing the catalogue needs no cookie", no_cookie)
+    finally:
+        ryuufixes._get = real_get
+
+    # The rar in the catalogue, as the catalogue states it. Built here rather
+    # than kept in the fixture because its `extra_steps` note is 1,464
+    # characters of markdown, and nothing in this section reads it.
+    rar_fix = ryuufixes.RyuuFix(
+        appid="3764200", name="Resident Evil Requiem",
+        url="https://generator.ryuu.lol/fixes/"
+            "Resident.Evil.Requiem.Crack.Only-voices38.rar",
+        filename="Resident.Evil.Requiem.Crack.Only-voices38.rar",
+        size_text="5.9 MB",
+        badges=["Bypass", "Specific Version", "Extra Steps"])
     _record("ryuufixes: a rar is recognised as one fixapply cannot read",
-            len(rars) == 1 and not rars[0].applicable
-            and rars[0].filename.endswith(".rar"),
-            str([f.filename for f in rars]))
+            rar_fix.is_rar and not rar_fix.applicable, rar_fix.filename)
 
-    # The refusal itself, since 23 of Ryuu's 520 real fixes are rar. Guarded on
-    # `rars` for the same reason as the checks above: an empty list here would
-    # be `IndexError`, and that hides everything after it.
-    if not rars:
-        rar_fix = ryuufixes.RyuuFix(
-            appid="1", name="x", filename="something.rar",
-            url="https://example.invalid/something.rar")
-    else:
-        rar_fix = rars[0]
     with tempfile.TemporaryDirectory(prefix="zaku-ryuu-") as tmp:
         try:
             ryuufixes.fetch(rar_fix, tmp, "c", dest_is_dir=True)
@@ -1346,35 +1205,30 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
                 "the archive is named after the fix",
                 got.name == "x.zip" and got.parent == missing, str(got))
 
-    _record("ryuufixes: no cookie is refused before any request, and says so",
-            _refused_without_cookie(ryuufixes))
     _record("ryuufixes: a 401 is an authentication failure, not an outage",
             _unauth_is_distinct(ryuufixes))
 
 
-def _refused_without_cookie(rf) -> bool:
-    try:
-        rf.listings("")
-    except rf.Unauthenticated:
-        return True
-    except rf.Unreachable:
-        return False
-    return False
-
-
 def _unauth_is_distinct(rf) -> bool:
     """A 401 must raise `Unauthenticated`, which is a subclass, and be
-    distinguishable from an outage -- they need opposite responses."""
+    distinguishable from an outage -- they need opposite responses.
+
+    Asked of `_get`, which is the one place a status becomes an exception, and
+    with an *archive* URL: the catalogue is public, so a 401 from it is not the
+    case being described.
+    """
     import urllib.error
 
     real = rf.urllib.request.urlopen
 
     def boom(*a, **k):
         raise urllib.error.HTTPError(
-            "https://generator.ryuu.lol/fixes", 401, "Unauthorized", {}, None)
+            "https://generator.ryuu.lol/fixes/x.zip", 401, "Unauthorized", {},
+            None)
     rf.urllib.request.urlopen = boom
     try:
-        rf.listings("c")
+        rf._get("https://generator.ryuu.lol/fixes/x.zip",
+                {"Cookie": "session=c"})
     except rf.Unauthenticated as exc:
         return rf.UNAUTHORIZED in str(exc)
     except rf.Unreachable:

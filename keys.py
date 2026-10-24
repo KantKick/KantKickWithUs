@@ -72,6 +72,21 @@ KEYDB_URLS = (
 DEFAULT_CACHE = Path.home() / ".local" / "share" / "zaku" / "fallback_depotkeys.json"
 KEYDB_TIMEOUT = 180
 
+# ManifestHub publishes the same key-per-depot shape as the community pool, but it
+# is a different set of uploads rather than a copy: 288,381 entries, 175,781 with
+# a key, and 175,741 of those agree with the community pool. It exists so a pool
+# value can be checked against a second uploader before it is used. A raw GitHub
+# URL, not the API: the API moved and now answers some manifests without a
+# signature, which makes it useless for corroboration and worse than useless for
+# comparing manifest bytes.
+MANIFESTHUB_URL = (
+    "https://raw.githubusercontent.com/SteamAutoCracks/ManifestHub/main/depotkeys.json"
+)
+MANIFESTHUB_CACHE = (
+    Path.home() / ".local" / "share" / "zaku" / "manifesthub_depotkeys.json"
+)
+MANIFESTHUB_TIMEOUT = 180
+
 # `depot;key`, the format both SFF and LuaTools write for -depotkeys. Also what a
 # provider's `key.vdf` turns out to contain despite the extension.
 _KEY_LINE = re.compile(r"^\s*(\d{1,10})\s*;\s*([0-9a-fA-F]{64})\s*$")
@@ -94,6 +109,11 @@ _INSTALL_STORE = "installconfigstore"
 OK = "ok"
 MISSING = "missing"
 SUSPECT = "suspect"
+# A community-pool value that a second, independent uploader published unchanged.
+# It is still not a provider-shipped key, so it keeps `ORIGIN_KEYDB`; the extra
+# state says the provenance gap was narrowed, not that the value became trusted
+# by the package.
+CORROBORATED = "corroborated"
 
 ORIGIN_FLAG = "--depotkey"
 ORIGIN_PROVIDER = "provider"
@@ -124,6 +144,10 @@ class Resolution:
     keydb: str = ""
     keydb_error: str = ""
     keydb_entries: int = 0
+    manifesthub: str = ""
+    manifesthub_error: str = ""
+    manifesthub_entries: int = 0
+    conflicts: list[int] = field(default_factory=list)
     missing: list[int] = field(default_factory=list)
 
     def state(self, depot: int) -> str:
@@ -132,7 +156,9 @@ class Resolution:
     def usable(self, depot: int, allow_suspect: bool = False) -> bool:
         if depot not in self.keys:
             return False
-        return self.state(depot) == OK or (allow_suspect and self.state(depot) == SUSPECT)
+        state = self.state(depot)
+        return (state == OK or state == CORROBORATED
+                or (allow_suspect and state == SUSPECT))
 
     def suspect(self, depots: list[int] | None = None) -> list[int]:
         """Suspect depots, defaulting to the ones that were asked for.
@@ -163,8 +189,13 @@ class Resolution:
         return [f"{d};{self.keys[d]}" for d in wanted if d in self.keys]
 
     def describe(self) -> str:
-        ok = sum(1 for s in self.states.values() if s == OK)
+        ok = sum(1 for s in self.states.values()
+                 if s == OK or s == CORROBORATED)
+        corroborated = sum(1 for s in self.states.values()
+                           if s == CORROBORATED)
         out = f"depot keys: {ok} usable"
+        if corroborated:
+            out += f", {corroborated} corroborated by ManifestHub"
         sus = len(self.suspect())
         if sus:
             out += f", {sus} suspect of the ones asked for"
@@ -193,6 +224,13 @@ class Resolution:
             "keydb": self.keydb,
             "keydb_error": self.keydb_error,
             "keydb_entries": self.keydb_entries,
+            "manifesthub": self.manifesthub,
+            "manifesthub_error": self.manifesthub_error,
+            "manifesthub_entries": self.manifesthub_entries,
+            "corroborated": sorted(
+                d for d in (self.relevant or self.states)
+                if self.state(d) == CORROBORATED),
+            "conflicts": list(self.conflicts),
             "missing": list(self.missing),
             "suspect": self.suspect(),
         }
@@ -358,14 +396,110 @@ def keydb_load(force: bool = False) -> tuple[dict[int, str], str]:
 
 
 def _flatten(data: dict[str, Any]) -> dict[int, str]:
+    """`depot -> key` from either pool shape: `{d: "hex"}` or `{d: {"key": "hex"}}`.
+
+    ManifestHub publishes the first shape; the community pool the second. Both
+    are seen in the wild, and treating one as the only possible shape is how a
+    288,381-entry file reads as empty.
+    """
     out: dict[int, str] = {}
     for depot, entry in data.items():
-        if not isinstance(entry, dict):
+        if isinstance(entry, str):
+            value = entry
+        elif isinstance(entry, dict):
+            value = entry.get("key")
+        else:
             continue
-        value = entry.get("key")
-        if isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value):
-            out.setdefault(int(depot), value)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+            continue
+        try:
+            depot_id = int(depot)
+        except (TypeError, ValueError):
+            continue
+        out.setdefault(depot_id, value)
     return out
+
+
+def manifesthub_path() -> Path:
+    return Path(os.environ.get("ZY_MANIFESTHUB", "").strip()
+                or MANIFESTHUB_CACHE).expanduser()
+
+
+def _manifesthub_fetch() -> bytes:
+    """One GET of ManifestHub's depotkeys.json. A test seam, not a policy point."""
+    request = urllib.request.Request(
+        MANIFESTHUB_URL, headers={"User-Agent": "zaku/1"})
+    with urllib.request.urlopen(request, timeout=MANIFESTHUB_TIMEOUT) as response:
+        return response.read()
+
+
+def manifesthub_load(force: bool = False) -> tuple[dict[int, str], str]:
+    """ManifestHub's depot keys, cached on disk. `(keys, note)`, never raises.
+
+    This is a corroborator, not another key source. It is only consulted for a
+    depot whose current key came from the community pool, and a disagreement is
+    reported rather than adopted: two uploaders disagreeing is not evidence that
+    the second one is right, and silently replacing the first would make the
+    result depend on which file was read first.
+    """
+    cache = manifesthub_path()
+    if cache.is_file() and not force:
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                return _flatten(data), f"{cache} ({len(data)} entries)"
+            log.warn(f"{cache} is not a key map; ignoring it")
+        except (OSError, ValueError) as exc:
+            log.warn(f"{cache} could not be read ({exc}); will refetch")
+
+    try:
+        raw = _manifesthub_fetch()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        log.warn(f"ManifestHub: {MANIFESTHUB_URL} -> {exc}")
+        return {}, f"could not fetch {MANIFESTHUB_URL}: {exc}"
+
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError as exc:
+        log.warn(f"ManifestHub: answered something that is not JSON ({exc})")
+        return {}, f"{MANIFESTHUB_URL} answered something that is not JSON: {exc}"
+    if not isinstance(data, dict):
+        log.warn(f"ManifestHub: answered a {type(data).__name__}, not an object")
+        return {}, f"{MANIFESTHUB_URL} answered a {type(data).__name__}, not an object"
+
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(raw)
+    except OSError as exc:
+        log.warn(f"could not cache ManifestHub at {cache}: {exc}")
+    return _flatten(data), f"{MANIFESTHUB_URL} ({len(data)} entries)"
+
+
+def corroborate(res: Resolution, second: dict[int, str],
+                wanted: list[int] | None = None) -> None:
+    """Mark pool keys a second uploader published unchanged.
+
+    Only depots in `wanted` whose current state is `SUSPECT` are considered.
+    A trusted provider/lua/config key is already better evidence and is never
+    rewritten. A depot absent from the second source is left as it was: silence
+    is not corroboration, and it is not disagreement either.
+
+    A conflict keeps the existing value and leaves it `SUSPECT`. The depot ids
+    are recorded, never the two values, so a warning can be acted on without a
+    key reaching a log.
+    """
+    for depot in sorted(set(wanted or [])):
+        if res.state(depot) != SUSPECT:
+            continue
+        ours = res.keys.get(depot)
+        theirs = second.get(depot)
+        if not ours or not theirs:
+            continue
+        if ours.lower() == theirs.lower():
+            res.states[depot] = CORROBORATED
+        elif depot not in res.conflicts:
+            res.conflicts.append(depot)
+    res.conflicts.sort()
 
 
 # ------------------------------------------------------------------ resolve
@@ -377,6 +511,7 @@ def resolve(*, plan: luatools.LuaPlan | None = None,
             config_vdf: str = "",
             use_config_vdf: bool = True,
             use_keydb: bool = True,
+            use_manifesthub: bool = True,
             allow_suspect: bool = False) -> Resolution:
     """Every key for these depots, best source first, with provenance.
 
@@ -436,6 +571,29 @@ def resolve(*, plan: luatools.LuaPlan | None = None,
         else:
             out.keydb_error = note
 
+    # 5. a second uploader, to check the pool value rather than replace it. Only
+    # the depots asked for that are still suspect are candidates: loading a
+    # 60 MB file to corroborate keys for other games would be pure cost, and a
+    # trusted key has nothing to gain from it.
+    candidates = [d for d in (wanted or []) if out.states.get(d) == SUSPECT]
+    if use_manifesthub and candidates:
+        second, note = manifesthub_load()
+        if second:
+            out.manifesthub = note
+            out.manifesthub_entries = len(second)
+            log.note(f"ManifestHub: {note}")
+            corroborate(out, second, wanted)
+        else:
+            out.manifesthub_error = note
+
+    if out.conflicts:
+        shown = ", ".join(str(d) for d in out.conflicts[:6])
+        more = "" if len(out.conflicts) <= 6 else f" and {len(out.conflicts) - 6} more"
+        log.warn(
+            f"depot keys: ManifestHub disagrees with the community pool for "
+            f"{shown}{more}; keeping the community value and treating it as "
+            "suspect (--allow-suspect-key still opts in)")
+
     out.missing = [d for d in (wanted or []) if d not in out.keys]
     out.relevant_set(wanted or [])
 
@@ -449,6 +607,8 @@ def resolve(*, plan: luatools.LuaPlan | None = None,
     # entries and one warning per entry would bury the one that matters.
     if not allow_suspect:
         for depot in out.suspect(wanted):
+            if depot in out.conflicts:
+                continue
             log.warn(
                 f"depot {depot}: the only candidate comes from the community key "
                 "database, which records no provenance. Not using it without "

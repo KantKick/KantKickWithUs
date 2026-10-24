@@ -1,11 +1,11 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-21: **2135** checks green across the three suites the docs
-> name (`zaku_check` 1596, `prep_check` 57, `selftest` 482), **2183** with
+> Status as of 2026-10-23: **2160** checks green across the three suites the docs
+> name (`zaku_check` 1620, `prep_check` 58, `selftest` 482), **2208** with
 > `manifest_check` 48, which is the only one of those four not already inside
-> `zaku_check`. Mutations 270, all red; the ten `manifest source` labels were
-> re-measured on 2026-10-21.
+> `zaku_check`. Mutations 270, eight of them for ManifestHub corroboration and
+> six for the Ryuu JSON catalogue.
 >
 > **This header carried 1732 and then 1776, and both were stale on the day they
 > were read** — the 2026-10-15 run said 1262 and this morning's said 1318, and the four guards added with it took it to 1318. It is
@@ -473,9 +473,11 @@ apply — so their post-fix side is not compared. Everything comparable is.
   220,728,564 bytes, sha256 `4fb638bfec01a668`, nine members. This heading used to
   read *"Ryuu still blocked on the operator"*, which is no longer true and would
   have sent the next reader back to a conversation that has already happened.
-  `/api/fixes` and `/api/fixes/list` still 404, which is true and is the whole
-  reason the answer is "scrape it". But the rest was wrong in a way that
-  mattered:
+  `/api/fixes` and `/api/fixes/list` still 404, which is true — but they are not
+  the only endpoints. **`/files/fixes.json` is public (154 KB, 512 games, 520
+  fixes) and is what `ryuufixes.py` reads since 2026-10-23**, so "scrape it" is
+  no longer the answer; see `CHANGELOG.md`. The rest of this entry was wrong in a
+  way that mattered:
 
   | | |
   |---|---|
@@ -780,24 +782,38 @@ needs no key, no account and no token. It is keyed by **app**, which the depot
 id does not imply, so it runs only where the app id is known; without one it is
 skipped and `auto` goes on to the content host -- an unaskable route is not an
 absence, and getting that wrong was one of the two defects the new checks
-caught. The other was a mutation that could not go red. Its coverage is uneven
+caught. The other was a mutation whose pattern no longer matched after the
+rewrite, so the driver skipped it instead of measuring it -- a skip is not proof
+that a rule cannot fail. Its coverage is uneven
 (472872 and 472873 answer 503 consistently, 472871 answers 200), but where it
 answers the bytes are the mirror's: depot 658621 / manifest
 2378265908064537538, 140,655 bytes, sha256 `8b506229...`, pre-decrypted like
 the mirror and unlike the content host. That is why `auto` puts it before the
 content host.
 
-**One thing is still open, and it is worth doing next.**
+**ManifestHub corroboration — landed 2026-10-22.**
 
-1. **The key pools do not compare themselves.** `keys.py` is first-writer-wins
-   and records provenance; `ManifestHub`'s `depotkeys.json` is a second pool
-   that would let agreement be the evidence. Measured against the pool on this
-   host: **175,741** agree, **4** genuinely disagree (depots 2473120, 2473121,
-   3029930, 3929250 -- four out of 288,381), **13** depots the pool has blank
-   that ManifestHub fills, and **3,388** the other way, which is why the pool
-   stays first and ManifestHub is a corroborator rather than a replacement.
-   The **112,600 empty values** in ManifestHub have to be dropped at fetch
-   time, or they poison those depots permanently through first-writer-wins.
+`keys.py` is first-writer-wins and records provenance; `ManifestHub`'s
+`depotkeys.json` is a second pool that lets agreement be the evidence. Measured
+against the pool on this host: **175,741** agree, **4** genuinely disagree
+(depots 2473120, 2473121, 3029930, 3929250 -- four out of 288,381), **13** depots
+the pool has blank that ManifestHub fills, and **3,388** the other way, which is
+why the pool stays first and ManifestHub is a corroborator rather than a
+replacement. The **112,600 empty values** in ManifestHub are dropped at fetch
+time, or they would poison those depots permanently through first-writer-wins.
+
+What it does now, and what it deliberately does not:
+
+- It applies only to `wanted ∩ current SUSPECT`: a depot actually asked for, and
+  only where the pool has a value and the provenance is already unverifiable.
+  Agreement promotes that state to `corroborated`; a key from a provider, lua or
+  `config.vdf` is never touched, and ManifestHub never introduces a depot.
+- The four conflicts are never auto-adopted. The pool value stays, the state
+  stays `suspect`, and the run emits one aggregate warning naming the ids -- not
+  the values.
+- `--no-manifesthub` disables the lookup. `ZY_MANIFESTHUB` moves the cache from
+  `~/.local/share/zaku/manifesthub_depotkeys.json`. There is no `zaku keypool`
+  command; the result is exposed through `plan` and `plan --json`.
 
 ---
 
@@ -939,7 +955,7 @@ that is not here.
 |---|---|---|
 | `[app::dlcs]` has never executed | a DLC title | DRAMAtical ships no DLC; the code is written and untested (PLAN §6) |
 | a title that *imports* `steamclient.dll` directly | such a title | the coldloader-proxy path is built, but the direct-import case and its import-resolution question have no specimen on disk |
-| two host-dependent `zaku_check` failures | `C:\Games\A Date with Death` installed | README §Open bugs; the check is the honest negative and reports `needs <exe>` until it exists |
+| ~~two host-dependent `zaku_check` failures~~ — **closed 2026-10-22** | — | the pair now prefers `C:\Games\A Date with Death\ADatewithDeath.exe` and falls back to `vendor/gbe_fork/steamclient_loader_x86.exe`, so it runs on any checkout; `prep_check`'s copy of the same check was being *skipped* and now runs too (**58**, not 57) |
 
 ---
 

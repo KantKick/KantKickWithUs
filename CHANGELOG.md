@@ -4,12 +4,27 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2135** across the three suites the docs name
-(`zaku_check` 1596 -- 1579 passed and 17 environment failures, 15
-service-dependent `fetch`/`login` and the same two host-dependent ones --
-`prep_check` 57, `selftest` 482), **2183** with
-`manifest_check` 48, which is the only one of the four that is not already
-inside `zaku_check`. Read off the 2026-10-21 run that added the archive host
+Repo: this directory. Tests: **2160** across the three suites the docs name
+(`zaku_check` 1620 -- **1620 passed, no environment failures** -- `prep_check`
+58, `selftest` 482), **2208** with `manifest_check` 48, which is the only one of
+the four that is not already inside `zaku_check`. Mutations **270**.
+
+> **Corrected 2026-10-22.** This line read **2135 / 2183** with `zaku_check` at
+> **1596 -- 1579 passed and 17 environment failures**. Fifteen were `fetch` and
+> `login` checks in `buildinfo_check.py` that called lua.tools for the fix they
+> act on; that title answers a guest `404`, so they were red on a clean tree and
+> `_redability.py` -- which refuses to measure a red baseline -- measured nothing
+> at all on this host. They now read a recorded body, and the driver runs:
+> `852 passed, 0 failed`, 11 of its mutations re-measured red.
+>
+> The other **two** were the `prep` pair that wanted
+> `C:\Games\A Date with Death\ADatewithDeath.exe` and recorded failures when it
+> was not installed. They now fall back to a committed third-party executable,
+> and `prep_check`'s copy of the same check -- which was silently *skipped* and
+> kept `prep_check` at 57 -- runs everywhere, which is why it counts 58. Both
+> entries are at the top.
+
+Read off the 2026-10-21 run that added the archive host
 (eight new checks), then the 2026-10-21 run that made the manifest source
 a choice (twenty-nine new checks), then the 2026-10-21 run that made the
 platform tier read the package's own manifest (eight new checks), then the
@@ -28,12 +43,14 @@ happening to itself seven times.
 (`zaku_check` 1491 was itself the 2026-10-18 figure; a fresh
 run at the parent commit measured **1489**, so the line had already drifted by
 two host-dependent counts before this change.)
-`fixes_check` (450), `buildinfo_check` (182) and
-`aes_check` (47) are run by `zaku_check` itself -- `zaku_check.py:2911`,
-`:2914`, `:7057`, `:7065` -- so the **2100** this line used to carry was
+`fixes_check` (146), `buildinfo_check` (183) and
+`aes_check` (47) are run by `zaku_check` itself -- from its own `run()`, which
+calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()` and
+`buildinfo_check._checks()` -- so the **2100** this line used to carry was
 counting three of them twice, the same double-count `PROJECT.md` records
 having already made once. That figure also had `fixes_check` at 144; it is
-450. Mutations 244 -> **270**, all red, plus 8 bar mutations, 8 web mutations,
+146, read off the 2026-10-23 run (the 450 this line carried until then was not
+the number `zaku_check` calls). Mutations 244 -> **270**, all red, plus 8 bar mutations, 8 web mutations,
 the 17 added on 2026-10-16, the **22 added on 2026-10-17** for `zaku autopatch`
 and its delegation, the **7 added the same day** for the vendored RUNE
 payload, the RUNE backend and the proxy DRM method, the **4 added on
@@ -73,6 +90,360 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-23 - the deleted page parser was still arguing its own case
+
+### The finding
+
+The entry below deleted `parse_page()`, its nine regexes and the `data-fix-count`
+cross-check, and said the module docstring, the `fixes --ryuu` help and
+`README.md` were corrected with it. Two of those three were. The docstring and
+the help were rewritten; `README.md` was corrected at the top of its Ryuu section
+and left arguing for the parser forty lines further down -- "**The scraping is
+fragile and the module says so**", a per-card count compared against
+`data-fix-count`, and three CSS-class bugs listed as live behaviour. `cmd_fixes`'s
+dispatch comment still explained its branch by saying Ryuu has "no JSON API".
+
+That is the failure this file keeps arriving at, in a new place: an undated claim
+reads as current, and the more carefully a paragraph argues for a mechanism, the
+less likely anyone re-reads it once the mechanism is gone. Deleting a function
+does not send anyone looking for the argument that justified it -- the prose
+outlived the code because nothing that runs refers to either.
+
+### What landed
+
+- **`README.md`** now states the four refusals `parse_catalogue()` actually makes
+  -- a document that is not an array, an empty array, an entry with no
+  `appid`/`fixes`, and a fix with no `href`/`filename` -- and keeps the three
+  parser bugs as history, dated and pointed at the 2026-10-09 entry, with the
+  reason they matter: they are why the schema guards are not belt and braces.
+- **`zakuro_cli.py`**: the dispatch comment says the catalogue is public JSON and
+  only the archive is gated, which is what the branch is actually about.
+- **`PORTING.md` §2**: the 512 apps / 520 fixes parity target is marked as a count
+  carried forward from the scrape, so a later reader does not go looking for the
+  scrape.
+- **This file's header** lost its own stale pair. It carried `fixes_check` at 450
+  and `buildinfo_check` at 182, and cited four `zaku_check.py` line numbers that
+  had drifted; it now reads 146 and 183 and names the call sites by symbol, from
+  `zaku_check.run()`.
+
+### The new vault had the same defect, where no test can see it
+
+`obi/` is an Obsidian vault created earlier the same day from these documents.
+Four of its notes had copied the pre-Ryuu figures -- 1623 checks, 2211 with
+`manifest_check`, 278 mutations, and `fixes_check` at 450 -- and described the
+mutation driver's marker as a `.bak` when it is a `.zaku-red` file holding the
+original text. It also listed `plan.py` A/B/C/E as next work, which landed on
+2026-10-19, and the moved-tree bug the marker closed as still open.
+
+A vault is read by the next session and tested by nobody, which is the exact
+shape of error the dated-figures rule exists for: copying a count forward is how
+one stale figure becomes six. Corrected in the vault, and its `memory.md` gained
+the dated entry this repository's own changelog convention asks for.
+
+### What was measured
+
+- `zaku_check`: **1620 passed, 0 failed** after the `zakuro_cli.py` edit, and
+  `python -m py_compile` clean. The only code change is a comment; the suite was
+  re-run anyway, because a comment edit is still an edit.
+- `_redability`'s baseline gate, re-run in the driver's own configuration --
+  `run_fixes_checks()` inside `zaku_scratch.scratch()` -- is **874 checks, 0
+  failed**. The two `web` failures `HANDOVER.md` §4 recorded did not recur, so
+  they were an interaction in that run rather than a broken check, and the 502
+  was the catalogue. `HANDOVER.md` is corrected to say the gate is green and the
+  sweep is still unrun: one child process per mutation, over an hour, at a tool
+  timeout.
+
+## 2026-10-23 - Ryuu's catalogue was JSON all along
+
+### The finding
+
+`ryuufixes.py` said "there is no JSON endpoint" and parsed Ryuu's fixes page with
+nine regexes. The claim was measured and true of `/api/fixes` and
+`/api/fixes/list`, which both 404 -- and it missed `/files/`.
+
+```
+GET /files/fixes.json   200, 154,047 bytes, no credential   512 games, 520 fixes
+```
+
+Fields per game: `appid`, `name`, `fixes`; per fix: `href`, `filename`, `size`,
+`badges`, and `extra_steps` on 2 of the 520. So the page was restating in markup
+what the site already publishes as data, and the count cross-check, the
+`data-dl-href` special case and three parser bugs existed to survive a
+presentation layer nobody has to read.
+
+**`extra_steps` is a string, not a flag** -- it is the note the modal showed
+(`"Optional: Run Enable_Invites_FH6.bat to enable Xbox Invites"`). It is folded
+into `RyuuFix.steps` and the boolean is derived from it, so the dataclass keeps
+its shape for every caller.
+
+### What landed
+
+- **`ryuufixes.py`** -- `parse_catalogue()` replaces `parse_page()`,
+  `_parse_items()`, `_cross_check()`, the nine page regexes and `STRICT`. It
+  refuses a non-array, an empty array, an entry without `appid`/`fixes`, and a
+  fix without `href`/`filename`; the reasons replace the count cross-check, which
+  is what used to turn a silent parse failure into a refusal.
+- **`listings()` no longer needs a credential.** The catalogue is public; the
+  archive is not, so `fetch()` still refuses without a cookie. `listings()` keeps
+  its `cookie` parameter because every call site passes one, and ignores it.
+- **`fetch()`, `for_appid()` and the dataclasses are unchanged** in signature and
+  behaviour -- the 401/truncation/zip-magic/`--out` checks all still apply.
+- **Checks** -- the page fixture became the two real catalogue records, and 25
+  page-parser checks became 22 catalogue checks. The `_redability` block went
+  from 14 page mutations to 6 schema ones; a mutation for code that no longer
+  exists reports "stale", not "red".
+- **Docs** -- the module docstring, the `fixes --ryuu` help, `README.md`,
+  `PROJECT.md` and `PORTING.md` all claimed there was no endpoint. They now state
+  the measured one.
+
+### What was checked, and how it was shown red
+
+- Live fetch: `listings("")` returns **512 games / 520 fixes**; Forza Horizon 6
+  comes back with its `extra_steps` note; 007 First Light with none; 23 rars are
+  recognised as not applicable.
+- `zaku_check`: **1620 passed, 0 failed**. `prep_check` **58**, `selftest` **482**,
+  `manifest_check` **48**. `fixes_check` is 146.
+- The six new `ryuufixes` mutations were each measured in a child process, and
+  all six went red: array guard, empty-array guard, appid guard, href guard,
+  `steps` prose, and the derived flag. The driver's own baseline did not pass
+  today -- it stopped on `Unreachable: the fix catalogue answered HTTP 502` -- so
+  the measurements are per-mutation, not a single sweep.
+- **A refusal had to change to become red.** "A document that is not an array"
+  was first written as "did `parse_catalogue` raise", and disabling the array
+  guard left the per-entry guard raising for the same fixture. The check now
+  asserts the *reason* (`"not an array"` in the message), which is what the
+  mutation can break.
+- **The service is flaky and the user agent matters.** Python's default
+  `urllib` agent gets **403** and an empty `User-Agent` gets the connection reset;
+  the module's own `zaku/1 (+https://localhost)` got 200 on every retry, and one
+  earlier burst of requests answered **502**. That is why `USER_AGENT` stays and
+  why the 502 path is worth naming rather than retrying away.
+
+### The mutation run left the tree dirty once
+
+A `_redability` invocation killed at the tool timeout had applied the
+`steps=""` mutation to `ryuufixes.py` and never reached its `finally`. The
+next run's repair loop restores from `.zaku-red`, so the marker is what makes
+that recoverable -- but until the next run starts, `git diff` shows a file that
+is *not* the code under test. If a suite fails after an interrupted mutation run,
+check for `*.zaku-red` before believing the failure.
+
+## 2026-10-23 - the second key pool is evidence, and never a source
+
+### The finding
+
+The community pool records no provenance, so a key that came from it is `suspect`
+and is refused without `--allow-suspect-key`. That is honest, but it is also the
+end of the argument: there was no way for two independent copies to make a key
+usable, and a user with a correct key and no lua had nothing to appeal to.
+
+ManifestHub publishes a `depotkeys.json` that is a **separate set of uploads**,
+not a copy of the community pool. Measured on this host:
+
+| | count |
+|---|---|
+| entries | 288,381 |
+| with a key | 175,781 |
+| agree with the community pool | 175,741 |
+| genuinely disagree | **4** (depots 2473120, 2473121, 3029930, 3929250) |
+| pool blank, ManifestHub fills | 13 |
+| ManifestHub blank, pool fills | 3,388 |
+| empty values in ManifestHub | 112,600 |
+
+Agreement is evidence. The 3,388 the other way are why the pool stays first and
+ManifestHub is a corroborator, not a replacement.
+
+### What landed
+
+- **`keys.py`** -- `manifesthub_load()` (cached, one GET, never raises),
+  `corroborate()`, and the `CORROBORATED` state. The rule is narrow on purpose:
+  it applies only to `wanted ∩ current SUSPECT`. A key from a provider, a lua or
+  `config.vdf` is never touched, ManifestHub never introduces a depot, and the
+  112,600 empty values are dropped at fetch time so first-writer-wins cannot be
+  poisoned by them.
+- **The four conflicts are never auto-adopted.** The pool value stays, the state
+  stays `suspect`, and one aggregate warning names the ids -- never the two
+  values.
+- **`plan.py` / `fetch.py` / `zakuro_cli.py`** -- the result is exposed through
+  `plan` and `plan --json`; there is no `zaku keypool` command. `--no-manifesthub`
+  disables the lookup and `ZY_MANIFESTHUB` moves the cache.
+- **Tests** -- 25 offline `_keypool_checks` in `zaku_check.py`; eight corroboration
+  mutations in `_redability.py`; nine stale mutation patterns repaired after the
+  rewrite.
+
+### What was checked, and how it was shown red
+
+- `zaku_check`: **1623 passed, 0 failed**. `prep_check` **58**, `selftest` **482**,
+  `manifest_check` **48**.
+- `_redability`: **278** labels, **0 stale**; the eight new corroboration labels
+  and the nine repaired ones were each measured red through the check seam.
+- **A full single-run sweep was attempted on 2026-10-23 and did not complete.**
+  The driver stopped at its baseline gate with `875 passed, 2 failed`:
+  `web: the right token is let in` and `web: the page is still serving after
+  every one of those`. `zaku_check._fetch_job_checks` run alone is
+  **105 passed, 0 failed**, so the pair is an interaction in the driver's
+  baseline rather than a broken check. The per-label measurements above are
+  the evidence for this change until that is fixed.
+- The empty-value rule is the one that matters most: a ManifestHub entry with an
+  empty string must not promote an existing `suspect` depot, and must not add a
+  depot the plan did not ask for.
+
+## 2026-10-22 - the last two failures were a fact about the host, and they now fall back
+
+### The finding
+
+Two `zaku_check` checks read `C:\Games\A Date with Death\ADatewithDeath.exe` and
+recorded **failures** when it was absent:
+
+```
+prep: a real game importing neither candidate is refused
+      [needs C:\Games\A Date with Death\ADatewithDeath.exe]
+```
+
+They had said that on every run on this machine, for months, and `PROJECT.md`
+called them honest negatives. Honest about which file they wanted, yes -- but
+they were still failing on a fact about a stranger's disk, and a check that
+fails for that reason tells nobody anything about this code. It also meant no
+run on this host had ever been green.
+
+**`prep_check`'s copy was worse, and quieter.** Its version was
+
+```python
+real_clean = Path(r"C:\Games\A Date with Death\ADatewithDeath.exe")
+if real_clean.is_file():
+    ...
+```
+
+with no `else`. Where the game is absent the check does not fail, it **does not
+exist** -- `prep_check` reported 57 checks and nothing in the output said one was
+missing. That is `PROJECT.md` rule 1's failure mode in its purest form: not a
+check that cannot fail, but a check that is not there.
+
+### What landed
+
+**`prep_check.clean_executable()`** -- the installed game if it is there, else
+`vendor/gbe_fork/steamclient_loader_x86.exe`. The fallback was chosen by
+measurement, not convenience:
+
+| property | value | why it matters here |
+|---|---|---|
+| imports | `user32`, `kernel32`, `advapi32`; **not** `winmm`, **not** `version` | it is refused for exactly the reason the check is about, and the refusal names what it does import |
+| committed | `vendor/gbe_fork/` | present in every checkout, identical bytes on every host |
+| authorship | gbe_fork's C++ build, not this repository | a fixture written by the same reader only proves the reader agrees with itself -- which is why a hand-built "clean game" would have been worthless here |
+
+**The names now say *executable*, not *game*.** The fallback is not a game and
+the check name should not claim it is; the installed game is still preferred and
+the comment above each use says so. The pair keeps its `needs ...` branch only
+for the case where **both** are missing, which is a broken checkout, and it now
+names both.
+
+### What was checked, and how it was shown red
+
+- `prep_check`: **58 passed, 0 failed** -- one more than before, because the check
+  that used to vanish now runs.
+- `zaku_check`: **1598 passed, 0 failed**. A clean tree is green on this host for
+  the first time.
+- **Shown red, both of them:**
+  - `prep.ExeReport.needs_nothing` forced to `False` turns
+    `real: an executable importing neither API needs nothing` red, and its detail
+    names the fixture that ran (`the committed gbe_fork loader:
+    steamclient_loader_x86.exe (x86)`).
+  - `prep.proxy_target` made to return a name instead of raising turns **both**
+    of the pair red, naming the fallback in the detail.
+
+### The counts
+
+Read off the 2026-10-22 runs:
+
+| suite | total | pass | env |
+|---|---|---|---|
+| `zaku_check` | 1598 | 1598 | **0** |
+| `prep_check` | 58 | 58 | -- |
+| `selftest` | 482 | 482 | -- |
+| `manifest_check` | 48 | 48 | -- |
+
+**2138** across the three, **2186** with `manifest_check`; `prep_check` 57 -> 58
+is the check that stopped being skipped.
+
+## 2026-10-22 - the mutation driver runs here again, because the fixture stopped asking the service
+
+### The finding
+
+`_redability.py` returned at its baseline gate and measured **nothing**, and
+`PROJECT.md` had been recording that as a known condition. The cause was in the
+gate's own input, not in the driver:
+
+- `run_fixes_checks()` called `gamefixes.fixes("3768760")` **15 times**, once per
+  check in the `--fetch` group of `buildinfo_check.py`, to get the fix those
+  checks act on.
+- lua.tools answers a **guest `404`** for that title -- its fix is behind the
+  credential this box does not hold -- so `found` was `[]`,
+  `_fetch_one_fix` raised "no fix is published for 3768760", and every assertion
+  about ordering, slots and `--login` forwarding ran against a refusal instead
+  of a fix. All 15 failed on a clean tree.
+- The driver refuses to measure a red baseline, which is right, so the one tool
+  built to prove the checks can fail could not be run -- and the eleven
+  mutations aimed at those checks had never been measured on this host at all.
+
+### What landed
+
+**`real_fixes_2161700.json`** -- a real `/api/denuvo/fixes?appid=2161700` body,
+recorded 2026-10-22, and **`buildinfo_check._recorded_fixes()`**, which parses it
+with the same `gamefixes.parse_fixes` a live call uses. The seven call sites
+now read the fixture instead of the network.
+
+Three fields are the fixture's parameters rather than the recording's, and the
+helper says why each one is:
+
+| field | value | why |
+|---|---|---|
+| `appid` | `3768760` | the checks are about `_fetch_one_fix`, not about which title a body names |
+| `manifest_filename` | `3768760.lua` | **inferred, not invented**: the dry-run check asserts these two names are printed, and only `fixapply.manifest_slot_name` and `Fix.filename` can produce them |
+| `fix_filename` | `3768760.zip` | as above |
+
+Everything else is verbatim. **One check was added** -- that the recorded body
+carries both slots -- because a body that parsed to a fix with no `manifest`
+slot would turn every claim below it back into a claim about a refusal, which is
+exactly the failure being fixed.
+
+### What went wrong, and how it was caught
+
+The first attempt cleared the two filename fields instead of setting them, on the
+reasoning that the fallback `Fix.filename` documents was the case under test.
+`--emit` then reported **one** failure: the dry run printed `3768760_fix.zip`,
+the fallback for the fix slot, where the check asserts `3768760.zip`. The check
+was right and the guess was wrong -- which is the argument for the fixture being
+recorded rather than reconstructed.
+
+### What was checked, and how it was shown red
+
+- `python _redability.py --emit` now prints **nothing**; the gate reports
+  **852 passed, 0 failed**.
+- **11 mutations previously unmeasurable here, all red**, run with `--only`:
+  - `--only "fetch:"` -- 7 of 7
+  - `--only "login:"` -- 3 of 3
+  - `--only "dry run:"` -- 1 of 1
+- `zaku_check` **1595 passed, 2 failed** -- the same two host-dependent `prep`
+  checks that need `C:\Games\A Date with Death`, and no longer the 15.
+- `prep_check` 57, `selftest` 482, `manifest_check` 48, all 0 failed.
+
+### The counts
+
+Read off the 2026-10-22 run, not carried forward:
+
+| suite | total | pass | env |
+|---|---|---|---|
+| `zaku_check` | 1597 | 1595 | 2 (host: the missing game) |
+| `prep_check` | 57 | 57 | -- |
+| `selftest` | 482 | 482 | -- |
+| `manifest_check` | 48 | 48 | -- |
+
+**2136** across the three the docs name, **2184** with `manifest_check`. The
+previous line said 2135 / 2183 with `zaku_check` at 1596 (1579 pass, 17 env);
+the 15 service-dependent failures are gone and one check was added, which is
+1596 - 15 + 1 = 1597. Mutations stay at **270**; what changed is that 11 of
+them can be measured here.
 
 ## 2026-10-21 - the archive, as a second host for the same bytes
 
@@ -121,11 +492,13 @@ not a replacement.
   treated an unaskable route as an absence and returned instead of trying the
   content host. Fixed in `cdn.fetch_manifest` (a `tried` flag) and
   `fetch._try_archive`; a check now asks the no-app-id case directly.
-- **One of the new mutations was blind.** It edited the `may_try` guard, but
-  the `if raw: return` above it already returned when the mirror succeeded, so
-  nothing could fire. The check it named was also the wrong rule. It was
-  retargeted at the mirror-fault guard, and a second mutation was added for the
-  no-app-id fallthrough.
+- **One of the new mutations never applied.** After the mirror block was
+  rewritten, its `old` text was no longer present. The driver prints
+  `SKIP (pattern gone)` and counts that with the same `blind` counter as
+  `NOT RED`, so a skip and a mutation that genuinely cannot fail look alike in
+  the summary. It was re-aimed at the guard that now exists, and a second
+  mutation was added for the no-app-id fallthrough. All ten were re-measured
+  together on 2026-10-22: **10 of 10 red**.
 - **The archive's own fault/absence distinction** is now a check on each side:
   an archive absence continues to the content host, an archive fault does not.
 

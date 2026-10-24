@@ -98,6 +98,11 @@ class Options:
     allow_suspect: bool = False
     use_config_vdf: bool = True
     use_keydb: bool = True
+    # Cross-check a community-pool key against ManifestHub's separate upload.
+    # This never adds a key the pool lacked and never replaces a disagreement;
+    # `--no-manifesthub` is for a box that cannot reach GitHub or for an operator
+    # who wants the older behaviour exactly.
+    use_manifesthub: bool = True
     config_vdf: str = ""
     depotkey: str = ""
     keys_file: str = ""
@@ -260,6 +265,7 @@ def build(package: provider_mod.Package, options: Options,
         config_vdf=options.config_vdf,
         use_config_vdf=options.use_config_vdf,
         use_keydb=options.use_keydb,
+        use_manifesthub=options.use_manifesthub,
         allow_suspect=options.allow_suspect,
         only=options.only,
         exclude=options.exclude,
@@ -646,6 +652,7 @@ def run_one(appid: int, options: Options, *, emit=None,
         config_vdf=options.config_vdf,
         use_config_vdf=options.use_config_vdf,
         use_keydb=options.use_keydb,
+        use_manifesthub=options.use_manifesthub,
         allow_suspect=options.allow_suspect,
     )
     keys_mod.attach_flag_key(resolution, options.depotkey,

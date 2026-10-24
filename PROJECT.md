@@ -62,7 +62,7 @@ spacebunny/
     ├── fixrecord.py   what a fix wrote to a game, and whether it is still there
     ├── fixapply.py    drop a fix's files in, contained and recorded
     ├── fixauth.py     the credential store for the fix sources; never prints a value
-    ├── ryuufixes.py   Ryuu's per-game fixes: scraped, because there is no API
+    ├── ryuufixes.py   Ryuu's per-game fixes, from its public JSON catalogue
     ├── fixes_check.py the checks for those five
     ├── _redability.py reverts each fix in turn to prove its check can go red
     ├── zaku_scratch.py one temporary directory per run, removed at the end
@@ -123,7 +123,7 @@ zaku fixapply "<game dir>" --from fix.zip     # drop one in. One-way, recorded
 zaku auth status                              # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>               # store a Ryuu login cookie, once
 zaku auth luatools --code ABC123              # store a lua.tools session; renews itself
-zaku fixes <appid> --ryuu --out DIR           # scrape Ryuu for this title, fetch its fix
+zaku fixes <appid> --ryuu --out DIR           # ask Ryuu's catalogue, fetch its fix
 zaku fixes 3768760 --fetch                    # build + fix straight from lua.tools
 
 zaku luatools <appid>.lua --out <root>       # download a package
@@ -132,11 +132,12 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1596 (1579 pass, 17 env)
-python prep_check.py                         # 57
+python zaku_check.py                         # 1620
+python prep_check.py                         # 58
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 270 mutations, each shown red
+python _redability.py                        # 270 mutations, a child process each
+python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -151,8 +152,34 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2135 checks across those three suites, 2183 with `manifest_check` added** - no
+**2160 checks across those three suites, 2208 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
+
+> Corrected on 2026-10-23. `zaku_check` is **1620** (1620 passed, **no**
+> environment failures), `prep_check` **58**, `selftest` **482**,
+> `manifest_check` **48** -- read off this session's runs. **2160** across the
+> three, **2208** with `manifest_check`. The 25 checks added that morning are the
+> offline `_keypool_checks` for ManifestHub corroboration; the Ryuu JSON switch
+> later the same day took `fixes_check` from 149 to 146 (25 page-parser checks
+> became 22 catalogue checks). `_redability` now carries **270** mutation labels.
+>
+> Corrected on 2026-10-22, twice. `zaku_check` is **1598** (1598 pass, and **no**
+> environment failures), `prep_check` **58**, `selftest` **482**,
+> `manifest_check` **48** -- read off this session's runs. **2138** across the
+> three, **2186** with `manifest_check`.
+>
+> The fifteen service-dependent `fetch`/`login` failures went first: they called
+> lua.tools for the fix they act on, got a guest `404` for a title whose fix
+> needs a credential, and now read a recorded body
+> (`buildinfo_check._recorded_fixes`). That is also why `_redability.py` measures
+> here again; the driver note further down, which said it could not, has been
+> corrected in place.
+>
+> The last two went after them, in the same session: the `prep` pair that wanted
+> `C:\Games\A Date with Death\ADatewithDeath.exe` now falls back to a committed
+> third-party executable when the game is absent (see the note after these
+> corrections). A clean tree is **green here for the first time** -- see
+> `CHANGELOG.md`.
 
 > Corrected on 2026-10-21, which makes the **thirteenth**. `zaku_check` is
 > **1596** (1579 pass, and the same 17 environment failures -- 15
@@ -183,14 +210,22 @@ Steam login, no child process against a real download. Run them after every comm
 > the change folded into another. The figure to trust is the one off a run,
 > and the date is what says which run.
 >
-> **The mutation driver does not run on this host, and that is not new.** Its
-> baseline is red before it measures anything: `run_fixes_checks()` reports **15
-> failures on a clean tree**, all of them the lua.tools service answering "no
-> fix is published for 3768760" for a title whose fix needs a credential this
-> box does not hold. The driver returns at its baseline gate, so it measures
-> nothing. A mutation has to be measured some other way on this host -- the
-> driver's own mechanism, with the gate skipped -- and the gate is left exactly
-> as it is, because a driver that measured against a red baseline would be
+> **The mutation driver did not run on this host until 2026-10-22, and the
+> reason was a fixture rather than the driver.** Its baseline was red before it
+> measured anything: `run_fixes_checks()` reported **15 failures on a clean
+> tree**, all of them fifteen `fetch`/`login` checks in `buildinfo_check.py`
+> calling `gamefixes.fixes("3768760")` for the fix they act on, and the service
+> answering a guest `404` for a title whose fix needs a credential this box does
+> not hold. So `found` was `[]`, every assertion about ordering and slots ran
+> against "no fix is published", and the driver -- which refuses to measure a
+> red baseline, correctly -- returned at its gate and measured nothing.
+>
+> **Fixed without touching the gate.** Those checks now read
+> `buildinfo_check._recorded_fixes()`, a real `/api/denuvo/fixes` body recorded
+> on 2026-10-22 and parsed by the same `parse_fixes` a live call uses. The
+> baseline is **852 passed, 0 failed**, and the 11 mutations aimed at those
+> checks were measured red here for the first time. The gate is unchanged: it
+> still refuses a red tree, and a driver that measured against one would still be
 > measuring the wrong tree.
 
 > Corrected on 2026-10-21, which makes the **tenth**. `zaku_check` is **1552**
@@ -315,9 +350,15 @@ carried forward rather than read off a run. It is now written from a run, and th
 per-suite numbers sit directly beside it so the total can be checked rather than
 trusted.
 
-Two of the `zaku_check` failures are host-dependent rather than broken — they want
-`C:\Games\A Date with Death\ADatewithDeath.exe`, which is not on this machine —
-and they fail identically on a clean tree.
+**No `zaku_check` failure is host-dependent any more.** Two used to be: the pair
+that wants `C:\Games\A Date with Death\ADatewithDeath.exe`, which is not on this
+machine, failed identically on a clean tree and were documented here as honest
+negatives for months. A check that fails because a stranger's disk is different
+is not telling anyone about this code, so they now prefer the installed game and
+fall back to a committed third-party binary (`prep_check.clean_executable`), and
+the fallback is what ran on 2026-10-22. `prep_check`'s own version of the same
+check used to be *skipped* when the game was absent, which is quieter and worse;
+it runs everywhere now, and that is why `prep_check` is **58** rather than 57.
 
 Three rules this codebase holds to, all learned the hard way:
 

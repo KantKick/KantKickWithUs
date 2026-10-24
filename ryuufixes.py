@@ -1,51 +1,49 @@
-"""Ryuu's per-game fixes: scraped, because there is no API for them.
+"""Ryuu's per-game fixes, from its public catalogue.
 
-**There is no JSON endpoint.** `/api/fixes` and `/api/fixes/list` both return
-404, and this was measured rather than read off a changelog. What Ryuu serves is
-one HTML page and a set of gated file URLs:
+**The catalogue is JSON and needs no credential.** `/files/fixes.json` is public,
+and measured on 2026-10-23 at 154 KB: 512 games, 520 fixes.
 
-    GET /fixes                          302 -> /login?next=/fixes  (no credential)
-    GET /fixes  (session cookie)        200, 512 game cards, no pagination
-    GET /fixes/<name>.zip               401 {"error":"Login, auth_key, or auth_code required."}
-    GET /fixes/<name>.zip (cookie)      200, the archive
+    [{"appid": "3768760", "name": "007 First Light",
+      "fixes": [{"href": "https://generator.ryuu.lol/fixes/007.first.light-voices38.zip",
+                 "filename": "007.first.light-voices38.zip",
+                 "size": "210.5 MB", "badges": ["Bypass"]}]}]
 
-So the catalogue is scraped and the archive is fetched. That is not a choice
-between a clean API and a hack — the page *is* the interface, and it is the only
-one offered.
+`extra_steps` is an **optional string** on a fix -- 2 of the 520 carry it -- and
+it is the note the site shows before the download, not a boolean. It is folded
+into `RyuuFix.steps`, with `RyuuFix.extra_steps` derived from it, so a caller
+does not have to know which shape the service sent.
 
-**The scraping is fragile and this module says so.** There is no schema, no
-version field, and no deprecation path. The selectors below are the ones the live
-page uses today, and a markup change makes them return *nothing* rather than
-raise — which is the failure mode this repository keeps getting bitten by, so
-`listings()` distinguishes "the page said there are no fixes" from "the page
-stopped looking like the page" and refuses on the second. A silently empty
-catalogue is a wrong answer wearing a straight face.
+**The archives are still gated, and that is why the cookie still exists.**
 
-**Not scraped: the vote counts, the images, the description prose.** The vote
-buttons carry `data-appid` and `data-filename`, which is more than is needed to
-find a file. Everything the archive name and badges already say is read; nothing
-else is.
+    GET /fixes                   302 -> /login?next=/fixes   (the HTML page)
+    GET /files/fixes.json        200, no credential            (the catalogue)
+    GET /fixes/<name>.zip        401 {"error":"Login, auth_key, or auth_code required."}
+    GET /fixes/<name>.zip        200 with a session cookie     (the archive)
 
-**Two link shapes, both real.** An ordinary fix is an `<a href>` inside
-`.fix-item`. A fix with extra steps is a `<div class="fix-item--extra">` carrying
-`data-dl-href`, because the click opens a modal before downloading. A parser that
-only handled the first would report one of the two live fixes on this service as
-not existing.
+So a login is needed to download a fix, and not to list them. `listings()` keeps
+its `cookie` parameter because every call site already holds one; it is ignored,
+and `fetch()` is the function that refuses without it.
 
-    appid 2483190  data-dl-href=".../ForzaHorizon6.zip"                       Bypass/Tested/Extra Steps
-    appid 3768760  <a href=".../007.first.light-voices38.zip">                Bypass
-    appid 3764200  data-dl-href=".../Resident.Evil.Requiem...-voices38.rar"    rar
+**The parser refuses rather than returns nothing.** There is no schema and no
+version field on this endpoint, so a renamed field or an error page served with a
+200 would otherwise produce an empty or short catalogue -- which reads exactly
+like "this game has no fix", the failure this repository keeps refusing to ship.
+`parse_catalogue()` therefore requires the shape it relies on and raises
+`Unreachable` on anything else: a body that is not JSON, a document that is not
+an array, an empty array, an entry without `appid` or `fixes`, a fix without
+`href` or `filename`. `size` and `badges` are decoration and default to empty.
 
 **A `.rar` is refused by name, not silently skipped.** `fixapply` reads a zip
 (`fixapply.py`, `zipfile.BadZipFile`) and has no rar reader, and the repo's
-standard library promise is worth more than one extra fix format. Saying so is
-the honest answer; attempting it and reporting a partial write is not.
+standard library promise is worth more than one extra fix format. 23 of the 520
+fixes are rar. Saying so is the honest answer; attempting it and reporting a
+partial write is not.
 """
 
 from __future__ import annotations
 
 import io
-import re
+import json
 import urllib.error
 import urllib.request
 import zipfile
@@ -58,7 +56,7 @@ import log
 USER_AGENT = "zaku/1 (+https://localhost)"
 
 BASE = "https://generator.ryuu.lol"
-FIXES_PAGE = f"{BASE}/fixes"
+CATALOGUE = f"{BASE}/files/fixes.json"
 
 TIMEOUT = 60
 
@@ -70,14 +68,6 @@ UNAUTHORIZED = ("Login, auth_key, or auth_code required.")
 # absent -- see the module docstring -- and the two differ enough that guessing
 # would be worse than refusing.
 ZIP_MAGIC = b"PK\x03\x04"
-
-# **The one condition every page-shape refusal reads.** `parse_page` has three
-# independent ways to notice that a body is not Ryuu's fixes page, and they are
-# mutually redundant -- measured, not assumed. That redundancy is deliberate and
-# stays; this flag is what makes it *testable*. With three separate conditions
-# each shadowing the other two, no single mutation can be shown red, and a guard
-# that cannot fail is worse than no guard.
-STRICT = True
 
 
 class Unreachable(Exception):
@@ -124,7 +114,7 @@ class RyuuFix:
 
 @dataclass
 class RyuuGame:
-    """One game card, with whatever fixes it carries."""
+    """One game entry, with whatever fixes it carries."""
 
     appid: str = ""
     name: str = ""
@@ -138,181 +128,92 @@ class RyuuGame:
 
 # ------------------------------------------------------------------ parsing
 #
-# Every pattern below is anchored on something structural -- an attribute name, a
-# class, a tag -- rather than on the prose or the layout around it, because the
-# surrounding markup is exactly what a redesign changes and the attribute is what
-# a redesign keeps.
-
-_CARD = re.compile(
-    r'<div class="game-card"[^>]*\bid="game-(?P<appid>\d+)"[^>]*'
-    r'data-name="(?P<name>[^"]*)"[^>]*'
-    r'data-fix-count="(?P<count>\d+)"', re.I)
-
-# A fix entry.
-#
-# **The opener is `fix-item` followed by a non-`-`, because `fix-item--extra` and
-# `fix-item-click` both start with it.** An earlier version matched
-# `<div class="fix-item[^"]*"` and therefore opened on the `fix-item-click` div
-# *inside* an entry, which truncated the body before its `.fix-name` and made
-# every extra-steps fix parse as zero fixes. On this service that is the Forza
-# Horizon 6 entry, and the count silently disagreed with the page.
-#
-# **The terminator looks for the next entry opener and nothing else.** The two
-# bugs this replaced were both terminators that matched something other than a
-# sibling, and both cost fixes silently:
-#
-#   * offering `</div></div></div>` as an end -- those divs close the *card*, so
-#     it fired early and ate the following entry's head;
-#   * looking for `fix-item` followed by anything -- `fix-item-right` and
-#     `fix-item-click` live *inside* an entry, so the first entry's body ended
-#     before its `.fix-name` and every entry read as zero.
-#
-# An entry opener is `class="fix-item`, then `"` (bare) or ` --extra`.
-#
-# **`--extra` is a second class token, not a suffix on the first.** The markup is
-# `class="fix-item fix-item--extra"`, and an earlier version tested the character
-# straight after the first token, so every entry -- extra-steps or not -- reported
-# `extra_steps=False`. The page offers the same information twice, in the
-# modifier and in a `data-badge-key="extra_steps"` badge; this reads the
-# modifier, and `parse_page` cross-checks the two against each other rather than
-# trusting either.
-_ITEM = re.compile(
-    r'<div class="(?P<classes>fix-item(?![-\w])[^"]*)"(?P<attrs>[^>]*)>'
-    r'(?P<body>.*?)'
-    r'(?=<div class="fix-item(?=[\s"])|\Z)', re.I | re.S)
-
-_EXTRA_MODIFIER = re.compile(r'(?:^|\s)fix-item--extra(?:\s|$)', re.I)
-
-_LINK = re.compile(r'<a href="(?P<a>[^"]+)"', re.I)
-_DL_ATTR = re.compile(r'data-dl-href="(?P<d>[^"]+)"', re.I)
-_FILENAME = re.compile(r'<div class="fix-name">\s*(?P<n>[^<]*?)\s*</div>', re.I)
-_SIZE = re.compile(r'<div class="fix-size">\s*(?P<s>[^<]*?)\s*</div>', re.I)
-_BADGE = re.compile(r'data-badge-key="(?P<k>[^"]+)"', re.I)
-_STEPS = re.compile(r'<span class="fix-extra-steps-raw"[^>]*>(?P<s>.*?)</span>',
-                    re.I | re.S)
+# `/files/fixes.json` has no schema and no version field, so the shape this
+# section requires is the shape it was measured against. A field that stops
+# arriving is a refusal, never a default -- see the module docstring.
 
 
-def _unquote(text: str) -> str:
-    import html
+def _text(value: Any) -> str:
+    """A stripped string from a JSON value, or `""` for anything else.
 
-    return html.unescape(text or "").strip()
-
-
-def parse_page(body: str) -> list[RyuuGame]:
-    """Every game card on the page, with its fixes.
-
-    **Three independent refusals, and the redundancy is the point.**
-
-    They are mutually redundant: disabling any one still leaves the other two
-    refusing a renamed card and a response that is not the page. That was
-    measured while writing this, not assumed -- three separate mutations aimed at
-    them each reported "NOT RED", and each was right to, because there was
-    nothing left to break.
-
-    The redundancy stays. Three independent ways for the parser to notice that
-    the page is not the page is a good trade against the failure this module
-    exists to prevent. `STRICT` is what makes that testable: it is the one
-    condition every refusal reads, so a single edit turns the whole set off and
-    a check can be shown red. Without it, three interdependent conditions each
-    shadow the other two and none of them can be shown to fail.
+    Everything this endpoint carries is a string, but this is the boundary with
+    somebody else's JSON: a number or a null is a schema change, and an empty
+    string here is what the required-field checks below then refuse.
     """
-    if STRICT:
-        if "<div class=\"game-card\"" not in body:
-            raise Unreachable(
-                "Ryuu's fixes page did not contain any game cards. Either the "
-                "page changed shape or the response was not the page -- "
-                "refusing, because an empty catalogue here is "
-                "indistinguishable from a game that has no fixes. Nothing has "
-                "been written.")
-        if "game-card" in body and not _CARD.search(body):
-            raise Unreachable(
-                "Ryuu's fixes page has game cards but none matched this "
-                "parser's shape (id=game-<appid>, data-name, data-fix-count). "
-                "The markup has probably changed. Nothing has been written.")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def parse_catalogue(payload: Any) -> list[RyuuGame]:
+    """The games in a decoded `/files/fixes.json`, or `Unreachable`.
+
+    The shape below is required; `size` and `badges` are decoration and are read
+    as empty when absent. A short catalogue and an empty one are the two answers
+    that must never be invented -- `for_appid` reports "no such game" off this
+    list, so a parser that quietly skips an entry turns a schema change into a
+    confident wrong answer.
+    """
+    if not isinstance(payload, list):
+        raise Unreachable(
+            f"{CATALOGUE} did not return a JSON array (it returned "
+            f"{type(payload).__name__}). Refusing rather than reporting an "
+            f"empty catalogue. Nothing has been written.")
+    if not payload:
+        raise Unreachable(
+            f"{CATALOGUE} returned an empty array. It listed 512 games with a "
+            f"fix when this was measured on 2026-10-23, so an empty answer is "
+            f"far more likely to be a broken response than a service that has "
+            f"withdrawn every fix. Refusing rather than reporting an empty "
+            f"catalogue. Nothing has been written.")
 
     games: list[RyuuGame] = []
-    # Split on the card openers so each block can be parsed independently: a
-    # regex finditer over one pattern would give the position of each match but
-    # not the text between this one and the next.
-    starts = [m for m in re.finditer(r'<div class="game-card"', body, re.I)]
-    for index, opener in enumerate(starts):
-        end = starts[index + 1].start() if index + 1 < len(starts) else len(body)
-        head = _CARD.match(body, opener.start())
-        if not head:
-            continue
-        fixes = _parse_items(body[opener.start():end])
-        _cross_check(head, fixes)
-        games.append(RyuuGame(
-            appid=head.group("appid"),
-            name=_unquote(head.group("name")),
-            fixes=fixes))
-
-    if STRICT and not games:
-        raise Unreachable(
-            f"Ryuu's fixes page matched {len(starts)} game cards and parsed "
-            f"none of them. Refusing rather than reporting an empty catalogue.")
+    for index, entry in enumerate(payload):
+        if not isinstance(entry, dict):
+            raise Unreachable(
+                f"{CATALOGUE} entry {index} is not an object (it is "
+                f"{type(entry).__name__}). The schema has probably changed. "
+                f"Nothing has been written.")
+        appid = _text(entry.get("appid"))
+        raw_fixes = entry.get("fixes")
+        if not appid or not isinstance(raw_fixes, list):
+            raise Unreachable(
+                f"{CATALOGUE} entry {index} has no appid or no fixes list "
+                f"(appid={appid!r}, fixes={type(raw_fixes).__name__}). The "
+                f"schema has probably changed. Nothing has been written.")
+        games.append(RyuuGame(appid=appid, name=_text(entry.get("name")),
+                              fixes=_parse_fixes(raw_fixes, appid)))
     return games
 
 
-def _cross_check(head: "re.Match[str]", fixes: list[RyuuFix]) -> None:
-    """The page states each game's fix count twice: as `data-fix-count` and as
-    prose in the toggle ("1 fix"). It also states "has extra steps" twice, as a
-    class modifier and as a badge.
-
-    **Comparing the two is what turns a parser bug into a refusal.** Each of the
-    three defects this parser had -- a terminator matching `fix-item-right`, a
-    terminator matching the card's closing divs, and `--extra` read off the wrong
-    class token -- made a real fix disappear or mislabel itself *silently*.
-    Counting against the page's own number catches all three, and the cost is
-    three lines.
-    """
-    declared = int(head.group("count"))
-    if len(fixes) != declared:
-        raise Unreachable(
-            f"game {head.group('appid')} ({_unquote(head.group('name'))}) declares "
-            f"{declared} fix(es) on the page and this parser read {len(fixes)}. "
-            f"That is a parse failure, not an empty catalogue, so it is refused "
-            f"rather than reported. Nothing has been written.")
-    for fix in fixes:
-        badged = "extra_steps" in fix.badges
-        if badged != fix.extra_steps:
-            raise Unreachable(
-                f"game {head.group('appid')}: {fix.filename} says it has extra "
-                f"steps twice and the two disagree (class modifier says "
-                f"{fix.extra_steps}, badge says {badged}). The markup has "
-                f"probably changed. Nothing has been written.")
-
-
-def _parse_items(block: str) -> list[RyuuFix]:
-    """The fixes inside one card's markup."""
+def _parse_fixes(raw: list[Any], appid: str) -> list[RyuuFix]:
+    """The fixes inside one game's entry."""
     out: list[RyuuFix] = []
-    for item in _ITEM.finditer(block):
-        body = item.group("body")
-        attrs = item.group("attrs")
-        classes = item.group("classes")
-        name = _FILENAME.search(body)
-        if not name:
-            continue
-        dl = _DL_ATTR.search(attrs) or _DL_ATTR.search(body)
-        link = _LINK.search(body)
-        url = ""
-        if dl:
-            url = dl.group("d")
-        elif link:
-            url = link.group("a")
-        if not url:
-            continue
-        size = _SIZE.search(body)
-        steps = _STEPS.search(body)
-        badges = [_unquote(m.group("k")) for m in _BADGE.finditer(body)]
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise Unreachable(
+                f"{CATALOGUE} app {appid} fix {index} is not an object (it is "
+                f"{type(item).__name__}). The schema has probably changed. "
+                f"Nothing has been written.")
+        href = _text(item.get("href"))
+        filename = _text(item.get("filename"))
+        if not href or not filename:
+            raise Unreachable(
+                f"{CATALOGUE} app {appid} fix {index} has no href or no "
+                f"filename (href={href!r}, filename={filename!r}). The schema "
+                f"has probably changed. Nothing has been written.")
+        # `extra_steps` is prose, not a flag: the note the site shows before the
+        # download. It is folded into `steps` and the flag is derived from it.
+        note = item.get("extra_steps")
+        steps = _text(note)
+        has_note = bool(steps) if isinstance(note, str) else bool(note)
+        badges = [_text(b) for b in item.get("badges") or [] if _text(b)]
         out.append(RyuuFix(
-            name=_unquote(name.group("n")),
-            url=url,
-            filename=_unquote(name.group("n")).rsplit("/", 1)[-1],
-            size_text=_unquote(size.group("s")) if size else "",
+            appid=appid,
+            url=href,
+            filename=filename,
+            size_text=_text(item.get("size")),
             badges=badges,
-            steps=_unquote(steps.group("s")) if steps else "",
-            extra_steps=bool(_EXTRA_MODIFIER.search(classes))))
+            steps=steps,
+            extra_steps=has_note))
     return out
 
 
@@ -326,7 +227,7 @@ def _get(url: str, headers: dict[str, str] | None = None,
     most important answer this module has, and returning it as a tuple puts the
     burden on every call site to remember. `gamefixes._get` deliberately does the
     opposite, because there 404 is an ordinary answer. The difference is that 404
-    means "no fixes for this title" here too, and 401 never does.
+    means "not there" here too, and 401 never does.
     """
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, **(headers or {})})
@@ -347,33 +248,38 @@ def _get(url: str, headers: dict[str, str] | None = None,
                 f"  Log in at {BASE} once, then `zaku auth ryuu` and paste the "
                 f"session cookie. Nothing has been written.") from exc
         if exc.code == 404:
-            raise Unreachable(f"{url} -> HTTP 404 (no such fix)") from exc
+            raise Unreachable(f"{url} -> HTTP 404 (not there)") from exc
         raise Unreachable(f"{url} -> HTTP {exc.code} {text[:160]}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise Unreachable(f"{url} -> {exc}") from exc
 
 
 def listings(cookie: str = "") -> list[RyuuGame]:
-    """Every game Ryuu has a fix for. **Needs a credential** for the page to
-    return anything but a redirect to login.
+    """Every game Ryuu has a fix for. **Needs no credential.**
 
-    The redirect is followed by `urlopen` and lands on Discord, whose HTML has no
-    game cards -- which `parse_page` then refuses. That refusal is correct but the
-    message would be about markup rather than about being logged out, so the
-    unauthenticated case is caught first and named as itself.
+    `cookie` is accepted and **ignored**: the catalogue is public, and every call
+    site already holds a session it passes along. `fetch()` is where that session
+    is actually required.
+
+    A body that is not JSON is refused rather than decoded leniently, because a
+    proxy error page and a service with no fixes are otherwise the same answer.
     """
-    if not (cookie or "").strip():
-        raise Unauthenticated(
-            f"reading Ryuu's fixes needs a login cookie. Run `zaku auth ryuu` "
-            f"after logging in at {BASE}. Nothing has been written.")
-    _status, body, _headers = _get(FIXES_PAGE, {"Cookie": f"session={cookie.strip()}"})
-    return parse_page(body.decode("utf-8", "replace"))
+    _status, body, _headers = _get(CATALOGUE)
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        head = body[:120].decode("utf-8", "replace")
+        raise Unreachable(
+            f"{CATALOGUE} did not come back as JSON ({exc}): {head}. Refusing "
+            f"rather than reporting an empty catalogue. Nothing has been "
+            f"written.") from exc
+    return parse_catalogue(payload)
 
 
 def for_appid(appid: int | str, cookie: str = "") -> RyuuGame:
-    """One game's card. Raises `Unreachable` when the page has no such game.
+    """One game's entry. Raises `Unreachable` when the catalogue has no such game.
 
-    The whole page is fetched and filtered rather than asking for one game,
+    The whole catalogue is fetched and filtered rather than asking for one game,
     because there is no per-appid URL to ask. That is also why the refusal names
     how many games were listed: "no such app id" from a catalogue that parsed
     nine games and "from a catalogue of 512" are different problems, and only the
@@ -385,7 +291,7 @@ def for_appid(appid: int | str, cookie: str = "") -> RyuuGame:
         if game.appid == wanted:
             return game
     raise Unreachable(
-        f"Ryuu's fixes page has no game with app id {wanted}; it lists "
+        f"Ryuu's catalogue has no game with app id {wanted}; it lists "
         f"{len(games)} game(s) with a fix. That is the answer 'not on Ryuu', "
         f"not a failure.")
 
@@ -482,7 +388,8 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(
-        prog="ryuufixes", description="Browse Ryuu's per-game fixes (scraped).")
+        prog="ryuufixes",
+        description="Browse Ryuu's per-game fixes (public JSON catalogue).")
     parser.add_argument("game", nargs="?", default="", help="app id")
     parser.add_argument("--cookie", default="", help="session cookie")
     parser.add_argument("--json", action="store_true")

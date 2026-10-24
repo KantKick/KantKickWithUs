@@ -151,33 +151,39 @@ which is a different fetch path" — that is the mechanism, and it has been clos
 at the fetch side. It is *not* a claim about the original Ch.3 run: that run's
 output is not on disk and §2 says it is unrecoverable.
 
-The `plan.py` work from the old section 5 is still unbuilt and still wanted:
-**A** (split the single `unread` bucket at `plan.py:744` into "had a name/oslist"
-and "no evidence at all", the second much louder and naming the three fixes),
-**B** (an `os_evidence` field on the plan row and its `to_dict()`), **C** ("manifest
-present but no usable key" as its own reported reason), **E** (tests). **D**
-(post-download foreign-depot warning) stays optional and should be asked about.
-
-The defect itself is unchanged and still worth fixing: a depot kept with *zero*
-evidence is currently presented exactly like one positively confirmed, which
-contradicts `README.md`'s claim that "kept is never mistaken for a verdict".
+The `plan.py` work from the old section 5 -- **A**, **B**, **C** and **E** --
+**landed 2026-10-19**, and this paragraph said otherwise until 2026-10-23.
+`unread` is split into `unread` (a name or `oslist` placed the depot) and
+`no_evidence` (nothing did, with a louder note naming the three fixes);
+`DepotPlan.os_evidence` carries `oslist`/`name`/`listing`/`none` in `to_dict()`;
+and a manifest that is present but has no usable key is its own row reason. The
+defect this closed is the one that paragraph used to describe: a depot kept with
+*zero* evidence was presented exactly like one positively confirmed, which
+contradicted `README.md`'s claim that "kept is never mistaken for a verdict".
+Twelve checks in `_platform_checks` and three `os evidence:` mutations hold it
+(`PLAN.md` §2). **D** -- the post-download foreign-depot warning -- was never
+built, is still optional, and should be asked about rather than assumed.
 
 Do **not** change: the fail-open policy, `plan.py`'s no-network contract, or the
 three-tier order (`oslist` -> name -> listing). Reasons are in the old section 6,
 which still hold -- the cost asymmetry is that a false negative puts a Linux
 depot in a Windows folder and a false positive leaves a folder with no game in it.
 
+Line numbers in the old version of this table went stale every time a file grew,
+so it names symbols now; search for them rather than trusting a line.
+
 | thing | path |
 |---|---|
-| the note to split | `plan.py:744` (the `unread` list, `:637`, `:719`) |
-| the tier gate | `plan.py:697` -- `elif listing is not None and row.manifest_id > 0:` |
-| the tier | `plan.py:481` `platform_from_listing` |
-| the listing injection | `fetch.py:241` `build()` -> `fetch.py:265` `manifest_listing()` |
-| **where the fix belongs** | `fetch.py`, sidecar preference over the mirror |
+| the two buckets | `plan.build_plan`, the `unread` and `no_evidence` lists (search `no_evidence`) |
+| `os_evidence` | `plan.DepotPlan.os_evidence` and `os_evidence_of` |
+| the tier gate | `plan.build_plan` -- `elif listing is not None and row.manifest_id > 0:` |
+| the tier | `plan.platform_from_listing` |
+| the listing injection | `fetch.build()` -> `fetch.manifest_listing()` |
+| where the sidecar preference lives | `fetch.manifest_listing`, package sidecar first |
 | the contaminated folder | `C:\Users\Mfree\zakuro-depots\Higurashi When They Cry Hou - Ch.3 Tatarigoroshi` |
 | its manifest cache | `C:\Users\Mfree\zakuro-depots\.zaku\depotcache\` (all three present) |
 | a lua that works | `C:\Steam\config\stplug-in\472870.lua` -- **read only, never write to `C:\Steam`** |
-| seam list to extend | `_redability.py:130-163` |
+| seam list to extend | `_redability.py`'s `MUTATIONS` list (search `os evidence:`) |
 
 This command works, and is how the good tree was produced:
 
@@ -489,11 +495,14 @@ forward.**
    to the content host. It now leaves `outcome` empty when no template could be
    used, and `fetch._try_archive` returns `may_try=True` for that case. The
    distinction is the whole design, so it is checked directly.
-2. **A mutation that could not go red.** It edited the `may_try` guard after the
-   mirror call, but `if raw: return` above it already returned on success, so
-   the rule it claimed to break was never reached. It was retargeted at the
-   mirror-fault guard, and a separate mutation now covers the no-app-id
-   fallthrough.
+2. **A mutation whose pattern no longer matched.** After the mirror block was
+   rewritten, the mutation's `old` text was gone. The driver prints
+   `SKIP (pattern gone)` and counts that with the same `blind` counter as
+   `NOT RED`, so a skipped mutation and one that genuinely cannot fail look
+   alike in the summary. This was a harness skip, not evidence that the rule is
+   untestable. It was re-aimed at the guard that now exists, a separate mutation
+   covers the no-app-id fallthrough, and all ten `manifest source` mutations
+   were re-measured red together on 2026-10-22.
 
 **Files:** `cdn.py` (`ARCHIVE_MIRRORS`, `tried` in `fetch_manifest`),
 `fetch.py` (`MANIFEST_SOURCES`, `_try_archive`, the ladder), `zakuro_cli.py`
@@ -525,19 +534,32 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-10-21 run that added the archive host (eight new checks),
-then the 2026-10-21 run that added `zaku archive --add/--tag` (seven new
-checks), then the 2026-10-21 run that added `zaku getraw` and the page's
-one-tab-one-view rework:
+Read off the 2026-10-23 runs: the morning's after the ManifestHub corroboration
+checks and the 25 offline `_keypool_checks`, the afternoon's after the Ryuu JSON
+switch, which took `fixes_check` from 149 to 146 (25 page-parser checks became 22
+catalogue checks):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1596** total, 1579 pass | the same 17 environment failures: 15 service-dependent `fetch`/`login`, and 2 host-dependent -- they need `C:\Games\A Date with Death\ADatewithDeath.exe` and fail on a clean tree |
-| `prep_check` | **57** | |
+| `zaku_check` | **1620**, 0 failed | clean-tree run on 2026-10-23, after the ManifestHub corroboration checks and the Ryuu JSON switch |
+| `prep_check` | **58** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2135**, or **2183** with `manifest_check` | |
-| `_redability` | **270** mutations, all red | 7 in the `autocrack` seam; the `steamcmdinstall`, `webpage` and `getraw` seams are registered but carry no mutations yet, and the driver still aborts on this host at the known fetch-patching baseline, so the ten `manifest source` mutations were measured through its `--emit` child and verified-restore loop |
+| | **2160**, or **2208** with `manifest_check` | |
+| `_redability` | **270** mutations | 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 9 stale patterns repaired; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
+
+**`_redability`'s baseline gate passes; the full sweep still has not run end to
+end.** On 2026-10-23 the gate twice reported failures a re-run did not
+reproduce: first `875 passed, 2 failed` (`web: the right token is let in` and
+`web: the page is still serving after every one of those`), then `815 passed, 1
+failed`, `CRASH Unreachable: the fix catalogue answered HTTP 502`. Measured
+again in the driver's own configuration -- `run_fixes_checks()` inside
+`zaku_scratch.scratch()` -- it is **874 checks, 0 failed**, so the two `web`
+failures were an interaction that did not recur, and the 502 was the external
+service rather than the tree. What still stops one run is the driver's shape:
+a child process per mutation, over an hour, at a tool timeout. The eight
+corroboration labels, the nine repaired ones and the six `ryuufixes` labels were
+each measured individually, and all six of the new ones went red.
 
 **Staging is clear.** `C:\zaku-test\staging\` held four SIGNALIS and name-probe
 fixtures and they were removed. `C:\zaku-test\` itself is an empty parent now.
@@ -547,25 +569,67 @@ Himatsubushi` (app 526490) is patched and verified. **SIGNALIS at
 `C:\Users\Mfree\Downloads\ABDM\SIGNALIS` (app 1262350) was patched by the
 operator after `903b910` landed, and the operator confirmed it works.**
 
+### Open, and not started as of 2026-10-23
+
+Written down so the findings survive the session. None of these is authorized; do
+not start one without the operator saying so.
+
+1. **The `_redability` full sweep.** The baseline gate is green as of the
+   measurement above (`874 checks, 0 failed`); what remains is the >1h single run
+   and the external service's 502. A 270/270 single-run number has still not been
+   cited. See the note above. The eight corroboration labels, the nine repaired ones and the six
+   `ryuufixes` ones were measured individually; a 270/270 single run has not been
+   cited.
+2. **Anonymous PICS appinfo.** Section 2b established that anonymous PICS
+   replaces hubcap for metadata, but the client was never built -- that section
+   closed the `.NET`-free *chunk* path, not this. On a cold appid with no package
+   and no working `steamcmd`, zaku can get a name and a DLC list
+   (`steamapi.py:44-47`, `:218`) but **not depot ids, branches or `oslist`** --
+   those come only from `steamcmd +app_info_print` or a local `.acf`
+   (`appinfo.py:12-14`). Shino and DepotDL both do anonymous PICS as a
+   first-class path. This is the one capability gap that fixes a live host
+   failure; the work is a CM client in Python, not a downloader change.
+3. **Interface.** DepotDL ships a conventional `Console.Clear()` dashboard
+   (`DepotDL.CLI/Tui/`, ~3,256 lines); Shino then re-did the same screen as a
+   Bubble Tea per-frame renderer. The second attempt is the better source if the
+   interface is ever ported. Scope (TUI vs the existing web UI) undecided.
+4. **Conflict-group scheduling.** Preventive only: `fetch.py` runs one
+   DepotDownloader process per depot sequentially (`:678`, loop `:704`), so two
+   writers into the same target do not exist today. Shelve until depot-level
+   parallelism is introduced.
+5. **macOS transport.** `depotdownloader.py` fetches win64/linux64 assets and
+   DepotDownloaderMod needs .NET 9, so `zaku fetch` cannot run on macOS as
+   shipped. Shino ships a single Go binary per platform. Document this as a
+   limitation; owning a downloader is a separate decision.
+
+The Shino/DepotDL comparison itself was read-only and lives in the session, not
+in this repo. Its conclusion, recorded here so it is not re-derived: neither is
+an improvement on zaku's core; zaku is the only one of the three that
+corroborates keys, verifies independently, patches reversibly, and has tests.
+The transferable items are PICS metadata (capability), Shino's renderer
+(interface), and conflict groups (scheduling, only if parallelized).
+
 ## 5. Copy-paste prompt for the next agent
 
 > Read `HANDOVER.md` in full before starting. There are **six** threads in it,
 > sections 1, 2, 2b, 2c, 2d and 2e; **pick the one you were asked for and do not
 > start the others.**
 >
-> **Thread 1, attribution** is the most recent request, but **nothing is
-> implemented and no placement has been chosen** -- the operator paused before
-> answering and asked for documentation only. Section 1 has the finding, the two
-> constraints any implementation must respect (journal `created` list; never
-> clobber `Zakuinfo.txt`), and the options. **Ask which placement before writing
-> code.**
+> **Thread 1, attribution** -- **landed 2026-10-20.** The operator chose both
+> placements with **write-if-absent**: `Zakuinfo.txt` written only when absent and
+> journalled only when this tool created it, plus a version line in
+> `goldberg.app_config()`'s header. The guard is `out.emulated or out.unpacked`,
+> because `PATCHED` does not mean "wrote something"; 11 checks and 6 mutations
+> hold it. Section 1 is the finding, including why the filenames cannot be
+> renamed. Do not re-open that.
 >
 > **Thread 2, Higurashi Ch.3.** Section 2's §4 is settled -- the old handover
 > said to settle it first, and it is answered: the failure was a `fetch.py`
 > sidecar-preference problem, not a `plan.py` tier problem. Do not re-investigate
-> it. The unbuilt work is `plan.py` items A, B, C and E, listed above with paths.
-> Do not change the fail-open policy, `plan.py`'s no-network contract, or the
-> three-tier order.
+> it. The `plan.py` A/B/C/E work **landed 2026-10-19** (see the revised passage
+> above and `PLAN.md` §2); **D**, the post-download foreign-depot warning, was
+> never built and needs the operator. Do not change the fail-open policy,
+> `plan.py`'s no-network contract, or the three-tier order.
 >
 > **Thread 3, hubcap-free/.lua-free/.NET-free download.** Section 2b.**Research
 > only, no code** -- and the gate is now *answered*: the tool targets **unowned**

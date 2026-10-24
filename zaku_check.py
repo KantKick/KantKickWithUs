@@ -6171,6 +6171,206 @@ def _fetch_job_checks(record) -> None:
     record("get: _phase and _progress are no-ops without a job", True)
 
 
+def _keypool_checks(record) -> None:
+    """Corroboration: a second uploader can strengthen a pool key, not replace it."""
+    import fetch as fetch_mod
+    import zakuro_cli
+    same = "a1" * 32
+    different = "b2" * 32
+    absent = "c3" * 32
+    pool = {
+        "1": {"key": same, "name": "same"},
+        "2": {"key": different[:64], "name": "different"},
+        "3": {"key": absent, "name": "absent"},
+    }
+    second = {
+        "1": same.upper(),
+        "2": "d4" * 32,
+    }
+    root = _fixture({
+        "pool.json": json.dumps(pool),
+        "manifesthub.json": json.dumps(second),
+    })
+    old_keydb = os.environ.get("ZY_KEYDB")
+    old_manifesthub = os.environ.get("ZY_MANIFESTHUB")
+    os.environ["ZY_KEYDB"] = str(root / "pool.json")
+    os.environ["ZY_MANIFESTHUB"] = str(root / "manifesthub.json")
+    try:
+        said: list[str] = []
+        with log_mod.using_sink(said.append):
+            res = keys_mod.resolve(wanted=[1, 2, 3], use_config_vdf=False)
+
+        record("keys: a pool key ManifestHub also publishes is corroborated",
+               res.state(1) == keys_mod.CORROBORATED
+               and res.origins.get(1) == keys_mod.ORIGIN_KEYDB,
+               f"{res.state(1)} {res.origins.get(1)}")
+        record("keys: a corroborated key is usable without --allow-suspect-key",
+               res.usable(1))
+        record("keys: corroboration is case-insensitive",
+               res.states.get(1) == keys_mod.CORROBORATED)
+        record("keys: a disagreement keeps the pool value",
+               res.keys.get(2) == different[:64]
+               and res.state(2) == keys_mod.SUSPECT)
+        record("keys: a disagreement is recorded by depot id",
+               res.conflicts == [2], str(res.conflicts))
+        record("keys: a disagreement is still usable only when opted in",
+               not res.usable(2) and res.usable(2, allow_suspect=True))
+        record("keys: ManifestHub silence is not corroboration",
+               res.state(3) == keys_mod.SUSPECT and 3 not in res.conflicts)
+        record("keys: the suspect list is the wanted depots that remain suspect",
+               res.suspect([1, 2, 3]) == [2, 3], str(res.suspect([1, 2, 3])))
+        record("keys: corroborated and conflict counts are reported",
+               res.manifesthub_entries == 2 and res.conflicts == [2]
+               and res.to_dict()["corroborated"] == [1],
+               str(res.to_dict().get("corroborated")))
+        warned = [line for line in said if "disagrees" in line]
+        record("keys: a disagreement warns once, not once per depot",
+               len(warned) == 1, str(warned))
+        record("keys: the aggregate conflict warning replaces per-depot noise",
+               not any("depot 2: the only candidate" in line for line in said),
+               "; ".join(said))
+        record("keys: the disagreement names the depot but never a key value",
+               any("2" in line for line in warned)
+               and all(same not in line and different[:64] not in line
+                       and "d4" * 32 not in line for line in said),
+               "a key value reached the log")
+        record("keys: to_dict carries neither value",
+               same not in repr(res.to_dict())
+               and different[:64] not in repr(res.to_dict())
+               and "d4" * 32 not in repr(res.to_dict()))
+
+        # Only a depot that was asked for is corroborated. The pool still holds
+        # the other key, but a 60 MB corroboration pass for another game is not
+        # something a plan should pay for.
+        only_one = keys_mod.resolve(wanted=[1], use_config_vdf=False)
+        record("keys: a plan resolves only the depots it asked for",
+               only_one.relevant == [1]
+               and only_one.state(1) == keys_mod.CORROBORATED)
+
+        # The gating is in `corroborate` itself, not only a consequence of
+        # `resolve` having no state for an unwanted depot. Give it one, and give
+        # depot 2 the value the second source publishes: only `wanted` may keep
+        # it out of the corroborated set.
+        direct = keys_mod.Resolution(
+            keys={1: same, 2: "d4" * 32},
+            states={1: keys_mod.SUSPECT, 2: keys_mod.SUSPECT},
+            relevant=[1, 2])
+        keys_mod.corroborate(direct, {1: same.upper(), 2: "d4" * 32},
+                             wanted=[1])
+        record("keys: corroboration is gated on the wanted depots",
+               direct.state(1) == keys_mod.CORROBORATED
+               and direct.state(2) == keys_mod.SUSPECT)
+
+        # --no-manifesthub is the exact older behaviour: no read, no state change.
+        real_loader = keys_mod.manifesthub_load
+
+        def _must_not_load(*_a, **_kw):
+            return {1: same, 2: "d4" * 32}, "loaded when it should not have been"
+
+        keys_mod.manifesthub_load = _must_not_load
+        try:
+            off = keys_mod.resolve(wanted=[1], use_config_vdf=False,
+                                   use_manifesthub=False)
+        finally:
+            keys_mod.manifesthub_load = real_loader
+        record("keys: use_manifesthub=False neither loads nor corroborates",
+               off.state(1) == keys_mod.SUSPECT and off.manifesthub == ""
+               and off.conflicts == [])
+
+        # A trusted provider/lua/config key is never demoted or rewritten by the
+        # second uploader, so there is nothing to load.
+        keys_mod.manifesthub_load = _must_not_load
+        try:
+            trusted = keys_mod.resolve(
+                plan=luatools.parse_lua(REAL_LUA, ""), wanted=[658621],
+                use_config_vdf=False, use_keydb=False)
+        finally:
+            keys_mod.manifesthub_load = real_loader
+        record("keys: a trusted key is not a corroboration candidate",
+               trusted.state(658621) == keys_mod.OK
+               and trusted.manifesthub == "" and trusted.conflicts == [])
+
+        # A broken or missing ManifestHub is a note, not a failure of the fetch.
+        broken = _fixture({}) / "missing-manifesthub.json"
+        os.environ["ZY_MANIFESTHUB"] = str(broken)
+        real_fetch = keys_mod._manifesthub_fetch
+
+        def _down() -> bytes:
+            raise OSError("network down")
+
+        keys_mod._manifesthub_fetch = _down
+        try:
+            empty, note = keys_mod.manifesthub_load()
+        finally:
+            keys_mod._manifesthub_fetch = real_fetch
+        record("keys: an unreachable ManifestHub degrades to no corroboration",
+               empty == {} and "network down" in note, note[:80])
+        record("keys: a malformed cache entry is dropped, not fatal",
+               keys_mod._flatten({"1": {"key": ""}, "x": {"key": "aa" * 32},
+                                  "2": {"key": "bb" * 32}})
+               == {2: "bb" * 32})
+        record("keys: both pool shapes flatten to the same map",
+               keys_mod._flatten({"1": same, "2": {"key": different[:64]}})
+               == {1: same, 2: different[:64]})
+
+        # The flag is on the command that actually offers it, and reaches the
+        # object the run uses. Checked through the parser rather than by reading
+        # source, so moving the argument or forgetting the assignment is red.
+        args_off = zakuro_cli.build_parser({}).parse_args(
+            ["plan", "658620", "--no-manifesthub"])
+        args_on = zakuro_cli.build_parser({}).parse_args(["plan", "658620"])
+        ctx_off = zakuro_cli.Context(args=args_off, creds=None, queue=None)
+        ctx_on = zakuro_cli.Context(args=args_on, creds=None, queue=None)
+        record("keys: --no-manifesthub reaches fetch.Options",
+               zakuro_cli._fetch_options(ctx_off).use_manifesthub is False)
+        record("keys: corroboration is on by default on plan/get",
+               zakuro_cli._fetch_options(ctx_on).use_manifesthub is True)
+
+        # A dry run builds its plan through fetch.build, and the real run resolves
+        # again. Both must carry the flag, or a dry run and the run it promises
+        # disagree about which keys are usable.
+        seen: list[dict] = []
+        real_build_plan = plan_mod.build_plan
+
+        def _spy_build(package, **kw):
+            seen.append(kw)
+            return real_build_plan(package, **{**kw, "use_keydb": False})
+
+        plan_mod.build_plan = _spy_build
+        try:
+            fetch_mod.build(_package(_fixture({"658620.lua": REAL_LUA}), 658620),
+                            fetch_mod.Options(use_manifesthub=False,
+                                              use_keydb=False))
+        finally:
+            plan_mod.build_plan = real_build_plan
+        record("keys: fetch.build forwards use_manifesthub",
+               bool(seen) and seen[-1].get("use_manifesthub") is False)
+
+        # The plan label is what a dry run prints. A corroborated key must not
+        # read as suspect or as having no key.
+        labelled = plan_mod.build_plan(
+            _package(_fixture({"658620.lua": REAL_LUA}), 658620),
+            use_keydb=False,
+            resolution=keys_mod.Resolution(
+                keys={658621: same}, origins={658621: keys_mod.ORIGIN_KEYDB},
+                states={658621: keys_mod.CORROBORATED}, relevant=[658621]))
+        text = labelled.describe()
+        record("plan: a corroborated key is named as corroborated",
+               "corroborated by ManifestHub" in text
+               and "is suspect" not in text, text[:160])
+        record("plan: a corroborated key is not treated as unusable",
+               labelled.depot(658621).key_state == keys_mod.CORROBORATED)
+    finally:
+        if old_keydb is None:
+            os.environ.pop("ZY_KEYDB", None)
+        else:
+            os.environ["ZY_KEYDB"] = old_keydb
+        if old_manifesthub is None:
+            os.environ.pop("ZY_MANIFESTHUB", None)
+        else:
+            os.environ["ZY_MANIFESTHUB"] = old_manifesthub
+
+
 def run() -> list[tuple[str, bool]]:
     """Every check. Returns `(name, passed)`."""
     del CHECKS[:]
@@ -6307,6 +6507,8 @@ def run() -> list[tuple[str, bool]]:
     keys_mod.attach_flag_key(empty, "ee" * 32, [])
     _record("keys: --depotkey with no depots does nothing",
             empty.state(9999) == keys_mod.MISSING)
+
+    _keypool_checks(_record)
 
     # --- provider, local path (no network)
     root = _fixture({"658620.lua": REAL_LUA})
@@ -10015,29 +10217,39 @@ def run() -> list[tuple[str, bool]]:
             refusal is not None and "user32.dll" in refusal
             and "kernel32.dll" in refusal, why[:200])
 
-    # The same refusal against a real title. `A Date with Death` is the game that
-    # needs nothing at all, which makes it the honest negative: a fixture would
-    # only prove the reader agrees with a fixture the reader also wrote.
-    clean_exe = Path(r"C:\Games\A Date with Death\ADatewithDeath.exe")
+    # The same refusal against a real executable. `A Date with Death` is the game
+    # that needs nothing at all, which makes it the honest negative: a fixture
+    # would only prove the reader agrees with a fixture the reader also wrote.
+    #
+    # **It is no longer the only fixture, and the pair no longer failed when it
+    # was absent.** These two checks reported `needs C:\Games\...` on every host
+    # that had never installed that game -- the same two failures for months -- and
+    # a check that fails because a stranger's disk is different is a check that
+    # says nothing about this code. `prep_check.clean_executable` prefers the
+    # installed game and falls back to a committed third-party binary, so the
+    # pair runs everywhere and is still measuring bytes this repository did not
+    # write. The names say *executable* rather than *game* for that reason.
+    clean_exe, clean_where = prep_check.clean_executable()
     if clean_exe.is_file():
         real_refusal: str | None = None
         try:
             prep.proxy_target(clean_exe)
         except prep.PeError as exc:
             real_refusal = str(exc)
-        _record("prep: a real game importing neither candidate is refused",
+        _record("prep: a real executable importing neither candidate is refused",
                 real_refusal is not None
                 and "winmm.dll" in real_refusal
                 and "version.dll" in real_refusal,
-                str(real_refusal)[:200])
+                f"{clean_where}: {real_refusal}"[:200])
         _record("prep: and it is refused for what it imports, not for being "
                 "unknown",
                 real_refusal is not None and "user32.dll" in real_refusal,
-                str(real_refusal)[:200])
+                f"{clean_where}: {real_refusal}"[:200])
     else:
-        for why in ("a real game importing neither candidate is refused",
+        for why in ("a real executable importing neither candidate is refused",
                     "and it is refused for what it imports, not for being unknown"):
-            _record(f"prep: {why}", False, f"needs {clean_exe}")
+            _record(f"prep: {why}", False,
+                    f"needs {prep_check.REAL_GAME} or {prep_check.STAND_IN}")
 
     # **BGI's target name is read from a packed SteamStub.** That is the surprise
     # worth pinning: this repo's history contains a conclusion that a packed

@@ -45,7 +45,7 @@ zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
 zaku auth status                   # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
 zaku auth luatools --code ABC123   # store a lua.tools session from `/login`; renews itself
-zaku fixes <appid> --ryuu --out D  # scrape Ryuu for this title and fetch its fix
+zaku fixes <appid> --ryuu --out D  # ask Ryuu's catalogue for this title, fetch its fix
 zaku fixes 3768760 --fetch         # build + fix straight from lua.tools, with no local files
 zaku fixes 3768760 --fetch --dry-run   # the same, rehearsed -- fetches nothing
 zaku fixes 3768760 --fetch         # the fix's build, then the fix. One command
@@ -137,6 +137,16 @@ Two things came out of it that were not the flag:
 - **The community pool's provenance is genuinely weaker**, because it records no
   flag. That is what `suspect` means here — unverifiable, not suspect-as-in-wrong.
   Pass `--allow-suspect-key` to use one.
+- **A second pool can corroborate, and only corroborate.** ManifestHub publishes
+  a separately uploaded `depotkeys.json` — 288,381 entries, 175,781 with a key,
+  175,741 of which agree with the community pool. When a `suspect` community-pool
+  key for a depot you actually asked for agrees with ManifestHub's value, the
+  state becomes `corroborated` and it is usable without `--allow-suspect-key`.
+  It is never a key source of its own, never overrides a provider, lua or
+  `config.vdf` key, and the four depots where the pools genuinely disagree
+  (2473120, 2473121, 3029930, 3929250) stay `suspect`: the run keeps the pool
+  value and reports the ids, never the two values. `--no-manifesthub` turns the
+  corroborator off; `ZY_MANIFESTHUB` moves its cache.
 
 ### One lua per package directory, and the one you name is the one you get
 
@@ -2541,23 +2551,25 @@ The six replaced binaries are no longer on this host -- Steam replaced them sinc
 the apply on 2026-09-20 -- so their post-fix side is not compared. Everything that
 can be compared, is.
 
-### Ryuu, which has no API and needs a login cookie
+### Ryuu: a public JSON catalogue, and a gated archive
 
-`generator.ryuu.lol` publishes **520 per-game fixes across 512 games**, and there
-is no JSON endpoint for any of it: `/api/fixes` and `/api/fixes/list` both
-**404**. The catalogue is one HTML page and the archives are direct gated URLs.
-Measured 2026-10-09:
+`generator.ryuu.lol` publishes **520 per-game fixes across 512 games**. Its
+catalogue is a public JSON file and the archives are direct gated URLs.
+Measured 2026-10-23:
 
 ```
-GET /fixes                              302 -> /login?next=/fixes  (no credential)
-GET /fixes        (session cookie)      200, 512 game cards, no pagination
+GET /files/fixes.json                   200, 512 games / 520 fixes, no credential
+GET /fixes                              302 -> /login?next=/fixes  (the HTML page)
 GET /fixes/<name>.zip                   401 {"error":"Login, auth_key, or auth_code required."}
 GET /fixes/<name>.zip (session cookie)  200, the archive
 ```
 
-So the catalogue is **scraped** and the archive fetched. Ryuu names three
-credential routes in its own error; the cookie is the one a Discord login
-produces, and it is the one proven here.
+So the catalogue is **read as JSON** and the archive fetched. `/api/fixes` and
+`/api/fixes/list` both 404 -- what the site actually serves is under `/files/`.
+A fix with extra steps carries the note as an `extra_steps` string on the entry
+(2 of the 520 do), which is why there is no second link shape to parse. Ryuu
+names three credential routes in its own error; the cookie is the one a Discord
+login produces, and it is the one proven here.
 
 ```
 zaku auth ryuu --cookie <value>         # once. never echoed back
@@ -2595,16 +2607,20 @@ listed**. A 200 whose body is an HTML error page passes a status check, and
 handing that to `fixapply` is a half-patched game. The archive is validated in
 memory, never by re-opening the file it is about to write.
 
-**The scraping is fragile and the module says so.** No schema, no version, no
-deprecation path. So each card's parsed fix count is compared against the count
-the page itself declares (`data-fix-count`), and a disagreement is a **refusal**
-rather than an empty answer -- a renamed CSS class must not read as "this game
-has no fixes". Three parser bugs were found by running against the live page, and
-all three made a real fix vanish silently:
+**The schema is unversioned, so the guards refuse rather than answer short.** No
+schema, no version field, no deprecation path -- so each of these is a **refusal**
+naming the reason, never a shorter catalogue: a document that is not an array, an
+empty array, an entry without `appid` or `fixes`, and a fix without `href` or
+`filename`. A renamed field must not read as "this game has no fixes".
 
-- an entry terminator matching `fix-item-right`, which is a *child* of an entry
-- an entry opener matching `fix-item-click`, likewise
-- `--extra` read as a suffix on the first class token, when it is a second one
+The page parser this replaced guarded the same way, with a worse instrument: it
+cross-checked each card's parsed count against the count the page declared in
+`data-fix-count`, because three bugs found by running against the live page each
+made a real fix vanish silently -- `fix-item-right` matching a *child* of an
+entry, `fix-item-click` likewise, and `--extra` read as a suffix on the first
+class token when it is a second one. That parser is gone; `CHANGELOG.md`
+2026-10-09 keeps the record of the bugs, since they are the reason the guards
+above are not just belt and braces.
 
 **23 of the 520 are `.rar`**, which `fixapply` cannot read. Each is named and
 refused rather than skipped, because "Ryuu has a fix for this game" and "this
@@ -2767,6 +2783,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZY_HUBCAP_KEY` | | `hubcapmanifest.com` — `Bearer smm_...` |
 | `ZY_FIXES_TOKEN` | | a lua.tools access token, for **downloading** a per-game fix. Reading the catalogue needs none — `zaku fixes` works as a guest. Measured: this expires in an hour (the live service issued `expires_in` 3599), so `zaku auth luatools --code` stores a session that renews itself instead — and this variable still wins over the store when both are present |
 | `ZY_KEYDB` | `~/.local/share/zaku/fallback_depotkeys.json` | where the community depot-key pool is cached |
+| `ZY_MANIFESTHUB` | `~/.local/share/zaku/manifesthub_depotkeys.json` | where ManifestHub's separate depot-key upload is cached. It is only read to corroborate a community-pool key, never as a key source of its own |
 | `ZY_LIBRARY` | | Steam library root for `--emit library`, instead of searching |
 | `ZY_STEAM_ROOT` | | the Steam install `zaku entitlement` writes into. Also the only way one is found |
 | `ZY_CONNECTIONS` | unset | concurrent downloads one download asks for |
@@ -3255,11 +3272,19 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1552 checks over the modules above. It **runs** aes_check and
-                    prep_check itself -- the line here used to say it did not,
-                    which was the opposite of the truth and had been for a while.
+zaku_check.py       1620 checks over the modules above. It **runs** aes_check,
+                    prep_check, fixes_check and buildinfo_check itself -- the
+                    line here used to say it did not, which was the opposite of
+                    the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
+real_fixes_2161700.json  a fixture: a real `/api/denuvo/fixes?appid=2161700`
+                    body, recorded 2026-10-22. `buildinfo_check._recorded_fixes`
+                    parses it and parameterises the app id and the two catalogue
+                    filenames; fifteen `--fetch` checks that used to call the
+                    service for this input were red on a clean tree without a
+                    lua.tools credential, which stopped `_redability.py` at its
+                    baseline gate (CHANGELOG 2026-10-22).
 real_4019221.manifest  the second fixture, and the reason there is one:
                     every manifest measured before it had *plaintext* filenames,
                     so nothing could tell that `parse_manifest` guessed whether to
@@ -3271,7 +3296,7 @@ verify_depot.py     audit a downloaded directory against a package's manifests,
 prep.py             what a downloaded game folder needs before it will run:
                     SteamStub detection, Steamworks-API and steamclient imports,
                     and PE import/export parsing
-prep_check.py       57 checks over prep, mostly against synthetic PEs, because
+prep_check.py       58 checks over prep, mostly against synthetic PEs, because
                     the positive path needs a packed binary and there are none
                     to hand
 probe_flag0.py      the flag test: needs a provider key, no download
@@ -3311,22 +3336,24 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1552 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1620 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python buildinfo_check.py# 182 checks over the build record
-python prep_check.py     #  57 checks, mostly synthetic PEs
-python _redability.py    # 254 mutations, each shown to turn a check red
+python buildinfo_check.py# 183 checks over the build record
+python prep_check.py     #  58 checks, mostly synthetic PEs
+python _redability.py    # 270 mutations, each shown to turn a check red
 ```
 
-**2091 checks across the three main suites above; 2139 with `manifest_check`.**
+**2160 checks across the three main suites above; 2208 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
-and `buildinfo_check._checks()` itself (`zaku_check.py:2911`, `:2914`, `:7057`,
-`:7065`), so those 47, 57, 450 and 182 are **already inside the 1552** — adding
-them again is what made the previous `1679` wrong. Only `manifest_check` is
-genuinely additional. (These figures are read off the 2026-10-21 run that added
-`zaku archive --add/--tag` (seven new checks); the previous `2084`/`2132` were
-`zaku getraw` and the page's one-tab-one-view rework.)
+and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
+58 (prep), 146 (fixes) and 183 (buildinfo) are **already inside the 1620** —
+adding them again is what made the previous `1679` wrong. Only `manifest_check` is
+genuinely additional. (These figures are read off the **2026-10-23** runs: the
+ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
+Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks. The
+`2091`/`2139` this block carried before that were the 2026-10-21 figures and had
+aged by **72** checks, 71 in `zaku_check` and one in `prep_check`.)
 
 Both numbers are in these docs deliberately, because a total is only meaningful
 next to what it totals — 628 + 61 + 477 was quoted as "1261" for a while, which is

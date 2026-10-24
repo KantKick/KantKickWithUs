@@ -3087,8 +3087,9 @@ def cmd_fixes(ctx: Context) -> int:
     tag = (getattr(ctx.args, "tag", "") or "").strip()
     search = (getattr(ctx.args, "search", "") or "").strip()
 
-    # Ryuu is a different service with a different credential and no JSON API,
-    # so it leaves before any of the lua.tools shapes are considered.
+    # Ryuu is a different service with a different credential -- its catalogue
+    # is public JSON, and only the archive is gated -- so it leaves before any
+    # of the lua.tools shapes are considered.
     if getattr(ctx.args, "ryuu", False):
         if not query:
             raise SystemExit("`--ryuu` needs a game: zaku fixes <appid> --ryuu")
@@ -3375,10 +3376,11 @@ def cmd_auth(ctx: Context) -> int:
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
     """`zaku fixes <appid> --ryuu`: Ryuu's fix for one game, downloaded.
 
-    Separate from `cmd_fixes`'s lua.tools branch because Ryuu has no JSON API
-    (`/api/fixes` and `/api/fixes/list` both 404 -- measured) and needs a login
-    cookie, where lua.tools needs a bearer. Merging them would give one command
-    two unrelated credentials and one exit code for three distinct failures.
+    Separate from `cmd_fixes`'s lua.tools branch because Ryuu's catalogue is
+    public (`/files/fixes.json`, no credential) and only the *archive* needs a
+    login cookie, where lua.tools needs a bearer throughout. Merging them would
+    give one command two unrelated credentials and one exit code for three
+    distinct failures.
     """
     out = (getattr(ctx.args, "out", "") or "").strip()
     destination = Path(out).expanduser() if out else Path.cwd()
@@ -3610,6 +3612,7 @@ def _fetch_options(ctx: Context, *, dry_run: bool = False) -> "fetch.Options":
         allow_suspect=ctx.args.allow_suspect_key,
         use_config_vdf=not ctx.args.no_config_vdf,
         use_keydb=not ctx.args.no_keydb,
+        use_manifesthub=not getattr(ctx.args, "no_manifesthub", False),
         depotkey=ctx.args.depotkey,
         keys_file=ctx.args.keys_file,
         entitlement_mode=ctx.args.entitlement,
@@ -4936,6 +4939,12 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                          help="do not read depot keys from Steam's config.vdf")
     getplan.add_argument("--no-keydb", action="store_true",
                          help="do not read the community key database")
+    getplan.add_argument("--no-manifesthub", action="store_true",
+                         help="do not cross-check community keys against "
+                              "ManifestHub. By default a pool key that "
+                              "ManifestHub also publishes is usable without "
+                              "--allow-suspect-key; a disagreement keeps the "
+                              "pool value and stays suspect")
     getplan.add_argument("--entitlement", default="off",
                          choices=["auto", "on", "off"],
                          help="consult the Steam install for a depot key this "
@@ -5089,8 +5098,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="with --fetch: keep every platform's depots")
     p.add_argument("--ryuu", action="store_true",
                    help="ask Ryuu instead of lua.tools, and download the fix it "
-                        "has for this app id. Ryuu has no JSON API, so this "
-                        "scrapes its fixes page and needs `zaku auth ryuu`")
+                        "has for this app id, from its public catalogue. The "
+                        "catalogue needs no login; the archive does, so this "
+                        "needs `zaku auth ryuu`")
     p.add_argument("--out", default="", metavar="DIR",
                    help="where --ryuu writes the archive (default: this "
                         "directory). Only used with --ryuu")

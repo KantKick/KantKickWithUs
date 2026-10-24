@@ -132,6 +132,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     # red is fine; silently losing the other 130 checks is not.
     for seam, label in ((zaku_check._platform_checks, "platform"),
                         (zaku_check._manifest_source_checks, "manifestsource"),
+                        (zaku_check._keypool_checks, "keypool"),
                         (zaku_check._fetch_job_checks, "fetchjobs"),
                         (zaku_check._fix_queue_checks, "fixjobs"),
                         (zaku_check._guard_refusal_checks, "guard"),
@@ -309,7 +310,8 @@ MUTATIONS = [
         "reported as a plain unreadable listing, hiding the one cause the operator "
         "can fix",
         "plan.py",
-        "                    if _key_is_the_reason(missed) and row.key_state != keys_mod.OK:\n"
+        "                    if _key_is_the_reason(missed) and row.key_state not in (\n"
+        "                            keys_mod.OK, keys_mod.CORROBORATED):\n"
         "                        row.reason = (row.reason + \"; \" if row.reason else \"\") + \\\n"
         '                            f"manifest present but no usable key: {missed}"',
         "                    if False:\n"
@@ -766,142 +768,58 @@ MUTATIONS = [
         "counts the fix half on its own line",
     ),
 
-    # ---- ryuufixes. Three of these are the parser bugs that were actually
-    # written, found by running it against the saved page. A mutation list is
-    # only worth the ones taken from a real defect; the rest would be theatre.
+    # ---- ryuufixes. The catalogue is JSON now, so these are the refusals that
+    # replaced the scrape's count cross-check: each turns one schema guard off
+    # and must make the matching check red. The page-parser mutations went with
+    # the parser; a mutation for code that no longer exists reports "stale",
+    # not "red", and that is a different failure from a check that cannot fail.
     (
-        "ryuufixes: the entry terminator matches `fix-item-right`, which is a "
-        "child of an entry rather than the next entry -- this is the bug that "
-        "made every card read as zero fixes",
+        "ryuufixes: the array guard stops naming what arrived, so a document "
+        "that is not a catalogue is refused for the wrong reason",
         "ryuufixes.py",
-        "    r'(?=<div class=\"fix-item(?=[\\s\"])|\\Z)', re.I | re.S)",
-        "    r'(?=<div class=\"fix-item(?=-)|\\Z)', re.I | re.S)",
-        "a plain fix links by <a href>",
-    ),
-    # The named substring is the check that answers *this* mutation. An earlier
-    # version pointed at the Forza card's check, which does go red -- but for the
-    # terminator mutation, and the driver then reported NOT RED on a mutation
-    # that was in fact caught. The check it names is the one about the opener.
-    (
-        "ryuufixes: the entry opener matches `fix-item-click`, which is inside "
-        "an entry -- the second half of the same pair of bugs",
-        "ryuufixes.py",
-        "    r'<div class=\"(?P<classes>fix-item(?![-\\w])[^\"]*)\"(?P<attrs>[^>]*)>'",
-        "    r'<div class=\"(?P<classes>fix-item[^\"]*)\"(?P<attrs>[^>]*)>'",
-        "does not match fix-item-click",
+        "    if not isinstance(payload, list):",
+        "    if False:",
+        "not an array",
     ),
     (
-        "ryuufixes: the extra-steps modifier is read off the wrong class token, "
-        "so an entry with steps claims it has none",
+        "ryuufixes: an empty array is accepted, so a broken response reads as "
+        "a service with no fixes",
         "ryuufixes.py",
-        "            extra_steps=bool(_EXTRA_MODIFIER.search(classes))))",
+        "    if not payload:",
+        "    if False:",
+        "empty array is refused",
+    ),
+    (
+        "ryuufixes: an entry without an appid is kept, so the catalogue comes "
+        "back silently shorter",
+        "ryuufixes.py",
+        "        if not appid or not isinstance(raw_fixes, list):",
+        "        if False:",
+        "no appid",
+    ),
+    (
+        "ryuufixes: a fix without href or filename is kept, so a file that "
+        "cannot be fetched looks fetchable",
+        "ryuufixes.py",
+        "        if not href or not filename:",
+        "        if False:",
+        "no href",
+    ),
+    (
+        "ryuufixes: `extra_steps` is dropped, so the note the site shows "
+        "before the download disappears",
+        "ryuufixes.py",
+        "            steps=steps,",
+        "            steps=\"\",",
+        "becomes `steps`",
+    ),
+    (
+        "ryuufixes: the extra-steps flag is never set, so a fix that needs "
+        "steps looks like a plain one",
+        "ryuufixes.py",
+        "            extra_steps=has_note))",
         "            extra_steps=False))",
-        "second class token",
-    ),
-    (
-        "ryuufixes: the link is read only from data-dl-href, so every fix that "
-        "uses a plain <a href> disappears",
-        "ryuufixes.py",
-        "        link = _LINK.search(body)",
-        "        link = None",
-        "a plain <a href> fix is assembled into a URL",
-    ),
-    # **Faithful to what it claims.** An earlier version cut
-    # `_DL_ATTR.search(body)` out of the `or`, on the theory that a
-    # `data-dl-href` on the entry's body was the path being lost. It is not:
-    # for an extra-steps entry the attribute is on the opener's `attrs`, so the
-    # URL still resolved and the check stayed green. What is actually lost by
-    # ignoring the body is an entry whose link sits in its inner markup, which
-    # is the plain `<a href>` case -- so that is what this removes, and the
-    # check it is measured against asks the same question.
-    (
-        "ryuufixes: an entry whose link is in its inner markup loses it",
-        "ryuufixes.py",
-        "        dl = _DL_ATTR.search(attrs) or _DL_ATTR.search(body)\n"
-        "        link = _LINK.search(body)\n        url = \"\"\n"
-        "        if dl:\n            url = dl.group(\"d\")\n"
-        "        elif link:\n            url = link.group(\"a\")",
-        "        dl = _DL_ATTR.search(attrs)\n        url = \"\"\n"
-        "        if dl:\n            url = dl.group(\"d\")",
-        "a plain <a href> fix is assembled into a URL",
-    ),
-    (
-        "ryuufixes: a card whose parsed count disagrees with the page is no "
-        "longer a refusal, so a parse failure reports as an empty catalogue",
-        "ryuufixes.py",
-        "    declared = int(head.group(\"count\"))\n    if len(fixes) != declared:",
-        "    declared = len(fixes)\n    if False:",
-        "a card whose parsed count disagrees",
-    ),
-    # **One condition turns off all three page-shape refusals.** They are mutually
-    # redundant -- measured, not assumed -- so a mutation aimed at any single one
-    # of them is unobservable: the other two still refuse. Three separate
-    # mutations each reported NOT RED and each was right to.
-    #
-    # `ryuufixes.STRICT` exists for exactly this. The redundancy stays in the
-    # code (three independent refusals for "the page is not the page" is a good
-    # trade); the flag is what lets one edit take the whole set down so a check
-    # can be shown red. `PROJECT.md` rule 1 asks for a guard that *can* fail.
-    (
-        "ryuufixes: every page-shape refusal is gone, so an unparseable page "
-        "becomes a silently empty catalogue",
-        "ryuufixes.py",
-        "STRICT = True",
-        "STRICT = False",
-        "a card whose attributes were renamed is a refusal",
-    ),
-    (
-        "ryuufixes: a rar is no longer recognised as one fixapply cannot read",
-        "ryuufixes.py",
-        '        return self.filename.lower().endswith(".rar")',
-        "        return False",
-        "recognised as one fixapply cannot read",
-    ),
-    (
-        "ryuufixes: fetching a rar no longer refuses",
-        "ryuufixes.py",
-        "    if fix.is_rar:",
-        "    if False:",
-        "refuses by name and says why",
-    ),
-    (
-        "ryuufixes: the zip magic check is dropped, so an HTML error page is "
-        "written to disk named .zip",
-        "ryuufixes.py",
-        "    if not body[:4] == ZIP_MAGIC:",
-        "    if False:",
-        "refused rather than written as",
-    ),
-    (
-        "ryuufixes: the truncation check is dropped, so a partial archive is "
-        "written",
-        "ryuufixes.py",
-        "    if declared and declared.isdigit() and len(body) != int(declared):",
-        "    if False:",
-        "shorter than Content-Length",
-    ),
-    (
-        "ryuufixes: --out is guessed from the filesystem again, which is how a "
-        "220 MB archive was written to a file named after the output directory",
-        "ryuufixes.py",
-        "    if dest_is_dir or out.is_dir() or str(dest).endswith((\"/\", \"\\\\\")):",
-        "    if out.is_dir():",
-        "does not exist yet is a directory",
-    ),
-    (
-        "ryuufixes: an unauthenticated request is treated as an outage, so a "
-        "logged-out session sends the operator to retry instead of signing in",
-        "ryuufixes.py",
-        "        if exc.code == 401:\n            raise Unauthenticated(",
-        "        if False:\n            raise Unauthenticated(",
-        "401 is an authentication failure",
-    ),
-    (
-        "ryuufixes: no cookie is no longer refused before the request",
-        "ryuufixes.py",
-        '    if not (cookie or "").strip():',
-        "    if False:",
-        "refused before any request",
+        "becomes `steps`",
     ),
 
     # ---- fixauth. The last of these is the one that matters most, and it is
@@ -1560,7 +1478,9 @@ MUTATIONS = [
         "run asks Steam for a manifest request code and dies 401 on a build the "
         "session does not own",
         "zakuro_cli.py",
-        "        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root)",
+        "        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root,\n"
+        "                                    getattr(ctx.args, \"manifest_source\", \"mirror\"),\n"
+        "                                    plan.appid)",
         "        sidecar = None",
         "sidecar: a lua with no .manifest beside it fetches one, because asking "
         "Steam for the build by number needs an entitlement the anonymous "
@@ -2088,9 +2008,11 @@ MUTATIONS = [
         "subdirectory is loaded with no appid and no interfaces beside it",
         "goldberg.py",
         "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "        settings_dirs.append(_seed_settings(root, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "beside it, because that is where its emulator looks",
     ),
     (
@@ -2118,10 +2040,12 @@ MUTATIONS = [
         "goldberg.py",
         "    for directory in dict.fromkeys(target.parent for target in targets):\n"
         "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "    for directory in [root, *dict.fromkeys(target.parent for target in targets)]:\n"
         "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "none at a root that holds no Steamworks DLL",
     ),
     (
@@ -2211,8 +2135,12 @@ MUTATIONS = [
         "manifest: the key is dropped on the way to the manifest, so the one "
         "committed fixture with encrypted filenames reads as empty",
         "fetch.py",
-        "        entries, why = cdn.read_manifest(depot, manifest, key_hex, out)",
-        '        entries, why = cdn.read_manifest(depot, manifest, "", out)',
+        "        entries, why = cdn.read_manifest(\n"
+        "            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)),\n"
+        "            fetch=route)",
+        "        entries, why = cdn.read_manifest(\n"
+        '            depot, manifest, "", out, sidecar=by_depot.get(int(depot)),\n'
+        "            fetch=route)",
         "an encrypted-name manifest is read once the key is handed in",
     ),
     (
@@ -2405,10 +2333,12 @@ MUTATIONS = [
         "goldberg.py",
         "    for directory in dict.fromkeys(target.parent for target in targets):\n"
         "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "    for directory in [root]:\n"
         "        settings_dirs.append(_seed_settings(directory, source, appid, emit,\n"
-        "                                            created, journal_root=root))",
+        "                                            created, journal_root=root,\n"
+        "                                            dlcs=dlcs))",
         "steam_settings lands beside each replaced DLL",
     ),
     (
@@ -2550,8 +2480,8 @@ MUTATIONS = [
         "zakuro-tool: a tree holding a substituted suffix is left alone, so "
         "nothing is adopted and --restore has nothing to undo",
         "zakurotool.py",
-        '    for stray in sorted(root.rglob("*" + ORIGINAL_SUFFIX)):',
-        "    for stray in ():",
+        '        for stray in sorted(root.rglob("*" + suffix)):',
+        "        for stray in ():",
         "backups are adopted into this tool's journal",
     ),
     (
@@ -2587,8 +2517,8 @@ MUTATIONS = [
         "game actually loads has no app id and no interface list",
         "autopatch.py",
         "    return goldberg.apply(root, gbe=opts.gbe_dir or engines.gbe_dir(),\n"
-        "                          appid=opts.appid,\n"
-        "                          force_interfaces=opts.force_interfaces, emit=emit)",
+        "                           appid=appid, dlcs=dlcs,\n"
+        "                           force_interfaces=opts.force_interfaces, emit=emit)",
         "    return goldberg.Result(True, \"delegated\", changed=[])",
         # Pointed at the **app id**, not at "the repair runs after the
         # delegation". The delegation copies the whole template, which contains a
@@ -2702,8 +2632,12 @@ MUTATIONS = [
         "package that shipped its manifests is still asked the network for the "
         "listing that decides which depots are for another platform",
         "fetch.py",
-        "            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)))",
-        "            depot, manifest, key_hex, out)",
+        "        entries, why = cdn.read_manifest(\n"
+        "            depot, manifest, key_hex, out, sidecar=by_depot.get(int(depot)),\n"
+        "            fetch=route)",
+        "        entries, why = cdn.read_manifest(\n"
+        "            depot, manifest, key_hex, out,\n"
+        "            fetch=route)",
         "the plan's listing is the package's own manifest",
     ),
     (
@@ -2843,6 +2777,90 @@ MUTATIONS = [
         "    if raw:\n        return raw, where, False\n"
         "    absent = True",
         "does not fall back when the archive could not answer",
+    ),
+
+    # ---- ManifestHub corroboration, 2026-10-22
+    (
+        "keys: a disagreement is resolved in ManifestHub's favour, so the pool's "
+        "value is replaced and a key nobody has confirmed becomes usable",
+        "keys.py",
+        "        elif depot not in res.conflicts:\n"
+        "            res.conflicts.append(depot)",
+        "        elif depot not in res.conflicts:\n"
+        "            res.keys[depot] = theirs\n"
+        "            res.states[depot] = CORROBORATED\n"
+        "            res.conflicts.append(depot)",
+        "a disagreement keeps the pool value",
+    ),
+    (
+        "keys: every depot in the second source is corroborated, not only the "
+        "ones this plan asked for, so a pass for one game rewrites another's",
+        "keys.py",
+        "    for depot in sorted(set(wanted or [])):",
+        "    for depot in sorted(second):",
+        "corroboration is gated on the wanted depots",
+    ),
+    (
+        "keys: a trusted key is treated as a candidate, so a 60 MB corroboration "
+        "read happens for a key nobody needs to strengthen",
+        "keys.py",
+        "    candidates = [d for d in (wanted or []) if out.states.get(d) == SUSPECT]",
+        "    candidates = [d for d in (wanted or []) if out.states.get(d) != MISSING]",
+        "a trusted key is not a corroboration candidate",
+    ),
+    (
+        "keys: a corroborated key is left unusable, so the corroboration changes "
+        "the label and nothing the fetch decides",
+        "keys.py",
+        "        return (state == OK or state == CORROBORATED\n"
+        "                or (allow_suspect and state == SUSPECT))",
+        "        return (state == OK\n"
+        "                or (allow_suspect and state == SUSPECT))",
+        "a corroborated key is usable without --allow-suspect-key",
+    ),
+    (
+        "keys: to_dict carries the key value, so a dry run's JSON prints secrets "
+        "the report exists to keep out",
+        "keys.py",
+        '                    "state": self.state(d),\n'
+        "                }",
+        '                    "state": self.state(d),\n'
+        '                    "key": self.keys.get(d, ""),\n'
+        "                }",
+        "to_dict carries neither value",
+    ),
+    (
+        "keys: use_manifesthub=False is ignored once there is a suspect, so the "
+        "flag that promises the old behaviour still reaches the network",
+        "keys.py",
+        "    if use_manifesthub and candidates:",
+        "    if candidates:",
+        "use_manifesthub=False neither loads nor corroborates",
+    ),
+    (
+        "keys: a depot absent from ManifestHub is recorded as a disagreement, so "
+        "silence is reported as a conflict and the operator is sent to look for "
+        "a key that was never published",
+        "keys.py",
+        "        if not ours or not theirs:\n"
+        "            continue",
+        "        if not ours or not theirs:\n"
+        "            res.conflicts.append(depot)\n"
+        "            continue",
+        "ManifestHub silence is not corroboration",
+    ),
+    (
+        "fetch: the dry run's plan drops use_manifesthub, so a key corroborated "
+        "by the real run is still suspect in the plan the dry run prints",
+        "fetch.py",
+        "        use_keydb=options.use_keydb,\n"
+        "        use_manifesthub=options.use_manifesthub,\n"
+        "        allow_suspect=options.allow_suspect,\n"
+        "        only=options.only,",
+        "        use_keydb=options.use_keydb,\n"
+        "        allow_suspect=options.allow_suspect,\n"
+        "        only=options.only,",
+        "fetch.build forwards use_manifesthub",
     ),
 
 ]

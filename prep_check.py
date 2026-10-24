@@ -189,6 +189,37 @@ def _exe(tmp: Path, name: str, data: bytes) -> Path:
     return path
 
 
+# The game these checks were written against, and the committed executable that
+# stands in for it on a host where it is not installed.
+REAL_GAME = Path(r"C:\Games\A Date with Death\ADatewithDeath.exe")
+STAND_IN = Path(__file__).resolve().parent / "vendor" / "gbe_fork" / "steamclient_loader_x86.exe"
+
+
+def clean_executable() -> tuple[Path, str]:
+    """A real executable that imports neither Steamworks API, and where it is from.
+
+    `ADatewithDeath.exe` is the better fixture and stays the first choice: it is
+    a **game**, and "this title needs nothing" is the claim. But it lives on one
+    machine, and where it is absent the check used to be **skipped** -- the quiet
+    version of the failure `PROJECT.md` rule 1 is about, a check that appears
+    nowhere in the log and reads as one that passed.
+
+    So the installed game is preferred and a committed binary stands in:
+    gbe_fork's `steamclient_loader_x86.exe`, a real third-party build that is in
+    the checkout on every host, imports `user32`/`kernel32`/`advapi32` and
+    neither `winmm` nor `version`, and needs nothing done to it.
+
+    **It is not this repository's own bytes**, which is the property that makes a
+    negative worth having: a fixture written by the same reader only proves the
+    reader agrees with itself, and that is exactly what a synthetic "clean game"
+    would be. It is also not a game, so the check's name says *executable*; the
+    installed game is what the comment above each use names as the stronger case.
+    """
+    if REAL_GAME.is_file():
+        return REAL_GAME, "the installed game"
+    return STAND_IN, "the committed gbe_fork loader"
+
+
 def run(tmp: Path | None = None) -> list[tuple[str, bool]]:
     """Every check. Returns `(name, passed)`."""
     del CHECKS[:]
@@ -488,11 +519,16 @@ def run(tmp: Path | None = None) -> list[tuple[str, bool]]:
                 "0xC0DEC0DF" in report.variant_why, report.variant_why)
         _record("real: and it carries no static Steam string to find",
                 not report.api_dlls)
-    real_clean = Path(r"C:\Games\A Date with Death\ADatewithDeath.exe")
+    real_clean, where = clean_executable()
     if real_clean.is_file():
         report = prep.scan_exe(real_clean)
-        _record("real: ADatewithDeath.exe needs nothing",
-                report.needs_nothing, report.describe())
+        _record("real: an executable importing neither API needs nothing",
+                report.needs_nothing, f"{where}: {report.describe()}")
+    else:
+        # Both are missing, so the checkout is not a checkout. Saying so beats
+        # recording nothing, which is how this check used to disappear.
+        _record("real: an executable importing neither API needs nothing", False,
+                f"needs {REAL_GAME} or {STAND_IN}")
 
     return list(CHECKS)
 

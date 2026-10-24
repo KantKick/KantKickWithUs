@@ -488,6 +488,64 @@ _OTHER_LUA = (
 )
 
 
+# A real `/api/denuvo/fixes` body, recorded 2026-10-22 with app 2161700. It is
+# the input the `--fetch` checks below act on; see `_recorded_fixes`.
+_FIXES_BODY = "real_fixes_2161700.json"
+
+
+def _recorded_fixes(appid: str = "3768760") -> list:
+    """The fix list the `--fetch` checks act on, read from a recorded body.
+
+    **Fifteen checks in this file used to call `gamefixes.fixes("3768760")` for
+    their input, and on a machine with no lua.tools credential that input is
+    empty.** The service answers a guest `404` for that title -- its fix needs
+    the credential this box does not hold -- so `found` was `[]`,
+    `_fetch_one_fix` raised "no fix is published", and every assertion about the
+    plumbing ran against a refusal instead of a fix. That is not a bug in the
+    checks' claims, it is a fixture that went to the network for something it
+    could have had on disk, and it made the whole file red here. `_redability.py`
+    refuses to measure a tree whose baseline is already red, so it returned at
+    its gate and reported nothing at all -- the driver that exists to prove the
+    checks can fail could not run.
+
+    The body is **real service data** (PROJECT.md rule 3), recorded from
+    `/api/denuvo/fixes?appid=2161700` and parseable by the same `parse_fixes` a
+    live call uses; `_fake_manifest` is synthetic for the reason it gives, but a
+    fix listing has no size worth avoiding and no chance of being wrong in a way
+    the parser would not show.
+
+    Three fields are the fixture's **parameters**, not the recording's:
+
+    - `appid`, because these checks are about `_fetch_one_fix` and not about
+      which title a body names, and every message they assert on says 3768760.
+    - the two catalogue filenames, and these are **inferred rather than
+      guessed**: the dry-run check asserts that the rehearsal prints
+      `3768760.lua` and `3768760.zip`, and there are exactly two places those
+      can come from -- `fixapply.manifest_slot_name(fix)` and
+      `Fix.filename(SLOT_FIX)`, both of which read these fields first. A listing
+      carrying them is therefore what that check was written against, before the
+      service stopped answering a guest for this title.
+
+    Everything else is verbatim: ids, slots, flags, tags, title, description.
+    The recording's own names (`2161700_22672075.lua`, `2161700_real.zip`) are
+    replaced for the same reason the app id is -- they name a different title.
+    """
+    import gamefixes as gf
+
+    body = (HERE / _FIXES_BODY).read_bytes()
+    fixes = gf.parse_fixes(body, appid)
+    if not fixes:
+        # A body that parses to nothing would make every check below report a
+        # *refusal* as its failure, which reads as the code under test being
+        # wrong. Say what actually happened instead.
+        raise RuntimeError(f"{_FIXES_BODY} parsed to no fixes; re-record it")
+    for fix in fixes:
+        fix.appid = appid
+        fix.manifest_filename = f"{appid}.lua"
+        fix.fix_filename = f"{appid}.zip"
+    return fixes
+
+
 def _crack_zip(path) -> None:
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("Retail/007FirstLight.exe", b"MZ" + b"\0" * 64)
@@ -940,6 +998,17 @@ def _fetch_token_checks(record: Callable[[str, bool, str], None]) -> None:
 
 
 def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
+    # The fixture first, because every check in this function reads it: a body
+    # that stopped carrying both slots would turn each claim below into a claim
+    # about a refusal, and that is exactly the failure this function had on a
+    # guest machine before the body was recorded.
+    _fixture = _recorded_fixes()
+    record("fetch fixture: the recorded fix list carries both slots, so the "
+           "checks below measure a fix rather than a refusal",
+           bool(_fixture) and any(f.has_slot(gf.SLOT_MANIFEST)
+                                  and f.has_slot(gf.SLOT_FIX) for f in _fixture),
+           f"{len(_fixture)} fixes: "
+           f"{[(f.has_manifest, f.has_fix) for f in _fixture]}")
     with tempfile.TemporaryDirectory(prefix="zaku-token-") as tmp:
         root = Path(tmp)
 
@@ -985,7 +1054,7 @@ def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
                 ctx = cli.Context(args=args, creds=None, queue=None)
                 with contextlib.redirect_stderr(io.StringIO()):
                     got["code"] = cli._fetch_one_fix(
-                        ctx, gf.resolve("3768760"), gf.fixes("3768760"), here)
+                        ctx, gf.resolve("3768760"), _recorded_fixes(), here)
             except SystemExit as exc:
                 got["exit"] = str(exc)
             finally:
@@ -1018,7 +1087,7 @@ def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
             ctx = cli.Context(args=args, creds=None, queue=None)
             with contextlib.redirect_stderr(io.StringIO()):
                 cli._fetch_one_fix(ctx, gf.resolve("3768760"),
-                                   gf.fixes("3768760"), here)
+                                   _recorded_fixes(), here)
             spoke = ""
         except SystemExit as exc:
             spoke = str(exc)
@@ -1402,7 +1471,7 @@ def _fetch_checks_body(record, gf, cli, contextlib, fixauth, io, itertools) -> N
             # The output directory this rehearsal was given, read back off the
             # parsed args rather than closed over -- each run has its own.
             return cli._fetch_one_fix(ctx, gf.resolve("3768760"),
-                                      gf.fixes("3768760"),
+                                      _recorded_fixes(),
                                       Path(ctx.args.out))
 
         code, spoken = run(["--for-lua", str(lua), "--from", str(archive)])
@@ -1451,7 +1520,7 @@ def _fetch_checks_body(record, gf, cli, contextlib, fixauth, io, itertools) -> N
         with contextlib.redirect_stderr(io.StringIO()):
             try:
                 cli._fetch_one_fix(probe_ctx, gf.resolve("3768760"),
-                                   gf.fixes("3768760"), out)
+                                   _recorded_fixes(), out)
             except SystemExit:
                 pass
         record("fetch: and the caller's namespace object is the one left behind, "
@@ -1518,7 +1587,7 @@ def _flag_actually_honoured_checks(
                 with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                     try:
                         cli._fetch_one_fix(ctx, gf.resolve("3768760"),
-                                           gf.fixes("3768760"), root / "out")
+                                           _recorded_fixes(), root / "out")
                     except SystemExit:
                         # The rehearsal refusing on something later is not what
                         # this measures; what it measures is what the download
@@ -1570,7 +1639,7 @@ def _flag_actually_honoured_checks(
                 with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                     try:
                         cli._fetch_one_fix(ctx, gf.resolve("3768760"),
-                                           gf.fixes("3768760"), root / "out")
+                                           _recorded_fixes(), root / "out")
                     except SystemExit:
                         pass
             return list(built)
@@ -1950,7 +2019,7 @@ def _dry_run_spends_nothing_checks(
             with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                 try:
                     cli._fetch_one_fix(ctx, gf.resolve("3768760"),
-                                       gf.fixes("3768760"), root / "out")
+                                       _recorded_fixes(), root / "out")
                 except SystemExit:
                     pass
             spoken = buf.getvalue()

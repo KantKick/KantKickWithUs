@@ -271,6 +271,9 @@ class Plan:
                 bits.append(f"skipped: {entry.skipped_reason}")
             elif entry.key_state == keys_mod.OK:
                 bits.append(f"key from {entry.key_origin}")
+            elif entry.key_state == keys_mod.CORROBORATED:
+                bits.append(f"key from {entry.key_origin}, corroborated by "
+                            "ManifestHub")
             elif entry.key_state == keys_mod.SUSPECT:
                 bits.append(f"key from {entry.key_origin} is suspect")
             else:
@@ -659,6 +662,7 @@ def build_plan(package: provider_mod.Package, *,
                config_vdf: str = "",
                use_config_vdf: bool = True,
                use_keydb: bool = True,
+               use_manifesthub: bool = True,
                allow_suspect: bool = False,
                only: list[int] | None = None,
                exclude: list[int] | None = None,
@@ -707,6 +711,7 @@ def build_plan(package: provider_mod.Package, *,
         config_vdf=config_vdf,
         use_config_vdf=use_config_vdf,
         use_keydb=use_keydb,
+        use_manifesthub=use_manifesthub,
         allow_suspect=allow_suspect,
     )
     keys_mod.attach_flag_key(
@@ -793,7 +798,8 @@ def build_plan(package: provider_mod.Package, *,
                     # `entitlement.py`'s or the operator's to fix. Reported on the
                     # row before the bucket summary, so the specific depot carries
                     # the specific cause and the summary carries the count.
-                    if _key_is_the_reason(missed) and row.key_state != keys_mod.OK:
+                    if _key_is_the_reason(missed) and row.key_state not in (
+                            keys_mod.OK, keys_mod.CORROBORATED):
                         row.reason = (row.reason + "; " if row.reason else "") + \
                             f"manifest present but no usable key: {missed}"
                     if row.os_evidence == "none":
