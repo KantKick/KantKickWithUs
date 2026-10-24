@@ -2819,6 +2819,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 |---|---|---|
 | `ZC_STEAM_USER` / `ZC_STEAM_PASS` | | credentials |
 | `ZC_STEAMCMD` | | path to steamcmd |
+| `ZC_APPINFO` | `auto` | which route app info takes: `auto` is steamcmd first and PICS second, `steamcmd` refuses the fallback, `pics` skips steamcmd entirely. PICS is an anonymous CM session through the `steam` package — the route for a host where steamcmd cannot be installed, and the only one in this tool that needs something installed (`pip install "steam[client]"`; the extra is not optional, a bare install omits `eventemitter` and `gevent`). A value that is none of the three stops the run and names them, rather than reading as `auto` |
 | `ZC_STEAM_GUARD_CODE` | | a Steam Guard code for a non-interactive login; blank means the downloader prompts |
 | `ZC_STEAM_CONFIG_VDF` | | the `config.vdf` to read keys from. There is no search; this is the only way one is found |
 | `ZC_DEPOTDOWNLOADER` | | path to DepotDownloader |

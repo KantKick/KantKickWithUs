@@ -358,9 +358,13 @@ def os_matches(oslist: str, name: str, target: str) -> tuple[bool, str]:
     if target not in PLATFORM_TAGS:
         return True, f"unknown target {target!r}; not filtering"
 
-    listing = (oslist or "").strip().lower()
+    # Normalised first, because the same field is written `windows,linux`,
+    # `win64 linux32 + macos` and `Windows,OSX`. A substring test happened to
+    # pass the space form and answered no for `OSX` on a macOS target, which is
+    # a depot silently dropped from the plan.
+    listing = appinfo_mod.normalize_oslist(oslist)
     if listing:
-        if target in listing:
+        if target in listing.split(","):
             return True, f"oslist has {target}"
         return False, f"oslist is {listing!r} and does not have {target}"
 

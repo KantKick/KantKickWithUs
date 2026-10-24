@@ -67,6 +67,39 @@ CONFIG_DEPOT_MAX = FIRST_APP_DEPOT - 1
 # them says so, rather than listing a 300 MB "depot" with no explanation.
 RUNTIME_DEPOTS = frozenset({1, 2, 3, 4, 5, 6})
 
+# `oslist` is a platform list, and Steam writes it three ways in the wild:
+# comma-separated (`windows,linux`), space- or plus-separated
+# (`win64 linux32 + macos`), and with legacy spellings (`OSX`, `win`, `win64`).
+# An exact-member test against the raw string sees one token for the first
+# spelling and no platform at all for the other two -- so `windows,osx` on a
+# macOS target answered "no", and a macOS depot could be planned into a Windows
+# download. Fold first, then compare.
+_OSLIST_ALIASES = {
+    "windows": "windows", "win": "windows", "win32": "windows",
+    "win64": "windows",
+    "linux": "linux", "linux32": "linux", "linux64": "linux",
+    "macos": "macos", "macosx": "macos", "osx": "macos", "mac": "macos",
+    "mac64": "macos",
+}
+
+
+def normalize_oslist(value: str) -> str:
+    """`windows,linux` -- aliases folded, first-seen order kept, junk dropped.
+
+    `steamos` is not a real oslist value (Steam spells the platform `linux`), so
+    it is dropped rather than mapped. An unknown token is not evidence of a
+    platform, and inventing one here is how a depot for the wrong OS gets kept.
+    """
+    tokens: list[str] = []
+    for chunk in (value or "").lower().replace("+", " ").split(","):
+        tokens.extend(chunk.split())
+    folded: list[str] = []
+    for token in tokens:
+        canonical = _OSLIST_ALIASES.get(token)
+        if canonical and canonical not in folded:
+            folded.append(canonical)
+    return ",".join(folded)
+
 # Depot names that mean "this is a language pack". Checked against the name only,
 # because that is the whole of the signal app info gives -- and a name that says
 # nothing leaves the depot classified `unknown`, which is the safe direction.
@@ -147,8 +180,11 @@ class Depot:
         Steam stopped declaring `oslist` on most app info a few years ago, so an
         empty answer means "not stated", not "Windows only" -- hence
         `oslist_unknown` rather than a bool that lies.
+
+        The raw string is normalised first: `win64 linux32 + macos` is one field
+        holding three platforms, and an exact-member test saw none of them.
         """
-        return "linux" in self.oslist.lower().split(",")
+        return "linux" in normalize_oslist(self.oslist).split(",")
 
     @property
     def oslist_unknown(self) -> bool:
@@ -323,12 +359,34 @@ def parse_app_info_print(text: str, appid: int = 0) -> AppInfo | None:
         name=_first_str(vdf.get(body, "common", "name")),
         type=_first_str(vdf.get(body, "common", "type")),
         installdir=_first_str(vdf.get(body, "config", "installdir")),
-        buildid=vdf.as_int(vdf.get(body, "common", "buildid")),
+        buildid=(vdf.as_int(vdf.get(body, "common", "buildid"))
+                 or _branch_buildid(vdf.get(body, "depots"))),
         source="app_info_print",
     )
     info.depots = parse_depots(vdf.get(body, "depots"))
     info.branches = discover_branches(vdf.get(body, "depots"))
     return info
+
+
+def _branch_buildid(depots: Any) -> int:
+    """The shipping build id, from where current app info keeps it.
+
+    `common/buildid` exists on old dumps and on the store API; a live app info
+    carries it **per branch**, under `depots/branches/<branch>/buildid`. Measured
+    on app 480, 2026-10-24: `common` has no `buildid` at all and
+    `depots/branches/public/buildid` is 3538192, so `AppInfo.buildid` was 0 for
+    every app that was not old enough to still have the common one.
+
+    `public` is the answer to "which build is shipping" and is tried first; any
+    other branch is better than zero, because a number from the wrong branch is
+    visibly wrong while 0 reads as "no build id".
+    """
+    branches = vdf.as_dict(vdf.get(depots, "branches"))
+    for branch in (DEFAULT_BRANCH, "public", *branches):
+        build = vdf.as_int(vdf.get(branches, branch, "buildid"))
+        if build > 0:
+            return build
+    return 0
 
 
 def _appid_from_header(header: str) -> int:
@@ -413,12 +471,46 @@ def parse_depots(depots: Any) -> list[Depot]:
             continue
         name = _first_str(body.get("name"))
         maxsize = vdf.as_int(body.get("maxsize"))
-        oslist = _first_str(body.get("oslist"))
+        # Two homes, and the second is the one that is populated. Older dumps put
+        # `oslist` on the depot itself; current ones put it under the depot's
+        # `config` block -- measured on app 480's live PICS answer, 2026-10-24,
+        # where the shared depot 229006 carries `config/oslist "windows"` and
+        # nothing at the top level. Reading only the top level is why every depot
+        # came back with an unknown platform, which `Depot.role` and
+        # `plan.os_matches` then had to guess around.
+        oslist = (_first_str(body.get("oslist"))
+                  or _first_str(vdf.get(body, "config", "oslist")))
         manifests = vdf.as_dict(body.get("manifests"))
         if not manifests:
             continue
         for branch, entries in manifests.items():
             if not is_branch(entries):
+                continue
+            # Modern app info *names* the manifest fields instead of numbering
+            # them:
+            #
+            #     "public" { "gid" "3183..." "size" "1906055" "download" "797632" }
+            #
+            # Read as counters, that shape yields three depots per branch, two of
+            # them carrying a size and a download count as if they were manifest
+            # ids -- measured against app 480's live app info on 2026-10-24, which
+            # came back as six depots where there are two. A plan built from that
+            # asks DepotDownloader for manifest 797632 and is answered with
+            # silence, so this is the branch that matters for anything current;
+            # the counter form below stays, because older dumps still use it.
+            gid = vdf.as_int(entries.get("gid")) if isinstance(entries, dict) else 0
+            if gid > 0:
+                out.append(Depot(
+                    depot_id=depot_id,
+                    manifest_id=gid,
+                    branch=branch or DEFAULT_BRANCH,
+                    index=0,
+                    name=name,
+                    # The named form carries the size with the manifest; the
+                    # depot-level `maxsize` only exists on the older dumps.
+                    maxsize=vdf.as_int(entries.get("size")) or maxsize,
+                    oslist=oslist,
+                ))
                 continue
             for manifest_key, value in entries.items():
                 manifest_id = _manifest_of(manifest_key, value)
