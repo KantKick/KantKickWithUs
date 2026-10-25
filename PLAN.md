@@ -1,10 +1,11 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-25: **2330** distinct checks green (`zaku_check` 1848,
-> which already contains `prep_check` 58, plus `selftest` 482), **2378** with
+> Status as of 2026-10-25: **2346** distinct checks green (`zaku_check` 1864,
+> which already contains `prep_check` 58, plus `selftest` 482), **2394** with
 > `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 319: seven for the fix panel (the credential route, the hubcap store, the Test verdict), ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
+> header carried 2300/2348 by counting `prep_check` twice. Mutations 326: seven for Ryuu's three request endpoints (`--dry-run`, the
+> ordering before the catalogue, the two refusals, the quoting, the 429), seven for the fix panel (the credential route, the hubcap store, the Test verdict), ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for
 > the stall watch (`STUCK_TIMEOUT`, the validating retry), one for a fixture root
@@ -384,6 +385,14 @@ things.
 > rar/7z, so three are usable today. Counts and the two measurement traps
 > (`Far Cry® 5`, and `can_download` being true on a file that answers 403) are in
 > `CHANGELOG.md` 2026-10-25.
+>
+> **All four documented endpoints are wired as of 2026-10-25.** `/api/download`
+> was the only one in use, and the other three were a method with no caller under a
+> docstring that said "subcommands". They are `zaku fixes <appid> --ryuu
+> --ryuu-request update|game|branch` now, with `--dry-run` and one exit code for
+> "accepted" against one for "not". **Documented, not measured** -- see `ryuu.md`
+> for what is which, and `CHANGELOG.md` 2026-10-25 for the one live request that was
+> spent.
 
 **What a "fix" is, and why this is not part of the patch.** A LuaTools fix is a
 per-game bundle for problems that are *not* Steam DRM — OnlineFix, Rockstar,

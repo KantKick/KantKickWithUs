@@ -4,11 +4,57 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2330** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1848 -- **1848 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2346** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1864 -- **1864 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2378** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **319**.
+`buildinfo_check` 183; plus `selftest` 482. **2394** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **326**.
+
+> **2026-10-25, the three endpoints that were described and not wired.** `/api`
+> documents four paths. `provider.Ryuu` used one -- `/api/download/{appid}` -- and
+> carried a `request()` method for the other three that **nothing called**, under a
+> class docstring saying they were "exposed as subcommands". The operator pasted the
+> API page; the docstring was what was wrong.
+>
+> Nothing had broken, which is why nothing noticed. A capability described and not
+> wired reads from the outside exactly like one that works, and this one had already
+> propagated: `obi/wiki/entities/Ryuu.md` repeated "they are subcommands" with the
+> paths written `/request_update`, `/request_game`, `/request_branch` -- which are
+> the *operation names*, not the paths. The paths are `/requestupdate`, `/request`,
+> `/requestbranch`; the middle one has no suffix, and that is the kind of detail
+> worth writing down once instead of at every call site.
+>
+> What landed: `ryuufixes.request_url` (the only place a kind becomes a URL, so a
+> `--dry-run` cannot describe a request the real call would not send),
+> `ryuufixes.request` (**a non-2xx is returned with the service's own words**, because
+> "already queued" and "slow down" are sentences only the body has; only a 401
+> raises), and one flag pair, `--ryuu-request update|game|branch` with
+> `--ryuu-branch`. `game` runs **before** the catalogue is read -- it exists for an
+> app id `for_appid` refuses -- and `provider.Ryuu.request` is deleted rather than
+> left as a second implementation.
+>
+> **These three are documented, not measured**, and every file that mentions them
+> says so. One live `/request?appid=440` went out during verification and answered
+> `2xx` with the stored session and key; the body was not kept, and no check claims
+> what Ryuu answers. What is asserted is the path per kind, the quoting of a branch
+> name (`a&b=c`), both credentials as headers with no `auth_key` in the URL, both
+> refusals, and that `game` never touches the catalogue.
+>
+> **Two of the seven mutations survived their first measurement, and both were the
+> driver, not the code.** Their patterns matched the *first* line of a pair: the
+> credential guard in `_ryuu_for_appid`, character for character identical to the new
+> one in `_ryuu_request`, and the 401 branch in `_get` above the new one in
+> `request`. A third looked like a survivor too, but the mutated code raised
+> `KeyError` out of a check and took the suite down mid-run -- reported as "0 of 1
+> went red", which is the report that most looks like a check that cannot fail. All
+> three checks now catch exceptions and report them as failures, so a crash is a red
+> again. `zaku_check` 1848 -> **1864**, mutations 319 -> **326**, driver baseline
+> 1029 -> **1045**; all seven measured red through `--only`.
+>
+> `zaku/ryuu.md` is the reference the code cites: four endpoints, three auth routes
+> (with `?auth_key=` deliberately unsent and `auth_code` unimplemented), the measured
+> `file_type` difference, the `branch=public` 404 trap, and which probe separates
+> "refused" from "not there".
 
 > **2026-10-25, the four credentials.** One route replaced `/api/fix-token`: `POST
 > /api/credential` with `{service, value}` for `lua`, `ryuu_cookie`, `ryuu_key`

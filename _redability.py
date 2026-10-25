@@ -985,6 +985,71 @@ MUTATIONS = [
         "reaches the fetch",
     ),
 
+    # ---- the three request endpoints. They are documented and unmeasured, so
+    # what these redden is the wiring: the path a kind maps to, the quoting, and
+    # the two refusals that keep a rate-limited request from being spent by a
+    # typo. One of them was a method with no caller for a day, described in a
+    # docstring as "exposed as subcommands" -- that is the failure this block is
+    # for.
+    (
+        "ryuufixes: `game` is sent to the update path, so asking for a title to "
+        "be added requests the fix of a game nobody named",
+        "ryuufixes.py",
+        '    "game": "/request",',
+        '    "game": "/requestupdate",',
+        "three request kinds map",
+    ),
+    (
+        "ryuufixes: a branch name goes out unquoted, so '&' in it becomes a "
+        "second parameter",
+        "ryuufixes.py",
+        '        url += "&branch=" + urllib.parse.quote(branch.strip(), safe="")',
+        '        url += "&branch=" + branch.strip()',
+        "branch name is quoted",
+    ),
+    (
+        "ryuufixes: a request keyed by something that is not an app id is sent "
+        "anyway, as appid=portal",
+        "ryuufixes.py",
+        "    if not wanted.isdigit():",
+        "    if False:",
+        "not an app id is refused",
+    ),
+    (
+        "ryuufixes: an unknown request kind is accepted instead of refused, so "
+        "the URL names a path that does not exist",
+        "ryuufixes.py",
+        "    if kind not in REQUEST_PATHS:",
+        "    if False:",
+        "unknown request kind is refused",
+    ),
+    (
+        "ryuufixes: every non-2xx on a request is treated as a refused "
+        "credential, so a rate limit is reported as a bad key",
+        "ryuufixes.py",
+        '        if exc.code == 401:\n            raise Unauthenticated(\n'
+        '                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"',
+        '        if True:\n            raise Unauthenticated(\n'
+        '                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"',
+        "non-2xx on a request is returned",
+    ),
+    (
+        "ryuu cli: a request with no credential is sent anyway, spending one of "
+        "a rate-limited allowance to learn what is already known",
+        "zakuro_cli.py",
+        "    session = fixauth.load()\n    if not dry_run and not session.value and not key:",
+        "    session = fixauth.load()\n    if not dry_run and False:",
+        "a request with no credential is refused",
+    ),
+    (
+        "ryuu cli: --ryuu-request is accepted without --ryuu, so it falls "
+        "through into a catalogue browse that looks like it worked",
+        "zakuro_cli.py",
+        '    if asked and not getattr(ctx.args, "ryuu", False):',
+        "    if False:",
+        "without --ryuu is refused",
+    ),
+
     # ---- fixauth. The last of these is the one that matters most, and it is
     # the reason `describe()` returns a dict rather than the session.
     (

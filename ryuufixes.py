@@ -60,6 +60,7 @@ from __future__ import annotations
 import io
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
@@ -76,6 +77,21 @@ CATALOGUE = f"{BASE}/files/fixes.json"
 # The header `/api` documents for a generator key. Not the `?auth_key=` parameter
 # beside it -- see the module docstring.
 KEY_HEADER = "X-Auth-Key"
+
+# The three request endpoints, keyed by the operation name the docs give them and
+# valued with the path they give it. `/request` is spelled without a suffix and
+# the other two are not, which is exactly the kind of detail that is worth
+# writing down once instead of at every call site.
+#
+# They are not lookups: each one asks somebody at Ryuu to generate an archive,
+# which is why nothing in this module calls them on its own. `request_url` is the
+# only place these become a URL, so a `--dry-run` cannot describe a request the
+# real call would not send.
+REQUEST_PATHS = {
+    "update": "/requestupdate",
+    "game": "/request",
+    "branch": "/requestbranch",
+}
 
 TIMEOUT = 60
 
@@ -425,6 +441,107 @@ def _refusal_note(cookie: str = "", key: str = "") -> str:
                 f"it; a session cookie (`zaku auth ryuu --cookie`) also works.")
     return (f"  Log in at {BASE} once, then `zaku auth ryuu --cookie` and paste "
             f"the session cookie -- or set `ZY_RYUU_KEY` with an API key.")
+
+
+# --------------------------------------------------------------- requesting
+
+# Do the three request endpoints spend a credential the same way the archive
+# does? That is what `/api` documents -- `Auth: session / auth_key parameter /
+# X-Auth-Key header` on all four endpoints, the archive's own 401 naming the same
+# three -- and it is **not** measured, unlike the archive and the gate. Asking, to
+# find out, would spend one of a rate-limited allowance on a question the operator
+# did not ask; a request is an action somebody chose, not a probe.
+
+
+def request_url(kind: str, appid: int | str, branch: str = "") -> str:
+    """The URL for one request endpoint. **Carries no credential.**
+
+    Raises `Unreachable` rather than building something the endpoint would refuse:
+    a bare `/requestbranch` with no branch name is a request to generate a branch
+    nobody named, and a non-numeric app id would go out as `appid=abc`. Both are
+    answered here, before anything is sent, so a typo costs nothing.
+
+    `branch` on the *download* endpoint is only sent when it is not public, because
+    `branch=public` there answers `{"error":"Game not found"}` and that 404 reads
+    exactly like "not on offer". `/requestupdate` documents `branch` as optional
+    with `public` as the default and its own example sends `branch=public`, so here
+    an explicit branch is sent as given: this is the one place the two endpoints
+    behave differently, and it is the service's difference, not a preference.
+    """
+    if kind not in REQUEST_PATHS:
+        raise Unreachable(
+            f"{kind!r} is not a Ryuu request. The three are "
+            f"{', '.join(REQUEST_PATHS)}. Nothing was sent.")
+    wanted = str(appid).strip()
+    if not wanted.isdigit():
+        raise Unreachable(
+            f"{wanted!r} is not a Steam app id, and every request endpoint is "
+            f"keyed by one: /request asks for the game, /requestupdate for the "
+            f"build Steam serves now, /requestbranch for a branch of it. "
+            f"Nothing was sent.")
+    if kind == "branch" and not branch.strip():
+        raise Unreachable(
+            "`requestbranch` needs a branch name -- it is the thing being "
+            "requested. Pass one with --ryuu-branch. Nothing was sent.")
+    url = f"{BASE}{REQUEST_PATHS[kind]}?appid={wanted}"
+    if branch.strip():
+        # Quoted, because a branch name is operator input and an unquoted `&` or
+        # space would silently become a second parameter.
+        url += "&branch=" + urllib.parse.quote(branch.strip(), safe="")
+    return url
+
+
+def request(kind: str, appid: int | str, *, branch: str = "",
+            cookie: str = "", key: str = "") -> tuple[int, str]:
+    """Ask Ryuu to generate something. `(status, what the service said)`.
+
+    Three endpoints, three different asks: `request` (`game`) gets a title added to
+    the catalogue, `requestupdate` (`update`) gets the fix for the build Steam is
+    serving now, `requestbranch` (`branch`) gets a non-public branch packaged. All
+    three are rate limited and all three are an action rather than a read, so they
+    are a command the operator runs and never something a batch does on its way
+    past.
+
+    **A non-2xx is returned, not raised.** The body of these endpoints *is* the
+    answer -- "already requested", "queued", "not found", a rate-limit sentence --
+    and turning that into an exception here would replace the service's words with
+    this module's guess at them. Only a 401 raises, because that one is not an
+    answer about the game, and it is the one case where the operator has something
+    to do: `_refusal_note` says which credential was spent and what replaces it.
+
+    **Nothing here is measured live.** See the note above this section: the archive
+    and the gate were measured, these three are what the docs say and are labelled
+    as such. What *is* asserted is everything that can be: the URL a kind maps to,
+    the quoting, the headers, and the refusal when there is no credential.
+    """
+    url = request_url(kind, appid, branch)
+    auth = _credential_headers(cookie, key)
+    if not auth:
+        raise Unauthenticated(
+            f"a request to Ryuu needs a credential: a session cookie "
+            f"(`zaku auth ryuu --cookie`) or an API key (`{KEY_HEADER}`, from "
+            f"`ZY_RYUU_KEY`, `--ryuu-key` or `zaku auth ryuu --key`). `/api` "
+            f"documents the same three-way auth on the request endpoints as on "
+            f"the generator. Nothing was sent.")
+
+    asked = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, **auth})
+    try:
+        with urllib.request.urlopen(asked, timeout=TIMEOUT) as response:
+            body = response.read(65536).decode("utf-8", "replace").strip()
+            return int(response.status), body
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read(65536)
+        except Exception:  # noqa: BLE001 - the status is still the answer
+            body = b""
+        if exc.code == 401:
+            raise Unauthenticated(
+                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"
+                f"\n{_refusal_note(cookie, key)}") from exc
+        return exc.code, body.decode("utf-8", "replace").strip()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise Unreachable(f"could not reach {url}: {exc}") from exc
 
 
 def fetch(fix: RyuuFix, dest: Path | str, cookie: str = "",

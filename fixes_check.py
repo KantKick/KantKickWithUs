@@ -1914,6 +1914,243 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
     _record("ryuu cli: the key resolved from `ZY_RYUU_KEY` or the store reaches "
             "the fetch", _key_reaches_fetch() == "K-FROM-STORE")
 
+    # ----------------------------------------- the three request endpoints
+    #
+    # `/api` documents four endpoints and only the download one was wired; the
+    # other three existed as a method with no caller, under a docstring claiming
+    # they were "exposed as subcommands". That is the failure this block is about
+    # -- a capability described and not wired reads exactly like one that works.
+    #
+    # **Nothing here spends a request.** All three are rate limited, and a check
+    # that sends one is a check that costs the operator something. What can be
+    # asserted offline is: the path each kind maps to, the quoting of a branch
+    # name, the headers, the refusals, and that the branch runs *before* the
+    # catalogue -- which is the only reason `game` can work at all.
+    _record("ryuufixes: the three request kinds map to the documented paths",
+            ryuufixes.request_url("game", 440)
+            == "https://generator.ryuu.lol/request?appid=440"
+            and ryuufixes.request_url("update", 440).endswith(
+                "/requestupdate?appid=440")
+            and ryuufixes.request_url("branch", 440, "beta").endswith(
+                "/requestbranch?appid=440&branch=beta"),
+            ryuufixes.request_url("game", 440))
+    # A branch name is operator input. Unquoted, `a&b=c` would arrive as two
+    # parameters and the branch asked for would be `a`.
+    _record("ryuufixes: a branch name is quoted, so '&' or a space in it cannot "
+            "become a second parameter",
+            ryuufixes.request_url("update", 440, "beta test").endswith(
+                "branch=beta%20test")
+            and ryuufixes.request_url("update", 440, "a&b=c").endswith(
+                "branch=a%26b%3Dc"),
+            ryuufixes.request_url("update", 440, "a&b=c"))
+
+    def _refused_url(kind: str, appid: object, branch: str = "") -> str:
+        """What `request_url` says, or **what it raised instead**.
+
+        `Exception` rather than `Unreachable`, and the difference is not
+        pedantry: with the kind check mutated away, the next line indexes
+        `REQUEST_PATHS[kind]` and raises `KeyError`, which took the whole suite
+        down mid-run and was reported by the mutation driver as "0 of 1 went
+        red" -- a check that crashes cannot be scored. A refusal that becomes an
+        exception is a failure, and it has to be reportable as one.
+        """
+        try:
+            ryuufixes.request_url(kind, appid, branch)
+            return ""
+        except Exception as exc:  # noqa: BLE001 - a raise here is the failure
+            return str(exc) or type(exc).__name__
+
+    _record("ryuufixes: an unknown request kind is refused by naming the three",
+            "update" in _refused_url("fix", 440)
+            and "branch" in _refused_url("fix", 440), _refused_url("fix", 440))
+    _record("ryuufixes: `branch` with no branch name is refused -- the branch is "
+            "the thing being requested",
+            "--ryuu-branch" in _refused_url("branch", 440),
+            _refused_url("branch", 440))
+    _record("ryuufixes: a request keyed by something that is not an app id is "
+            "refused rather than sent as appid=portal",
+            "not a Steam app id" in _refused_url("game", "portal"),
+            _refused_url("game", "portal"))
+
+    # **The headers `request` sends, and the URL it does not put the key in.**
+    # `urlopen` is patched rather than `request`, because the headers are built a
+    # frame above that call and a stubbed `request` would assert the stub.
+    import contextlib
+
+    class _Answer:
+        def __init__(self, status: int, body: bytes) -> None:
+            self.status, self._body = status, body
+
+        def read(self, _n: int = -1) -> bytes:
+            return self._body
+
+        def __enter__(self) -> "_Answer":
+            return self
+
+        def __exit__(self, *_exc) -> bool:
+            return False
+
+    sent: dict[str, str] = {}
+    real_open = ryuufixes.urllib.request.urlopen
+
+    def _answered(asked, timeout=60):
+        sent.clear()
+        sent.update({k.lower(): v for k, v in asked.headers.items()})
+        sent["__url"] = asked.full_url
+        return _Answer(200, b"queued for the next run")
+
+    ryuufixes.urllib.request.urlopen = _answered
+    try:
+        try:
+            status, said = ryuufixes.request("game", 440, cookie="THE-COOKIE",
+                                            key="THE-KEY")
+        except Exception as exc:  # noqa: BLE001 - a raise is the failure
+            status, said = -1, f"raised {type(exc).__name__}: {exc}"
+        both = dict(sent)
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    # urllib normalises header names, so this looks them up lowercased; the value
+    # and the absence of `auth_key` in the URL are what is being checked.
+    _record("ryuufixes: a request sends both credentials as headers, and the key "
+            "never lands in the URL",
+            both.get("cookie") == "session=THE-COOKIE"
+            and both.get(ryuufixes.KEY_HEADER.lower()) == "THE-KEY"
+            and "auth_key" not in both.get("__url", ""), str(both))
+    _record("ryuufixes: and the service's own sentence is returned verbatim, not "
+            "rewritten into this tool's phrasing",
+            status == 200 and said == "queued for the next run",
+            f"{status} {said!r}")
+
+    # A 401 is the one answer that is not about the game, so it raises and says
+    # which credential was spent.
+    import urllib.error as _urlerr
+
+    def _refused(asked, timeout=60):
+        raise _urlerr.HTTPError(asked.full_url, 401, "Unauthorized", {}, None)
+
+    ryuufixes.urllib.request.urlopen = _refused
+    try:
+        ryuufixes.request("update", 440, key="THE-KEY")
+        refusal = ""
+    except ryuufixes.Unauthenticated as exc:
+        refusal = str(exc)
+    except Exception as exc:  # noqa: BLE001 - the wrong exception is a failure
+        refusal = f"raised {type(exc).__name__}: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    _record("ryuufixes: a 401 on a request says the key was refused, not to log "
+            "in again",
+            ryuufixes.KEY_HEADER in refusal and "--cookie" in refusal,
+            refusal[-90:])
+
+    # A non-2xx is the answer, not an exception: "already queued" and "rate
+    # limited" are sentences only the body has.
+    def _busy(asked, timeout=60):
+        raise _urlerr.HTTPError(asked.full_url, 429, "Too Many Requests", {},
+                                io.BytesIO(b"slow down"))
+
+    ryuufixes.urllib.request.urlopen = _busy
+    try:
+        try:
+            busy_status, busy_said = ryuufixes.request("game", 440, key="K")
+        except Exception as exc:  # noqa: BLE001 - a raise here is the failure
+            # The mutation this guards against turns a rate limit into a
+            # credential refusal. Left uncaught it took the suite down after
+            # check nine, and the driver scored that as "not red" -- a check that
+            # crashes cannot be measured, which is worse than one that fails.
+            busy_status, busy_said = -1, f"raised {type(exc).__name__}: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    _record("ryuufixes: a non-2xx on a request is returned with the service's "
+            "words instead of raised",
+            busy_status == 429 and busy_said == "slow down",
+            f"{busy_status} {busy_said!r}")
+
+    # **The command**, and the ordering that makes `game` possible at all: a
+    # title Ryuu does not list has no catalogue entry, so a branch that looked the
+    # game up first could never ask for it to be added.
+    def _run_request(argv: list[str], *, reply=(200, "queued"), cookie: str = "",
+                     key: str = "", base: tuple[str, ...] = ("--ryuu",)
+                     ) -> tuple[int, str, list[tuple], str]:
+        calls: list[tuple] = []
+        out = io.StringIO()
+
+        def _fake(kind, appid, *, branch="", cookie="", key=""):
+            calls.append((kind, str(appid), branch))
+            return reply
+
+        def _no_catalogue(*_a, **_k):
+            calls.append(("catalogue",))
+            raise AssertionError("the catalogue was read for a request")
+
+        saved = (fixauth.load, fixauth.ryuu_key, ryuufixes.request,
+                 ryuufixes.for_appid)
+        fixauth.load = lambda *a, **k: types.SimpleNamespace(value=cookie)
+        fixauth.ryuu_key = lambda *a, **k: key
+        ryuufixes.request = _fake
+        ryuufixes.for_appid = _no_catalogue
+        try:
+            parsed = zakuro_cli.build_parser().parse_args(
+                ["fixes", "440", *base, *argv])
+            ctx = zakuro_cli.Context(args=parsed, creds=None, queue=None)
+            with contextlib.redirect_stdout(out), \
+                    contextlib.redirect_stderr(out):
+                return zakuro_cli.cmd_fixes(ctx), "", calls, out.getvalue()
+        except SystemExit as exc:
+            return -1, str(exc), calls, out.getvalue()
+        except Exception as exc:  # noqa: BLE001 - a raise is a red, not a crash
+            # A mutation that makes the command raise instead of refusing must be
+            # a failed check, not a traceback halfway through the suite: the
+            # driver scores reds by name, and an exception prints none.
+            return -2, f"raised {type(exc).__name__}: {exc}", calls, out.getvalue()
+        finally:
+            (fixauth.load, fixauth.ryuu_key, ryuufixes.request,
+             ryuufixes.for_appid) = saved
+
+    code, why, calls, text = _run_request(["--ryuu-request", "game"], key="K")
+    _record("ryuu cli: --ryuu-request game asks about an app id the catalogue "
+            "does not list, and never reads the catalogue",
+            code == 0 and calls == [("game", "440", "")] and "queued" in text,
+            f"{code} {why} {calls} {text[:60]}")
+
+    code, why, calls, text = _run_request(["--ryuu-request", "update",
+                                           "--dry-run"])
+    _record("ryuu cli: a request dry run says which URL would go and sends "
+            "nothing, credential or not",
+            code == 0 and not calls and "would ask Ryuu (update)" in text,
+            f"{code} {why} {calls} {text[:70]}")
+
+    code, why, calls, text = _run_request(["--ryuu-request", "game"])
+    _record("ryuu cli: a request with no credential is refused before anything "
+            "is sent, naming both routes",
+            code == -1 and not calls and "session cookie" in why
+            and ryuufixes.KEY_HEADER in why, why[:90])
+
+    code, why, calls, text = _run_request(["--ryuu-request", "branch"], key="K")
+    _record("ryuu cli: a branch request with no branch name is refused before a "
+            "credential is spent",
+            code == -1 and not calls and "requestbranch" in why, why[:90])
+
+    code, why, calls, text = _run_request(["--ryuu-request", "branch",
+                                           "--ryuu-branch", "beta"], key="K",
+                                          reply=(429, "slow down"))
+    _record("ryuu cli: a refused request prints the service's sentence and exits "
+            "2, with the branch passed through",
+            code == 2 and calls == [("branch", "440", "beta")]
+            and "slow down" in text and "429" in text,
+            f"{code} {calls} {text[:70]}")
+
+    code, why, _calls, _text = _run_request(["--ryuu-request", "game"],
+                                           base=())
+    _record("ryuu cli: --ryuu-request without --ryuu is refused rather than "
+            "falling through into a catalogue browse",
+            code == -1 and "--ryuu with it" in why, why[:90])
+
+    code, why, _calls, _text = _run_request(["--ryuu-branch", "beta"], key="K")
+    _record("ryuu cli: and --ryuu-branch without a request is refused by name, "
+            "not accepted and dropped",
+            code == -1 and "means nothing without it" in why, why[:90])
+
     _record("ryuufixes: a 401 is an authentication failure, not an outage",
             _unauth_is_distinct(ryuufixes))
 

@@ -3220,11 +3220,26 @@ def cmd_fixes(ctx: Context) -> int:
             f"{' and '.join('--' + f for f in picked)} ask two different "
             f"catalogues. Pick one: " + ", ".join('--' + f for f in _FIX_SOURCE_FLAGS)
             + ".")
+    # `--ryuu-request` is a *kind*, not a source: it selects one of Ryuu's three
+    # request endpoints, so it needs `--ryuu` to say which service is being asked.
+    # Left alone it would fall through into the catalogue browse below, which is
+    # the opposite of what it asks for -- and would look like it had worked.
+    asked = (getattr(ctx.args, "ryuu_request", "") or "").strip()
+    if asked and not getattr(ctx.args, "ryuu", False):
+        raise SystemExit(
+            f"--ryuu-request asks Ryuu, so it needs --ryuu with it: "
+            f"zaku fixes <appid> --ryuu --ryuu-request {asked}.")
+    if (getattr(ctx.args, "ryuu_branch", "") or "").strip() and not asked:
+        raise SystemExit(
+            "--ryuu-branch names the branch `--ryuu-request branch` asks for and "
+            "means nothing without it. Nothing was sent.")
     if picked:
         if not query:
             raise SystemExit(
                 f"`--{picked[0]}` needs a game: zaku fixes <appid> --{picked[0]}")
         if picked[0] == "ryuu":
+            if asked:
+                return _ryuu_request(ctx, asked)
             return _ryuu_for_appid(ctx, as_json)
         return _link_for_appid(ctx, as_json, picked[0])
 
@@ -3719,6 +3734,89 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
             log.note(f"    zaku fixapply \"<game dir>\" --from "
                      f"\"{path}\" --fix-id ryuu:{game.appid}")
     return 0
+
+
+def _ryuu_request(ctx: Context, kind: str) -> int:
+    """`zaku fixes <appid> --ryuu --ryuu-request update|game|branch`.
+
+    **Before the catalogue, deliberately.** `game` exists for a title Ryuu does not
+    list -- that is precisely what it asks for -- so a branch that resolved the
+    game first could never send it: `ryuufixes.for_appid` raises "not on Ryuu" for
+    the one app id this endpoint is meant to be about. That ordering is the
+    difference between a working escape hatch and a flag that only works when it
+    is not needed.
+
+    **A request costs something.** All three endpoints are rate limited and each
+    one is an ask to a person, so `--dry-run` says which URL would be sent and
+    stops, and nothing here is called from a batch.
+
+    **Exit 0 means the service accepted it, 2 means it did not.** There is no
+    third meaning: the service's own sentence is printed either way, because
+    "already requested" and "rate limited" are answers only the body has.
+    """
+    wanted = (ctx.args.game or "").strip()
+    branch = (getattr(ctx.args, "ryuu_branch", "") or "").strip()
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
+    as_json = bool(getattr(ctx.args, "json", False))
+
+    try:
+        url = ryuufixes.request_url(kind, wanted, branch)
+    except ryuufixes.Unreachable as exc:
+        raise SystemExit(str(exc)) from exc
+
+    # Two credentials, same order as `--ryuu`: the argument, then the store. The
+    # key is the easier route and the one `/api` documents first in its own curl
+    # examples, but the cookie is equally valid, so both are sent when both exist
+    # -- `_credential_headers` decides that, not this function.
+    key = (getattr(ctx.args, "ryuu_key", "") or "").strip() or fixauth.ryuu_key()
+    session = fixauth.load()
+    if not dry_run and not session.value and not key:
+        raise SystemExit(
+            "no Ryuu credential is stored, and every request endpoint documents "
+            f"the same auth as the archive: a session cookie (log in at "
+            f"{fixauth.RYUU_BASE} once, then `zaku auth ryuu --cookie`) or an "
+            f"API key (set `{fixauth.RYUU_KEY_ENV}`, pass `--ryuu-key`, or "
+            f"`zaku auth ryuu --key`), which goes out as the "
+            f"{ryuufixes.KEY_HEADER} header. Nothing was sent.")
+
+    if dry_run:
+        step(f"would ask Ryuu ({kind}): {url}")
+        log.note("  A dry run sends nothing. Each of the three requests is "
+                 "rate limited, and none of them is called automatically.")
+        return 0
+
+    log.note("  credential: " + (
+        "session cookie and API key" if session.value and key
+        else "session cookie" if session.value
+        else "API key (X-Auth-Key)"))
+    try:
+        status, said = ryuufixes.request(kind, wanted, branch=branch,
+                                        cookie=session.value, key=key)
+    except ryuufixes.Unreachable as exc:
+        if as_json:
+            print(json.dumps({"ok": False, "appid": wanted, "request": kind,
+                              "error": str(exc)}, indent=1))
+        else:
+            print(str(exc), file=sys.stderr)
+        return 2
+
+    accepted = 200 <= status < 300
+    if as_json:
+        print(json.dumps({"ok": accepted, "appid": wanted, "request": kind,
+                          "status": status, "detail": said}, indent=1))
+    else:
+        # The service's words, verbatim and unprefixed. "Already queued" and
+        # "refused" are different sentences and only the body knows which it is;
+        # wrapping either in the tool's own phrasing is how a check that passed
+        # starts reading like a check that failed.
+        said = said or f"HTTP {status} with no body"
+        if accepted:
+            step(said)
+        else:
+            log.warn(f"Ryuu answered HTTP {status}: {said}")
+    if accepted and kind in ("update", "game"):
+        log.note(f"  what it produces is collected with: zaku fixes {wanted} --ryuu")
+    return 0 if accepted else 2
 
 
 def _link_for_appid(ctx: Context, as_json: bool, source: str) -> int:
@@ -5560,6 +5658,17 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "(or beside) the session cookie. Defaults to "
                         f"`{fixauth.RYUU_KEY_ENV}` in the environment, then a "
                         "key stored with `zaku auth ryuu --key`. Never printed")
+    p.add_argument("--ryuu-request", dest="ryuu_request", default="",
+                   choices=list(ryuufixes.REQUEST_PATHS), metavar="KIND",
+                   help="with --ryuu: ask Ryuu to generate instead of "
+                        "downloading. 'update' asks for the fix of the build "
+                        "Steam serves now, 'game' asks for a title it does not "
+                        "list, 'branch' asks for a non-public branch "
+                        "(--ryuu-branch). All three are rate limited and sent "
+                        "only when asked for; --dry-run says which URL would go")
+    p.add_argument("--ryuu-branch", dest="ryuu_branch", default="", metavar="NAME",
+                   help="with --ryuu-request: the branch name, for 'branch'. A "
+                        "branch is not a build id and not a platform tag")
     p.add_argument("--hvauto", action="store_true",
                    help="ask KoriaPolis/HVAuto instead: a public JSON catalogue "
                         "keyed by build id, as a backup source. Readable with no "

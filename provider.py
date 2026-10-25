@@ -372,9 +372,13 @@ class Ryuu:
     the lua form comments it out -- so the default is what a plain fetch asks for.
 
     The three `/request*` endpoints are the escape hatch for a title whose current
-    build is not on offer. They are exposed as subcommands rather than called
-    automatically: requesting a build is an action with a cost and a rate limit,
-    and something that ran unasked during a batch would be a surprise.
+    build is not on offer. They are **not** here: this class downloads what exists,
+    and asking Ryuu to generate something is `ryuufixes.request`, reached as
+    `zaku fixes <appid> --ryuu --ryuu-request update|game|branch`. It was a method
+    on this class with no caller for a while -- a docstring that said "exposed as
+    subcommands" over a branch that did not exist -- which is the failure worth
+    remembering: a capability described and not wired reads exactly like one that
+    works.
     """
 
     name = "ryuu"
@@ -441,19 +445,6 @@ class Ryuu:
         package.source = "ryuu"
         package.name = _store_name(int(appid))
         return package
-
-    def request(self, endpoint: str, appid: int, branch: str = "") -> str:
-        """`request_update`, `request_game`, `request_branch`. Text result."""
-        if not self.key:
-            raise ProviderUnavailable("ryuu needs a key")
-        url = f"{RYUU_BASE}/{endpoint}?appid={int(appid)}"
-        if branch:
-            url += f"&branch={branch}"
-        got = _get(url, self._headers())
-        if got is None:
-            return ""
-        status, body = got
-        return body.decode("utf-8", "replace").strip() if status == 200 else ""
 
     def quota(self) -> str:
         return ""

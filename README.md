@@ -2674,6 +2674,34 @@ than guess it. A `--slot` value that is neither name is refused naming both. Thi
 parsed and did nothing for its whole life; it is one of the two flags this repo's
 "accepted and ignored" class, and both are recorded in `CHANGELOG.md` 2026-10-10.
 
+**The other three endpoints `/api` documents, at last.** `provider.Ryuu` knew four
+paths and used one: `/api/download/{appid}`. `/requestupdate`, `/request` and
+`/requestbranch` existed as a method with no caller, under a docstring saying they
+were "exposed as subcommands" — a capability described and not wired, which reads
+from the outside exactly like one that works. They are wired now, as one flag
+because they are one kind of act:
+
+```
+zaku fixes 440 --ryuu --ryuu-request update   # the fix for the build Steam serves now
+zaku fixes 999999 --ryuu --ryuu-request game # ask for a title the catalogue does not list
+zaku fixes 440 --ryuu --ryuu-request branch --ryuu-branch beta
+zaku fixes 440 --ryuu --ryuu-request update --dry-run   # the URL, and nothing sent
+```
+
+**They are an ask, not a lookup.** All three are rate limited, none is called from
+a batch, and `--dry-run` says which URL would go without spending one. `game` runs
+**before** the catalogue is read, which is the whole of it: it exists for a title
+Ryuu does not list, and the lookup that decides what a game has would refuse
+exactly that app id. Exit codes are two — **0** the service accepted it, **2** it
+did not — and the service's own sentence is printed either way, because "already
+queued" and "slow down" are sentences only the body has.
+
+**These three are documented, not measured**, unlike the archive and the gate; the
+credentials they take are the documented three-way auth and one live request
+answered `2xx` on 2026-10-25. [`ryuu.md`](ryuu.md) is the reference: every endpoint,
+which credential each accepts, the `file_type` difference that was measured, the
+`branch=public` trap, and what is deliberately not implemented.
+
 **007 First Light, end to end, measured:**
 
 ```
