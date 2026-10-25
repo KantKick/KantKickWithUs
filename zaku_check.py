@@ -3217,6 +3217,108 @@ def _webapp_checks(record, web_mod, parser) -> None:
         record("web: a stream for a job that does not exist is a 404, not a hang",
                ask("/api/jobs/nosuchjob/events", query=True)[0] == 404)
 
+        # --- the fix panel: one catalogue, one title, one row per entry -------
+        #
+        # The route runs the real command with `--json --dry-run`, so these
+        # checks ask the socket and let the CLI do the work. Two seams are
+        # patched -- the store lookup and the catalogue fetch -- because the
+        # recorded bodies are what the repo owns; everything else is the code
+        # that ships.
+        code, body = ask("/api/fixes")
+        _said = _json.loads(body).get("error", "") if code == 400 else ""
+        record("web: a fix lookup with no game is refused, and says what it needs",
+               code == 400 and "game" in _said, f"{code} {_said[:70]}")
+
+        code, body = ask("/api/fixes?game=552520&source=nonsense")
+        _said = _json.loads(body).get("error", "") if code == 400 else ""
+        record("web: an unknown fix source is refused by name, and names the four",
+               code == 400 and "nonsense" in _said
+               and all(s in _said for s in ("lua", "ryuu", "hvauto", "crakfiles")),
+               f"{code} {_said[:90]}")
+
+        import gamefixes as _gf
+        import linkfixes as _lf
+        import fixes_check as _fc
+        import zipfile as _zipfile
+        _cat = _lf.parse("crakfiles", _json.loads(_fc.LINK_CF))
+        _seams = (_gf.resolve, _lf.for_name, _lf.fetch)
+        _asked: list = []
+        try:
+            _gf.resolve = lambda q: _gf.Resolved(appid="552520", name="Deathloop",
+                                                 in_catalogue=True)
+            _lf.for_name = lambda source, name, _c=_cat: [
+                e for e in _c.entries if e.name == name]
+            # A fetch that records itself and writes nothing. If the route ever
+            # stops passing `--dry-run`, this is what catches it -- and it
+            # catches it as a *call*, not as a flag in an argv.
+            _lf.fetch = lambda fix, dest, **kw: (_asked.append(fix.filename),
+                                                 Path(dest) / "fetched")[1]
+            code, body = ask("/api/fixes?game=552520&source=crakfiles")
+            _ans = _json.loads(body)
+            _row = (_ans.get("fixes") or [{}])[0]
+            record("web: a fix lookup answers one row per entry, carrying the "
+                   "obstacle the command computed",
+                   code == 200 and _ans.get("ok") and _ans.get("count") == 1
+                   and _ans.get("usable") == 0
+                   and _row.get("filename") == "DEATHLOOP.rar"
+                   and ".rar" in (_row.get("obstacle") or "")
+                   and _row.get("build") == "7848766",
+                   f"{code} {_json.dumps(_ans)[:160]}")
+
+            # The same body, a title whose archive this tool can use. `--dry-run`
+            # means the answer says where it *would* go and nothing is fetched.
+            _gf.resolve = lambda q: _gf.Resolved(
+                appid="2505860", name="The Crew 2 EA files only", in_catalogue=True)
+            code, body = ask("/api/fixes?game=2505860&source=crakfiles")
+            _ans = _json.loads(body)
+            record("web: and a lookup never downloads, so a panel refresh costs "
+                   "no bytes",
+                   code == 200 and _ans.get("usable") == 1 and not _asked,
+                   f"{code} usable={_ans.get('usable')} fetched={_asked}")
+        finally:
+            _gf.resolve, _lf.for_name, _lf.fetch = _seams
+
+        # --- and the page draws it ----------------------------------------
+        _page = ask("/")[1]
+        record("web: the page carries the fix panel, and its tabs are built from "
+               "the sources the server declares",
+               all(m in _page for m in (b'id="view-fixes"', b'id="fix-sources"',
+                                        b"drawFixSources", b'id="apply-archive"'))
+               and b"fix_sources" in _page,
+               f"{len(_page)} bytes")
+
+        # --- applying an archive the operator has -------------------------
+        #
+        # `fixapply` is the only kind whose required input is a file rather than
+        # the target, so it is the one that would be declared and never work.
+        # Driven here the way the page drives it: a POST, then the job.
+        _zip_dir = _tf.mkdtemp(prefix="zaku-fixpanel-")
+        _game = Path(_zip_dir) / "Game"
+        _game.mkdir()
+        (_game / "game.exe").write_bytes(b"MZ" + b"\0" * 64)
+        _archive = Path(_zip_dir) / "fix.zip"
+        with _zipfile.ZipFile(_archive, "w") as _zf:
+            _zf.writestr("steam_settings/steam_appid.txt", "552520")
+            _zf.writestr("steam_api64.dll", b"MZ" + b"\0" * 32)
+        code, body = ask("/api/jobs", method="POST",
+                         body={"kind": "fixapply", "target": str(_game),
+                               "options": {"from": str(_archive),
+                                           "fix_id": "crakfiles:7848766"}})
+        _aid = _json.loads(body).get("id", "") if code == 202 else ""
+        _applied = {}
+        for _ in range(100):
+            _applied = _json.loads(ask(f"/api/jobs/{_aid}")[1])
+            if _applied.get("state") not in ("queued", "running"):
+                break
+            _time.sleep(0.2)
+        record("web: an archive is applied through the job the page starts, and "
+               "the files land in the folder",
+               _applied.get("state") == "done"
+               and (_game / "steam_settings" / "steam_appid.txt").is_file()
+               and (_game / ".zaku-fixes").is_dir(),
+               f"{_applied.get('state')} / "
+               f"{sorted(p.name for p in _game.iterdir())}")
+
         # --- and the page is still answering after all of that
         record("web: the page is still serving after every one of those",
                ask("/api/status")[0] == 200)
@@ -6352,6 +6454,10 @@ def _fetch_job_checks(record) -> None:
                "format": "7z", "app_id": "4783782",
                "depotkey": "aa" * 32, "keys_file": r"C:\out\keys.txt",
                "tag": "[X]",
+               # `fixapply`'s archive and record fields, and `fixes`' slot. Values
+               # rather than flags, so they are checked by the parser as well.
+               "from": r"C:\out\fix.zip", "fix_id": "crakfiles:3122389",
+               "fix_title": "3122389", "slot": "fix",
                # A *list*, because `--add` is repeatable and the page sends the
                # extras as a list: `_argv` has to emit one `--add` per item, and
                # a scalar here would never exercise that branch.
@@ -6397,9 +6503,9 @@ def _fetch_job_checks(record) -> None:
     # positional nothing has an opinion about, which is the state this table
     # exists to end.
     _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
-                   "archive": "folder",
+                   "archive": "folder", "fixapply": "folder",
                    "luatools": "package", "verify": "app", "batch": "file",
-                   "auto": "app", "getraw": "pairs"}
+                   "auto": "app", "getraw": "pairs", "fixes": "app"}
     _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
                    if v["verb"] not in _POSITIONAL]
     record("web: every kind names a verb, and every verb's positional is declared "
@@ -6476,7 +6582,8 @@ def _fetch_job_checks(record) -> None:
 
     # The kinds the page offers on a folder that already exists, and nothing else.
     record("web: a folder row is offered the folder kinds and nothing else",
-           set(web_mod.FOLDER_KINDS) == {"scan", "fix", "crack", "archive"}
+           set(web_mod.FOLDER_KINDS) == {"scan", "fix", "crack", "archive",
+                                          "fixapply"}
            and "luatools" not in web_mod.FOLDER_KINDS
            and "verify" not in web_mod.FOLDER_KINDS,
            str(web_mod.FOLDER_KINDS))

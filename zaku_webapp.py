@@ -1,9 +1,11 @@
 """An HTTP front end: start a run, watch it, stop it.
 
 Standard library only, and that is a decision rather than a constraint -- the
-whole API is nine routes and one page, so a framework would outweigh the code it
-replaced and would have to be installed on a machine that otherwise needs
-nothing. `ThreadingHTTPServer` rather than a framework for the same reason.
+whole API is one page and a handful of routes, so a framework would outweigh the
+code it replaces, and would have to be installed on a machine that otherwise
+needs nothing. It used to say "nine routes", which was wrong in a way that aged:
+this vault counted ten dispatcher paths then, and twenty-five subcommands became
+thirty. No count here now, for the reason `PROJECT.md` gives about figures. `ThreadingHTTPServer` rather than a framework for the same reason.
 
 Progress is pushed over SSE where the browser supports it, and every route also
 answers plain JSON, so a script can drive this without a browser at all.
@@ -26,6 +28,8 @@ page's are marked where they happen.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import mimetypes
 import os
@@ -36,6 +40,7 @@ from pathlib import Path
 
 import appinfo
 import buildinfo as buildinfo_mod
+import fixauth
 import jobs
 import library
 import provider
@@ -219,18 +224,85 @@ KINDS = {
             "out": "--out",
         },
     },
+    # What a title's published fixes are, from one of four catalogues. `subject`
+    # is `app` because that is the shape of the question -- an app id, or a name
+    # -- even though two of the four catalogues are keyed by build id and are
+    # joined to the title inside the command.
+    #
+    # **The browse route does not use this kind**: it runs the same command with
+    # `--json --dry-run` and hands the page the normalised answer, because a
+    # panel is a question and a job is work. This kind is the Fetch button --
+    # `--out` and no dry run -- and the reason it is a kind at all is that a
+    # fetch is a download like any other: it belongs in the queue, with a bar
+    # and a log, rather than in a request that the browser waits on.
+    "fixes": {
+        "verb": "fixes",
+        "about": "ask one of the four fix catalogues about a title",
+        "subject": "app",
+        "flags": {
+            "ryuu": ("--ryuu", False),
+            "hvauto": ("--hvauto", False),
+            "crakfiles": ("--crakfiles", False),
+            "dry_run": ("--dry-run", False),
+        },
+        "value_flags": {
+            "out": "--out",
+            # `--slot` is `fix` or `manifest`, and only lua.tools has both: Ryuu
+            # and the two link catalogues publish an archive and no lua, and
+            # asking them for a manifest is refused with that reason. Sent only
+            # when the operator picks one, so the default stays the command's.
+            "slot": "--slot",
+        },
+    },
+    # The second half of the fix story, and a separate command on purpose: a fix
+    # is applied from an archive the operator has, after `fix` has patched the
+    # game. It takes the folder *and* a file, which is why it is the only kind
+    # whose target is a folder and whose required value is not `--out`.
+    "fixapply": {
+        "verb": "fixapply",
+        "about": "apply a fix archive to a game folder. One-way, and recorded",
+        "subject": "folder",
+        "flags": {
+            "dry_run": ("--dry-run", False),
+            "force": ("--force", False),
+        },
+        "value_flags": {
+            "from": "--from",
+            "fix_id": "--fix-id",
+            "fix_title": "--title",
+            "appid": "--appid",
+        },
+    },
 }
 
 # The kinds that make sense for a folder already on disk, in the order the page
 # offers them. `auto`, `verify` and `luatools` are not here: the first names an
 # app, the second an app, the third a package, and offering them on a directory
-# would be offering something that cannot work.
-FOLDER_KINDS = ("scan", "fix", "crack", "archive")
+# would be offering something that cannot work. `fixes` is not here either: it
+# names a title, and its archive is fetched into a folder rather than applied to
+# one. `fixapply` is the one that takes the folder *and* a file.
+FOLDER_KINDS = ("scan", "fix", "crack", "archive", "fixapply")
 
 # The kinds that read or write a download, and so are told where it goes. Named
 # as a constant rather than written inline at the one place it is tested so that
 # adding a fourth download kind is a visible omission rather than a silent one.
-DOWNLOAD_KINDS = ("auto", "luatools", "verify", "getraw")
+# `fixes` is here because a fetch through it writes an archive -- the browse
+# route adds `--dry-run` so a GET cannot, which is `Server.fixes_argv`'s job.
+DOWNLOAD_KINDS = ("auto", "luatools", "verify", "getraw", "fixes")
+
+# The four fix sources, in the order the page offers them, and the flag each one
+# adds to `zaku fixes`. **`lua` is the one with no flag**, which is the fact the
+# whole table hangs on: lua.tools is what `zaku fixes` asks when nothing is
+# named, and the other three are services that have to be named. The label is
+# here rather than in the page for the same reason `os_choices` and `providers`
+# are: a tab the CLI cannot answer is a button that dies in `parse_args`, so the
+# page draws what the server declares.
+FIX_SOURCES = {
+    "lua": {"label": "lua.tools", "flag": ""},
+    "ryuu": {"label": "Ryuu", "flag": "--ryuu"},
+    "hvauto": {"label": "HVAuto", "flag": "--hvauto"},
+    "crakfiles": {"label": "CrakFiles", "flag": "--crakfiles"},
+}
 
 # What `getplan`'s `--os` accepts, in the order the page offers them. Declared
 # here so the page's picker and the command's `choices=` are one list and not
@@ -328,6 +400,21 @@ class Server:
             # dies in the parser.
             "os_choices": list(OS_CHOICES),
             "providers": provider.list_providers(),
+            # The four fix sources, as ids and labels. The page's tabs are drawn
+            # from this rather than from a list in the HTML, for the reason the
+            # two pickers above are: a tab naming a source the command has no
+            # flag for is a button that dies in `parse_args`.
+            # `option` is the key the page sets on a Fetch job, derived from the
+            # flag rather than written down twice: a source whose flag is
+            # `--crakfiles` is the option `crakfiles` and nothing can drift.
+            "fix_sources": [{"id": k, "label": v["label"],
+                             "option": v["flag"].lstrip("-").replace("-", "_")}
+                            for k, v in FIX_SOURCES.items()],
+            # Whether Ryuu has a credential, as a boolean and never the value --
+            # `fixauth.describe`'s rule. The panel says so before a Fetch rather
+            # than after a job fails, because "Ryuu's catalogue is browsable" and
+            # "an archive can be downloaded" are two different facts.
+            "ryuu_ready": bool(fixauth.load().value or fixauth.ryuu_key()),
             "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
                        "options": sorted([*KINDS[k]["flags"],
                                           *KINDS[k]["value_flags"]])}
@@ -360,6 +447,96 @@ class Server:
         except SystemExit as exc:
             code = str(getattr(exc, "code", "") or "")
         return {"refuses": bool(code), "code": code, "path": str(target)}
+
+    # -- asking what fixes exist ---------------------------------------
+
+    def fixes_argv(self, game: str, source: str) -> list[str]:
+        """The command the browse route runs: one catalogue, read-only.
+
+        **`--dry-run` is what makes the route read-only, and it is structural
+        rather than a promise.** With a source flag and no rehearsal, `zaku
+        fixes <game> --crakfiles` downloads the archive it finds into the folder
+        it was given -- so a page that redraws a panel would be fetching 254 MB
+        on a refresh. The rehearsal lists every entry and its obstacle and
+        requests no bytes, which is exactly what a panel shows. Writing is the
+        job's business, where the operator pressed Fetch.
+
+        `--json` for the same reason: the panel renders one table, and the
+        alternative is parsing prose that three catalogues word differently.
+        """
+        argv = ["fixes", str(game), "--json"]
+        flag = FIX_SOURCES[source]["flag"]
+        if flag:
+            argv.append(flag)
+        argv.append("--dry-run")
+        return argv
+
+    def fixes(self, game: str, source: str) -> dict:
+        """Run that command and answer in one shape, or say why it could not.
+
+        The command's own refusal is the answer when it has one -- an unreachable
+        catalogue, a title the store does not know, a name the catalogue does not
+        carry -- so this never invents a sentence of its own for a failure the
+        tool already describes. Two streams are captured because `--json` goes to
+        stdout and every refusal goes to stderr, which is the split the CLI
+        documents.
+        """
+        out, err = io.StringIO(), io.StringIO()
+        said = ""
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = zakuro_cli.main(self.fixes_argv(game, source))
+        except SystemExit as exc:
+            code, said = 2, str(exc)
+        text = out.getvalue().strip()
+        payload: dict = {}
+        if text.startswith("{"):
+            try:
+                payload = json.loads(text)
+            except ValueError:
+                payload = {}
+        if not payload or payload.get("ok") is False:
+            return {"ok": False, "source": source,
+                    "error": (said or err.getvalue().strip() or str(payload.get("error") or "")
+                              or f"`zaku fixes` exited {code}")}
+        return self._fix_rows(source, payload)
+
+    def _fix_rows(self, source: str, payload: dict) -> dict:
+        """One table from three payload shapes, and nothing invented.
+
+        The catalogues really do answer differently: lua.tools sends a release
+        with two independent slots, Ryuu sends `applicable` and no build, the two
+        link catalogues send a build id, a host and an obstacle. A page with a
+        renderer per source would be three places to keep five columns in step,
+        and the first one to drift would be the one nobody was looking at. So the
+        mapping lives here -- one function, driven by `zaku_check` with a
+        recorded body per source -- and a field a catalogue does not carry is
+        `""` rather than a guess.
+        """
+        label = FIX_SOURCES.get(source, {}).get("label", source)
+        rows = []
+        for fix in payload.get("fixes") or []:
+            tags = [t.get("name", "") for t in fix.get("tags") or []]
+            rows.append({
+                "name": (fix.get("filename") or fix.get("name")
+                         or fix.get("title") or ""),
+                "build": fix.get("buildid") or fix.get("title") or "",
+                "filename": fix.get("filename") or "",
+                "size": fix.get("size") or "",
+                "host": fix.get("host") or label,
+                "badges": [b for b in (fix.get("badges") or tags) if b],
+                "slots": [s for s in ("manifest", "fix") if fix.get(f"has_{s}")],
+                # lua.tools carries no `applicable`: it says what exists by slot.
+                "applicable": bool(fix.get("applicable", True)),
+                "obstacle": fix.get("obstacle") or fix.get("refusal") or "",
+            })
+        return {"ok": True, "source": source, "label": label,
+                "game": payload.get("game") or "",
+                "appid": payload.get("appid") or "",
+                "count": len(rows),
+                "usable": sum(1 for r in rows
+                              if r["applicable"] and not r["obstacle"]),
+                "fixes": rows}
 
     # -- starting a run ------------------------------------------------
 
@@ -597,6 +774,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self._check_folder())
         if path == "/api/library":
             return self._json(self._library())
+        if path == "/api/fixes":
+            return self._fixes()
         if path == "/api/jobs":
             return self._json([j.to_dict() for j in self.app.jobs.all()])
         if path.startswith("/api/jobs/"):
@@ -741,6 +920,28 @@ class Handler(BaseHTTPRequestHandler):
         raw = urllib.parse.parse_qs(
             urllib.parse.urlparse(self.path).query).get("path", [""])[0].strip()
         return self.app.folder_answer(raw)
+
+    def _fixes(self):
+        """What one of the four fix catalogues publishes for one title.
+
+        A `GET` because the only thing being done is a question -- and the
+        command it asks is given `--dry-run`, so the question cannot become a
+        download (`Server.fixes_argv`). The source is validated here rather than
+        inside the command because an unknown one is a caller's mistake, not one
+        of the zero or more services being down.
+        """
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        game = (query.get("game") or [""])[0].strip()
+        source = ((query.get("source") or ["lua"])[0] or "lua").strip().lower()
+        if not game:
+            return self._json(
+                {"error": "a game is required: /api/fixes?game=<appid or name>"},
+                400)
+        if source not in FIX_SOURCES:
+            return self._json(
+                {"error": f"no such fix source: {source!r}. It is one of: "
+                          + ", ".join(FIX_SOURCES)}, 400)
+        return self._json(self.app.fixes(game, source))
 
     def _library(self):
         """The games this machine has fetched, or a reason there are none.

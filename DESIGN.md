@@ -243,6 +243,44 @@ nothing. Loosening the precision multiplies the traffic.
 
 ---
 
+## The fix panel
+
+Added 2026-10-25, when the fix half grew from two catalogues to four. It is the
+sidebar's `Fixes` item, and it exists because `zaku fixes` had become the only
+way to see what those four services publish -- the page knew about per-game
+fixes only as a `--game-fixes` checkbox on a download job.
+
+**A panel is a question; a job is work.** The lookup is
+`GET /api/fixes?game=..&source=..`, which runs `zaku fixes <game> --json
+--dry-run` with that source's flag. A `GET` that could download would make a
+tab switch a 254 MB transfer, so the rehearsal is not a convenience: it is what
+lets the panel be re-asked freely. Fetch is a queued job, which is where a
+progress bar belongs.
+
+**The obstacle is the command's sentence, not the page's.** An entry this tool
+cannot use -- a rar, a link behind a browser challenge, an archive the catalogue
+never named -- carries `obstacle` in the JSON because only the command knows the
+union of *the archive is the wrong format* and *the host will not serve it*.
+The page prints it. Rewriting it would be rounding a refusal into prose, which
+is rule 2 below with a nicer font.
+
+**The tabs are the server's list.** `/api/status` sends the four sources and the
+option name each one sets, and the page draws what it is given -- the same
+contract as the OS and provider pickers, for the same reason: a tab naming a
+source the command has no flag for is a button that dies in `parse_args`.
+
+**lua.tools is browsable and not fetchable from the panel**, and it offers no
+Fetch button rather than one that fails. Its archive needs a token and a build,
+and both live in `zaku fixes --fetch`. HVAuto is the opposite case -- fetchable
+by nobody without a browser -- so its rows show the Cloudflare obstacle and a
+disabled button. Two sources, two honest empty halves.
+
+**No count is reported as success when the list is empty.** "`lua.tools` has no
+fix for this title" is stated as an absence, with the title named, because a
+zero next to a green tick is the failure rule 1 exists for.
+
+---
+
 ## What this interface must never do
 
 `PROJECT.md` rule 2 is that a silent failure is the one that matters, and a UI

@@ -150,7 +150,14 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                     # is measured by `zaku_check._autopatch_checks`, and a
                     # mutation of it that is not popped reads the copy already in
                     # memory and reports "nothing fired at all".
-                    "goldberg", "authtime", "autopatch"):
+                    "goldberg", "authtime", "autopatch",
+                    # `zaku_webapp` joins it for the fix-panel mutations. It is
+                    # the module they edit, and `zaku_check._fetch_job_checks`
+                    # is the seam they are measured through -- a mutation of it
+                    # that is not popped reads the copy already imported and
+                    # reports "nothing fired at all", which is the failure this
+                    # list exists to make impossible.
+                    "zaku_webapp"):
         sys.modules.pop(name, None)
     import fixes_check  # noqa: PLC0415
     import buildinfo_check  # noqa: PLC0415
@@ -3324,6 +3331,44 @@ MUTATIONS = [
         '        if False:\n'
         '            return (f"{TITLES.get(self.source, self.source)} sends no file name "',
         "an entry with no filename is not applicable",
+    ),
+    # ------------------------------------------------------------------
+    # the fix panel (static/index.html, and the route that feeds it). Four
+    # mutations, and each is a way the panel would tell a comfortable lie:
+    # a typo asking the wrong catalogue, a refresh that downloads, an entry with
+    # an obstacle that hides it, and a panel that is simply not in the page.
+    (
+        "web: an unknown fix source is accepted, so a typo asks whatever the "
+        "table's first entry is and the panel shows another catalogue's answer",
+        "zaku_webapp.py",
+        "        if source not in FIX_SOURCES:",
+        "        if False:",
+        "an unknown fix source is refused by name",
+    ),
+    (
+        "web: a fix lookup goes ahead and fetches, so redrawing the panel "
+        "downloads the archive it found -- the `--dry-run` the route exists to "
+        "add",
+        "zaku_webapp.py",
+        '        argv.append("--dry-run")\n        return argv',
+        "        return argv",
+        "a lookup never downloads",
+    ),
+    (
+        "web: the panel's rows drop the obstacle, so an entry this tool cannot "
+        "use looks exactly like one it can",
+        "zaku_webapp.py",
+        '                "obstacle": fix.get("obstacle") or fix.get("refusal") or "",',
+        '                "obstacle": "",',
+        "carrying the obstacle the command computed",
+    ),
+    (
+        "web: the page loses the fix panel's tab row, so the four sources are "
+        "unreachable from the browser",
+        "static/index.html",
+        '      <div class="opts" id="fix-sources"></div>',
+        '      <div class="opts"></div>',
+        "the page carries the fix panel",
     ),
 ]
 

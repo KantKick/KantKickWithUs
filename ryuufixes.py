@@ -125,10 +125,26 @@ class RyuuFix:
         """Can `fixapply` use this one?"""
         return bool(self.filename) and not self.is_rar
 
+    def refusal(self) -> str:
+        """Why `fixapply` cannot use this archive, or `""`.
+
+        One sentence in one place. It was written out at two print sites in the
+        CLI and would have been a third time in the web front end's JSON, which
+        is how a refusal starts saying three slightly different things -- and
+        the whole point of the sentence is that the operator can act on it.
+        """
+        if not self.filename:
+            return "the catalogue names no archive for this fix"
+        if self.is_rar:
+            return (f"{self.filename} is a .rar and `zaku fixapply` reads a "
+                    f"zip. Unpack it yourself and pass the result with --from.")
+        return ""
+
     def to_dict(self) -> dict[str, Any]:
         return {"appid": self.appid, "name": self.name, "filename": self.filename,
                 "size": self.size_text, "badges": list(self.badges),
-                "steps": self.steps, "applicable": self.applicable}
+                "steps": self.steps, "applicable": self.applicable,
+                "refusal": self.refusal()}
 
 
 @dataclass

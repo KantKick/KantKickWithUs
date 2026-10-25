@@ -4,17 +4,19 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2302** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1820 -- **1820 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2308** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1826 -- **1826 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2350** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **311**.
+`buildinfo_check` 183; plus `selftest` 482. **2356** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **315**.
 
-> **2026-10-25.** Both figures moved with the two link catalogues and nothing else:
-> `fixes_check` 165 -> **206** (+41, `_link_checks`) and mutations 301 -> **311**
-> (+10), all ten measured red through `--only linkfixes`. `zaku_check` 1779 ->
-> **1820** is those same 41 checks arriving through the `fixes_check` delegation, so
-> distinct went 2261 -> **2302** and 2309 -> **2350** with `manifest_check`.
+> **2026-10-25.** The first move was the two link catalogues -- `fixes_check` 165
+> -> **206** (+41, `_link_checks`), mutations 301 -> **311**, all ten red through
+> `--only linkfixes` -- which took `zaku_check` from 1779 to 1820.
+>
+> **Later the same day** the fix panel added six checks (`_webapp_checks` grew
+> from 42 to 48) and four mutations, so `zaku_check` is **1826** and mutations
+> **315**; those four are measured red through `--only "web:"`.
 
 > **Corrected 2026-10-24.** This line read **2300**, and 2348 with
 > `manifest_check`, by adding `prep_check`'s 58 to a `zaku_check` total that
@@ -115,6 +117,66 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-25 - the four fix sources reach the page, and a lookup cannot download
+
+**The four sources were CLI-only, and that was the gap the commit above opened.**
+`zaku fixes` is how you see what lua.tools, Ryuu, HVAuto and CrakFiles publish;
+`zaku_webapp.py`'s `KINDS` had no `fixes` and no `fixapply`, and the page's only
+contact with the fix half was a `--game-fixes` boolean on a download job. So the
+panel is two things at once -- a sixth view, and the first place the tool shows
+what those catalogues say.
+
+**The route is a question, and a question cannot write.** `GET
+/api/fixes?game=..&source=..` runs `zaku fixes <game> --json --dry-run` with that
+source's flag. Without the rehearsal, the same command downloads the archive it
+finds into the folder it was given -- a `--crakfiles` lookup of a fetchable entry
+is 254 MB -- so a refresh would be a transfer. The rehearsal also makes the
+route repeatable: switching tabs and coming back costs one catalogue request and
+no bytes. **Fetch is the job**, with a bar and a log, which is where writing
+belongs.
+
+**`obstacle` is in the JSON because only the command knows both reasons.**
+`LinkFix.to_dict()` already carried `refusal` -- the archive is a rar, or the
+catalogue named no file -- and the *host* half (a buzzheavier link behind a
+Cloudflare interstitial) lives in `linkfixes.file_url`. `_link_for_appid`'s
+`blocked()` is the union of the two, so the JSON carries `dict(f.to_dict(),
+obstacle=blocked(f))` and the page prints the sentence rather than deciding that
+a rar is unusable on its own. `RyuuFix` got a `refusal()` for the same reason,
+and the CLI's two print sites now share it -- a refusal written out three times
+is how it starts saying three slightly different things.
+
+**One normaliser, three payload shapes.** lua.tools sends a release with two
+slots, Ryuu sends `applicable` and no build, the link catalogues send a build id
+and a host. `Server._fix_rows` maps all three to one row -- name, build, size,
+host, badges, slots, applicable, obstacle -- and a field a catalogue does not
+carry is `""` rather than a guess. Three renderers in the page would be three
+places to keep five columns in step.
+
+**lua.tools is browsable and offers no Fetch button**, because its archive needs
+a token and a build and both live in `zaku fixes --fetch`. HVAuto is the mirror
+case: fetchable by nobody without a browser. Two sources, two honest empty
+halves, and a tab row drawn from `/api/status` so a source the command has no
+flag for cannot be offered.
+
+**Six checks over a real socket, and four mutations.** The lookup checks patch
+two seams -- the store lookup and the catalogue body -- and then let the real
+command run, so "the obstacle the command computed" is measured rather than
+reconstructed; one of them patches `linkfixes.fetch` to record itself, which is
+what turns `--dry-run` from a flag in an argv into a claim about bytes. The
+`fixapply` check drives the job the page starts and asserts the files landed and
+`.zaku-fixes/` was written. Mutations: an unknown source accepted, `--dry-run`
+dropped, the obstacle blanked, and the tab row removed from the page -- **4 of 4
+red** through `--only "web:"`.
+
+**One scratch prefix was missing and the sweep said so.** `zaku-fixpanel-`, the
+fixture root for the apply check, was not in `zaku_scratch.RESIDUE_PREFIXES`, and
+the baseline failed before a single mutation ran: `scratch: and every prefix the
+modules create is one the sweep looks for [uncovered: zaku_check.py:...]`. The
+guard added on 2026-10-24 for exactly this found it on the first run.
+
+`1826 passed, 0 failed`; 2308 distinct with `selftest` 482, 2356 with
+`manifest_check` 48; 315 mutations.
 
 ## 2026-10-25 - two more fix sources, and the one of them that cannot be fetched
 

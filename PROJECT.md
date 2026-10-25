@@ -134,11 +134,11 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1820
+python zaku_check.py                         # 1826
 python prep_check.py                         # 58
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 311 mutations, a child process each
+python _redability.py                        # 315 mutations, a child process each
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
@@ -146,7 +146,7 @@ The driver's baseline and every mutation child run with **no network**: a
 non-loopback request is refused immediately and counted in the `offline:` line,
 because the live store and catalogue calls it used to make (67 of them, each with
 a 20-second timeout) are what made a slow network look like a hung sweep.
-Baseline **960 checks, 0 failed, ~55 s**; a full run is **~4.7 hours** (311 ×
+Baseline **1007 checks, 0 failed, ~55 s**; a full run is **~4.8 hours** (315 ×
 ~55 s), so it is a background job, and `--only` is what a commit needs.
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -161,7 +161,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py && python zaku_scratch.py
 ```
 
-**2302 distinct checks, 2350 with `manifest_check` added** - no
+**2308 distinct checks, 2356 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 The last command is the residue sweep, and it is a check rather than a tidy-up
@@ -172,19 +172,21 @@ prints any entry in `%TEMP%` whose name starts with one of the prefixes
 behind; it reads nothing of the repository. **`0 leftovers`, exit 0** on this
 checkout after all seven suites.
 
-> Updated 2026-10-25. `zaku_check` **1820** (1820 passed, no environment
+> Updated 2026-10-25. `zaku_check` **1826** (1826 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
-> `manifest_check` **48** -- **2302**, **2350** with it. The latest 41 are
-> `fixes_check._link_checks`, the HVAuto and CrakFiles catalogues; before them the
-> sweep checks in the scratch section (the prefix list and the `prep-check-`
+> `manifest_check` **48** -- **2308**, **2356** with it. The latest six are the
+> fix panel's, in `_webapp_checks` -- `/api/fixes` over a socket, the `fixapply`
+> job the page starts, and the page's own markers; before them the 41
+> `fixes_check._link_checks` for the HVAuto and CrakFiles catalogues; before them
+> the sweep checks in the scratch section (the prefix list and the `prep-check-`
 > detection that the old `zaku*` glob missed); before them the
 > fixture-sibling guard; before it the whole recorded Ryuu
 > catalogue (512 games, 520 fixes) from `real_ryuu_catalogue.json`; the fifteen
 > before that are
 > the `osarch`/`config.language`/low-id checks in `_platform_checks`; before them
 > the seven `oslist`/`buildid` homes in `pics_check` and eleven
-> `_watchdog_checks`; `_redability` carries **311** labels, ten of them for the
-> link catalogues. The 2300 this line
+> `_watchdog_checks`; `_redability` carries **315** labels, ten for the link
+> catalogues and four for the panel. The 2300 this line
 > carried counted `prep_check` twice.
 
 > Corrected on 2026-10-23. `zaku_check` is **1638** (1638 passed, **no**

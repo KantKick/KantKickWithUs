@@ -3020,14 +3020,16 @@ pipeline to keep correct.
 | **Get a game** | an app id **or game name** per line; each becomes its own queued job running `zaku auto <id> --api-emulator`, with `--game-fixes` when the box is ticked |
 | **A package** | drop a `.lua`, a `.manifest` or the `<appid>.zip` onto the page, or pick one; it is written to `<root>/packages/` and `zaku luatools` downloads its depots |
 | **Get by depot** | an app id and one or more `depot:manifest` pairs, pasted straight in; runs `zaku getraw` with no lua, package or plan — the rawest route, for when you already hold the two numbers |
+| **Fix sources** | a title's published fixes from lua.tools, Ryuu, HVAuto or CrakFiles — one tab each, one row per entry, and the obstacle on the entries this tool cannot use. Fetch queues the archive; Apply drops one you already have into a folder |
 | **Games** | what `library.latest()` holds, with a **folder not there** marker — the library is a record of downloads, not a promise that they exist |
 | **Runs** | every job, live, over SSE with a 4 s poll always running behind it |
 
 ### One tab, one view, and three controls that used to be missing
 
-The page is five views -- **Get a game**, **Get by depot**, **A folder on
-disk**, **Library**, **Runs** -- and each is the whole of what it does. The tab
-you were last on is remembered per browser, so a reload lands where you were.
+The page is six views -- **Get a game**, **Get by depot**, **A folder on
+disk**, **Fix sources**, **Library**, **Runs** -- and each is the whole of what
+it does. The tab you were last on is remembered per browser, so a reload lands
+where you were.
 
 Three controls were added, because each was a choice the command line never
 received:
@@ -3047,6 +3049,41 @@ There is no one-button "download, patch and fix" *in this file*. It is
 — which is what keeps one pipeline rather than two that drift. See the section
 above for why it was a `batch` call here once, and what the guard beside it
 could not see.
+
+### The fix panel, and the one thing it must never do
+
+**Fix sources** asks one catalogue about one title and renders what comes back:
+a row per entry, its build id, its host, its badges, and — on every entry this
+tool cannot use — the sentence saying why. That sentence is computed by the
+command (`_link_for_appid`'s `blocked()` is the union of *the archive is not a
+zip* and *the host will not serve it*), carried in `--json` as `obstacle`, and
+printed by the page verbatim. Nothing here decides that a rar is unusable; the
+command says so and the page repeats it.
+
+**A lookup cannot download.** The route is
+`GET /api/fixes?game=<id or name>&source=<lua|ryuu|hvauto|crakfiles>`, and it
+runs `zaku fixes <game> --json --dry-run` with that source's flag. The
+rehearsal is what makes a GET safe to repeat: refreshing the panel, retyping the
+name, switching tabs and coming back all cost one catalogue request and no
+archive bytes. **Fetch is a queued job**, not a request the browser waits on,
+and it is the only path that writes — which is why it has a bar and a log.
+
+**lua.tools is browsable and not fetchable from here**, and the page says so by
+not offering the button: its archive needs a token and a build, and the workflow
+for it is `zaku fixes <appid> --fetch` (or Get a game with *apply its fix*
+ticked). HVAuto is the other way round — a catalogue you can read and cannot
+fetch, so its rows carry a Cloudflare obstacle and a disabled button.
+
+The four tabs are drawn from `/api/status`, not from a list in the HTML, for the
+reason the OS and provider pickers are: a tab naming a source the command has no
+flag for is a button that dies in `parse_args`. Adding a fifth source to
+`FIX_SOURCES` in `zaku_webapp.py` adds a tab, and `zaku_check` fails if the flag
+it declares is not one the parser takes.
+
+**Apply** is the other half, and it is `zaku fixapply`: a folder, an archive you
+already have, and an optional fix id for the record. **Rehearse** sends
+`--dry-run` through the same job, so the listing that comes back is the real
+one rather than a second guess at what apply would do.
 
 Loopback unless told otherwise, and it says so on startup when it is not. The
 two dials that are not decoration: **ENERGY** is bytes/second and shows `--`
@@ -3558,25 +3595,27 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1820 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1826 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 311 mutations, each shown to turn a check red
+python _redability.py    # 315 mutations, each shown to turn a check red
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2302 distinct checks across the suites above; 2350 with `manifest_check`.**
+**2308 distinct checks across the suites above; 2356 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the 1820** —
+58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the 1826** —
 adding them again is what made the previous `1679` wrong. Only `manifest_check` is
-genuinely additional. (These figures are read off the **2026-10-24** runs: the
+genuinely additional. (These figures are read off the **2026-10-25** runs. The last
+six are `_webapp_checks`', for the fix panel and `/api/fixes`; before them the 41
+`_link_checks` the HVAuto and CrakFiles catalogues added -- and before those the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
 Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
-18 for Ryuu's API key -- 164 in `fixes_check` now, and 892 when it is run on its
-own rather than through `zaku_check` -- and then 15 for the completed-depot
+18 for Ryuu's API key -- 206 in `fixes_check` now, measured by calling
+`_checks` on its own -- and then 15 for the completed-depot
 checkpoint and 11 for the stall watch, 1 for the fixture-sibling guard and 2 for the
 residue sweep that found the ten `prep-check-*` directories a `zaku*` glob missed. The `2091`/`2139` this block carried before
 that were the 2026-10-21 figures and had aged by **72** checks, 71 in `zaku_check`
@@ -3605,12 +3644,12 @@ hubcap endpoints — **67 requests, 17 distinct URLs, all under a 20-second
 timeout**. Where the network answers that is 61 s and green; where it blackholes,
 67 × 20 s is past the driver's own 600 s child timeout and the sweep dies at the
 gate. `_redability._offline()` now refuses every non-loopback request and prints
-how many it refused: the baseline is **960 checks, 0 failed, ~55 s, 51 refused
+how many it refused: the baseline is **1007 checks, 0 failed, ~55 s, 51 refused
 (17 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
-The full sweep is therefore bounded, not hung: **311 mutations × ~55 s ≈ 4.7
+The full sweep is therefore bounded, not hung: **315 mutations × ~55 s ≈ 4.8
 hours**, so it is a background run. `--only` remains the thing a commit needs.
 
 `verify_depot.py` is not a test but the audit that makes the others mean

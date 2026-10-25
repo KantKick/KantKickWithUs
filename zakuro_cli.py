@@ -3550,8 +3550,10 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
         step(f"{game.name} (app {game.appid}): {len(skipped)} fix(es), all of "
              f"them archives this tool cannot apply")
         for fix in skipped:
-            log.warn(f"  {fix.filename} -- a rar; `zaku fixapply` reads a zip. "
-                     f"Unpack it yourself and pass the result with --from.")
+            # The sentence is `RyuuFix.refusal()`'s, because the same claim is
+            # printed here, below, and carried in `--json` for the page -- and
+            # three copies of a refusal is how it starts saying three things.
+            log.warn(f"  {fix.refusal()}")
         return 2
 
     if not dry_run and not session.value and not key:
@@ -3584,8 +3586,7 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
         written.append(path)
 
     for fix in skipped:
-        log.warn(f"  {fix.filename} not fetched: a rar, and `zaku fixapply` "
-                 f"reads a zip. Nothing else was left out.")
+        log.warn(f"  not fetched: {fix.refusal()} Nothing else was left out.")
 
     if not dry_run and written:
         step(f"{len(written)} fix archive(s) in {destination}")
@@ -3681,10 +3682,18 @@ def _link_for_appid(ctx: Context, as_json: bool, source: str) -> int:
     blocked_fixes = [fix for fix in fixes if blocked(fix)]
 
     if as_json:
+        # **`obstacle` is the *union* of the two reasons an entry cannot be
+        # used**, and it is here because a front end cannot work it out for
+        # itself: `LinkFix.refusal()` is about the archive (a rar, no file name)
+        # and `linkfixes.file_url` is about the host (a browser challenge), and a
+        # page that asked only the first would offer a Fetch button on a
+        # buzzheavier link. The CLI's own `blocked()` is the only place that
+        # knows both, so it is what the JSON carries.
         print(json.dumps({"ok": True, "source": source, "game": target.name,
                           "appid": target.appid,
                           "buildid": fixes[0].buildid if fixes else "",
-                          "fixes": [f.to_dict() for f in fixes]}, indent=1))
+                          "fixes": [dict(f.to_dict(), obstacle=blocked(f))
+                                    for f in fixes]}, indent=1))
 
     if not fixes:
         step(f"{target.name} (app {target.appid}): {label} has an entry and no "

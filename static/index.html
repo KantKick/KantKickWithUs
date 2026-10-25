@@ -128,6 +128,14 @@ main { grid-area: main; padding: 14px 22px 22px; display: grid; gap: 14px; align
 .row:hover { background: color-mix(in srgb, var(--pink) 5%, transparent); }
 .row .name { font-weight: 550; }
 .row .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+/* An entry the tool cannot use says why, in the panel, before the click. Yellow
+   and not red: a rar on a host this tool does not read is not a failure, it is a
+   fact about that entry. */
+.row .why { font-size: 11px; color: var(--yellow); font-family: var(--mono); margin-top: 3px; }
+.row .why .tag { margin-right: 6px; }
+/* The source tabs. `aria-pressed` rather than a class, because it is the same
+   question a screen reader asks and there is no second answer to keep in step. */
+.opts button[aria-pressed="true"] { border-color: var(--pink); color: var(--pink); }
 .row .acts { display: flex; gap: 6px; }
 .row.gone { opacity: .5; }
 .tag {
@@ -240,6 +248,11 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
     <button data-view="folder">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       Scan &amp; fix
+    </button>
+    <div class="grp">Fixes</div>
+    <button data-view="fixes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
+      Fix sources
     </button>
     <div class="grp">This machine</div>
     <button data-view="library">
@@ -416,6 +429,45 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
           placeholder="[ZAKURO]">
       </div>
       <div class="hint" id="path-hint"></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-fixes">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
+        Fix sources <span class="count" id="fix-count"></span>
+      </h3>
+      <p class="hint">Four catalogues publish per-game fixes: lua.tools, Ryuu,
+        HVAuto and CrakFiles. Ask one about a title; an entry this tool cannot
+        use says why, per entry, rather than as one failure for the run.</p>
+      <div class="pathrow">
+        <input type="text" id="fix-game" spellcheck="false" class="pathbox"
+          placeholder="an app id or a game name">
+        <button class="act go" id="fix-ask">Look up</button>
+      </div>
+      <div class="opts" id="fix-sources"></div>
+      <div class="hint" id="fix-note"></div>
+      <div class="rows" id="fix-rows"><div class="empty">no catalogue asked yet</div></div>
+      <div class="pathrow" style="margin-top:10px">
+        <input type="text" id="fix-out" spellcheck="false" class="pathbox"
+          placeholder="fetch into this folder">
+      </div>
+      <div class="extras">
+        <label for="apply-archive">Apply a fix archive you already have</label>
+        <input type="text" id="apply-archive" spellcheck="false" class="pathbox"
+          placeholder="C:\Users\me\Downloads\SomeFix.zip">
+        <label for="apply-folder">to this game folder</label>
+        <input type="text" id="apply-folder" spellcheck="false" class="pathbox"
+          placeholder="C:\Games\Some Game">
+        <div class="pathrow" style="margin-top:8px">
+          <input type="text" id="apply-id" spellcheck="false" class="pathbox"
+            placeholder="fix id for the record, e.g. crakfiles:3122389">
+          <button class="act" id="apply-dry">Rehearse</button>
+          <button class="act go" id="apply-run">Apply</button>
+        </div>
+      </div>
+      <div class="hint" id="apply-hint"></div>
     </section>
   </section>
 
@@ -806,6 +858,175 @@ function packOptions(kindName) {
 }
 
 
+// ---- the fix panel ------------------------------------------------------
+//
+// One question per lookup, asked of the server: `/api/fixes?game=..&source=..`
+// runs `zaku fixes <game> --json --dry-run` with that source's flag and hands
+// back a normalised table. The page never builds that argv itself and never
+// parses the command's prose -- an entry's obstacle is a field the command
+// computed, not a sentence this file matches on.
+//
+// **A lookup cannot download.** `--dry-run` is added by the server's
+// `fixes_argv`, so refreshing or re-asking fetches nothing; Fetch is a job, and
+// jobs are where writing belongs.
+let fixSource = null;          // one entry of `status.fix_sources`
+const fixLast = { appid: "", game: "" };
+
+function paintTabs() {
+  for (const b of document.querySelectorAll("#fix-sources button")) {
+    b.setAttribute("aria-pressed", String(fixSource && b.dataset.source === fixSource.id));
+  }
+}
+
+function drawFixSources(sources) {
+  const box = $("#fix-sources");
+  box.innerHTML = "";
+  for (const s of sources) {
+    const b = el("button", "act", s.label);
+    b.dataset.source = s.id;
+    b.onclick = () => { fixSource = s; paintTabs(); askFixes(); };
+    box.appendChild(b);
+  }
+  fixSource = sources[0] || null;
+  paintTabs();
+}
+
+async function askFixes() {
+  const note = $("#fix-note");
+  const game = $("#fix-game").value.trim();
+  if (!fixSource) { note.textContent = "no fix source to ask"; note.className = "hint bad"; return; }
+  if (!game) { note.textContent = "type an app id or a name first"; note.className = "hint bad"; return; }
+  note.textContent = `asking ${fixSource.label}\u2026`;
+  note.className = "hint";
+  let a;
+  try {
+    a = await api(`/api/fixes?game=${encodeURIComponent(game)}&source=${fixSource.id}`);
+  } catch (e) {
+    note.textContent = e && e.message ? e.message : String(e);
+    note.className = "hint bad";
+    return;
+  }
+  if (!a || !a.ok) {
+    // The command's own refusal, verbatim. An unreachable catalogue and a title
+    // the store does not know are different answers and this file does not get
+    // to paraphrase either of them.
+    $("#fix-count").textContent = "";
+    $("#fix-rows").innerHTML = "";
+    $("#fix-rows").appendChild(el("div", "empty", "nothing to show"));
+    note.textContent = (a && a.error) || "the catalogue could not be read";
+    note.className = "hint bad";
+    return;
+  }
+  fixLast.appid = String(a.appid || "");
+  fixLast.game = a.game || game;
+  $("#fix-game").value = a.appid ? String(a.appid) : game;
+  // An empty catalogue is stated as an absence, never as a success with no
+  // rows -- DESIGN.md's rule 1 is exactly this case.
+  if (!a.count) {
+    $("#fix-count").textContent = "";
+    $("#fix-rows").innerHTML = "";
+    $("#fix-rows").appendChild(el("div", "empty",
+      `${a.label} has no fix for ${a.game || game}`));
+    note.textContent = `${a.label} answered, and has no entry for this title`;
+    note.className = "hint";
+    return;
+  }
+  // lua.tools is browsable but its archive needs a token and a build, so "usable
+  // here" would claim a button this panel does not offer. It gets a plain count.
+  $("#fix-count").textContent = fixSource.id === "lua"
+    ? `${a.count} fix(es)`
+    : `${a.usable} of ${a.count} usable here`;
+  note.textContent = `${a.game || game} (app ${a.appid || "?"}) on ${a.label}`;
+  note.className = "hint";
+  renderFixRows(a);
+}
+
+function renderFixRows(a) {
+  const box = $("#fix-rows");
+  box.innerHTML = "";
+  for (const f of a.fixes) {
+    const row = el("div", "row");
+    const left = el("div");
+    left.appendChild(el("div", "name",
+      f.name || (f.slots && f.slots.length
+                 ? "a " + f.slots.join(" + ") + " release"
+                 : "(the catalogue names no file)")));
+    const meta = [];
+    if (f.build) meta.push("build " + f.build);
+    if (f.size) meta.push(f.size);
+    if (f.host) meta.push(f.host);
+    if (f.slots && f.slots.length) meta.push(f.slots.join(" + "));
+    left.appendChild(el("div", "meta", meta.join(" \u00b7 ")));
+    if (f.badges && f.badges.length) {
+      const line = el("div", "meta");
+      for (const b of f.badges) line.appendChild(el("span", "tag", b));
+      left.appendChild(line);
+    }
+    if (f.obstacle) left.appendChild(el("div", "why", f.obstacle));
+    row.appendChild(left);
+    const acts = el("div", "acts");
+    // lua.tools offers no Fetch here on purpose: its archive needs a token and
+    // a build, and the workflow for it is `zaku fixes --fetch` (Get a game ->
+    // apply its fix). A button this page cannot make work is not offered.
+    if (fixSource && fixSource.id !== "lua") {
+      const btn = el("button", "act", "Fetch");
+      btn.disabled = Boolean(f.obstacle) || !f.applicable;
+      btn.title = f.obstacle || `fetch ${f.filename || "the archive"} into the folder above`;
+      btn.onclick = () => fetchFix(a, f);
+      acts.appendChild(btn);
+    }
+    row.appendChild(acts);
+    box.appendChild(row);
+  }
+}
+
+async function fetchFix(a, f) {
+  const note = $("#fix-note");
+  if (!fixSource) return;
+  const options = { out: $("#fix-out").value.trim() || undefined };
+  // The flag name the source declares, so a source added to the server's table
+  // reaches this without a second list here.
+  if (fixSource.option) options[fixSource.option] = true;
+  const target = fixLast.appid || $("#fix-game").value.trim();
+  note.textContent = `fetching ${f.filename || f.name} from ${a.label}\u2026`;
+  note.className = "hint";
+  await startOn("fixes", target, options);
+}
+
+$("#fix-ask").onclick = askFixes;
+// Enter is the obvious key in a one-field box, and the button is not always what
+// the hand reaches for.
+$("#fix-game").addEventListener("keydown", (e) => { if (e.key === "Enter") askFixes(); });
+
+async function applyFix(dry) {
+  const hint = $("#apply-hint");
+  const folder = $("#apply-folder").value.trim();
+  const archive = $("#apply-archive").value.trim();
+  if (!folder || !archive) {
+    hint.textContent = "a game folder and a fix archive are both needed";
+    hint.className = "hint bad";
+    return;
+  }
+  const options = { from: archive };
+  const id = $("#apply-id").value.trim();
+  if (id) options.fix_id = id;
+  if (dry) options.dry_run = true;
+  hint.textContent = dry ? `rehearsing ${archive}` : `applying ${archive}`;
+  hint.className = "hint";
+  try {
+    await api("/api/jobs", { method: "POST",
+      body: JSON.stringify({ kind: "fixapply", target: folder, options }) });
+    hint.textContent = dry ? "rehearsal queued -- see Runs" : "apply queued -- see Runs";
+    hint.className = "hint good";
+    poll();
+  } catch (e) {
+    hint.textContent = e && e.message ? e.message : String(e);
+    hint.className = "hint bad";
+  }
+}
+$("#apply-dry").onclick = () => applyFix(true);
+$("#apply-run").onclick = () => applyFix(false);
+
 // ---- starting work ------------------------------------------------------
 async function startOn(kindName, target, options) {
   try {
@@ -980,6 +1201,7 @@ const VIEWS = {
   get: { title: "Get a game" },
   byDepot: { title: "Get by depot" },
   folder: { title: "A folder on disk" },
+  fixes: { title: "Fix sources" },
   library: { title: "Library" },
   runs: { title: "Runs" },
 };
@@ -1042,6 +1264,19 @@ api("/api/status").then((s) => {
       flag();
     };
     $("#out-note").appendChild(use);
+  }
+
+  // ---- the fix panel's source tabs, and where a fetch lands --------------
+  //
+  // Drawn from what the server declares for the same reason the OS and provider
+  // pickers are: a tab naming a source the command has no flag for is a button
+  // that dies in `parse_args`.
+  drawFixSources(s.fix_sources || []);
+  const fixOut = $("#fix-out");
+  if (fixOut && !fixOut.value.trim()) fixOut.value = suggested;
+  if (s.fix_sources && s.fix_sources.length && s.ryuu_ready === false) {
+    const tab = document.querySelector('#fix-sources button[data-source="ryuu"]');
+    if (tab) tab.title = "Ryuu's catalogue is public, but an archive needs a credential";
   }
 
   // ---- the pickers the server owns -------------------------------------
