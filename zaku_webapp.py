@@ -712,6 +712,59 @@ class Server:
                               if r["applicable"] and not r["obstacle"]),
                 "fixes": rows}
 
+    # -- asking Ryuu to generate something ------------------------------
+
+    def ryuu_request_argv(self, game: str, kind: str, branch: str = "") -> list[str]:
+        """The command one `--ryuu-request` runs.
+
+        **Not a `KINDS` entry, and `--dry-run` must never appear in it.** A job
+        exists so a bar and a log can be watched; a request is one HTTP call
+        answering one sentence, so it is answered while the button is pressed and
+        queued nowhere. The argv is built here rather than at the call site for
+        the reason the `KINDS` table exists: one place to look, and a check that
+        hands it to the real parser.
+        """
+        argv = ["fixes", str(game), "--ryuu", "--ryuu-request", kind, "--json"]
+        if branch.strip():
+            argv += ["--ryuu-branch", branch.strip()]
+        return argv
+
+    def ryuu_request(self, game: str, kind: str, branch: str = "") -> dict:
+        """Ask Ryuu for an update or for a title, and hand back what it said.
+
+        The answer is the command's own `--json` -- `{ok, appid, request, status,
+        detail}` -- where `detail` is the service's words untouched. That is the
+        whole reason this route exists: "already queued" and "slow down" are
+        sentences only the body has, and a page that paraphrased either would be
+        guessing at an allowance it has just spent.
+
+        **`game` works for a title the catalogue does not list**, because the
+        command asks before it reads the catalogue. Asking the catalogue first
+        here would answer "not on Ryuu" to the one question this is for.
+        """
+        out, err = io.StringIO(), io.StringIO()
+        said = ""
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = zakuro_cli.main(self.ryuu_request_argv(game, kind, branch))
+        except SystemExit as exc:
+            return {"ok": False, "request": kind, "error": str(exc)}
+        text = out.getvalue().strip()
+        payload: dict = {}
+        if text.startswith("{"):
+            try:
+                payload = json.loads(text)
+            except ValueError:
+                payload = {}
+        if not payload:
+            # The command's own refusal, verbatim -- the same rule `fixes()`
+            # follows, and for the same reason: this file does not invent a
+            # sentence for a failure the tool already describes.
+            said = err.getvalue().strip()
+            return {"ok": False, "request": kind,
+                    "error": said or f"`zaku fixes` exited {code}"}
+        return payload
+
     # -- starting a run ------------------------------------------------
 
     def start(self, kind: str, target: str,
@@ -980,6 +1033,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._credential_test()
         if path == "/api/credential/clear":
             return self._credential_clear()
+        if path == "/api/ryuu/request":
+            return self._ryuu_request()
         if path == "/api/upload":
             return self._upload()
         if path == "/api/library":
@@ -1172,6 +1227,34 @@ class Handler(BaseHTTPRequestHandler):
                 {"error": f"no such fix source: {source!r}. It is one of: "
                           + ", ".join(FIX_SOURCES)}, 400)
         return self._json(self.app.fixes(game, source))
+
+    def _ryuu_request(self):
+        """Ask Ryuu to generate something: an update, or a title it does not list.
+
+        **A `POST`, because it is an action**, and one of a rate-limited
+        allowance: on a `GET` the panel would spend requests every time it
+        redrew, which is the defect `_fixes`'s `--dry-run` exists to prevent on
+        the other side. The kind is validated here rather than inside the command
+        for the reason the source is in `_fixes`: an unknown one is a caller's
+        mistake, not one of the services being down.
+
+        `branch` is accepted and passed through for `requestbranch`, which needs
+        a branch name. The panel offers only the two asks that need nothing but
+        an app id; the third is command-line only, and that is a fact about the
+        form rather than a capability this route lacks.
+        """
+        body = self._body()
+        game = str(body.get("game") or "").strip()
+        kind = str(body.get("request") or "").strip().lower()
+        branch = str(body.get("branch") or "").strip()
+        if not game:
+            return self._json(
+                {"error": "a game is required: POST {game, request, branch?}"}, 400)
+        if kind not in ryuufixes.REQUEST_PATHS:
+            return self._json(
+                {"error": f"no such request: {kind!r}. It is one of: "
+                          + ", ".join(ryuufixes.REQUEST_PATHS)}, 400)
+        return self._json(self.app.ryuu_request(game, kind, branch))
 
     def _library(self):
         """The games this machine has fetched, or a reason there are none.

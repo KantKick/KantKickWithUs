@@ -454,6 +454,10 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       <!-- One row per secret the selected source needs, drawn in `paintCreds`
            from `/api/status`'s `credentials`. -->
       <div id="fix-creds"></div>
+      <!-- The two asks Ryuu answers, drawn only under its tab. They are the one
+           thing in this panel that costs something at the service, so they are
+           buttons and never part of a refresh. -->
+      <div id="fix-request"></div>
       <div class="hint" id="fix-note"></div>
       <div class="rows" id="fix-rows"><div class="empty">no catalogue asked yet</div></div>
       <div class="pathrow" style="margin-top:10px">
@@ -1033,6 +1037,7 @@ function paintTabs() {
   // box under a tab that cannot use it invites a secret into a field that will
   // ignore it.
   paintCreds();
+  paintRequest();
 }
 
 // The provider picker decides whether Hubcap's key row is on the page at all.
@@ -1179,6 +1184,82 @@ $("#fix-ask").onclick = askFixes;
 // Enter is the obvious key in a one-field box, and the button is not always what
 // the hand reaches for.
 $("#fix-game").addEventListener("keydown", (e) => { if (e.key === "Enter") askFixes(); });
+
+// ---- asking Ryuu to generate something ------------------------------------
+//
+// Two of `/api`'s four documented endpoints are not lookups: `requestupdate`
+// asks for the fix of the build Steam serves now, `request` asks for a title the
+// catalogue does not carry. Each is an ask to a person at Ryuu and each is rate
+// limited, so they are buttons that spend one when pressed -- never part of a
+// lookup, or a panel redraw would ask every time.
+//
+// **Two buttons rather than one clever one.** A single button guessing which ask
+// is right would have to decide from the catalogue's answer, and the answer that
+// most needs "add this title" is the one with no rows at all -- including the
+// refusal for a title `for_appid` cannot resolve, which is an *error* rather than
+// an empty catalogue. Guessing there is how a panel confidently offers the wrong
+// ask.
+let fixRequestBusy = false;
+
+function paintRequest() {
+  const box = $("#fix-request");
+  box.innerHTML = "";
+  if (!fixSource || fixSource.id !== "ryuu") return;
+  const row = el("div", "pathrow");
+  row.style.marginTop = "8px";
+  const ask = (kind, label, why) => {
+    const b = el("button", "act", label);
+    // The same reason Fetch is disabled: a request with no credential is a
+    // refusal from the command, and greying the button says so before the press.
+    const auth = ryuuReady() ? "" : "paste a Ryuu cookie or API key above first";
+    b.disabled = Boolean(auth) || fixRequestBusy;
+    b.title = auth || why;
+    b.onclick = () => requestFix(kind);
+    return b;
+  };
+  row.append(
+    ask("update", "Ask Ryuu for an update",
+        "the fix for the build Steam serves now. one rate-limited request"),
+    ask("game", "Ask Ryuu to add this title",
+        "a title its catalogue does not list. one rate-limited request"),
+  );
+  box.appendChild(row);
+  box.appendChild(el("div", "hint",
+    "Either ask spends one of Ryuu's rate-limited requests, and neither is sent "
+    + "until you press. A request for one branch needs a branch name, so it is "
+    + "command-line only: --ryuu-request branch --ryuu-branch NAME."));
+}
+
+async function requestFix(kind) {
+  const note = $("#fix-note");
+  const game = $("#fix-game").value.trim() || fixLast.appid;
+  if (!game) { note.textContent = "type an app id first"; note.className = "hint bad"; return; }
+  if (fixRequestBusy) return;
+  fixRequestBusy = true;
+  paintRequest();
+  note.textContent = kind === "game"
+    ? `asking Ryuu to add ${game}\u2026`
+    : `asking Ryuu for an update to ${game}\u2026`;
+  note.className = "hint";
+  try {
+    const a = await api("/api/ryuu/request", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game, request: kind }),
+    });
+    if (!a || a.error) throw new Error((a && a.error) || "no answer");
+    // The service's own sentence, exactly as the route handed it over: "already
+    // queued" and "slow down" are different answers and only the body knows
+    // which it sent.
+    note.textContent = a.detail || ("Ryuu answered HTTP " + a.status);
+    note.className = a.ok ? "hint good" : "hint bad";
+  } catch (e) {
+    note.textContent = e && e.message ? e.message : String(e);
+    note.className = "hint bad";
+  } finally {
+    fixRequestBusy = false;
+    paintRequest();
+  }
+}
 
 async function applyFix(dry) {
   const hint = $("#apply-hint");

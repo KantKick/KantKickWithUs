@@ -4,11 +4,46 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2346** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1864 -- **1864 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2353** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1871 -- **1871 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2394** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **326**.
+`buildinfo_check` 183; plus `selftest` 482. **2401** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **331**.
+
+> **2026-10-25, the panel can ask.** The three Ryuu endpoints were wired for the
+> command line this morning; two of them are buttons under the Ryuu tab now, because
+> "Ryuu has no fix for this title" is a sentence the page prints and the only reply
+> to it was opening a terminal.
+>
+> `POST /api/ryuu/request` takes `{game, request, branch?}` and runs `zaku fixes
+> <game> --ryuu --ryuu-request <kind> --json`, answering the command's own JSON with
+> the service's sentence in `detail`. **A `POST`, and never part of a lookup**: the
+> lookup's `--dry-run` is what makes a `GET` safe to repeat, and an ask spends one of
+> a rate-limited allowance, so it happens on a press.
+>
+> **Two buttons, not one that guesses.** A single button deciding between "update"
+> and "add this title" would have to read the catalogue's answer, and the answer that
+> most needs the second is an *error* rather than an empty list -- `for_appid` refuses
+> for a title Ryuu does not carry. A button that decided from that would offer the
+> wrong ask with confidence. **`game` is answered before the catalogue is read**, in
+> the command, and a check fails if the route ever resolves the title itself.
+> `--ryuu-request branch` stays on the command line: it needs a branch name, which
+> this panel has no field for, and the hint beside the buttons says so.
+>
+> Seven checks: four on the route (no game, unknown kind, the ask reaching the
+> command with the sentence verbatim, and `game` never reading the catalogue), one on
+> the page, two on the argv handed to the real parser. `zaku_check` 1864 -> **1871**,
+> mutations 326 -> **331**, driver baseline 1045 -> **1052**, all five new mutations
+> red through `--only`.
+>
+> **The finding is about the mutation driver, and it cost a working route.** Two
+> driver runs overlapped on this host, and the second one's abandoned-marker repair
+> rewrote `zaku_webapp.py` from a marker written while the *first* had a mutation
+> applied -- so `if path == "/api/ryuu/request":` sat in the working tree as
+> `if False:` and the baseline reported four web checks red that had passed an hour
+> earlier. The repair loop and the baseline are both right; what is not covered is a
+> *second* driver starting mid-mutation, and those four red checks are the only reason
+> it was noticed. `git diff` on the file is what named it.
 
 > **2026-10-25, the three endpoints that were described and not wired.** `/api`
 > documents four paths. `provider.Ryuu` used one -- `/api/download/{appid}` -- and

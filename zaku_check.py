@@ -3282,6 +3282,81 @@ def _webapp_checks(record, web_mod, parser) -> None:
         finally:
             _gf.resolve, _lf.for_name, _lf.fetch = _seams
 
+        # --- asking Ryuu to generate something -------------------------------
+        #
+        # Two of `/api`'s four documented endpoints are an ask to a person and
+        # rate limited, so the route is a `POST` and the panel offers buttons
+        # rather than asking on every redraw. The seams are the command's own
+        # HTTP call and the two credential readers; the argv, the JSON, the
+        # validation and the parser all ship.
+        import fixauth as _fa_req
+        import ryuufixes as _rx
+        _asked_rx: list[tuple] = []
+        _rx_seams = (_rx.request, _rx.for_appid, _fa_req.load, _fa_req.ryuu_key)
+        try:
+            _fa_req.load = lambda *a, **k: _fa_req.Session()
+            _fa_req.ryuu_key = lambda *a, **k: "CHECK-KEY"
+
+            def _rx_answer(kind, appid, *, branch="", cookie="", key=""):
+                _asked_rx.append((kind, str(appid), branch))
+                return 200, "queued for the next run"
+
+            _rx.request = _rx_answer
+            # A request must not read the catalogue: `game` exists for an app id
+            # the lookup refuses, so a catalogue read here is the bug.
+            _rx.for_appid = lambda *a, **k: (_ for _ in ()).throw(
+                AssertionError("the catalogue was read for a request"))
+
+            code, body = ask("/api/ryuu/request", method="POST", body={})
+            _said = _json.loads(body).get("error", "") if code == 400 else ""
+            record("web: a request with no game is refused, and says what it needs",
+                   code == 400 and "game" in _said, f"{code} {_said[:70]}")
+
+            code, body = ask("/api/ryuu/request", method="POST",
+                             body={"game": "440", "request": "nonsense"})
+            _said = _json.loads(body).get("error", "") if code == 400 else ""
+            record("web: an unknown request is refused by name, and names the three",
+                   code == 400 and "nonsense" in _said
+                   and all(k in _said for k in ("update", "game", "branch")),
+                   f"{code} {_said[:80]}")
+
+            code, body = ask("/api/ryuu/request", method="POST",
+                             body={"game": "440", "request": "update"})
+            _ans = _json.loads(body)
+            record("web: an ask reaches the command and the service's sentence "
+                   "comes back verbatim",
+                   code == 200 and _ans.get("ok") is True
+                   and _ans.get("detail") == "queued for the next run"
+                   and _asked_rx == [("update", "440", "")],
+                   f"{code} {_json.dumps(_ans)[:120]} asks={_asked_rx}")
+
+            _asked_rx.clear()
+            code, body = ask("/api/ryuu/request", method="POST",
+                             body={"game": "999999", "request": "game"})
+            record("web: asking Ryuu to add a title never reads the catalogue, "
+                   "which is the whole point of that ask",
+                   code == 200 and _asked_rx == [("game", "999999", "")],
+                   f"{code} asks={_asked_rx}")
+
+            # The argv, handed to the real parser. `--dry-run` in it would make
+            # the route report a rehearsal as a request; `--out` would be a
+            # download flag on an ask.
+            _argv = app.ryuu_request_argv("440", "update")
+            _parsed = parser.parse_args(_argv)
+            record("web: and the request command is one the CLI accepts, with "
+                   "neither a rehearsal nor an --out in it",
+                   _parsed.ryuu_request == "update" and _parsed.ryuu is True
+                   and "--dry-run" not in _argv and "--out" not in _argv
+                   and _parsed.game == "440", str(_argv))
+            _branch_argv = app.ryuu_request_argv("440", "branch", "beta")
+            record("web: the branch ask carries its branch, so the route can "
+                   "serve the third endpoint the panel does not draw",
+                   parser.parse_args(_branch_argv).ryuu_branch == "beta",
+                   str(_branch_argv))
+        finally:
+            (_rx.request, _rx.for_appid, _fa_req.load,
+             _fa_req.ryuu_key) = _rx_seams
+
         # --- the credentials the page may store ----------------------------
         #
         # Four secrets behind one route, and the checks are about the two things
@@ -3564,6 +3639,14 @@ def _webapp_checks(record, web_mod, parser) -> None:
                and b'input.type = "password"' in _page
                and b'forget.dataset.role = "forget"' in _page,
                "credential rows")
+        record("web page: the Ryuu tab draws both asks, and each posts to the "
+               "route rather than riding along with a lookup",
+               b'id="fix-request"' in _page
+               and b"Ask Ryuu for an update" in _page
+               and b"Ask Ryuu to add this title" in _page
+               and b'api("/api/ryuu/request"' in _page
+               and b"if (!fixSource || fixSource.id !== \"ryuu\") return;" in _page,
+               "no ask row, or it posts to something else")
 
         # --- applying an archive the operator has -------------------------
         #

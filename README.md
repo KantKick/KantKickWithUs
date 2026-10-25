@@ -3048,7 +3048,7 @@ pipeline to keep correct.
 | **Get a game** | an app id **or game name** per line; each becomes its own queued job running `zaku auto <id> --api-emulator`, with `--game-fixes` when the box is ticked |
 | **A package** | drop a `.lua`, a `.manifest` or the `<appid>.zip` onto the page, or pick one; it is written to `<root>/packages/` and `zaku luatools` downloads its depots |
 | **Get by depot** | an app id and one or more `depot:manifest` pairs, pasted straight in; runs `zaku getraw` with no lua, package or plan — the rawest route, for when you already hold the two numbers |
-| **Fix sources** | a title's published fixes from lua.tools, Ryuu, HVAuto or CrakFiles — one tab each, one row per entry, and the obstacle on the entries this tool cannot use. Fetch queues the archive; Apply drops one you already have into a folder |
+| **Fix sources** | a title's published fixes from lua.tools, Ryuu, HVAuto or CrakFiles — one tab each, one row per entry, and the obstacle on the entries this tool cannot use. Fetch queues the archive; Apply drops one you already have into a folder; under Ryuu, two buttons ask the service to generate one |
 | **Games** | what `library.latest()` holds, with a **folder not there** marker — the library is a record of downloads, not a promise that they exist |
 | **Runs** | every job, live, over SSE with a 4 s poll always running behind it |
 
@@ -3095,6 +3095,18 @@ rehearsal is what makes a GET safe to repeat: refreshing the panel, retyping the
 name, switching tabs and coming back all cost one catalogue request and no
 archive bytes. **Fetch is a queued job**, not a request the browser waits on,
 and it is the only path that writes — which is why it has a bar and a log.
+
+**Two of Ryuu's four endpoints are an ask, and the panel offers both.**
+`POST /api/ryuu/request` takes `{game, request}` and runs `zaku fixes <game>
+--ryuu --ryuu-request update|game --json`: one button asks for the fix of the
+build Steam serves now, the other asks for a title the catalogue does not carry.
+It is a `POST` because it costs something — a rate-limited allowance at Ryuu — so
+it happens when a button is pressed and never as part of a lookup. The answer is
+the service's own sentence, printed verbatim, and the two asks are two buttons
+rather than one that guesses: the answer that most needs "add this title" is an
+error, not an empty row list, and a button that decided from it would confidently
+offer the wrong ask. `--ryuu-request branch` needs a branch name, so it stays on
+the command line and the panel says so.
 
 **lua.tools is browsable without an account and fetchable with a pasted token.**
 Its catalogue is public; its archive is not. So the panel carries a password

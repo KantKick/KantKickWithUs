@@ -1049,6 +1049,50 @@ MUTATIONS = [
         "    if False:",
         "without --ryuu is refused",
     ),
+    (
+        "ryuu request: the branch is accepted and dropped, so the third "
+        "endpoint is asked about no branch at all",
+        "zaku_webapp.py",
+        '        if branch.strip():\n            argv += ["--ryuu-branch", branch.strip()]',
+        "        if False:\n            argv += [\"--ryuu-branch\", branch.strip()]",
+        "the branch ask carries its branch",
+    ),
+
+    # ---- asking Ryuu from the page. These are measured through the web seam:
+    # the claim is about a route, an argv and an ordering, and all three are
+    # things the panel would report as working while doing nothing.
+    (
+        "ryuu request: the route is never registered, so the panel's two asks "
+        "post to a 404 and the note reads as a service failure",
+        "zaku_webapp.py",
+        '        if path == "/api/ryuu/request":\n            return self._ryuu_request()',
+        '        if False:\n            return self._ryuu_request()',
+        "an ask reaches the command",
+    ),
+    (
+        "ryuu request: the ask is sent with --dry-run, so the route reports a "
+        "rehearsal as a request that was spent",
+        "zaku_webapp.py",
+        '        argv = ["fixes", str(game), "--ryuu", "--ryuu-request", kind, "--json"]',
+        '        argv = ["fixes", str(game), "--ryuu", "--ryuu-request", kind, "--json", "--dry-run"]',
+        "neither a rehearsal nor an --out",
+    ),
+    (
+        "ryuu request: an unknown kind is passed to the command, so a caller's "
+        "mistake comes back as a usage error from three frames down",
+        "zaku_webapp.py",
+        "        if kind not in ryuufixes.REQUEST_PATHS:",
+        "        if False:",
+        "an unknown request is refused by name",
+    ),
+    (
+        "ryuu request: the command runs the catalogue first, so 'add this title' "
+        "is answered with 'not on Ryuu' for the one app id it exists for",
+        "zakuro_cli.py",
+        "            if asked:\n                return _ryuu_request(ctx, asked)",
+        "            if False:\n                return _ryuu_request(ctx, asked)",
+        "never reads the catalogue",
+    ),
 
     # ---- fixauth. The last of these is the one that matters most, and it is
     # the reason `describe()` returns a dict rather than the session.

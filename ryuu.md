@@ -16,9 +16,9 @@ the date). The distinction is the point of the file: the archive route was
 | Endpoint | Parameters | What it does | In zaku |
 |---|---|---|---|
 | `GET /api/download/{appid}` | `file_type`, `branch` | the generator: the lua/keys package for one app | `provider.Ryuu.fetch` — `zaku get --provider ryuu`, `zaku plan`, the page's Fetch |
-| `GET /requestupdate` | `appid`, `branch` (default `public`) | ask for the fix of the build Steam serves now | `ryuufixes.request("update")` — `zaku fixes <appid> --ryuu --ryuu-request update` |
-| `GET /request` | `appid` | ask for a title that is not in the catalogue to be added | `ryuufixes.request("game")` — `--ryuu-request game` |
-| `GET /requestbranch` | `appid`, `branch` (**required**) | ask for a non-public branch to be packaged | `ryuufixes.request("branch")` — `--ryuu-request branch --ryuu-branch NAME` |
+| `GET /requestupdate` | `appid`, `branch` (default `public`) | ask for the fix of the build Steam serves now | `ryuufixes.request("update")` — `zaku fixes <appid> --ryuu --ryuu-request update`, and the page's **Ask Ryuu for an update** |
+| `GET /request` | `appid` | ask for a title that is not in the catalogue to be added | `ryuufixes.request("game")` — `--ryuu-request game`, and the page's **Ask Ryuu to add this title** |
+| `GET /requestbranch` | `appid`, `branch` (**required**) | ask for a non-public branch to be packaged | `ryuufixes.request("branch")` — `--ryuu-request branch --ryuu-branch NAME`; command line only, because a branch needs a name |
 
 Two more endpoints matter and `/api` does not document them, because they are not
 the generator:
