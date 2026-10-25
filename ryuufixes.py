@@ -352,6 +352,59 @@ def _credential_headers(cookie: str = "", key: str = "") -> dict[str, str]:
     return headers
 
 
+# An app id that is not a game, used to ask "is this credential any good" without
+# asking for anything downloadable. The answer for it is `Game not found` -- a
+# 404 -- and a 404 is exactly what a credential which passed the gate looks like:
+# the service refused the *game*, not the caller.
+PROBE_APPID = 1
+
+# A button press, not a download. Their archive endpoint can take a minute and
+# the gate in front of it is not always fast -- 15 s measured a false "could not
+# reach" on a key that answered 404 a minute earlier -- so this is the shortest
+# wait that did not lie, not the fastest one.
+CHECK_TIMEOUT = 25
+
+
+def check(cookie: str = "", key: str = "") -> dict[str, Any]:
+    """Does this Ryuu credential still work? **Never sends the value back.**
+
+    `_get` cannot answer this: it turns a 401 into `Unauthenticated` and a 404
+    into `Unreachable`, and the whole question here *is* the status code -- a 404
+    is the good answer. So this makes its own request, with the headers
+    `_credential_headers` builds, so there is still one place a key becomes a
+    header and a check can look at it.
+    """
+    if not (cookie or "").strip() and not (key or "").strip():
+        return {"ok": False,
+                "detail": "no Ryuu credential is stored, so there is nothing to ask"}
+    url = f"{BASE}/api/download/{PROBE_APPID}"
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT,
+                      **_credential_headers(cookie=cookie, key=key)})
+    try:
+        # Read enough to parse: a truncated JSON body decodes to `{}` and the
+        # server's sentence -- `Invalid or expired session` -- is the whole
+        # answer a refusal has. 400 bytes was enough for these bodies and not
+        # enough for the others, which is not a rule worth betting on.
+        with urllib.request.urlopen(request, timeout=CHECK_TIMEOUT) as response:
+            status, body = int(response.status), response.read(65536)
+    except urllib.error.HTTPError as exc:
+        status, body = exc.code, (exc.read(4096) or b"")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"ok": False, "detail": f"could not reach {BASE}: {exc}"}
+    said = ""
+    try:
+        said = str(json.loads(body.decode("utf-8", "replace")).get("error") or "")
+    except (ValueError, UnicodeDecodeError):
+        said = ""
+    if status in (200, 404):
+        return {"ok": True,
+                "detail": f"the archive gate opened (HTTP {status}"
+                          + (f": {said}" if said else "") + ")"}
+    return {"ok": False,
+            "detail": f"refused: HTTP {status}" + (f" {said}" if said else "")}
+
+
 def _refusal_note(cookie: str = "", key: str = "") -> str:
     """What a 401 means, given which credential was actually sent.
 

@@ -484,6 +484,45 @@ class Hubcap:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.key}"}
 
+    def check(self) -> dict[str, Any]:
+        """Is this key good? Today's allowance when it is, the refusal when not.
+
+        `/user/stats` is the one endpoint that answers without spending a manifest,
+        which is why the quota probe and this are the same request. It differs
+        from `quota()` in what a failure becomes: `quota()` returns `""`, because
+        a picker has nothing useful to say about a rejected key, and this returns
+        the server's own sentence, because a button that was pressed asking
+        "does this work" has to answer.
+        """
+        if not self.key:
+            return {"ok": False, "detail": "no Hubcap key is set, so there is "
+                                            "nothing to ask"}
+        got = _get(f"{HUBCAP_BASE}/user/stats", self._headers(), timeout=30)
+        if got is None:
+            return {"ok": False, "detail": f"could not reach {HUBCAP_BASE}"}
+        status, body = got
+        if _looks_like_html(body):
+            return {"ok": False,
+                    "detail": "Hubcap answered a web page rather than JSON, "
+                              "which is Cloudflare rather than the API"}
+        try:
+            data = json.loads(body.decode("utf-8", "replace"))
+        except ValueError:
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        if status == 200:
+            used, limit = data.get("daily_usage"), data.get("daily_limit")
+            if used is None and limit is None:
+                return {"ok": True, "detail": "the key is accepted"}
+            return {"ok": True,
+                    "detail": "accepted; today "
+                              f"{used if used is not None else '?'}"
+                              f"/{limit if limit is not None else '?'}"}
+        said = str(data.get("detail") or data.get("error") or "")
+        return {"ok": False,
+                "detail": f"refused: HTTP {status}" + (f" {said}" if said else "")}
+
     def quota(self) -> str:
         """A one-line summary of today's allowance, or "" if unavailable."""
         if not self.key:

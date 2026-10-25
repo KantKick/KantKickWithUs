@@ -293,6 +293,16 @@ its variable before its file, so a row whose variable is exported reports
 `from_env` and its note says a paste would be shadowed. That is the only honest
 thing a field can do in front of a credential it does not outrank.
 
+**"Stored" is not "works", so the row can ask.** `POST /api/credential/test`
+spends one request per service — Supabase `/auth/v1/user` for lua.tools, Ryuu's
+archive gate for an app id that is not a game, Hubcap's `/user/stats` — and
+reports the boolean plus the service's own sentence. The alternative was a page
+that prints "stored" next to a key the service had already rejected; Hubcap
+answers exactly that to an expired key this machine exports, which is what
+prompted the button. The page prints the sentence verbatim and adds no verdict
+word of its own: a probe that timed out has not been refused, and "refused"
+would be a credential-shaped claim about a network problem.
+
 **A stored key must be one the driver reads.** `provider.Ryuu()` and
 `provider.Hubcap()` compose argument → environment → file, through
 `fixauth.ryuu_key()` / `hubcap_key()`. Hubcap was environment-only until this

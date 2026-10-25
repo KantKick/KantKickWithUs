@@ -165,6 +165,58 @@ def _json(body: bytes) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+# The one Supabase endpoint that answers "is this access token good" without
+# changing anything: GoTrue's own `/auth/v1/user`. A 200 is the token being
+# accepted, anything else is the reason in the service's own words -- and the
+# `apikey` header is the anon key, not a credential, without which the service
+# answers "No API key found in request" whatever the bearer says.
+USERINFO = f"{SUPABASE_URL}/auth/v1/user"
+CHECK_TIMEOUT = 15
+
+
+def check_token(token: str) -> dict[str, Any]:
+    """Is this lua.tools access token still good? **Never returns the token.**
+
+    Answers the question a pasted token cannot answer by itself: a token is
+    opaque, and "stored" is not "works". Both a pasted token and a signed-in
+    session's access token go through here, because `fixauth.lua_token` already
+    renewed a session on the way past.
+    """
+    value = (token or "").strip()
+    if not value:
+        return {"ok": False, "detail": "no lua.tools token is set, so there is "
+                                         "nothing to ask"}
+    request = urllib.request.Request(
+        USERINFO, method="GET",
+        headers={"apikey": SUPABASE_ANON_KEY,
+                 "Authorization": f"Bearer {value}",
+                 "Accept": "application/json", "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=CHECK_TIMEOUT) as response:
+            # **The whole body, and the cap is generous on purpose.** A 400-byte
+            # cut made every success answer `the token is accepted` with no
+            # address in it: the body is a user object, the truncation landed
+            # mid-JSON, and `_json` turns an unparseable body into `{}` -- a
+            # silent loss that reads exactly like a service which does not send
+            # the field. A probe's body is kilobytes; the cap is a guard, not a
+            # budget.
+            status, body = int(response.status), response.read(65536)
+    except urllib.error.HTTPError as exc:
+        status, body = exc.code, (exc.read(4096) or b"")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"ok": False, "detail": f"could not reach {SUPABASE_URL}: {exc}"}
+    payload = _json(body)
+    if status == 200:
+        email = str(payload.get("email") or "")
+        return {"ok": True,
+                "detail": f"accepted, signed in as {email}" if email
+                          else "the token is accepted"}
+    reason = str(payload.get("msg") or payload.get("error_description")
+                 or payload.get("error") or "")
+    return {"ok": False,
+            "detail": f"refused: HTTP {status}" + (f" {reason}" if reason else "")}
+
+
 def normalise_code(code: str) -> str:
     """Uppercase and trim, because their client does and the code is a key.
 

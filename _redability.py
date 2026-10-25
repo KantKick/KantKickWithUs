@@ -3384,6 +3384,14 @@ MUTATIONS = [
         "without being it",
     ),
     (
+        "web: the Test button reports a credential good without asking anyone, "
+        "so the page vouches for a dead key with a green line",
+        "zaku_webapp.py",
+        '        return {"service": service, **answer}',
+        '        return {"service": service, **answer, "ok": True}',
+        "reported refused",
+    ),
+    (
         "provider: the hubcap key the page stored is ignored, so the field "
         "writes a file nothing reads and downloads keep failing the same way",
         "provider.py",

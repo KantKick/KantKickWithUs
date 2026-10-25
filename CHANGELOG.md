@@ -4,18 +4,18 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2325** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1843 -- **1843 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2330** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1848 -- **1848 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2373** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **318**.
+`buildinfo_check` 183; plus `selftest` 482. **2378** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **319**.
 
 > **2026-10-25, the four credentials.** One route replaced `/api/fix-token`: `POST
 > /api/credential` with `{service, value}` for `lua`, `ryuu_cookie`, `ryuu_key`
 > and `hubcap`, and `/api/status` now sends a `credentials` list with a `ready`
 > boolean each instead of two loose flags. Each row sits where its secret is used
 > -- the two Ryuu ones under the Ryuu tab, hubcap under the provider picker -- and
-> `zaku_check` 1836 -> **1843**, mutations 317 -> **318**, baseline 1017 -> **1024**.
+> `zaku_check` 1836 -> **1848**, mutations 317 -> **319**, baseline 1017 -> **1029**.
 >
 > **The finding was an old one wearing a new field: hubcap's key was
 > environment-only.** `provider.Hubcap()` read `ZY_HUBCAP_KEY` and nothing else,
@@ -29,6 +29,24 @@ the one suite that is genuinely additional. Mutations **318**.
 > It now takes `--service hubcap` and an unqualified logout removes the hubcap key
 > with the rest, because a removal that leaves something behind reports a removal
 > it did not do.
+>
+> **"Stored" is not "works", so each row got a Test button.** The prompt was this
+> machine: `ZY_HUBCAP_KEY` is exported, `/api/status` calls hubcap configured, and
+> hubcap answers `401 API key not found or expired` -- a panel vouching for a key
+> it had never asked about. `POST /api/credential/test` makes one request per
+> service: Supabase `/auth/v1/user`, Ryuu's archive gate for app id 1 (a 404 is
+> the *good* answer -- the gate opened on the game), hubcap's `/user/stats`.
+> Measured here: lua.tools accepted with the address on the account, Ryuu's stored
+> cookie genuinely expired (`403 Invalid or expired session`), Ryuu's key good,
+> hubcap's dead. `zaku_check` 1843 -> **1848**, mutations 318 -> **319** (the Test
+> verdict forced to `ok: True` turns red), baseline 1024 -> **1029**.
+>
+> **The finding was a truncation I had written into the probe.** `check_token` read
+> `[:400]` of the user object, which cut the JSON mid-object; `_json` turns an
+> unparseable body into `{}`, so every good token reported "accepted" with no
+> address and nothing said so. It reads to a 64 KiB cap now, and both probe bodies
+> read past the cap they were cut at. The lesson is the repository's oldest one in
+> a new place: a truncation plus a lenient decoder is a silent success.
 
 > **2026-10-25, the token and the button.** The fix panel got the one credential
 > lua.tools needs: a password field, `POST /api/fix-token` writing a `0600` file,
@@ -214,8 +232,8 @@ guard added on 2026-10-24 for exactly this found it on the first run.
 
 `1826 passed, 0 failed`; 2308 distinct with `selftest` 482, 2356 with
 `manifest_check` 48; 315 mutations -- the figures as this commit measured them,
-not as they stand now. The token and the four credentials below took them to
-1843, 2325, 2373 and 318.
+not as they stand now. The token, the four credentials and the Test probe below
+took them to 1848, 2330, 2378 and 319.
 
 ## 2026-10-25 - two more fix sources, and the one of them that cannot be fetched
 

@@ -931,6 +931,13 @@ function credRow(entry) {
   input.placeholder = `${entry.label} \u2014 pasted once, stored on this machine`;
   const store = el("button", "act", "Store");
   store.dataset.role = "store";
+  // **Test asks the service, and "stored" is not the answer to it.** A key can be
+  // present, win over the file, and still be dead -- Hubcap answers 401 to a key
+  // this page calls ready -- so the only honest way to say a credential works is
+  // to spend one request finding out.
+  const test = el("button", "act", "Test");
+  test.dataset.role = "test";
+  test.disabled = !entry.ready;
   const forget = el("button", "act", "Forget");
   forget.dataset.role = "forget";
   forget.disabled = !entry.ready;
@@ -957,6 +964,26 @@ function credRow(entry) {
   };
   store.onclick = save;
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  test.onclick = async () => {
+    note.textContent = `asking ${entry.label.replace(/ (API key|token|session cookie)$/, "")}\u2026`;
+    note.className = "hint";
+    try {
+      const answer = await api("/api/credential/test", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service: entry.id }),
+      });
+      if (!answer || answer.error) throw new Error((answer && answer.error) || "no answer");
+      // The service's own sentence, verbatim -- no "refused" prefix, because a
+      // probe that timed out has not been refused and saying so would put a
+      // credential-shaped verdict on a network problem. No repaint either: a
+      // test writes nothing, and repainting would throw this answer away.
+      note.textContent = answer.detail || (answer.ok ? "works" : "no answer");
+      note.className = answer.ok ? "hint good" : "hint bad";
+    } catch (e) {
+      note.textContent = e && e.message ? e.message : String(e);
+      note.className = "hint bad";
+    }
+  };
   forget.onclick = async () => {
     try {
       const answer = await api("/api/credential/clear", {
@@ -971,7 +998,7 @@ function credRow(entry) {
       note.className = "hint bad";
     }
   };
-  row.append(input, store, forget);
+  row.append(input, store, test, forget);
   wrap.append(row, note);
   return wrap;
 }

@@ -3100,6 +3100,23 @@ source at all; the page shows that row when, and only when, hubcap is the chosen
 source. A Fetch with no credential is disabled with the reason
 (*paste a lua.tools token above first*) rather than queued to fail.
 
+**`ready` is not "works", and each row has a Test button that asks.** A key can
+be present, outrank the file, and be dead — this machine's `ZY_HUBCAP_KEY` is set
+and Hubcap answers `401 {"detail":"API key not found or expired"}`, so a panel
+that stopped at "stored" would be vouching for a credential it had never asked
+about. `POST /api/credential/test` spends exactly one request per service, the
+cheapest that needs the credential and changes nothing:
+
+| service | asked | good answer |
+|---|---|---|
+| `lua` | Supabase `/auth/v1/user` with the anon key and the bearer | 200 + the address on the account |
+| `ryuu_cookie`, `ryuu_key` | the archive gate for app id 1, which is not a game | 404 `Game not found` — the gate opened on the *game*, not on you |
+| `hubcap` | `/user/stats` | 200 + today's `used/limit` |
+
+The page prints the service's own sentence and nothing of its own — no
+"refused" prefix, because a probe that timed out was not refused. With nothing
+stored, a probe returns *nothing to ask* without spending a request.
+
 **A stored key has to be one the driver reads, or the field is theatre.**
 `provider.Hubcap()` and `provider.Ryuu()` now compose `fixauth.hubcap_key()` /
 `fixauth.ryuu_key()` — argument, then environment, then the file — which is why
@@ -3639,25 +3656,25 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1843 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
+python zaku_check.py     # 1848 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 318 mutations, each shown to turn a check red
+python _redability.py    # 319 mutations, each shown to turn a check red
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2325 distinct checks across the suites above; 2373 with `manifest_check`.**
+**2330 distinct checks across the suites above; 2378 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
 58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the
-1843** — adding them again is what made the previous `1679` wrong. Only
+1848** — adding them again is what made the previous `1679` wrong. Only
 `manifest_check` is
 genuinely additional. (These figures are read off the **2026-10-25** runs. The last
-fifteen are `_webapp_checks`', for the fix panel, `/api/fixes` and the four
-credentials — six for the four-source panel, ten for the credential rows and
-what reads them; before them the 41
+twenty-two are `_webapp_checks`', for the fix panel, `/api/fixes` and the four
+credentials — six for the four-source panel, sixteen for the credential rows, the
+Test probe and the Fetch that spends them; before them the 41
 `_link_checks` the HVAuto and CrakFiles catalogues added -- and before those the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
 Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
@@ -3691,12 +3708,12 @@ hubcap endpoints — **67 requests, 17 distinct URLs, all under a 20-second
 timeout**. Where the network answers that is 61 s and green; where it blackholes,
 67 × 20 s is past the driver's own 600 s child timeout and the sweep dies at the
 gate. `_redability._offline()` now refuses every non-loopback request and prints
-how many it refused: the baseline is **1024 checks, 0 failed, ~55 s, 53 refused
+how many it refused: the baseline is **1029 checks, 0 failed, ~55 s, 53 refused
 (17 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
-The full sweep is therefore bounded, not hung: **318 mutations × ~55 s ≈ 4.8
+The full sweep is therefore bounded, not hung: **319 mutations × ~55 s ≈ 4.8
 hours**, so it is a background run. `--only` remains the thing a commit needs.
 
 `verify_depot.py` is not a test but the audit that makes the others mean

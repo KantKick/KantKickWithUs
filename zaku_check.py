@@ -3376,6 +3376,69 @@ def _webapp_checks(record, web_mod, parser) -> None:
                 if _v is not None:
                     _os.environ[_k] = _v
 
+        # ---- Test: does the credential the service would be sent still work ---
+        #
+        # The question "stored" cannot answer, and the reason this route exists at
+        # all: Hubcap answers 401 to a key `credential_ready` calls ready. The
+        # three probes are patched -- a suite may not spend the operator's quota,
+        # and the contract under test is that the route reports *the probe's*
+        # verdict rather than one of its own -- but the seam is the probe itself,
+        # so everything between the socket and the service is the shipping code.
+        import luatoolsauth as _lta
+        import ryuufixes as _rf
+        _probe_seams = (_lta.check_token, _rf.check, _prov.Hubcap.check)
+
+        def _probe_lua_ok(token):
+            return {"ok": True, "detail": "accepted, signed in as nobody@example"}
+
+        def _probe_ryuu(cookie: str = "", key: str = "") -> dict:
+            return {"ok": False, "detail": "refused: HTTP 403 Invalid or expired session"}
+
+        try:
+            _lta.check_token = _probe_lua_ok
+            _rf.check = _probe_ryuu
+            _prov.Hubcap.check = lambda self: {"ok": True,
+                                              "detail": "accepted; today 0/5"}
+            code, body = ask("/api/credential/test", method="POST",
+                             body={"service": "lua"})
+            _ans = _json.loads(body) if code == 200 else {}
+            record("web: Test asks the service and answers with its sentence, "
+                   "rather than a second opinion about readiness",
+                   code == 200 and _ans.get("ok") is True
+                   and "signed in as nobody@example" in (_ans.get("detail") or "")
+                   and _secret.encode() not in body,
+                   f"{code} {body[:110]}")
+
+            # The other verdict, because a route that only ever passes is the
+            # failure this button exists to prevent: a dead key must read dead.
+            code, body = ask("/api/credential/test", method="POST",
+                             body={"service": "ryuu_key"})
+            _ans = _json.loads(body) if code == 200 else {}
+            record("web: and a refused credential is reported refused, with the "
+                   "service's own words and no invention",
+                   code == 200 and _ans.get("ok") is False
+                   and "Invalid or expired session" in (_ans.get("detail") or ""),
+                   f"{code} {body[:110]}")
+        finally:
+            (_lta.check_token, _rf.check, _prov.Hubcap.check) = _probe_seams
+
+        # The three probes' own empty case, against the real functions: a button
+        # pressed with nothing stored must not spend a request on a credential
+        # that is not there.
+        _empty = [_lta.check_token(""), _rf.check(),
+                  _prov.Hubcap(key="").check()]
+        record("provider: each Test probe refuses to spend a request when there "
+               "is no credential to send",
+               all(a.get("ok") is False for a in _empty)
+               and all(a.get("detail") for a in _empty),
+               str([a.get("detail")[:30] for a in _empty]))
+
+        code, body = ask("/api/credential/test", method="POST",
+                         body={"service": "nonsense"})
+        _said = _json.loads(body).get("error", "") if code == 400 else ""
+        record("web: a test for a service that does not exist is refused by name",
+               code == 400 and "nonsense" in _said, f"{code} {_said[:80]}")
+
         # The page's own half: an element, a reader, and where each row belongs.
         # A route nothing on the page calls is an API the operator cannot reach,
         # and a credential box under a tab that cannot use it is an invitation to
@@ -3404,6 +3467,12 @@ def _webapp_checks(record, web_mod, parser) -> None:
                "that cannot be chosen is reachable from nowhere",
                'p.name !== "hubcap"' in _page,
                "the hubcap option is disabled when it has no key")
+        record("web page: and every row carries a Test button that asks the "
+               "service, because \"stored\" is not \"works\"",
+               'el("button", "act", "Test")' in _page
+               and '"/api/credential/test"' in _page
+               and 'test.disabled = !entry.ready' in _page,
+               "no Test button, or nothing that asks")
         record("web page: and readiness comes from that list, not from the two "
                "loose flags the status used to send -- a page reading a field "
                "the server stopped sending is a page whose buttons stay grey",

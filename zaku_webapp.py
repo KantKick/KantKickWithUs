@@ -43,7 +43,9 @@ import buildinfo as buildinfo_mod
 import fixauth
 import jobs
 import library
+import luatoolsauth
 import provider
+import ryuufixes
 import zakuro_cli
 
 HERE = Path(__file__).resolve().parent
@@ -570,6 +572,34 @@ class Server:
         return {"stored": True, "service": service,
                 "credentials": self.credentials()}
 
+    def test_credential(self, service: str) -> dict:
+        """Ask the service whether the credential it would send still works.
+
+        **`ready` and "works" are different claims and only this can tell them
+        apart.** Hubcap answers `401 {"detail":"API key not found or expired"}`
+        for a key that `credential_ready` calls ready, so a panel that stops at
+        "stored" is vouching for something it has never asked about.
+
+        The request each service gets is the cheapest one that needs the
+        credential and changes nothing: Supabase's `/auth/v1/user` for lua.tools,
+        an archive request for a game that does not exist on Ryuu, and Hubcap's
+        `/user/stats`. The value itself never comes back -- each probe returns a
+        boolean and the service's own sentence, which is what the page shows.
+        """
+        if service not in CREDENTIALS:
+            raise KeyError(f"no such credential: {service!r}. It is one of: "
+                           f"{', '.join(CREDENTIALS)}.")
+        if service == "lua":
+            answer = luatoolsauth.check_token(fixauth.lua_token(self.auth_dir))
+        elif service == "ryuu_cookie":
+            answer = ryuufixes.check(cookie=fixauth.load(self.auth_dir).value)
+        elif service == "ryuu_key":
+            answer = ryuufixes.check(key=fixauth.ryuu_key(self.auth_dir))
+        else:
+            answer = provider.Hubcap(
+                key=fixauth.hubcap_key(self.auth_dir)).check()
+        return {"service": service, **answer}
+
     def clear_credential(self, service: str) -> dict:
         """Forget one stored secret. Anything it outranks is untouched.
 
@@ -946,6 +976,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"cleared": self.app.jobs.clear_finished()})
         if path == "/api/credential":
             return self._credential()
+        if path == "/api/credential/test":
+            return self._credential_test()
         if path == "/api/credential/clear":
             return self._credential_clear()
         if path == "/api/upload":
@@ -1091,6 +1123,22 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError) as exc:
             return self._json({"error": str(exc)}, 400)
         return self._json(answer, 201)
+
+    def _credential_test(self):
+        """Ask the service whether one stored secret works.
+
+        A `POST` because it makes the service do something -- one authenticated
+        request -- rather than answering a question about this machine. Nothing is
+        written and nothing is downloaded; a `GET` would invite a proxy to cache
+        the answer, which for a credential is a stale verdict at best.
+        """
+        service = str(self._body().get("service") or "").strip().lower()
+        try:
+            return self._json(self.app.test_credential(service))
+        except KeyError as exc:
+            return self._json({"error": exc.args[0]}, 400)
+        except (OSError, ValueError) as exc:
+            return self._json({"error": str(exc)}, 400)
 
     def _credential_clear(self):
         """Forget one stored secret. The body names which, and nothing else."""
