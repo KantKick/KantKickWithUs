@@ -63,7 +63,9 @@ spacebunny/
     ├── fixapply.py    drop a fix's files in, contained and recorded
     ├── fixauth.py     the credential store for the fix sources; never prints a value
     ├── ryuufixes.py   Ryuu's per-game fixes, from its public JSON catalogue
-    ├── fixes_check.py the checks for those five
+    ├── linkfixes.py   HVAuto and CrakFiles: build-keyed link catalogues, the
+    │                  backup fix sources. HVAuto is readable, not fetchable
+    ├── fixes_check.py the checks for those six
     ├── _redability.py reverts each fix in turn to prove its check can go red
     ├── zaku_scratch.py one temporary directory per run, removed at the end
     ├── loader/        coldloader.c + build.py — our one engine, built from source
@@ -132,13 +134,20 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1760
+python zaku_check.py                         # 1820
 python prep_check.py                         # 58
 python selftest.py                           # 482
 python manifest_check.py                     # 48
-python _redability.py                        # 294 mutations, a child process each
+python _redability.py                        # 311 mutations, a child process each
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
+
+The driver's baseline and every mutation child run with **no network**: a
+non-loopback request is refused immediately and counted in the `offline:` line,
+because the live store and catalogue calls it used to make (67 of them, each with
+a 20-second timeout) are what made a slow network look like a hung sweep.
+Baseline **960 checks, 0 failed, ~55 s**; a full run is **~4.7 hours** (311 ×
+~55 s), so it is a background job, and `--only` is what a commit needs.
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
 `4` a depot has a manifest but no usable key, `130` stopped.
@@ -149,20 +158,33 @@ Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
 
 ```bash
 cd zaku
-python zaku_check.py && python prep_check.py && python selftest.py
+python zaku_check.py && python prep_check.py && python selftest.py && python zaku_scratch.py
 ```
 
-**2258 distinct checks, 2306 with `manifest_check` added** - no
+**2302 distinct checks, 2350 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Updated 2026-10-24. `zaku_check` **1776** (1776 passed, no environment
+The last command is the residue sweep, and it is a check rather than a tidy-up
+because a clean `ls` was read as a clean directory: `python zaku_scratch.py`
+prints any entry in `%TEMP%` whose name starts with one of the prefixes
+`zaku_scratch.RESIDUE_PREFIXES` names and which belongs to no open run, then exits
+`1` if there is one. Running it last means it sees what those three suites left
+behind; it reads nothing of the repository. **`0 leftovers`, exit 0** on this
+checkout after all seven suites.
+
+> Updated 2026-10-25. `zaku_check` **1820** (1820 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
-> `manifest_check` **48** -- **2258**, **2306** with it. The latest is the whole
-> recorded Ryuu catalogue (512 games, 520 fixes) from `real_ryuu_catalogue.json`;
-> the fifteen before it are
+> `manifest_check` **48** -- **2302**, **2350** with it. The latest 41 are
+> `fixes_check._link_checks`, the HVAuto and CrakFiles catalogues; before them the
+> sweep checks in the scratch section (the prefix list and the `prep-check-`
+> detection that the old `zaku*` glob missed); before them the
+> fixture-sibling guard; before it the whole recorded Ryuu
+> catalogue (512 games, 520 fixes) from `real_ryuu_catalogue.json`; the fifteen
+> before that are
 > the `osarch`/`config.language`/low-id checks in `_platform_checks`; before them
 > the seven `oslist`/`buildid` homes in `pics_check` and eleven
-> `_watchdog_checks`; `_redability` carries **299** labels. The 2300 this line
+> `_watchdog_checks`; `_redability` carries **311** labels, ten of them for the
+> link catalogues. The 2300 this line
 > carried counted `prep_check` twice.
 
 > Corrected on 2026-10-23. `zaku_check` is **1638** (1638 passed, **no**

@@ -47,6 +47,8 @@ zaku auth status                   # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
 zaku auth luatools --code ABC123   # store a lua.tools session from `/login`; renews itself
 zaku fixes <appid> --ryuu --out D  # ask Ryuu's catalogue for this title, fetch its fix
+zaku fixes <appid> --crakfiles --out D   # CrakFiles: build-keyed, and sha256-verified
+zaku fixes <appid> --hvauto        # HVAuto: readable, and nothing in it can be fetched
 zaku fixes 3768760 --fetch         # build + fix straight from lua.tools, with no local files
 zaku fixes 3768760 --fetch --dry-run   # the same, rehearsed -- fetches nothing
 zaku fixes 3768760 --fetch         # the fix's build, then the fix. One command
@@ -2749,6 +2751,87 @@ code the operator is handed.
 are installed on this machine, but nothing here shells out to one; the refusal
 names the file and the reason instead.
 
+## Backup fix sources — `--hvauto` and `--crakfiles`
+
+**Four fix sources, and they answer different questions.** lua.tools is the one
+with a manifest slot (a lua pinning the build a fix was cut for); Ryuu is a
+public catalogue keyed by app id with gated archives; the two below are public
+catalogues **keyed by build id** with rehost links. All four are readable with no
+account. What differs is whether the archive can be fetched, and by what.
+
+**One flag, one catalogue.** With no flag `zaku fixes` asks lua.tools; `--ryuu`,
+`--hvauto` and `--crakfiles` each ask a different one, and passing two is refused by
+name — `--hvauto and --crakfiles ask two different catalogues. Pick one: --ryuu,
+--hvauto, --crakfiles.` — rather than merged: a merged answer would need a precedence
+over sources whose keys do not even agree (app id against build id), and nothing here
+has measured one.
+
+```
+zaku fixes 287700 --crakfiles            # what this catalogue has, and whether it is usable
+zaku fixes 287700 --crakfiles --dry-run  # where the archive would go; requests nothing
+zaku fixes 287700 --crakfiles --out DIR  # fetch it, sha256-verified, then print the fixapply line
+zaku fixes 20773316 --hvauto             # read HVAuto's entry. it cannot fetch
+```
+
+| | lua.tools | Ryuu | HVAuto | CrakFiles |
+|---|---|---|---|---|
+| keyed by | app id | app id | **build id** | **build id** |
+| needs an account to browse | no | no | no | no |
+| needs one to fetch | yes, `ZY_FIXES_TOKEN` | yes, cookie or `X-Auth-Key` | **nothing can fetch it** | no |
+| archive verified against | the server's filename | `Content-Length`, zip magic, opens | — | **the host's sha256** |
+| measured 2026-10-25 | 1,833 games | 512 games, 520 fixes | 108 games, 108 fixes | 48 games, 48 fixes |
+
+**The two new ones are tiny, and the honest numbers are in the module.** HVAuto
+sends `"filename": ""` on **all 108** entries, and 107 of the links are on
+`buzzheavier.com`, which answers `403` with a Cloudflare `Just a moment...`
+interstitial to a plain client — the one entry that is not on buzzheavier (Lost
+In Random) is on `vikingfile.com`, whose page redirects into the same kind of
+gate. So HVAuto is a catalogue you can **read and not fetch**, and it says that
+per entry rather than failing at the last step. Passing either host needs a
+browser, which is the dependency `onlinefix.py` was written to avoid.
+
+**CrakFiles is fetchable, and 43 of its 48 archives are ones this tool cannot
+open**: 42 `.rar` and one `.7z`, against five zips. A rar is refused by name,
+with the same sentence Ryuu's 23 rars get, because "the catalogue has a fix" and
+"this tool can use it" are different claims.
+
+**pixeldrain publishes a checksum, so this is the only source whose archive is
+proved to be the one the catalogue pointed at.** `/u/<id>` is the page,
+`/api/file/<id>` is the bytes, and `/api/file/<id>/info` carries `size`,
+`can_download`, `availability` and `hash_sha256`. All four are checked before
+anything is written; a mismatch refuses rather than saving.
+
+**`availability` is the field that decides, and `can_download` is not.** All five
+zips report `can_download: true`; three serve bytes and two answer `403` with
+`availability: "file_rate_limited_captcha_required"` — *"Hotlinking is only
+supported when either the uploader or the downloader has a paid subscription"*.
+Readers of `can_download` alone would queue a 254 MB download to be refused at
+the end of it, so the check is on `availability`, the refusal happens before the
+request, and it quotes the host's own sentence because that names the condition
+a paid account would change.
+
+**The join is the title, and it is exact — modulo two decorations.** These
+catalogues carry no app id anywhere, so the title `zaku fixes <appid>` already
+resolved is the join. Folding covers case, invisible whitespace and the trademark
+signs: Steam calls app 552520 **`Far Cry® 5`** (U+00AE) and the catalogue says
+`Far Cry 5`, and without folding the tool reported a game it does not have a fix
+for as one the catalogue does not list. It is *not* fuzziness — `Hogwarts` does
+not match `Hogwarts Legacy`, `Far Cry5` is not `Far Cry 5`, and
+`Far Cry: New Dawn` is not `Far Cry New Dawn` (all measured against the live
+catalogue). A name mismatch is a refusal that names how many entries were
+searched, so "not in a catalogue of 48" cannot be confused with "a catalogue
+that parsed three entries".
+
+**The build id is reported, not used.** Every entry names the build its fix was
+cut for, and `zaku fixes --crakfiles` prints it. It is not a lookup key: an app id
+and a build id are different numbers about different things, and `fixapply`'s own
+build check — which compares the fix's pinned manifest against the folder's
+record — is the thing that decides whether a fix belongs on the copy on disk.
+
+**One CrakFiles entry has no build id at all** (Assassin's Creed: Valhalla). It is
+kept, because dropping it would drop a fix that exists, and the drop would be
+invisible: the entry would not appear in the count either.
+
 ## Two different numbers
 
 Almost every confusing answer in this area is a depot id read as a manifest id.
@@ -3475,25 +3558,27 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1776 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1820 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 299 mutations, each shown to turn a check red
+python _redability.py    # 311 mutations, each shown to turn a check red
+python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2258 distinct checks across the suites above; 2306 with `manifest_check`.**
+**2302 distinct checks across the suites above; 2350 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 56 (pics), 165 (fixes) and 183 (buildinfo) are **already inside the 1776** —
+58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the 1820** —
 adding them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional. (These figures are read off the **2026-10-24** runs: the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
 Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
 18 for Ryuu's API key -- 164 in `fixes_check` now, and 892 when it is run on its
 own rather than through `zaku_check` -- and then 15 for the completed-depot
-checkpoint and 11 for the stall watch. The `2091`/`2139` this block carried before
+checkpoint and 11 for the stall watch, 1 for the fixture-sibling guard and 2 for the
+residue sweep that found the ten `prep-check-*` directories a `zaku*` glob missed. The `2091`/`2139` this block carried before
 that were the 2026-10-21 figures and had aged by **72** checks, 71 in `zaku_check`
 and one in `prep_check`.)
 
@@ -3512,6 +3597,21 @@ The suites are offline: no Steam login, no child process against a real download
 Steamless CLI, the gbe_fork DLLs, the proxy and our own loader are present and
 whole — so it wants a checkout rather than a bare source tree. Nothing is ever
 *run* from there.
+
+**That sentence was false for `_redability.py` until 2026-10-24.** Its baseline
+went to the live services — a store search from three seams, the 564 KB
+`listings()` catalogue from `buildinfo_check`'s fetch harnesses, the lua.tools and
+hubcap endpoints — **67 requests, 17 distinct URLs, all under a 20-second
+timeout**. Where the network answers that is 61 s and green; where it blackholes,
+67 × 20 s is past the driver's own 600 s child timeout and the sweep dies at the
+gate. `_redability._offline()` now refuses every non-loopback request and prints
+how many it refused: the baseline is **960 checks, 0 failed, ~55 s, 51 refused
+(17 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
+through, because the web seam serves its own page on 127.0.0.1 and that is the
+thing under test rather than a dependency.
+
+The full sweep is therefore bounded, not hung: **311 mutations × ~55 s ≈ 4.7
+hours**, so it is a background run. `--only` remains the thing a commit needs.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
 something. Give it the package, and it checks **every depot in it**:
@@ -3696,10 +3796,17 @@ mutation in a `finally` and verifies the restore, which is the right shape, but 
 process killed mid-run never reaches the `finally`. It happened: a run stopped at
 the 120 s tool timeout left `record.files = landed` deleted from `fixapply.py`,
 and the next `zaku_check` reported two `fixapply` failures unrelated to the code
-under test. Found with `git diff`. The fix is a `.bak` written before each edit
-and removed after a verified restore, so an abandoned mutation can be found and
-repaired rather than silently measured. **The full mutation run now takes longer
-than 120 s**, so it needs a longer timeout or a filter, or this keeps happening.
+under test. Found with `git diff`. The fix is a `.zaku-red` marker written before
+each edit, carrying the original text, and removed after a verified restore — so
+an abandoned mutation is repaired rather than silently measured. **The full run
+exceeds any tool timeout**, so it needs a filter or a background run, or this
+keeps happening.
+
+> **Updated 2026-10-24.** The marker, the replay pass and `--only` have all
+> landed, and the reason the run kept being killed at the gate is now known and
+> fixed: its baseline was making 67 live requests with 20-second timeouts, so a
+> slow network read as a hang. See § Tests above. A full sweep is ~4.6 hours by
+> measurement (301 × ~55 s), not by estimate.
 
 **`zaku config --init` wrote into the real `%APPDATA%` during a manual test.**
 The file was removed and the checks now use `ZAKURO_CONFIG_HOME` throughout, but a

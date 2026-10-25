@@ -46,7 +46,85 @@ import shutil
 import tempfile
 from pathlib import Path
 
-__all__ = ["scratch"]
+__all__ = ["scratch", "leftovers", "RESIDUE_PREFIXES"]
+
+# Everything a run can leave in a temp dir, as `grep -rn 'mkdtemp(prefix=' *.py`
+# reports it, plus this module's own root.
+#
+# **`prep-check-` is the entry that matters, and it is here because of a miss.**
+# The sweep that found the fixture leak listed `zaku*` and `zakuro*` and counted
+# zero leftovers, while ten `prep-check-*` directories sat beside them holding
+# 47 synthetic PEs each. Every prefix the suites use is in this tuple, and
+# `zaku_check` fails if a new one is written without being added, so the next
+# sweep is told what to look for rather than asked to guess a glob.
+RESIDUE_PREFIXES: tuple[str, ...] = (
+    "zaku-scratch-",
+    "zaku-fixture-",
+    "zaku-fix-",
+    "zaku-fixes-",
+    "zaku-missing-",
+    "zaku-lib-",
+    "zaku-lib2-",
+    "zaku-cfg-",
+    "zaku-cwd-",
+    "zaku-empty-",
+    "zaku-init-",
+    "zaku-steamcmd-check-",
+    "zaku-sc-",
+    "zaku-verify-",
+    "zaku-guard-",
+    "zaku-fixjobs-",
+    "zaku-credit-",
+    "zaku-credit-fetch-",
+    "zaku-credit-excluded-",
+    "zaku-watchdog-",
+    "zaku-checkpoint-",
+    "zaku-ryuu-",
+    "zaku-hubcap-",
+    "zaku-local-",
+    "zakuro-selftest-",
+    "zakuro-luatools-",
+    "zakuro-keys-",
+    "prep-check-",
+)
+
+# The temp dir this process started with. `scratch()` overwrites
+# `tempfile.gettempdir()` for the duration of a run, and a residue sweep that
+# asked for it mid-run would be searching the run's own shadow, where fixtures
+# are supposed to be. Captured at import so a sweep means the real one.
+_TEMP_AT_IMPORT = Path(tempfile.gettempdir())
+
+# Scratch roots currently open, so a sweep does not report the run it is in.
+_LIVE: list[Path] = []
+
+
+def leftovers(where: Path | str | None = None) -> list[Path]:
+    """Entries in a temp dir that match `RESIDUE_PREFIXES` and belong to no live run.
+
+    A function rather than a shell glob because the glob was the leak: `zaku*`
+    and `zakuro*` covered 24 of the 27 prefixes the suites create, and the three
+    it missed were the three that had actually leaked. Nothing here is deleted --
+    it reports, and `__main__` exits non-zero, so a sweep is a check that can
+    fail rather than an `ls` whose output someone has to interpret.
+    """
+    base = Path(where) if where is not None else _TEMP_AT_IMPORT
+    if not base.is_dir():
+        return []
+    live = {str(root) for root in _LIVE}
+    found: list[Path] = []
+    try:
+        entries = list(base.iterdir())
+    except OSError:
+        # An unreadable temp dir is not evidence of a clean one, but there is
+        # nothing to name either, and raising here would break the runners that
+        # import this module rather than only the sweep.
+        return []
+    for entry in entries:
+        if str(entry) in live:
+            continue
+        if entry.name.startswith(RESIDUE_PREFIXES):
+            found.append(entry)
+    return sorted(found)
 
 # The names `tempfile.gettempdir()` consults, in the order it consults them.
 _ENV = ("TMPDIR", "TEMP", "TMP")
@@ -92,9 +170,12 @@ def scratch(prefix: str = "zaku-scratch-"):
     tempfile.tempdir = str(root)
     for name in _ENV:
         os.environ[name] = str(root)
+    _LIVE.append(root)
     try:
         yield root
     finally:
+        if root in _LIVE:
+            _LIVE.remove(root)
         tempfile.tempdir = saved_cache
         for name, value in saved_env.items():
             if value is None:
@@ -103,3 +184,13 @@ def scratch(prefix: str = "zaku-scratch-"):
                 os.environ[name] = value
         _unlock(root)
         shutil.rmtree(root, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    # The sweep, now that it has a list instead of a glob:
+    #     python zaku_scratch.py
+    stray = leftovers()
+    for path in stray:
+        print(path)
+    print(f"{len(stray)} leftovers in {_TEMP_AT_IMPORT}")
+    raise SystemExit(1 if stray else 0)

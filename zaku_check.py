@@ -224,8 +224,21 @@ def _fixture(files: dict[str, str]) -> Path:
     saying "this directory should exist" without relying on `mkdir` at every call
     site -- and a fixture helper that cannot express a directory is a fixture
     helper that will be worked around later.
+
+    **The tree is one level inside the directory `mkdtemp` made, not that
+    directory itself.** Two callers write *beside* the folder they are given --
+    `zakurotool._stage_original` parks Valve's DLL as `<game>.zakuro-interface-
+    source.dll`, and `fixjournal.foreign_findings` looks for another patcher's
+    `<game>.autopatch-marker.json` in the same place -- which is right for a game
+    folder and wrong for `%TEMP%`. While `root` *was* the `mkdtemp` directory,
+    both landed loose in the process temp directory, outside the directory that
+    owns them; the sweep of 2026-10-24 found ~2,800 such files. One level down,
+    `root.parent` is the fixture's own directory, so a sibling is removed with
+    the fixture and never sits next to `zaku.exe`'s scratch.
     """
-    root = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
+    outer = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
+    root = outer / "game"
+    root.mkdir()
     for name, body in files.items():
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -818,6 +831,110 @@ SCOUT_APPINFO = '''AppID 1070560 "Steam Linux Runtime 1.0 (scout)" {
   }
 }
 '''
+
+
+def _scratch_checks(record) -> None:
+    """`zaku_scratch`: the runner does not write into `%TEMP%`, and the sweep finds it.
+
+    A check that cannot fail is worse than no check, so each of these names a way
+    `scratch()` can be broken and asserts the broken thing is visible. They are
+    behavioural on purpose: an earlier guard in this file compared source offsets
+    and went stale the moment a comment moved.
+
+    What is being protected is measured, not asserted. One `python zaku_check.py`
+    before this existed left 587 directories holding 219 MB in `%TEMP%`, and
+    `fixes_check.py` alone left 58,998 over the suite's life.
+
+    Split out of `run()` when the `zaku_scratch` mutation would not fire. It had
+    been written inline, so `zaku_check.run()` reached these checks and
+    `_redability.py` never did: the mutation reported "NOT RED, nothing fired at
+    all", which is exactly the report an uncalled seam produces and exactly what
+    the seam list in that driver exists to prevent.
+    """
+    import subprocess
+    import sys
+
+    # Built the only way that counts: make a fixture, leave the context, look at
+    # the filesystem. A guard that read `scratch()`'s source and matched a string
+    # would pass against a body that had been emptied.
+    with zaku_scratch.scratch() as _root:
+        _inside = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
+        _nested = _inside.is_relative_to(_root)
+    record("scratch: a fixture built inside it lands inside it, and is gone "
+           "after the run ends",
+           _nested and not _inside.exists() and not _root.exists(),
+           f"nested={_nested} fixture_left={_inside.exists()} "
+           f"root_left={_root.exists()}")
+
+    # **And a sibling write stays inside the fixture.** The real code paths that
+    # write beside a game folder do it for good reasons -- Valve's original DLL
+    # is parked as `<game>.zakuro-interface-source.dll` so a restore can find it,
+    # and another patcher's `<game>.autopatch-marker.json` is looked for where
+    # that patcher leaves it. Neither belongs loose in `%TEMP%`, and both did
+    # while a fixture root was the `mkdtemp` directory itself.
+    with zaku_scratch.scratch() as _root:
+        _game = _fixture({"game.exe": ""})
+        _sibling = _game.parent / f"{_game.name}.autopatch-marker.json"
+        _sibling.write_text("{}", encoding="utf-8")
+        _inside_fixture = (_sibling.is_file()
+                           and _sibling.is_relative_to(_root)
+                           and _game.parent != Path(tempfile.gettempdir()))
+    record("scratch: and a fixture's sibling write lands in the fixture's own "
+           "directory, not loose in %TEMP%",
+           _inside_fixture,
+           f"sibling={_sibling} parent={_game.parent} "
+           f"temp={Path(tempfile.gettempdir())}")
+
+    # The property that is easy to get wrong and was: `tempfile.tempdir` is a
+    # Python global and a subprocess does not inherit it, so a wrap that set only
+    # that would leave all 125 of `_redability`'s child processes leaking exactly
+    # as before. The environment variables are what make one scratch cover them.
+    with zaku_scratch.scratch() as _root:
+        _seen = subprocess.run(
+            [sys.executable, "-c",
+             "import tempfile; print(tempfile.gettempdir())"],
+            capture_output=True, text=True, timeout=60)
+    _child = _seen.stdout.strip()
+    record("scratch: and a child process inherits it, which is what covers "
+           "_redability's 125 spawned mutations",
+           _child == str(_root),
+           f"child sees {_child!r}, parent had {str(_root)!r}")
+
+    # **The sweep is a list, and this is what keeps the list true.** The first
+    # sweep looked for `zaku*` and `zakuro*` and counted zero, while ten
+    # `prep-check-*` directories sat beside them: 24 of the 27 prefixes were
+    # covered and the three that were not were the ones that had leaked. A
+    # prefix written tomorrow without a line in `RESIDUE_PREFIXES` is the same
+    # bug, so every literal the modules actually use is checked against it.
+    import re as _re
+
+    _here = Path(__file__).resolve().parent
+    _literal = _re.compile(r'mkdtemp\(prefix="([^"]+)"')
+    _uncovered: list[str] = []
+    for _module in sorted(_here.glob("*.py")):
+        for _name in _literal.findall(_module.read_text(encoding="utf-8")):
+            if not _name.startswith(tuple(zaku_scratch.RESIDUE_PREFIXES)):
+                _uncovered.append(f"{_module.name}:{_name}")
+    record("scratch: and every prefix the modules create is one the sweep "
+           "looks for",
+           not _uncovered,
+           "uncovered: " + ", ".join(_uncovered) if _uncovered else
+           f"{len(zaku_scratch.RESIDUE_PREFIXES)} prefixes")
+
+    # And the sweep reads the filesystem rather than trusting that list. A
+    # `prep-check-` entry is the case a `zaku*` glob walked past, so it is the
+    # one written here.
+    with tempfile.TemporaryDirectory() as _sweep_dir:
+        _stray = Path(_sweep_dir) / "prep-check-stale"
+        _stray.mkdir()
+        _found = zaku_scratch.leftovers(_sweep_dir)
+        _old_glob = [p for p in Path(_sweep_dir).iterdir()
+                     if p.name.startswith(("zaku", "zakuro"))]
+    record("scratch: and the sweep reports a prep-check entry, the prefix a "
+           "zaku* glob walked past",
+           [p.name for p in _found] == ["prep-check-stale"] and not _old_glob,
+           f"reported {[p.name for p in _found]}, old glob found "
+           f"{[p.name for p in _old_glob]}")
 
 
 def _platform_checks(record) -> None:
@@ -10295,47 +10412,15 @@ def run() -> list[tuple[str, bool]]:
     _record("docs: and PROJECT.md no longer claims they live at the workspace root",
             bool(_project_text) and "live at the workspace" not in _project_text,
             "PROJECT.md is absent" if not _project_text else
-            "still claims the workspace root")
-
-    # --- zaku_scratch: the runner does not write into %TEMP% -----------------
+            "still claims the workspace root")    # --- zaku_scratch: the runner does not write into %TEMP% -----------------
     #
-    # A check that cannot fail is worse than no check, so each of these names a
-    # way `scratch()` can be broken and asserts the broken thing is visible.
-    # They are behavioural on purpose: an earlier guard in this file compared
-    # source offsets and went stale the moment a comment moved.
-    #
-    # What is being protected is measured, not asserted. One `python
-    # zaku_check.py` before this existed left 587 directories holding 219 MB in
-    # %TEMP%, and `fixes_check.py` alone left 58,998 over the suite's life.
-    import subprocess
-    import sys
+    # Its own seam, and the reason is the one written at the top of this file:
+    # a mutation is measured through a seam, not through a suite. These checks
+    # lived inline in `run()` and the `zaku_scratch` mutation reported NOT RED
+    # with nothing fired at all -- the driver never enters `run()`. An uncalled
+    # seam is indistinguishable from a check that cannot fail.
+    _scratch_checks(_record)
 
-    # Built the only way that counts: make a fixture, leave the context, look at
-    # the filesystem. A guard that read `scratch()`'s source and matched a string
-    # would pass against a body that had been emptied.
-    with zaku_scratch.scratch() as _root:
-        _inside = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))
-        _nested = _inside.is_relative_to(_root)
-    _record("scratch: a fixture built inside it lands inside it, and is gone "
-            "after the run ends",
-            _nested and not _inside.exists() and not _root.exists(),
-            f"nested={_nested} fixture_left={_inside.exists()} "
-            f"root_left={_root.exists()}")
-
-    # The property that is easy to get wrong and was: `tempfile.tempdir` is a
-    # Python global and a subprocess does not inherit it, so a wrap that set only
-    # that would leave all 125 of `_redability`'s child processes leaking exactly
-    # as before. The environment variables are what make one scratch cover them.
-    with zaku_scratch.scratch() as _root:
-        _seen = subprocess.run(
-            [sys.executable, "-c",
-             "import tempfile; print(tempfile.gettempdir())"],
-            capture_output=True, text=True, timeout=60)
-    _child = _seen.stdout.strip()
-    _record("scratch: and a child process inherits it, which is what covers "
-            "_redability's 125 spawned mutations",
-            _child == str(_root),
-            f"child sees {_child!r}, parent had {str(_root)!r}")
 
     # --- safepath: where a write is allowed, and how that is decided ----------
     #

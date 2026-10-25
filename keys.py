@@ -64,6 +64,22 @@ import vdf
 # it is broad, and wrong for any depot whose only ever-sourced value was a
 # content hash. Refreshed rarely: it changes when somebody uploads, not on a
 # schedule that matters to us.
+#
+# **Named since 2026-10-25, because "community database" was hiding a fact.**
+# This is SteaMidra's provider (SFF, the upstream this project was ported from):
+# `{key, name, kind, parent_appid}` entries merged by a GitHub Action from
+# submissions to `stea-provider-api.steamidra.workers.dev`. Two consequences are
+# read off that merge script and belong here rather than in a wiki page:
+#
+# - **it never overwrites a conflicting key** -- a disagreement is reported and
+#   the stored value stays -- so the *first* accepted value for a depot is the
+#   one that stays, which is what "one such upload poisons that depot id
+#   permanently" below means in practice rather than in principle;
+# - **no flag, no source, no lua line** is recorded, so `suspect` is structural:
+#   the second `addappid` argument cannot be read back because nobody stored it.
+#
+# Neither is a reason to stop using the pool. Both are reasons not to describe it
+# as anonymous.
 KEYDB_URLS = (
     "https://raw.githubusercontent.com/KoriaPolis/Steam-Depot/main/fallback_depotkeys.json",
     "https://pub-d3ba7941fdf24c2c84da530b93221e1c.r2.dev/fallback_depotkeys.json",

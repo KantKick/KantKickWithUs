@@ -194,7 +194,496 @@ def _checks(record: Callable[[str, bool, str], None]) -> None:
     _apply_checks(record)
     _chain_checks(record)
     _ryuu_checks(record)
+    _link_checks(record)
     _auth_checks(record)
+
+
+# -------------------------------------------------- link catalogues (hvauto,
+#                                                     crakfiles)
+#
+# Both bodies are real, fetched 2026-10-25: four entries from CrakFiles and two
+# from HVAuto, verbatim, with whitespace reflowed and **no value altered**. They
+# are not representative samples, they are the cases that decide the design:
+#
+# - **The Crew 2** and **AC Valhalla** are the two shapes `buildid` has: a
+#   number, and empty. The empty one is a real entry, so a parser that required a
+#   build id would drop a fix that exists.
+# - **Valhalla** is one of the five zips in the catalogue, and **Deathloop** is
+#   one of the 42 rars -- the split that decides whether anything here is
+#   applicable at all.
+# - **Deathloop** carries two `source_crack` posts and two `original_download`
+#   URLs, which is why those are lists and not strings.
+# - **Crimson Desert** (HVAuto) has `filename: ""` and a buzzheavier link, which
+#   is every HVAuto entry; **Lost In Random** is the one that is not on
+#   buzzheavier, so a check that only ever saw the first host would pass while
+#   the single exception went unhandled.
+LINK_CF = """[
+ {"buildid": "22615962", "name": "The Crew 2 EA files only",
+  "source_crack": ["https://cs.rin.ru/forum/viewtopic.php?p=3495516#p3495516"],
+  "original_download": ["https://cs.rin.ru/forum/download/file.php?id=183285"],
+  "fixes": [{"href": "https://pixeldrain.com/u/fHCHyShD",
+             "filename": "TheCrew2-CrackOnly.zip", "size": "",
+             "badges": ["Crack Only"]}]},
+ {"buildid": "", "name": "Assassin's Creed: Valhalla Ubisoft only I guess?",
+  "source_crack": ["https://cs.rin.ru/forum/viewtopic.php?p=3422080#p3422080"],
+  "original_download": ["https://pixeldrain.com/u/7kEGQQ86"],
+  "fixes": [{"href": "https://pixeldrain.com/u/HnrQK89e",
+             "filename": "AC-Valhalla-24H2v2.zip", "size": "",
+             "badges": ["Fix"]}]},
+ {"buildid": "6239679", "name": "Metal Gear Solid V: The Phantom Pain",
+  "source_crack": ["https://cs.rin.ru/forum/viewtopic.php?p=3424133#p3424133"],
+  "original_download": ["https://pixeldrain.com/u/A2GbFAXc"],
+  "fixes": [{"href": "https://pixeldrain.com/u/gAv7hx8E",
+             "filename": "METAL-GEAR-SOLID-V-THE-PHANTOM-PAIN-24H2-v2-0xZeOn.zip",
+             "size": "", "badges": ["Fix"]}]},
+ {"buildid": "7848766", "name": "Deathloop",
+  "source_crack": ["https://cs.rin.ru/forum/viewtopic.php?p=3171378#p3171378",
+                   "https://cs.rin.ru/forum/viewtopic.php?p=2598448#p2598448"],
+  "original_download": ["https://pixeldrain.com/u/4yRsbBL7",
+                        "https://multiup.io/download/4f8f1e86357f232a636f4e649265b830/DEATHLOOP.rar"],
+  "fixes": [{"href": "https://pixeldrain.com/u/785cuLNf",
+             "filename": "DEATHLOOP.rar", "size": "",
+             "badges": ["Crack"]}]}
+]"""
+
+LINK_HV = """[
+ {"buildid": "23245711", "name": "Crimson Desert",
+  "fixes": [{"href": "https://buzzheavier.com/bemqyfb5kt2x",
+             "filename": "", "size": "", "badges": ["Online"]}]},
+ {"buildid": "10359962", "name": "Lost In Random",
+  "fixes": [{"href": "https://vikingfile.com/f/Wm0VDwVR5a",
+             "filename": "", "size": "", "badges": ["Online"]}]}
+]"""
+
+
+def _raises(call: Callable[[], object]) -> bool:
+    """True when `call` raises. The shape every parser refusal is asserted in.
+
+    Deliberately any exception rather than a named type: these checks are about
+    *refusing* -- a `KeyError` from a changed schema is a refusal, and demanding
+    `Unreachable` specifically would let a schema change raise something that
+    reads as a crash while the check calls it handled.
+    """
+    try:
+        call()
+    except Exception:  # noqa: BLE001 - see docstring
+        return True
+    return False
+
+
+def _link_checks(_record: Callable[[str, bool, str], None]) -> None:
+    import hashlib
+
+    import linkfixes
+
+    # Parsed once, guarded, for the reason `_ryuu_checks` gives: a mutation that
+    # breaks the parser would otherwise raise out of this function and hide every
+    # check behind it.
+    try:
+        cf = linkfixes.parse("crakfiles", json.loads(LINK_CF))
+        hv = linkfixes.parse("hvauto", json.loads(LINK_HV))
+        by_name = {e.name: e for e in cf.entries}
+    except Exception:  # noqa: BLE001 - reported below, not here
+        cf, hv, by_name = (linkfixes.Catalogue(), linkfixes.Catalogue(), {})
+
+    crew = by_name.get("The Crew 2 EA files only")
+    valh = by_name.get("Assassin's Creed: Valhalla Ubisoft only I guess?")
+    loop = by_name.get("Deathloop")
+    crew_zip = crew.fixes[0] if crew and crew.fixes else linkfixes.LinkFix()
+    loop_rar = loop.fixes[0] if loop and loop.fixes else linkfixes.LinkFix()
+    hv_entries = {e.name: e for e in hv.entries}
+    crimson = hv_entries.get("Crimson Desert")
+    random_ = hv_entries.get("Lost In Random")
+    crimson_fix = crimson.fixes[0] if crimson and crimson.fixes else linkfixes.LinkFix()
+
+    # --- the files as the repos send them
+    _record("linkfixes: the recorded CrakFiles body parses to 4 games and 4 fixes",
+            len(cf.entries) == 4 and len(cf.fixes) == 4,
+            f"{len(cf.entries)} games, {len(cf.fixes)} fixes")
+    _record("linkfixes: the recorded HVAuto body parses to 2 games and 2 fixes",
+            len(hv.entries) == 2 and len(hv.fixes) == 2)
+    _record("linkfixes: an entry's name and buildid come off the JSON, as "
+            "strings",
+            crew is not None and crew.buildid == "22615962"
+            and isinstance(crew.buildid, str), repr(crew.buildid if crew else None))
+    # **The empty build id is legal, and CrakFiles really sends one.** AC
+    # Valhalla carries `"buildid": ""`, so a parser that required a number
+    # drops a fix that exists -- and the drop is invisible, because the entry
+    # never appears in the count either.
+    _record("linkfixes: an entry whose buildid is empty is kept, because one "
+            "real entry has none",
+            valh is not None and valh.buildid == "" and bool(valh.fixes))
+    _record("linkfixes: source_crack and original_download are kept, _all_ of "
+            "them -- Deathloop carries two of each",
+            len(loop_rar.source_crack) == 2 and len(loop_rar.original_download) == 2
+            and loop_rar.source_crack[0].startswith("https://cs.rin.ru/"),
+            str(loop_rar.source_crack))
+    _record("linkfixes: HVAuto's empty filename stays empty -- the catalogue's "
+            "fact, not a field to fill in",
+            crimson_fix.filename == "" and crimson_fix.badges == ["Online"])
+
+    # --- what can be applied, and why not
+    _record("linkfixes: a zip is applicable",
+            crew_zip.applicable and crew_zip.refusal() == "", crew_zip.filename)
+    _record("linkfixes: a rar is not, and the refusal names rar",
+            not loop_rar.applicable and "rar" in loop_rar.refusal(),
+            loop_rar.refusal())
+    _record("linkfixes: a 7z is not applicable either, and is named",
+            not linkfixes.LinkFix(filename="x.7z").applicable
+            and "7z" in linkfixes.LinkFix(filename="x.7z").refusal())
+    # The no-filename case is the one that must not be guessed: the archive could
+    # be a zip, a rar or something else, and the catalogue never says.
+    _record("linkfixes: an entry with no filename is not applicable, and the "
+            "refusal says the catalogue withheld it rather than guessing ",
+            not crimson_fix.applicable
+            and "no file name" in crimson_fix.refusal(), crimson_fix.refusal())
+    _record("linkfixes: the extension is read off the filename, lowercased",
+            linkfixes.LinkFix(filename="X.ZIP").extension == ".zip"
+            and linkfixes.LinkFix(filename="noextension").extension == "")
+    _record("linkfixes: the host is read off the URL",
+            crew_zip.host == "pixeldrain.com"
+            and crimson_fix.host == "buzzheavier.com"
+            and linkfixes.LinkFix(url="not a url").host == "")
+    # Three of the four are zips and one is a rar -- which is also the live
+    # ratio inverted: the real catalogue is 42 rar to 5 zip, so a `count == 1`
+    # here would have been a fixture that agreed with the code rather than with
+    # the data.
+    _record("linkfixes: of the recorded fixes, three are applicable and the "
+            "rar is not", cf.applicable_count == 3, str(cf.applicable_count))
+
+    # --- hosts: what can be fetched, refused before any request
+    _record("linkfixes: a pixeldrain /u/ link becomes the api file URL",
+            linkfixes.file_url(crew_zip)
+            == "https://pixeldrain.com/api/file/fHCHyShD",
+            linkfixes.file_url(crew_zip))
+    _record("linkfixes: buzzheavier is refused by name, and the refusal names "
+            "the Cloudflare challenge rather than 'unsupported'",
+            "Cloudflare" in _link_refusal(linkfixes, crimson_fix),
+            _link_refusal(linkfixes, crimson_fix))
+    _record("linkfixes: vikingfile -- the one HVAuto entry not on buzzheavier -- "
+            "is refused too",
+            "vikingfile" in _link_refusal(linkfixes, random_.fixes[0])
+            if random_ and random_.fixes else False)
+    _record("linkfixes: an unknown host is refused, and the message names the "
+            "ones that work",
+            "pixeldrain.com" in _link_refusal(
+                linkfixes, linkfixes.LinkFix(url="https://example.invalid/x.zip",
+                                            filename="x.zip")))
+    _record("linkfixes: a pixeldrain page that is not /u/<id> is refused rather "
+            "than guessed at",
+            "not a /u/<id> link" in _link_refusal(
+                linkfixes, linkfixes.LinkFix(
+                    url="https://pixeldrain.com/list/abc", filename="x.zip")))
+
+    # --- the join: Steam's own title against the catalogue's
+    #
+    # `Far Cry® 5` is what the store returns for app 552520 -- U+00AE in the
+    # middle -- and the catalogue's entry is `Far Cry 5`. An exact comparison
+    # said the game was not listed; it is listed.
+    _record("linkfixes: a registered-mark in Steam's title still matches the "
+            "catalogue's plain one",
+            linkfixes._fold("Far Cry\u00ae 5") == linkfixes._fold("Far Cry 5"))
+    _record("linkfixes: a non-breaking space is folded too",
+            linkfixes._fold("Far Cry\u00a05") == linkfixes._fold("Far Cry 5"))
+    # ... and folding stops there. Both of these are differences a reader can
+    # see, so neither is a match.
+    _record("linkfixes: folding is not fuzziness -- a prefix is still a "
+            "different title",
+            linkfixes._fold("Hogwarts") != linkfixes._fold("Hogwarts Legacy"))
+    _record("linkfixes: and neither is a missing space or a different "
+            "punctuation",
+            linkfixes._fold("Far Cry5") != linkfixes._fold("Far Cry 5")
+            and linkfixes._fold("Far Cry: New Dawn")
+            != linkfixes._fold("Far Cry New Dawn"))
+    rigged = _LinkRig(linkfixes, json.loads(LINK_CF))
+    _record("linkfixes: for_name finds an entry by title, case-insensitively",
+            [e.name for e in rigged.for_name("crakfiles", "deathloop")]
+            == ["Deathloop"])
+    _record("linkfixes: for_name misses by name, and the refusal counts the "
+            "catalogue it searched",
+            "lists 4 game(s)" in _link_refusal(
+                linkfixes, None, thunk=lambda: rigged.for_name("crakfiles", "Deathloop 2")))
+    # The join is equality, not containment: `Death` is a prefix of a title in
+    # the catalogue and must not find it. This is the check that catches a
+    # `wanted in name` written where `==` was meant -- which answers a question
+    # about a different game and says nothing about the difference.
+    _record("linkfixes: for_name does not match a prefix of a title",
+            _link_refusal(linkfixes, None,
+                          thunk=lambda: rigged.for_name("crakfiles", "Death")) != "")
+
+    # --- the parser refuses a changed schema instead of returning less
+    for label, payload in (
+            ("a non-array body", {"games": []}),
+            ("an empty array", []),
+            ("an entry that is not an object", ["x"]),
+            ("an entry with no fixes list", [{"name": "x", "buildid": "1"}]),
+            ("a fix with no href", [{"name": "x", "buildid": "1",
+                                     "fixes": [{"filename": "a.zip"}]}]),
+            ("a buildid that is not a number",
+             [{"name": "x", "buildid": "abc", "fixes": [
+                 {"href": "https://pixeldrain.com/u/x", "filename": "a.zip"}]}]),
+    ):
+        _record(f"linkfixes: {label} is refused, not read as an empty catalogue",
+                _raises(lambda p=payload: linkfixes.parse("crakfiles", p)))
+    _record("linkfixes: an unknown source name is refused rather than fetched",
+            _raises(lambda: linkfixes.parse("lua.tools", []))
+            and _raises(lambda: linkfixes.listings("nope")))
+
+    # --- fetch, offline: the request seam is patched, and the checks count it
+    _record("linkfixes: a dry run names where the archive would go and "
+            "requests nothing",
+            _link_dry_run(linkfixes, crew_zip))
+    _record("linkfixes: a rar is refused before any request -- no bytes, no "
+            "info, no host traffic",
+            _link_refused_offline(linkfixes, loop_rar, expect="rar"))
+    # `availability` is the field that decides, and `can_download` is not: all
+    # five CrakFiles zips report can_download=true, three serve bytes and two
+    # answer 403 with `file_rate_limited_captcha_required`. Measured 2026-10-25.
+    _record("linkfixes: a file the host marks unavailable is refused with the "
+            "host's own sentence, before the download",
+            _link_info_refusal(linkfixes, crew_zip,
+                               {"success": True, "size": 10,
+                                "can_download": True,
+                                "availability": "file_rate_limited_captcha_required",
+                                "availability_message": "hotlinking needs a paid "
+                                                        "subscription"},
+                               expect="hotlinking needs a paid subscription"))
+    _record("linkfixes: and can_download=false is refused the same way",
+            _link_info_refusal(linkfixes, crew_zip,
+                               {"success": True, "size": 10,
+                                "can_download": False,
+                                "availability": ""},
+                               expect="can_download=false"))
+    _record("linkfixes: a body shorter than the stated size is refused, and "
+            "nothing is written",
+            _link_verify(linkfixes, crew_zip, body=b"PK\x03\x04short",
+                         info_size=999, name="lists 999 bytes"))
+    _record("linkfixes: a body whose sha256 differs from the host's is refused, "
+            "and nothing is written",
+            _link_verify(linkfixes, crew_zip, body=b"PK\x03\x04wrong",
+                         name="sha256", wrong_hash=True))
+    _record("linkfixes: a 200 that is not a zip is refused rather than saved "
+            "under a .zip name",
+            _link_verify(linkfixes, crew_zip, body=b"<html>nope", name="zip"))
+    _record("linkfixes: a verified zip is written, and the note says the hash "
+            "was checked",
+            _link_happy_path(linkfixes, crew_zip))
+    _record("linkfixes: dest_is_dir is asked, not guessed -- a non-existent "
+            "directory with the flag writes inside it",
+            _link_dest_is_dir(linkfixes, crew_zip))
+
+
+def _check_safe(fn: Callable[..., object]) -> Callable[..., bool]:
+    """Make a check body return False instead of raising.
+
+    **A check that raises takes every check behind it with it**, and the driver
+    reads the missing name as "nothing fired" -- so a caught behaviour gets
+    reported NOT RED. That happened here: the `availability` mutation let the
+    fetch proceed, the stub raised `AssertionError` at the unexpected request,
+    the exception left `_link_checks`, and the mutation was scored as having
+    caught nothing while the check had in fact caught it.
+
+    Returning False keeps the failure attached to the check's own name, which is
+    the only thing the sweep can read.
+    """
+    def wrapper(*args: object, **kwargs: object) -> bool:
+        try:
+            return bool(fn(*args, **kwargs))
+        except Exception:  # noqa: BLE001 - the check's answer is "no"
+            return False
+    return wrapper
+
+
+def _link_refusal(linkfixes, fix, thunk=None) -> str:
+    """The refusal `thunk` (or `file_url`) produces, or `""` if it raised none.
+
+    One helper because four checks above want the same sentence and none of them
+    should be reading a traceback: a refusal that stops arriving has to fail the
+    check, not the suite.
+    """
+    try:
+        if thunk is not None:
+            thunk()
+        else:
+            linkfixes.file_url(fix)
+    except linkfixes.Unreachable as exc:
+        return str(exc)
+    return ""
+
+
+class _LinkRig:
+    """A catalogue with `listings` patched, so the join is testable offline.
+
+    `for_name` fetches the whole catalogue over the network; the checks need the
+    join logic and not the fetch, and a check that needs GitHub is a check that
+    goes red when GitHub is down. The patch is restored on the way out.
+    """
+
+    def __init__(self, linkfixes, payload) -> None:
+        self.linkfixes = linkfixes
+        self.payload = payload
+
+    def for_name(self, source: str, name: str):
+        real = self.linkfixes.listings
+        self.linkfixes.listings = lambda s: self.linkfixes.parse(s, self.payload)
+        try:
+            return self.linkfixes.for_name(source, name)
+        finally:
+            self.linkfixes.listings = real
+
+
+def _link_dry_run(linkfixes, fix) -> bool:
+    """A dry run answers 'where', and never calls `_get`."""
+    real = linkfixes._get
+
+    def boom(*_a, **_k):
+        raise AssertionError("_get was called by a dry run")
+
+    linkfixes._get = boom
+    try:
+        out = linkfixes.fetch(fix, Path(tempfile.gettempdir()) / "zaku-link-dry",
+                              dry_run=True, dest_is_dir=True)
+        return out.name == fix.filename
+    except AssertionError:
+        return False
+    finally:
+        linkfixes._get = real
+
+
+@_check_safe
+def _link_refused_offline(linkfixes, fix, *, expect: str) -> bool:
+    """The refusal happens without a request -- proved by `_get` never running."""
+    real = linkfixes._get
+    calls: list[str] = []
+
+    def spy(url, timeout=60):
+        calls.append(url)
+        raise AssertionError(f"_get reached for {url}")
+
+    linkfixes._get = spy
+    try:
+        linkfixes.fetch(fix, Path(tempfile.gettempdir()) / "zaku-link-off",
+                        dest_is_dir=True)
+        return False
+    except linkfixes.Unreachable as exc:
+        return expect in str(exc) and not calls
+    finally:
+        linkfixes._get = real
+
+
+@_check_safe
+def _link_info_refusal(linkfixes, fix, info: dict, *, expect: str) -> bool:
+    """`/info` says the file will not be served, so the file is never asked for."""
+    real = linkfixes._get
+    calls: list[str] = []
+
+    def stub(url, timeout=60):
+        calls.append(url)
+        if url.endswith("/info"):
+            return 200, json.dumps(info).encode(), {}
+        raise AssertionError(f"the archive was requested anyway: {url}")
+
+    linkfixes._get = stub
+    try:
+        linkfixes.fetch(fix, Path(tempfile.gettempdir()) / "zaku-link-info",
+                        dest_is_dir=True)
+        return False
+    except linkfixes.Unreachable as exc:
+        return expect in str(exc) and len(calls) == 1
+    finally:
+        linkfixes._get = real
+
+
+@_check_safe
+def _link_verify(linkfixes, fix, *, body: bytes, info_size: int | None = None,
+                 name: str, wrong_hash: bool = False) -> bool:
+    """A fetch whose body fails one check: refused, and nothing on disk.
+
+    `name` says which check is supposed to fire, and the assertion is against the
+    *reason* -- so a mutation that swaps the size check for the hash check fails
+    here rather than passing because something refused.
+    """
+    real = linkfixes._get
+    good = hashlib.sha256(b"the real archive").hexdigest()
+
+    def stub(url, timeout=60):
+        if url.endswith("/info"):
+            return 200, json.dumps({
+                "success": True,
+                "size": info_size if info_size is not None else len(body),
+                "can_download": True, "availability": "",
+                "hash_sha256": "0" * 64 if wrong_hash else good,
+            }).encode(), {}
+        return 200, body, {}
+
+    with tempfile.TemporaryDirectory(prefix="zaku-link-") as tmp:
+        linkfixes._get = stub
+        try:
+            linkfixes.fetch(fix, Path(tmp), dest_is_dir=True)
+            return False
+        except linkfixes.Unreachable as exc:
+            wrote = list(Path(tmp).iterdir())
+            return name in str(exc) and not wrote
+        finally:
+            linkfixes._get = real
+
+
+@_check_safe
+def _link_happy_path(linkfixes, fix) -> bool:
+    """A verified zip lands, and the note the operator reads says so."""
+    real = linkfixes._get
+    payload = _zip_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+
+    def stub(url, timeout=60):
+        if url.endswith("/info"):
+            return 200, json.dumps({
+                "success": True, "size": len(payload), "can_download": True,
+                "availability": "", "hash_sha256": digest,
+            }).encode(), {}
+        return 200, payload, {}
+
+    with tempfile.TemporaryDirectory(prefix="zaku-link-") as tmp:
+        linkfixes._get = stub
+        try:
+            out = linkfixes.fetch(fix, Path(tmp), dest_is_dir=True)
+            return (out.is_file() and out.read_bytes() == payload
+                    and out.name == fix.filename)
+        finally:
+            linkfixes._get = real
+
+
+@_check_safe
+def _link_dest_is_dir(linkfixes, fix) -> bool:
+    """A destination that does not exist is still a directory when told so."""
+    real = linkfixes._get
+    payload = _zip_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+
+    def stub(url, timeout=60):
+        if url.endswith("/info"):
+            return 200, json.dumps({
+                "success": True, "size": len(payload), "can_download": True,
+                "availability": "", "hash_sha256": digest,
+            }).encode(), {}
+        return 200, payload, {}
+
+    with tempfile.TemporaryDirectory(prefix="zaku-link-") as tmp:
+        target = Path(tmp) / "does-not-exist-yet"
+        linkfixes._get = stub
+        try:
+            out = linkfixes.fetch(fix, target, dest_is_dir=True)
+            return out.parent == target and out.is_file()
+        finally:
+            linkfixes._get = real
+
+
+def _zip_bytes() -> bytes:
+    """A minimal readable zip, built here so a fetch check needs no fixture."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("readme.txt", "linkfixes check\n")
+    return buffer.getvalue()
 
 
 # ----------------------------------------------- what the queue hands back

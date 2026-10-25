@@ -10,8 +10,11 @@ Run:  python _redability.py
 
 from __future__ import annotations
 
+import contextlib
 import io
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +27,62 @@ CHECKS: list[tuple[str, bool]] = []
 
 def _record(name: str, passed: bool, detail: str = "") -> None:
     CHECKS.append((name if not detail else f"{name} [{detail}]", bool(passed)))
+
+
+# Every remote request a run tried to make, once each, in order. Read after a
+# baseline and printed, so "the suite is offline" is a number rather than a
+# claim -- it was false: a green baseline made **67** requests to
+# store.steampowered.com, lua.tools, manifest.luastools.xyz and
+# hubcapmanifest.com before this existed.
+REFUSED: list[str] = []
+
+# What `urlopen` is still allowed to reach. The web seam starts a real server on
+# a loopback port and fetches its own page, which is local I/O and not a network
+# dependency; everything else is somebody's server and a 20-second timeout.
+_LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "::1")
+
+
+@contextlib.contextmanager
+def _offline():
+    """Refuse every request that leaves this machine, for the length of a run.
+
+    **The baseline hung on the store, and the hang was arithmetic.** The checks
+    reach the live services in a dozen places -- `steamapi.search` from the
+    autopatch, interface and fix-queue seams, `gamefixes.listings()` from the
+    fetch harnesses, the lua.tools and hubcap endpoints from the link seams --
+    and every one of those calls carries `TIMEOUT = 20`. A green baseline made
+    67 such calls here; on a machine whose network blackholes rather than
+    refuses, 67 x 20 s is twenty-two minutes, the driver's own 600 s child
+    timeout fires first, and the sweep dies at the baseline with a marker left
+    in the tree. That is `PLAN.md` 0.1's original defect, arriving from a third
+    direction: a measurement that could not run.
+
+    So the driver measures a tree with no network, deliberately. A remote call
+    raises `URLError` immediately, which is the failure every one of those call
+    sites already handles -- `steamapi._get_text` logs and returns `None`,
+    `gamefixes._get` raises `Unreachable`, both of which the checks assert on. A
+    loopback request is let through, because the web seam serves on 127.0.0.1 and
+    that is the thing under test rather than a dependency.
+
+    The cost is stated rather than hidden: a check whose **pass** depends on a
+    live answer cannot be measured here, and would be flaky in a sweep anyway.
+    `REFUSED` records what was asked for, so the count is visible per run instead
+    of being assumed zero.
+    """
+    real = urllib.request.urlopen
+
+    def refuse(request, *args, **kwargs):
+        url = getattr(request, "full_url", None) or str(request)
+        if not any(host in url for host in _LOCAL_HOSTS):
+            REFUSED.append(url)
+            raise urllib.error.URLError(f"the driver runs offline: {url}")
+        return real(request, *args, **kwargs)
+
+    urllib.request.urlopen = refuse
+    try:
+        yield
+    finally:
+        urllib.request.urlopen = real
 
 
 def run_fixes_checks() -> list[tuple[str, bool]]:
@@ -55,6 +114,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     have reported "nothing fired" while looking like a rigorous suite.
     """
     del CHECKS[:]
+    del REFUSED[:]
     # `luatoolsauth` joins the list for the token route, and it joins for the
     # reason the rest of this list exists: a module that is not popped stays
     # cached, so a mutation aimed at it is measured against the *unmutated*
@@ -118,7 +178,8 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     # dragging in a suite that wants a checkout and a Steam install.
     for module in (fixes_check, buildinfo_check):
         try:
-            module._checks(_record)
+            with _offline():
+                module._checks(_record)
         except BaseException as exc:                       # noqa: BLE001
             CHECKS.append((f"CRASH {type(exc).__name__}: {exc}", False))
     # **`BaseException`, not `Exception`, from here down.** This codebase signals
@@ -130,7 +191,13 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
     # `cmd_config`'s "refuses to overwrite" guard raises `SystemExit` and the
     # wrapper let it through. A crashing mutation is red, and the loudest possible
     # red is fine; silently losing the other 130 checks is not.
-    for seam, label in ((zaku_check._platform_checks, "platform"),
+    for seam, label in ((zaku_check._scratch_checks, "scratch"),
+                          # The temp-dir runner and the residue sweep. Its own seam
+                          # because the `zaku_scratch` mutation reported NOT RED with
+                          # nothing fired at all while these checks lived inline in
+                          # `run()`: the driver calls seams, and an inline check is
+                          # not one.
+                        (zaku_check._platform_checks, "platform"),
                         (zaku_check._manifest_source_checks, "manifestsource"),
                         (zaku_check._keypool_checks, "keypool"),
                         (zaku_check._fetch_job_checks, "fetchjobs"),
@@ -235,7 +302,8 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # state an absence it laid out itself.
                           (zaku_check._autocrack_checks, "autocrack")):
         try:
-            seam(_record)
+            with _offline():
+                seam(_record)
         except BaseException as exc:                       # noqa: BLE001
             CHECKS.append((f"CRASH {label} {type(exc).__name__}: {exc}", False))
     return list(CHECKS)
@@ -3146,7 +3214,117 @@ MUTATIONS = [
         "        if False:\n            return CONTENT",
         "classify calls a low depot content",
     ),
-
+    (
+        "scratch: a fixture root is the `mkdtemp` directory again, so every "
+        "sibling write -- the parked interface DLL, another patcher's marker -- "
+        "lands loose in %TEMP% instead of inside the fixture",
+        "zaku_check.py",
+        '    outer = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))\n'
+        '    root = outer / "game"\n    root.mkdir()',
+        '    root = Path(tempfile.mkdtemp(prefix="zaku-fixture-"))',
+        "sibling write lands in the fixture's own directory",
+    ),
+    (
+        "scratch: the sweep drops `prep-check-` and looks only for what a "
+        "`zaku*`/`zakuro*` glob would have found -- the three prefixes that "
+        "leaked being the three it no longer names",
+        "zaku_scratch.py",
+        '    "zakuro-keys-",\n    "prep-check-",\n)',
+        '    "zakuro-keys-",\n)',
+        "the sweep reports a prep-check entry",
+    ),
+    # ------------------------------------------------------------------
+    # link catalogues (HVAuto, CrakFiles). Ten mutations, one per behaviour a
+    # `linkfixes` check claims -- and each one is a mistake somebody would
+    # actually make: a required field where the data has a hole, a format list
+    # widened "because it is an archive too", the wrong one of two api fields
+    # consulted.
+    (
+        "linkfixes: an empty buildid drops the entry, which is the one CrakFiles "
+        "entry that has none (AC Valhalla) and its fix goes with it",
+        "linkfixes.py",
+        "        entries.append(Entry(\n"
+        "            name=name, buildid=buildid,",
+        "        if not buildid:\n"
+        "            continue\n"
+        "        entries.append(Entry(\n"
+        "            name=name, buildid=buildid,",
+        "an entry whose buildid is empty is kept",
+    ),
+    (
+        "linkfixes: rar and 7z are declared applicable, so `fixapply` is handed "
+        "the 43 archives it reads as an unreadable zip",
+        "linkfixes.py",
+        'APPLICABLE_EXTENSIONS = (".zip",)',
+        'APPLICABLE_EXTENSIONS = (".zip", ".rar", ".7z")',
+        "a rar is not, and the refusal names rar",
+    ),
+    (
+        "linkfixes: only `can_download` is consulted, and it is true on all five "
+        "CrakFiles zips while two of them answer 403 -- so the gate is invisible",
+        "linkfixes.py",
+        '    if availability or info.get("can_download") is False:',
+        '    if info.get("can_download") is False:',
+        "a file the host marks unavailable is refused",
+    ),
+    (
+        "linkfixes: the sha256 is not compared, so any body is written under the "
+        "catalogue's name",
+        "linkfixes.py",
+        "    if wanted_hash and got != wanted_hash:",
+        "    if False and got != wanted_hash:",
+        "sha256 differs from the host's",
+    ),
+    (
+        "linkfixes: a gated host is not refused up front, so buzzheavier is "
+        "attempted and the run ends with HTTP 403 from a challenge page",
+        "linkfixes.py",
+        "    host = fix.host\n    if host in GATED_HOSTS:",
+        "    host = fix.host\n    if False and host in GATED_HOSTS:",
+        "buzzheavier is refused by name",
+    ),
+    (
+        "linkfixes: the trademark signs stop being folded, so `Far Cry\u00ae 5` "
+        "reads as a title the catalogue does not list",
+        "linkfixes.py",
+        '    for ch in _DECORATION:\n        folded = folded.replace(ch, "")',
+        '    for ch in "":\n        folded = folded.replace(ch, "")',
+        "a registered-mark in Steam's title still matches",
+    ),
+    (
+        "linkfixes: the title join becomes containment, so `Death` finds "
+        "Deathloop and a truncated name silently answers about another game",
+        "linkfixes.py",
+        "    found = [e for e in catalogue.entries if _fold(e.name) == wanted]",
+        "    found = [e for e in catalogue.entries if wanted in _fold(e.name)]",
+        "does not match a prefix of a title",
+    ),
+    (
+        "linkfixes: the size the host declares is ignored, so a truncated "
+        "transfer is written and reported as verified",
+        "linkfixes.py",
+        "    if isinstance(declared, int) and declared >= 0 and len(body) != declared:",
+        "    if isinstance(declared, int) and declared >= 0 and False:",
+        "a body shorter than the stated size is refused",
+    ),
+    (
+        "linkfixes: a dry run goes ahead and downloads, which is the flag "
+        "spending exactly what it exists to avoid spending",
+        "linkfixes.py",
+        "    if dry_run:\n        return out",
+        "    if False:\n        return out",
+        "a dry run names where the archive would go",
+    ),
+    (
+        "linkfixes: an entry with no filename is reported as applicable, so all "
+        "108 HVAuto links look usable when none of them can be",
+        "linkfixes.py",
+        '        if not self.filename:\n'
+        '            return (f"{TITLES.get(self.source, self.source)} sends no file name "',
+        '        if False:\n'
+        '            return (f"{TITLES.get(self.source, self.source)} sends no file name "',
+        "an entry with no filename is not applicable",
+    ),
 ]
 
 
@@ -3285,6 +3463,10 @@ def main() -> int:
         baseline = [n for n, ok in results if not ok]
     print(f"baseline: {len(results) - len(baseline)} passed, "
           f"{len(baseline)} failed")
+    # A number, not a claim: the baseline used to make 67 of these and the suite
+    # still described itself as offline.
+    print(f"offline: {len(REFUSED)} remote request(s) refused "
+          f"({len(set(REFUSED))} distinct)")
     if baseline:
         for name in baseline:
             print(f"  BASELINE FAIL {name}")
@@ -3300,11 +3482,15 @@ def main() -> int:
 
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     blind = 0
+    # Every line below is flushed. A full sweep is hours, and Python block-buffers
+    # stdout into a file: the 2026-10-24 slice ran to completion and wrote nothing
+    # visible until it exited, which is the same "is it hung?" question the
+    # offline guard above was for, one layer out.
     for label, filename, old, new, expect in selected:
         path = HERE / filename
         source = path.read_text(encoding="utf-8")
         if old not in source:
-            print(f"  SKIP (pattern gone)  {label}")
+            print(f"  SKIP (pattern gone)  {label}", flush=True)
             blind += 1
             continue
         # **The marker goes down first.** `PLAN.md` 0.1 item 4, open since
@@ -3384,18 +3570,20 @@ def main() -> int:
 
         hit = [n for n in fired if expect in n]
         if hit:
-            print(f"  RED  {label}")
-            print(f"       via: {hit[0][:96]}")
+            print(f"  RED  {label}", flush=True)
+            print(f"       via: {hit[0][:96]}", flush=True)
         else:
             blind += 1
-            print(f"  ** NOT RED ** {label}")
+            print(f"  ** NOT RED ** {label}", flush=True)
             for name in fired[:12]:
-                print(f"       fired instead: {name[:96]}")
+                print(f"       fired instead: {name[:96]}", flush=True)
             if not fired:
-                print("       (nothing fired at all -- the check cannot fail)")
+                print("       (nothing fired at all -- the check cannot fail)",
+                      flush=True)
 
     print()
-    print(f"{len(selected) - blind} of {len(selected)} mutations went red")
+    print(f"{len(selected) - blind} of {len(selected)} mutations went red",
+          flush=True)
     return 1 if blind else 0
 
 

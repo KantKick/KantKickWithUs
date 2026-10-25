@@ -546,6 +546,28 @@ def _recorded_fixes(appid: str = "3768760") -> list:
     return fixes
 
 
+def _resolved_recorded(appid: str = "3768760"):
+    """What `gamefixes.resolve(appid)` answers, built from the recorded body.
+
+    **`resolve` goes to the network even for a bare app id, and that is the one
+    call in this file that did.** A numeric query asks `listings()` for the title
+    to display, and `listings()` is the whole 564 KB catalogue fetched from
+    lua.tools with a 20-second timeout -- so seven `_fetch_one_fix` harnesses
+    each began by downloading a catalogue none of them reads, and on a machine
+    where that request hangs the fetch checks never ran at all. The catalogue is
+    a *display* answer here: `_fetch_one_fix` uses `target.appid` and
+    `target.name` and nothing else, and both are in the recording.
+
+    This is the same defect `_recorded_fixes` above was written for, one layer
+    up: a fixture that goes to the service for something it already has on disk.
+    """
+    import gamefixes as gf
+
+    fixes = _recorded_fixes(appid)
+    title = fixes[0].title if fixes else ""
+    return gf.Resolved(appid=appid, name=title, in_catalogue=bool(title))
+
+
 def _crack_zip(path) -> None:
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("Retail/007FirstLight.exe", b"MZ" + b"\0" * 64)
@@ -1054,7 +1076,7 @@ def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
                 ctx = cli.Context(args=args, creds=None, queue=None)
                 with contextlib.redirect_stderr(io.StringIO()):
                     got["code"] = cli._fetch_one_fix(
-                        ctx, gf.resolve("3768760"), _recorded_fixes(), here)
+                        ctx, _resolved_recorded(), _recorded_fixes(), here)
             except SystemExit as exc:
                 got["exit"] = str(exc)
             finally:
@@ -1086,7 +1108,7 @@ def _token_checks_body(record, gf, cli, contextlib, fixauth, io) -> None:
                 ["fixes", "3768760", "--fetch", "--dry-run", "--out", str(here)])
             ctx = cli.Context(args=args, creds=None, queue=None)
             with contextlib.redirect_stderr(io.StringIO()):
-                cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                cli._fetch_one_fix(ctx, _resolved_recorded(),
                                    _recorded_fixes(), here)
             spoke = ""
         except SystemExit as exc:
@@ -1470,7 +1492,7 @@ def _fetch_checks_body(record, gf, cli, contextlib, fixauth, io, itertools) -> N
         def _run_fetch(ctx):
             # The output directory this rehearsal was given, read back off the
             # parsed args rather than closed over -- each run has its own.
-            return cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+            return cli._fetch_one_fix(ctx, _resolved_recorded(),
                                       _recorded_fixes(),
                                       Path(ctx.args.out))
 
@@ -1519,7 +1541,7 @@ def _fetch_checks_body(record, gf, cli, contextlib, fixauth, io, itertools) -> N
         before = probe_ctx.args
         with contextlib.redirect_stderr(io.StringIO()):
             try:
-                cli._fetch_one_fix(probe_ctx, gf.resolve("3768760"),
+                cli._fetch_one_fix(probe_ctx, _resolved_recorded(),
                                    _recorded_fixes(), out)
             except SystemExit:
                 pass
@@ -1586,7 +1608,7 @@ def _flag_actually_honoured_checks(
                 buf = io.StringIO()
                 with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                     try:
-                        cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                        cli._fetch_one_fix(ctx, _resolved_recorded(),
                                            _recorded_fixes(), root / "out")
                     except SystemExit:
                         # The rehearsal refusing on something later is not what
@@ -1638,7 +1660,7 @@ def _flag_actually_honoured_checks(
                 buf = io.StringIO()
                 with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                     try:
-                        cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                        cli._fetch_one_fix(ctx, _resolved_recorded(),
                                            _recorded_fixes(), root / "out")
                     except SystemExit:
                         pass
@@ -2018,7 +2040,7 @@ def _dry_run_spends_nothing_checks(
             buf = io.StringIO()
             with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(buf):
                 try:
-                    cli._fetch_one_fix(ctx, gf.resolve("3768760"),
+                    cli._fetch_one_fix(ctx, _resolved_recorded(),
                                        _recorded_fixes(), root / "out")
                 except SystemExit:
                     pass
@@ -2242,7 +2264,13 @@ if __name__ == "__main__":
     def _r(name: str, passed: bool, detail: str = "") -> None:
         results.append((f"{name} [{detail}]" if detail else name, bool(passed)))
 
-    _checks(_r)
+    # One scratch directory per run, removed when it ends -- the same wrap as
+    # `zaku_check.py`. A check module run directly used to leave its fixtures
+    # in `%TEMP%`, and the 2026-10-24 sweep found thousands of them.
+    import zaku_scratch
+
+    with zaku_scratch.scratch():
+        _checks(_r)
     bad = [n for n, ok in results if not ok]
     for name, passed in results:
         if not passed:

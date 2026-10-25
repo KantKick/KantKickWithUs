@@ -85,6 +85,7 @@ import goldberg                           # noqa: E402
 import jobs as jobs_mod                   # noqa: E402
 import keys as keys_mod                   # noqa: E402
 import library                            # noqa: E402
+import linkfixes                          # noqa: E402
 import log                                # noqa: E402
 import luatools                           # noqa: E402
 import manifest as manifest_mod           # noqa: E402
@@ -3100,6 +3101,13 @@ def _estimate_total(plan, depots, files: dict[int, Path],
     return total, unsized
 
 
+# The four fix sources, as the flags that select them. `ryuu` is its own branch
+# because it needs a credential; the other two are `linkfixes` sources and share
+# a branch because they are the same shape -- a public JSON link list keyed by
+# build id. One tuple, so the "pick one" refusal and the parser cannot drift.
+_FIX_SOURCE_FLAGS = ("ryuu",) + linkfixes.SOURCES
+
+
 def cmd_fixes(ctx: Context) -> int:
     """What fixes exist for a title, or for a tag, and which are applied here.
 
@@ -3136,13 +3144,27 @@ def cmd_fixes(ctx: Context) -> int:
     tag = (getattr(ctx.args, "tag", "") or "").strip()
     search = (getattr(ctx.args, "search", "") or "").strip()
 
-    # Ryuu is a different service with a different credential -- its catalogue
-    # is public JSON, and only the archive is gated -- so it leaves before any
-    # of the lua.tools shapes are considered.
-    if getattr(ctx.args, "ryuu", False):
+    # **Four fix sources, and three of them leave before the lua.tools shapes
+    # are considered.** Each is a different service with a different credential,
+    # a different key and a different answer to "is it fetchable at all", so they
+    # are separate branches rather than one branch with a flag. Choosing two at
+    # once is refused by name instead of silently picking one: `--ryuu
+    # --crakfiles` is a question about which catalogue answered, and a run that
+    # quietly preferred the first one would look like the other was empty.
+    picked = [flag for flag in _FIX_SOURCE_FLAGS
+              if getattr(ctx.args, flag, False)]
+    if len(picked) > 1:
+        raise SystemExit(
+            f"{' and '.join('--' + f for f in picked)} ask two different "
+            f"catalogues. Pick one: " + ", ".join('--' + f for f in _FIX_SOURCE_FLAGS)
+            + ".")
+    if picked:
         if not query:
-            raise SystemExit("`--ryuu` needs a game: zaku fixes <appid> --ryuu")
-        return _ryuu_for_appid(ctx, as_json)
+            raise SystemExit(
+                f"`--{picked[0]}` needs a game: zaku fixes <appid> --{picked[0]}")
+        if picked[0] == "ryuu":
+            return _ryuu_for_appid(ctx, as_json)
+        return _link_for_appid(ctx, as_json, picked[0])
 
     # Ã¢â€â‚¬Ã¢â€â‚¬ what is applied in a directory. No network, so it runs first and alone.
     if getattr(ctx.args, "applied", False):
@@ -3572,6 +3594,150 @@ def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
             log.note(f"    zaku fixapply \"<game dir>\" --from "
                      f"\"{path}\" --fix-id ryuu:{game.appid}")
     return 0
+
+
+def _link_for_appid(ctx: Context, as_json: bool, source: str) -> int:
+    """`zaku fixes <appid> --hvauto|--crakfiles`: a build-keyed link catalogue.
+
+    Two things make this branch unlike `--ryuu`. **There is no app id in either
+    catalogue** -- both files are `{buildid, name, fixes[]}` -- so the join is the
+    title `gamefixes.resolve` already produced, matched exactly and
+    case-insensitively, and the build id is reported rather than used as a key.
+
+    And **fetchability is a property of the entry, not of a credential.** Every
+    CrakFiles archive is on pixeldrain, which is a plain HTTP GET with a
+    published sha256; 107 of HVAuto's 108 are on buzzheavier, behind a Cloudflare
+    interstitial no stdlib client can pass, and every HVAuto entry ships no file
+    name at all. So "listed, but this tool cannot use it" is a normal answer
+    here, and it is reported per entry with the actual obstacle rather than as
+    one failure for the run -- the operator asked what exists, and "exists and
+    is not for you" is a different answer from "nothing exists".
+    """
+    out = (getattr(ctx.args, "out", "") or "").strip()
+    destination = Path(out).expanduser() if out else Path.cwd()
+    dry_run = bool(getattr(ctx.args, "dry_run", False))
+    wanted_slot = (getattr(ctx.args, "slot", "") or "").strip().lower()
+    label = linkfixes.TITLES.get(source, source)
+
+    if wanted_slot and wanted_slot not in gamefixes.SLOTS:
+        raise SystemExit(
+            f"--slot {wanted_slot!r} is not a slot. It is "
+            f"{' or '.join(repr(s) for s in gamefixes.SLOTS)}.")
+    if wanted_slot == gamefixes.SLOT_MANIFEST:
+        raise SystemExit(
+            f"{label} publishes no `manifest` slot. Its entries are archives "
+            f"with a build id and no lua, so there is no manifest to fetch -- "
+            f"the build id is what `fixapply` compares against, and it is "
+            f"reported rather than downloaded. Use `--slot fix`, or nothing, to "
+            f"fetch the archive.")
+
+    try:
+        target = gamefixes.resolve(ctx.args.game)
+    except gamefixes.Unreachable as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    if not target.appid:
+        print(target.note or f"could not resolve {ctx.args.game!r}", file=sys.stderr)
+        return 1
+    # **A name is required, and its absence is reported as itself.** Found by
+    # running app 1151340: the title lookup failed, the app id resolved, and
+    # `for_name("")` answered "no title was given to look up" -- which names the
+    # caller's mistake rather than the service's, and sends the operator looking
+    # for a missing argument they never had. These catalogues are keyed by title
+    # and carry no app id, so without a name there is no join at all, and saying
+    # so is the only useful answer.
+    if not target.name:
+        print(f"app {target.appid} has no title from the store, and "
+              f"{label} is keyed by title -- there is no app id in it to look up "
+              f"instead. Try the title: zaku fixes \"<game name>\" "
+              f"--{source}",
+              file=sys.stderr)
+        return 1
+
+    # **The title is the join, and it is exact.** See `linkfixes.for_name`: these
+    # catalogues are 108 and 48 entries with user-written names, so a substring
+    # match would answer about a different game and say nothing about the
+    # difference.
+    try:
+        entries = linkfixes.for_name(source, target.name)
+    except linkfixes.Unreachable as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    fixes = [fix for entry in entries for fix in entry.fixes]
+
+    def blocked(fix):
+        """Why this fix cannot be used, or `""`. Asks both questions.
+
+        `fix.refusal()` is about the archive (a rar, or no file name at all);
+        `linkfixes.file_url` is about the host. They are separate because they
+        fail for different reasons and the sentence has to say which one -- "a
+        rar this tool does not open" and "a link behind a browser challenge"
+        lead an operator to two different next steps.
+        """
+        return fix.refusal() or _unfetchable(fix)
+
+    usable = [fix for fix in fixes if not blocked(fix)]
+    blocked_fixes = [fix for fix in fixes if blocked(fix)]
+
+    if as_json:
+        print(json.dumps({"ok": True, "source": source, "game": target.name,
+                          "appid": target.appid,
+                          "buildid": fixes[0].buildid if fixes else "",
+                          "fixes": [f.to_dict() for f in fixes]}, indent=1))
+
+    if not fixes:
+        step(f"{target.name} (app {target.appid}): {label} has an entry and no "
+             f"fix in it")
+        return 1
+
+    if not dry_run:
+        step(f"{target.name} (app {target.appid}): {len(fixes)} fix(es) on "
+             f"{label}, {len(usable)} usable here")
+    for fix in blocked_fixes:
+        log.warn(f"  {linkfixes.describe(fix)}")
+        log.warn(f"    {blocked(fix)}")
+
+    if not usable:
+        step(f"{target.name}: nothing on {label} can be applied from here. "
+             f"Every entry above names its own obstacle -- open the link in a "
+             f"browser, or try another source.")
+        return 2
+
+    written: list[Path] = []
+    for fix in usable:
+        if dry_run:
+            step(f"would fetch {fix.filename or fix.name} to {destination}")
+            continue
+        try:
+            written.append(linkfixes.fetch(fix, destination, dest_is_dir=True))
+        except linkfixes.Unreachable as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+
+    if not dry_run and written:
+        step(f"{len(written)} fix archive(s) in {destination}")
+        log.note("  apply one with:")
+        for path, fix in zip(written, usable):
+            log.note(f"    zaku fixapply \"<game dir>\" --from \"{path}\" "
+                     f"--fix-id {source}:{fix.buildid or fix.name}")
+    return 0
+
+
+def _unfetchable(fix) -> str:
+    """`linkfixes.file_url`'s refusal as a sentence, or `""`.
+
+    A one-line wrapper rather than a try/except at two call sites, because the
+    dry run and the summary both have to answer "is this fetchable" and the two
+    answers must not be able to disagree.
+    """
+    try:
+        linkfixes.file_url(fix)
+    except linkfixes.NotFetchable as exc:
+        return str(exc)
+    except linkfixes.Unreachable as exc:  # pragma: no cover - defensive
+        return str(exc)
+    return ""
 
 
 def cmd_fixapply(ctx: Context) -> int:
@@ -5261,20 +5427,33 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "(or beside) the session cookie. Defaults to "
                         f"`{fixauth.RYUU_KEY_ENV}` in the environment, then a "
                         "key stored with `zaku auth ryuu --key`. Never printed")
+    p.add_argument("--hvauto", action="store_true",
+                   help="ask KoriaPolis/HVAuto instead: a public JSON catalogue "
+                        "keyed by build id, as a backup source. Readable with no "
+                        "credential, and **not fetchable** -- 107 of its 108 "
+                        "links are on buzzheavier, behind a Cloudflare "
+                        "interstitial. It lists them and says so")
+    p.add_argument("--crakfiles", action="store_true",
+                   help="ask KoriaPolis/CrakFiles instead: a public JSON catalogue "
+                        "keyed by build id, with the cs.rin.ru post each fix came "
+                        "from. Fetches from pixeldrain and verifies the host's "
+                        "sha256; 43 of its 48 archives are rar/7z, which this "
+                        "tool names rather than opens")
     p.add_argument("--out", default="", metavar="DIR",
-                   help="where --ryuu writes the archive (default: this "
-                        "directory). Only used with --ryuu")
+                   help="where --ryuu/--hvauto/--crakfiles writes the archive "
+                        "(default: this directory). Only used with those")
     p.add_argument("--slot", default="", metavar="NAME",
-                   help="with --ryuu, only this slot: 'fix' or 'manifest'. "
-                        "Ryuu publishes archives and no lua pinning a "
-                        "build, so only 'fix' is fetchable and 'manifest' "
-                        "is refused with the reason rather than quietly "
-                        "fetching the other one")
+                   help="with a fix source, only this slot: 'fix' or 'manifest'. "
+                        "Ryuu, HVAuto and CrakFiles publish archives and no lua "
+                        "pinning a build, so only 'fix' is fetchable and "
+                        "'manifest' is refused with the reason rather than "
+                        "quietly fetching the other one")
     p.add_argument("--dry-run", action="store_true",
-                   help="with --ryuu, say which archive would be fetched and "
-                        "where; with --fetch, rehearse the whole workflow -- "
-                        "which lua, which build, which zip -- and stop. Every "
-                        "other shape of this command writes nothing already")
+                   help="with --ryuu/--hvauto/--crakfiles, say which archive "
+                        "would be fetched and where; with --fetch, rehearse the "
+                        "whole workflow -- which lua, which build, which zip -- "
+                        "and stop. Every other shape of this command writes "
+                        "nothing already")
     p.add_argument("--json", action="store_true")
     p.add_argument("--quiet", action="store_true")
     # A fix's `manifest` slot is a lua pinning the exact build it was cut

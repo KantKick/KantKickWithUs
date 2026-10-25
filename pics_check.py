@@ -483,7 +483,13 @@ if __name__ == "__main__":
     def _r(name: str, passed: bool, detail: str = "") -> None:
         results.append((f"{name} [{detail}]" if detail else name, bool(passed)))
 
-    _checks(_r)
+    # Same wrap as `zaku_check.py`: a check module run directly must not leave
+    # its fixtures in `%TEMP%` -- see `zaku_scratch`'s docstring and the sweep of
+    # 2026-10-24.
+    import zaku_scratch
+
+    with zaku_scratch.scratch():
+        _checks(_r)
     bad = [name for name, ok in results if not ok]
     for name, passed in results:
         if not passed:

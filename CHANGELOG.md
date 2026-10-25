@@ -4,18 +4,24 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2258** distinct, read off the 2026-10-24 runs:
-`zaku_check` 1776 -- **1776 passed, no environment failures** -- which already
-contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 165 and
-`buildinfo_check` 183; plus `selftest` 482. **2306** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **299**.
+Repo: this directory. Tests: **2302** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1820 -- **1820 passed, no environment failures** -- which already
+contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
+`buildinfo_check` 183; plus `selftest` 482. **2350** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **311**.
+
+> **2026-10-25.** Both figures moved with the two link catalogues and nothing else:
+> `fixes_check` 165 -> **206** (+41, `_link_checks`) and mutations 301 -> **311**
+> (+10), all ten measured red through `--only linkfixes`. `zaku_check` 1779 ->
+> **1820** is those same 41 checks arriving through the `fixes_check` delegation, so
+> distinct went 2261 -> **2302** and 2309 -> **2350** with `manifest_check`.
 
 > **Corrected 2026-10-24.** This line read **2300**, and 2348 with
 > `manifest_check`, by adding `prep_check`'s 58 to a `zaku_check` total that
 > already runs them. Every per-suite figure in that sum was measured; only the
 > sum was wrong, and it was wrong in the direction of a larger number, which is
-> why nobody chasing a regression noticed. The distinct figures are 2258 and
-> 2306.
+> why nobody chasing a regression noticed. The distinct figures on that date were
+> 2261 and 2309; they were 2259 and 2307 before the two sweep checks below.
 
 > **2026-10-24.** The eleven `_watchdog_checks` are the only change to the counts
 > since the 1693 above: they were measured red one at a time against the seam they
@@ -109,6 +115,175 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-25 - two more fix sources, and the one of them that cannot be fetched
+
+**`--crakfiles` and `--hvauto` are now selectable next to `--ryuu`**, so the fix
+half has four sources. Both are public JSON catalogues from KoriaPolis --
+`CrakFiles/crackfiles.json` (48 entries, 21 KB) and `HVAuto/HV.json` (108
+entries, 27 KB) -- and both are keyed by **build id**, not app id, which is the
+first thing that shaped the module.
+
+**Two things were only learnable by running it, and both were wrong answers that
+looked right.**
+
+- **`Far Cry® 5` is not `Far Cry 5`.** App 552520 resolves, quite correctly, to
+the store's own title with U+00AE in it; the catalogue's entry has none. The
+first live run said "no entry titled 'Far Cry® 5'" and offered the exactness
+message as the reason -- and the game *is* listed. The join now folds case,
+invisible whitespace (Steam also uses U+00A0) and the trademark signs, and
+nothing else: `Hogwarts` still misses `Hogwarts Legacy`, `Far Cry5` still misses
+`Far Cry 5`, and `Far Cry: New Dawn` still misses `Far Cry New Dawn`. The check
+for that is `linkfixes: for_name does not match a prefix of a title`, which is
+the one a `wanted in name` written where `==` was meant would fail.
+- **pixeldrain's `can_download` is `true` on a file it will not serve.** All five
+of CrakFiles' zip archives report `can_download: true`; three answer `206` and
+two answer `403` with `availability: file_rate_limited_captcha_required` --
+*"Hotlinking is only supported when either the uploader or the downloader has a
+paid subscription"*. `availability` is the field that decides, and the refusal
+happens before the request rather than after a 254 MB transfer. That is the
+second time in this ecosystem a plausible boolean meant nothing: `addappid`'s
+second argument was the first, and `keys.py` still carries the scars.
+
+**What the sources actually are, measured 2026-10-25:**
+
+| | HVAuto | CrakFiles |
+|---|---|---|
+| entries / fixes | 108 / 108 | 48 / 48 |
+| `filename` | **empty in all 108** | present in all 48 |
+| hosts | buzzheavier 107, vikingfile 1 | pixeldrain 48 |
+| archives | unknown until downloaded | .rar 42, .zip 5, .7z 1 |
+| fetchable by this tool | **none** | 3 of the 5 zips |
+
+**HVAuto is a catalogue you can read and not fetch, and the module says so per
+entry.** `buzzheavier.com` answers `403` with a Cloudflare `Just a moment...`
+interstitial to a plain client, and `vikingfile.com` (the one entry that is not
+on buzzheavier, Lost In Random) redirects into the same kind of gate. Passing
+either needs a browser, which is the dependency `onlinefix.py` deliberately
+removed. So `--hvauto` lists, explains, and exits 2 -- it does not pretend the
+last step will work.
+
+**CrakFiles is the first source in this repo with a checksum.** pixeldrain's
+`/info` publishes `hash_sha256` for the file it is about to serve, so the archive
+is verified against the host's own hash before anything is written -- after the
+size, before the zip magic and the archive listing. The other three sources can
+be verified only against themselves.
+
+**43 of CrakFiles' 48 archives are formats `fixapply` does not read** (42 rar, 1
+7z). They are refused by name, with the sentence Ryuu's 23 rars get, because
+"the catalogue has a fix" and "this tool can use it" are different claims.
+
+**The empty build id is real data and is kept.** Assassin's Creed: Valhalla
+carries `"buildid": ""`; a parser that required a number would drop that fix,
+and the drop would be invisible because the entry would not appear in the count
+either. A *non-numeric* build id is still a refusal -- an app id, a depot id and
+a build id are three different numbers and this parser will not guess.
+
+**41 checks and 10 mutations.** The checks are offline: `for_name` is exercised
+through a patched `listings`, and every fetch check patches `_get` and counts its
+calls, so "refused before the request" is measured rather than asserted in prose.
+The fixtures are the live bodies, four entries from each file, trimmed only where
+trimming cannot affect a field under test.
+
+## 2026-10-24 - the driver's baseline made 67 network requests and called itself offline
+
+**The sweep could not run, and the reason was arithmetic.** `_redability.py` refuses to measure a
+tree whose baseline is red, and its baseline was asking the live services for answers: an
+authenticated-looking store search from the autopatch, interface and fix-queue seams, the whole
+564 KB `listings()` catalogue from seven `_fetch_one_fix` harnesses in `buildinfo_check`, and the
+lua.tools and hubcap endpoints from the link seams. Counted by wrapping `urlopen` around a green
+baseline: **67 requests**, 17 distinct URLs, every one of them under `TIMEOUT = 20`. When the
+network answers, the baseline is 61 s and green; when it blackholes rather than refuses, 67 x 20 s
+is twenty-two minutes, the driver's own 600 s child timeout fires first, and the run dies at the
+baseline with a `.zaku-red` marker in the tree. Two entries in `HANDOVER.md` already record the
+symptom from both sides -- a baseline that "still hangs on the store search", and the five
+`osarch` mutations measured by hand because of it.
+
+**So the driver runs offline now, and says how much it refused.** `_redability._offline()` wraps
+`urllib.request.urlopen` for the length of every baseline and every mutation child: a non-loopback
+URL raises `URLError` immediately and is recorded in `REFUSED`, which the driver prints. That is
+the failure each of those call sites already handles -- `steamapi._get_text` logs and returns
+`None`, `gamefixes._get` raises `Unreachable` -- so refusing costs no check its meaning. Loopback
+is deliberately allowed: the web seam serves its own page on 127.0.0.1.
+
+**The one check that went red under it was a fixture, not a claim.** Seven harnesses in
+`buildinfo_check` began with `gf.resolve("3768760")`, which for a bare app id fetches the entire
+catalogue to print a title; with the network refused it raised `Unreachable` out of `_checks` and
+took **58 of that module's 183 checks** with it. `_resolved_recorded()` answers the same question
+from `real_fixes_3768760.json`, which the file already had on disk -- the same defect
+`_recorded_fixes` was written for a day earlier, one layer up.
+
+**Measured, not assumed.** Baseline **960 checks, 0 failed, ~55 s, 51 requests refused (17
+distinct)**. With DNS made to sleep 3 s per remote name, the baseline is **52.5 s and zero DNS
+waits**, so nothing reaches the resolver any more. A slice through the driver -- `--only
+gamefixes:` -- ran eight mutations end to end: baseline green, each measured in its own child,
+restore verified, **8 of 8 red**. The full sweep is now bounded rather than hung: 301 mutations x
+~55 s is **about 4.6 hours**, so it is a background run; `--only` is still what a commit needs.
+
+The driver's prints are flushed now. The slice ran to completion with nothing visible in its log
+until it exited, because Python block-buffers stdout into a file -- the same "is it hung?" question
+one layer out.
+
+**And the sweep's own mutation was blind, which is this repository's oldest lesson.** `--only
+'sweep drops'` reported NOT RED with nothing fired at all: the five scratch checks lived inline in
+`zaku_check.run()`, and the driver calls *seams*, not suites. They are `_scratch_checks` now,
+registered in both places the file's own comment demands, and the mutation goes red through the
+check it names. Baseline 955 -> **960** for the driver, with `zaku_check` still **1779** -- the
+checks moved, they were not added.
+
+## 2026-10-24 - the sweep was a glob, so the ten directories it missed read as zero
+
+**A clean sweep that isn't.** The entry below measured `%TEMP%` with `zaku*` and `zakuro*` and
+counted zero, which was true of those two names and false of the directory: ten `prep-check-*`
+directories from 2026-10-13 to 2026-10-22 were sitting in it, 47 synthetic PEs and 520 KiB each,
+left by `prep_check.py` run directly before its `main` was wrapped. 24 of the 27 prefixes the
+modules pass to `mkdtemp` start with `zaku` or `zakuro`; the three that do not were the ones that
+had leaked. A sweep is only as good as the pattern, and the pattern was a guess.
+
+**So the sweep is a list now, and the list is checked.** `zaku_scratch.RESIDUE_PREFIXES` names every
+prefix `grep -rn 'mkdtemp(prefix='` finds in the live modules, `leftovers()` reports entries in the
+temp dir that match one and belong to no open run, and `python zaku_scratch.py` prints them and
+exits 1 — a sweep that can fail instead of an `ls` whose output has to be read. Two checks in
+`zaku_check` hold it: every literal prefix in the checkout must be covered by the list (so the
+next prefix written without a line in it goes red by filename and prefix), and a planted
+`prep-check-` entry must be reported while the old `zaku*` glob finds nothing, which is the miss
+written down as an assertion.
+
+**The ten are deleted**, contents read first: `api.exe`, `cleanfolder/plain.exe`,
+`clientbyname/steamclient64.dll`, `game/a.exe` — `prep_check`'s synthetic PEs, nothing else. The
+widened sweep then ran clean across `zaku_check`, `selftest`, `prep_check`, `buildinfo_check`,
+`pics_check`, `fixes_check` and `manifest_check`: `0 leftovers in C:\Users\Mfree\AppData\Local\Temp`.
+The mutation drops `prep-check-` from the list, which turns both new checks red —
+`uncovered: prep_check.py:prep-check-` and `reported []`. **1779 passed, 0 failed**.
+
+`PROJECT.md`'s "How to test your change" command runs the sweep last, so the thing that counts
+leftovers sees what the three suites left — and the two `_redability` counts in that file (294 and
+299 labels) are now the measured 301.
+
+## 2026-10-24 - two fixtures wrote beside their own temp directory, so %TEMP% kept the copies
+
+**The sweep that found the Ryuu body found ~2,800 loose files too**, and they were not random:
+`<tempdir>.autopatch-marker.json` and `<tempdir>.zakuro-interface-source.dll`. Both names belong to
+code that writes *beside a game folder* on purpose -- `fixjournal.foreign_findings` looks for
+another patcher's marker where that patcher leaves it, and `zakurotool._stage_original` parks
+Valve's DLL beside the game so a restore can find it after the folder has been patched. Both were
+writing beside `%TEMP%` itself, because `_fixture()` returned the directory `tempfile.mkdtemp`
+made: a sibling of that is a child of `%TEMP%`, outside the directory that owns it, and neither
+`TemporaryDirectory` nor `zaku_scratch.scratch()` can remove what they did not create.
+
+**One level down.** `_fixture()` now builds the game tree at `<mkdtemp-dir>/game`, so `root.parent`
+is the fixture's own directory and a sibling write lands inside it, removed with the fixture. All
+154 call sites are unchanged, because the function still returns the game folder. The other half of
+the leak was entry points: `buildinfo_check.py` and `pics_check.py` ran their suites with **no**
+`zaku_scratch.scratch()` when invoked directly, so their fixtures were the top-level ones to begin
+with; both wrap their `main` now, as `zaku_check`, `prep_check`, `selftest` and `_redability`
+already did.
+
+**The guard is behavioural, and it goes red by name.** The new check writes a sibling beside a real
+fixture and asserts it landed inside the scratch tree and not next to `tempfile.gettempdir()`; the
+mutation puts `_fixture()` back to returning the `mkdtemp` directory, which turns it red with the
+loose path in the detail. `1777 passed, 0 failed` after the change, and `%TEMP%` held zero
+`zaku*` entries after a full run -- counted, not assumed.
 
 ## 2026-10-24 - the scrape that was "gone" was still in %TEMP%, so 512 and 520 are a fixture now
 

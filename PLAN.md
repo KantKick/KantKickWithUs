@@ -1,13 +1,15 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-24: **2258** distinct checks green (`zaku_check` 1776,
-> which already contains `prep_check` 58, plus `selftest` 482), **2306** with
+> Status as of 2026-10-25: **2302** distinct checks green (`zaku_check` 1820,
+> which already contains `prep_check` 58, plus `selftest` 482), **2350** with
 > `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 299: five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
+> header carried 2300/2348 by counting `prep_check` twice. Mutations 311: ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for
-> the stall watch (`STUCK_TIMEOUT`, the validating retry).
+> the stall watch (`STUCK_TIMEOUT`, the validating retry), one for a fixture root
+> that is its own `mkdtemp` directory again, and one that puts `prep-check-` back
+> outside the residue sweep's prefix list.
 >
 > **This header carried 1732 and then 1776, and both were stale on the day they
 > were read** — the 2026-10-15 run said 1262 and this morning's said 1318, and the four guards added with it took it to 1318. It is
@@ -243,6 +245,18 @@ test. Caught by `git diff`, not by the suite.
 - **Also worth it:** the full mutation run now exceeds 120 s, so it must be given
   a longer timeout or a `--only` filter, or it will keep happening.
 
+> **2026-10-24: the run could not even reach the mutations, and that is fixed.**
+> The baseline made **67 live requests** — store searches from three seams, the
+> 564 KB `listings()` catalogue from seven `buildinfo_check` harnesses, the
+> lua.tools and hubcap endpoints — and every one carried `TIMEOUT = 20`. When the
+> network answers it is 61 s and green; when it blackholes, 67 x 20 s runs past
+> the driver's own 600 s child timeout and the sweep dies at the gate. This is
+> the "hangs on the store search" in `HANDOVER.md`. `_redability._offline()` now
+> refuses every non-loopback request and counts it: **960 checks, 0 failed, ~55 s,
+> 51 refused (17 distinct)**, and **zero DNS waits** with the resolver made slow.
+> The full sweep is therefore bounded at **about 4.6 hours** (301 x ~55 s) rather
+> than unbounded — a background run; `--only` is still what a commit needs.
+
 **`zaku config --init` was exercised by hand before the checks existed.** The
 first run of the new command wrote `C:\Users\Mfree\AppData\Roaming\zaku\config.json`
 during a manual test and it was not cleaned up. That file is gone now, and the
@@ -360,6 +374,16 @@ things.
 > The design below was written 2026-10-08 from the sources themselves and is kept
 > because it records *why*, and because two things in it turned out to be wrong.
 > Both corrections are called out where they happen.
+>
+> **Two backup sources added 2026-10-25** — `zaku fixes --hvauto` and
+> `--crakfiles`, both public build-keyed catalogues from `KoriaPolis`, both
+> wired through `linkfixes.py`. HVAuto is **browse-only**: 107 of its 108 links
+> are on buzzheavier behind a Cloudflare interstitial and every entry ships an
+> empty `filename`, so the tool lists them and refuses by name. CrakFiles fetches
+> from pixeldrain with the host's `sha256` verified, but 43 of its 48 archives are
+> rar/7z, so three are usable today. Counts and the two measurement traps
+> (`Far Cry® 5`, and `can_download` being true on a file that answers 403) are in
+> `CHANGELOG.md` 2026-10-25.
 
 **What a "fix" is, and why this is not part of the patch.** A LuaTools fix is a
 per-game bundle for problems that are *not* Steam DRM — OnlineFix, Rockstar,
