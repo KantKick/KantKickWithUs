@@ -436,10 +436,10 @@ estimate from 1–2 days to about half a day plus a dependency.
 ## Verifying each step
 
 - §1: add the six-table rows as cases; `is_linux` on `win64 linux32 + macos` must become True.
-- §2: `listings()` must return the same 512 apps / 520 fixes the page scrape gave (a count carried
-  forward from that measurement -- the scrape itself is gone), including both
-  `extra_steps` entries -- measured 2026-10-23, it does; `python zakuro_cli.py fixes --ryuu <appid>`
-  still fetches.
+- §2: `listings()` must return 512 apps / 520 fixes, **and that is a fixture now**, not a remembered
+  count: the recorded `/files/fixes.json` body was recovered from this host's `%TEMP%` on 2026-10-24
+  and committed as `real_ryuu_catalogue.json`, which `fixes_check` parses whole. Both `extra_steps`
+  entries are still checked; `python zakuro_cli.py fixes --ryuu <appid>` still fetches.
 - §3: `python zaku_check.py` green, and the new cases must fail when the fix is reverted.
 - §10 / `smd.md` §3 item 1: `Depot` must carry `osarch` for a depot whose app info has it, and
   `role` must report a language depot from `config.language` without needing a name that says so;

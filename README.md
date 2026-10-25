@@ -3413,6 +3413,10 @@ zaku_check.py       1760 checks over the modules above. It **runs** aes_check,
                     the truth and had been for a while.
 real_658621.manifest  a fixture: a real manifest, so the parser is checked
                     against Steam's output rather than against its own author
+real_ryuu_catalogue.json  a fixture: the whole `/files/fixes.json` body, recorded
+                    2026-10-23 -- 512 games, 520 fixes. `fixes_check` parses all
+                    of it, because a three-entry slice cannot tell a parser
+                    change from a coincidence.
 real_fixes_2161700.json  a fixture: a real `/api/denuvo/fixes?appid=2161700`
                     body, recorded 2026-10-22. `buildinfo_check._recorded_fixes`
                     parses it and parameterises the app id and the two catalogue
@@ -3471,7 +3475,7 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1775 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1776 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
@@ -3479,10 +3483,10 @@ python prep_check.py     #  58 checks, mostly synthetic PEs
 python _redability.py    # 299 mutations, each shown to turn a check red
 ```
 
-**2257 distinct checks across the suites above; 2305 with `manifest_check`.**
+**2258 distinct checks across the suites above; 2306 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 56 (pics), 164 (fixes) and 183 (buildinfo) are **already inside the 1760** —
+58 (prep), 56 (pics), 165 (fixes) and 183 (buildinfo) are **already inside the 1776** —
 adding them again is what made the previous `1679` wrong. Only `manifest_check` is
 genuinely additional. (These figures are read off the **2026-10-24** runs: the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the

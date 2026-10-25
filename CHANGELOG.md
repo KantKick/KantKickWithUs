@@ -4,18 +4,18 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2257** distinct, read off the 2026-10-24 runs:
-`zaku_check` 1775 -- **1775 passed, no environment failures** -- which already
-contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 164 and
-`buildinfo_check` 183; plus `selftest` 482. **2305** with `manifest_check` 48,
+Repo: this directory. Tests: **2258** distinct, read off the 2026-10-24 runs:
+`zaku_check` 1776 -- **1776 passed, no environment failures** -- which already
+contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 165 and
+`buildinfo_check` 183; plus `selftest` 482. **2306** with `manifest_check` 48,
 the one suite that is genuinely additional. Mutations **299**.
 
 > **Corrected 2026-10-24.** This line read **2300**, and 2348 with
 > `manifest_check`, by adding `prep_check`'s 58 to a `zaku_check` total that
 > already runs them. Every per-suite figure in that sum was measured; only the
 > sum was wrong, and it was wrong in the direction of a larger number, which is
-> why nobody chasing a regression noticed. The distinct figures are 2257 and
-> 2305.
+> why nobody chasing a regression noticed. The distinct figures are 2258 and
+> 2306.
 
 > **2026-10-24.** The eleven `_watchdog_checks` are the only change to the counts
 > since the 1693 above: they were measured red one at a time against the seam they
@@ -109,6 +109,28 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-24 - the scrape that was "gone" was still in %TEMP%, so 512 and 520 are a fixture now
+
+**A number the docs could not re-derive.** `PORTING.md` §2 verified the Ryuu switch by asking that
+`listings()` still return "the same 512 apps / 520 fixes the page scrape gave", and admitted in the
+same breath that "the scrape itself is gone". It was not gone: `ryuu.json` — the 154,047-byte
+`/files/fixes.json` body, recorded 2026-10-23 — was still in this host's temp directory, beside two
+identical copies and a 67 MB key dump. Sweeping that directory turned it up.
+
+**So the claim is a check now, not a remembered measurement.** The body is committed as
+`real_ryuu_catalogue.json` and `fixes_check` parses it in full: 512 games, 520 fixes. The
+three-entry `RYUU_CATALOGUE` inline fixture asks whether the parser reads the fields; it cannot ask
+whether it reads *all* of them, and a parser that dropped every entry after the third would have
+kept passing it.
+
+Nothing else in that directory was worth keeping. The rest is two weeks of test scratch — 4,832
+`zaku-*`/`zakuro-*` directories, the `.autopatch-marker.json` and `.zakuro-interface-source.dll`
+files they leave *beside* themselves, a 2.3 MB `probe.manifest` with no metadata block, store and
+docs captures for Alien Isolation and `api.bonker.dev`, and the `steam`/`LuaTools` stubs — deleted
+rather than moved.
+
+**1776 passed, 0 failed**; **2258** distinct with `selftest` 482, **2306** with `manifest_check` 48.
 
 ## 2026-10-24 - a language pack whose name says nothing, and a 4 GB game called config
 

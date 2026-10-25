@@ -1027,6 +1027,22 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
     f007 = g007.fixes[0] if g007 and g007.fixes else ryuufixes.RyuuFix()
     forza = gforza.fixes if gforza else []
 
+    # --- the catalogue as the service sent it, not a slice of it
+    #
+    # `PORTING.md` §2 asks that `listings()` still return "512 apps / 520 fixes",
+    # and records that "the scrape itself is gone". It was not: the body was
+    # still in this host's `%TEMP%` on 2026-10-24, and it is committed beside this
+    # file now. The three-entry `RYUU_CATALOGUE` below asks whether the parser
+    # reads the fields; the whole one asks whether it reads *all* of them, which
+    # a slice cannot tell from a coincidence.
+    whole = json.loads((Path(__file__).resolve().parent /
+                        "real_ryuu_catalogue.json").read_text(encoding="utf-8"))
+    every = ryuufixes.parse_catalogue(whole)
+    _record("ryuufixes: the whole recorded catalogue parses to 512 games and "
+            "520 fixes",
+            len(every) == 512 and sum(len(g.fixes) for g in every) == 520,
+            f"{len(every)} games, {sum(len(g.fixes) for g in every)} fixes")
+
     _record("ryuufixes: the catalogue parses into the games it lists",
             len(games) == 2, f"{len(games)} games")
     _record("ryuufixes: an entry's appid and name come off the JSON",

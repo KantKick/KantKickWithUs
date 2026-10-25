@@ -581,11 +581,11 @@ to carry were 1638, and 1693 after the checkpoint, before the stall watch):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1775**, 0 failed | clean-tree run on 2026-10-24, after the checkpoint, the stall watch, `pics_check` and the app-info keys |
+| `zaku_check` | **1776**, 0 failed | clean-tree run on 2026-10-24, after the checkpoint, the stall watch, `pics_check`, the app-info keys and the real Ryuu catalogue |
 | `prep_check` | **58** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2257**, or **2305** with `manifest_check` | distinct: `prep_check` is already inside `zaku_check` |
+| | **2258**, or **2306** with `manifest_check` | distinct: `prep_check` is already inside `zaku_check` |
 | `_redability` | **299** mutations | 5 for `osarch`/`config.language`/the low-id rule (measured against `_platform_checks` alone, since the driver's baseline still hangs on the store search), 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
 
 **`_redability`'s baseline gate passes; the full sweep still has not run end to
