@@ -87,19 +87,23 @@ for the same reason its GUI has nowhere else to put it. For zaku this is four to
 
 ### 2.7 Live depot metadata — present, and the parser is where the gap is
 
-`appinfo.parse_depots` reads `oslist` (`appinfo.py:448`, the value taken at `:481` from the
+`appinfo.parse_depots` reads `oslist` (`appinfo.py:508`, the value taken at `:549` from the
 depot's `config` block, because Steam stopped writing it on the depot itself; a dump carrying
-both keeps the top-level one). `parse_app_info_print` likewise takes `buildid` from
-`depots/branches/<branch>` when `common/buildid` is absent (`_branch_buildid`, `appinfo.py:371`).
-Both were fixed on 2026-10-24 after a live PICS run. What is still unread is `osarch` and
-`config.language`: `Depot` has no field for either, and language is inferred from the depot's
-*name* (`_looks_like_language`). Both sit in the same VDF body `parse_depots` already holds. See
-§4 — this is the one item in the document that a third-party API looks like it would fix and
-does not.
+both keeps the top-level one), and `osarch` from the same block at `:553`. `parse_app_info_print`
+likewise takes `buildid` from `depots/branches/<branch>` when `common/buildid` is absent
+(`_branch_buildid`, `appinfo.py:407`). All three were fixed on 2026-10-24 after a live PICS run.
+`config.language` is read at the same place and `role` consults it before the depot's *name*
+(`_looks_like_language`, `appinfo.py:335`), so a language pack called nothing at all is still a
+language pack.
 
-`--osarch`, `--all-languages` and `--all-archs` do exist as pass-throughs to DepotDownloaderMod
-(`zakuro_cli.depots_extra_flags`), so selection works; it is zaku's own table and `plan.py` that
-cannot say which depot is the 64-bit one.
+That last read turned up the number rule: Portal's depots are 401-410, so every one of them was
+`config` and a default run selected no content depot. `parse_depots` now marks an app whose own
+numbering sits entirely below `FIRST_APP_DEPOT`, and `role`/`is_content` read that — see
+`CHANGELOG.md`, 2026-10-24. Nothing in §4 changes: the answer was in the VDF.
+
+`--osarch`, `--all-languages` and `--all-archs` still exist as pass-throughs to DepotDownloaderMod
+(`zakuro_cli.depots_extra_flags`), so selection works; what changed is that zaku's own table can
+now say which depot is the 64-bit one.
 
 ### 2.8 Library with covers, search, filter — partial
 
@@ -140,7 +144,7 @@ Out of scope by the same rule as every other non-Windows patch path.
 
 | # | Item | Effort | Why |
 |---|---|---|---|
-| 1 | `osarch` and `config.language` in `appinfo.Depot` | ~1 h | the gap §4 is mistaken for a metadata-source gap; it is a missing field |
+| 1 | ~~`osarch` and `config.language` in `appinfo.Depot`~~ — **done 2026-10-24** | ~1 h | the gap §4 is mistaken for a metadata-source gap; it was a missing field |
 | 2 | `--force` on the free-space refusal, the spelling `install`, `fix` and `fetch` already use | ~30 min | a legitimate run is currently unstartable |
 | 3 | cover/header URL in `steamapi.StoreApp` | ~1 h | one field; unblocks §2.8 without a new source |
 | 4 | "update available" from `buildid` | ~2 h | falls out of #1 and the existing `checkpoint.py` census |
@@ -191,7 +195,7 @@ What each route actually buys:
 | | steamcmd today | `api.steamcmd.net` mirror | own PICS |
 |---|---|---|---|
 | branch list, `buildid`, gids, `maxsize` | yes | yes | yes |
-| `osarch`, per-depot language | **in the VDF, unread** | in the JSON, unread | in the response, unread |
+| `osarch`, per-depot language | **read from the VDF** | in the JSON | in the response |
 | no tool install, no first-run update | no | yes | yes |
 | one GET instead of a child process per app | no | yes | no — a CM session, plus a PICS client |
 | works where steamcmd cannot be installed | yes, via the PICS fallback | yes | yes |
@@ -259,10 +263,11 @@ and two of its keys, `oslist` and `buildid`, are read from their current homes a
 
 ## 6. Where each claim was checked
 
-- §2.7 and §4: `parse_depots` at `appinfo.py:448` (`oslist` from the depot's `config` block at
-  `:481`), `_branch_buildid` at `appinfo.py:371`, the `Depot` fields at `appinfo.py:115–141`
-  (no `osarch`, no language), `_looks_like_language` at `appinfo.py:299` — which reads the name,
-  with the reasoning for that at `appinfo.py:103` — against the VDF body `parse_depots` holds.
+- §2.7 and §4: `parse_depots` at `appinfo.py:508` (`oslist` from the depot's `config` block at
+  `:549`, `osarch` at `:553`, `language` beside it), `_branch_buildid` at `appinfo.py:407`, the
+  `Depot` fields at `appinfo.py:116–211` (`osarch`, `language`, `content_below_threshold`),
+  `_looks_like_language` at `appinfo.py:335` — which reads the name, with the reasoning for that at
+  `appinfo.py:103` — against the VDF body `parse_depots` holds.
 - §4: `zakuro_cli.load_appinfo` (`SteamCmdMissing` → PICS fallback since 2026-10-24, else
   `SystemExit`), `steamcmd.app_info_print:501` (anonymous then real), `steamcmd.py:37`.
 - §2.1: `zakuro_cli._free_space_check`, `steamcmd.free_bytes`, `MIN_FREE_BYTES`.

@@ -32,6 +32,7 @@ import batch as batch_mod
 import buildinfo as buildinfo_mod
 import cdn
 import crackzip
+import depotdownloader as depotdownloader_mod
 import depotkeys as depotkeys_mod
 import engines
 import fix as fix_mod
@@ -654,6 +655,171 @@ def _onlinefix_checks(record) -> None:
                 len(listed) == 1 and not (dry_target / "sub" / "a.dll").exists())
 
 
+# App 400 (Portal), trimmed to what `parse_app_info_print` reads: the depot block,
+# each depot's `config` block, and the public gid and size of each. Every value is
+# the one `api.steamcmd.net` answered for app 400 on 2026-10-24 -- depots 401-410,
+# `oslist` on 402/403/404, `language` on 405-408 -- and the trim is the branches
+# and descriptions nothing here reads. **The point of it is that the app id and
+# every depot sit below `FIRST_APP_DEPOT`**, which is the shape that used to
+# classify the whole game as shared config and select nothing.
+PORTAL_APPINFO = '''AppID 400 "Portal" {
+  "common" {
+    "name"    "Portal"
+    "type"    "Game"
+  }
+  "config" {
+    "installdir"    "Portal"
+  }
+  "depots" {
+    "branches" {
+      "public" {
+        "buildid"    "19017868"
+      }
+    }
+    "401" {
+      "config" {
+        "language"    ""
+      }
+      "manifests" {
+        "public" {
+          "gid"    "3169084482272098670"
+          "size"    "4183764392"
+        }
+      }
+    }
+    "402" {
+      "config" {
+        "language"    ""
+        "oslist"    "windows"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "7655374749121348667"
+          "size"    "163282082"
+        }
+      }
+    }
+    "403" {
+      "config" {
+        "language"    ""
+        "oslist"    "macos"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "8974907495363134881"
+          "size"    "109896571"
+        }
+      }
+    }
+    "404" {
+      "config" {
+        "language"    ""
+        "oslist"    "linux"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "1961797017312074949"
+          "size"    "150226490"
+        }
+      }
+    }
+    "405" {
+      "config" {
+        "language"    "russian"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "453200351187428393"
+          "size"    "85905720"
+        }
+      }
+    }
+    "406" {
+      "config" {
+        "language"    "spanish"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "8904830885129684315"
+          "size"    "147473667"
+        }
+      }
+    }
+    "407" {
+      "config" {
+        "language"    "french"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "8242589767738537927"
+          "size"    "146568277"
+        }
+      }
+    }
+    "408" {
+      "config" {
+        "language"    "german"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "8794244784218856360"
+          "size"    "145521369"
+        }
+      }
+    }
+    "409" {
+      "config" {
+        "language"    ""
+      }
+      "manifests" {
+        "public" {
+          "gid"    "5466869569815608374"
+          "size"    "3847178360"
+        }
+      }
+    }
+    "410" {
+      "config" {
+        "language"    ""
+      }
+      "manifests" {
+        "public" {
+          "gid"    "106212190778449766"
+          "size"    "8574"
+        }
+      }
+    }
+  }
+}
+'''
+
+# App 1070560 (Steam Linux Runtime 1.0 (scout)), the one real app whose depot
+# declares an architecture: `config/osarch "64"` beside `oslist "linux"`, from the
+# same source on the same day. Both keys live in the block `parse_depots` reads,
+# and only one of them was being read.
+SCOUT_APPINFO = '''AppID 1070560 "Steam Linux Runtime 1.0 (scout)" {
+  "common" {
+    "name"    "Steam Linux Runtime 1.0 (scout)"
+    "type"    "Tool"
+  }
+  "depots" {
+    "1070561" {
+      "config" {
+        "osarch"    "64"
+        "oslist"    "linux"
+      }
+      "manifests" {
+        "public" {
+          "gid"    "8475493586714137016"
+          "size"    "223012461"
+        }
+      }
+    }
+  }
+}
+'''
+
+
 def _platform_checks(record) -> None:
     """`plan.os_matches`, on its own, so a mutation driver can call it directly.
 
@@ -714,6 +880,74 @@ def _platform_checks(record) -> None:
     _record("os: OSX counts as macOS, so the depot is kept", kept)
     kept, _why = plan_mod.os_matches("windows,linux", "Depot", "macos")
     _record("os: a list without macOS still skips", not kept)
+
+    # --- the two keys app info was holding and `Depot` did not carry
+    #
+    # `osarch` and `config/language` sit in the same VDF body `parse_depots` reads
+    # `oslist` from. Without them `--osarch` could only be handed through to
+    # DepotDownloaderMod -- zaku could not say which depot the flag would pick --
+    # and `role` had to read a language pack off its *name*, which is empty on
+    # every depot of Portal's four language packs.
+    portal = appinfo_mod.parse_app_info_print(PORTAL_APPINFO, 400)
+    by_id = {d.depot_id: d for d in (portal.depots if portal else [])}
+    _record("appinfo: config/language marks a pack whose name says nothing",
+            by_id.get(405) is not None and by_id[405].role == "language",
+            by_id[405].role if 405 in by_id else "missing")
+    _record("appinfo: and an empty language is not English",
+            by_id.get(402) is not None and by_id[402].language == ""
+            and by_id[402].role == "content",
+            by_id[402].role if 402 in by_id else "missing")
+    _record("appinfo: an old title's low depot ids are its content",
+            all(i in by_id and by_id[i].is_content
+                for i in (401, 402, 409, 410)),
+            str([i for i in (401, 402, 409, 410)
+                 if i in by_id and not by_id[i].is_content]))
+    # A language pack is still one of the game's own depots (`is_content`), and
+    # what keeps it out of a default run is its *role*. Checking `is_content`
+    # here would assert the opposite of what the field means.
+    _record("appinfo: and its language packs are language, not config",
+            by_id.get(405) is not None and by_id[405].is_language)
+    _record("appinfo: a 999 depot on a modern app is still shared config",
+            appinfo_mod.Depot(depot_id=999, manifest_id=1,
+                              name="").role == "config")
+    _record("appinfo: a modern app's content depot is unaffected",
+            appinfo_mod.Depot(depot_id=1001, manifest_id=1, name="").is_content)
+
+    # The endpoint the rule exists for: what a default run actually selects. A
+    # role table that says "content" while `build_plan` still skips is the shape
+    # this defect had, so the assertion is on the chosen list.
+    if portal is not None:
+        chosen, reasons = depotdownloader_mod.build_plan(
+            400, portal.depots, Path("."))
+        ids = [d.depot_id for d in chosen]
+        _record("plan: a default run on an old title selects its content depots",
+                402 in ids and 404 in ids and 409 in ids, str(ids))
+        _record("plan: and still leaves the language packs out",
+                405 not in ids and 406 not in ids, str(ids))
+        _record("plan: and says why the language packs are out",
+                any("language pack" in reason for reason in reasons),
+                "; ".join(reasons[:2]))
+
+    scout = appinfo_mod.parse_app_info_print(SCOUT_APPINFO, 1070560)
+    scout_depot = scout.depots[0] if scout and scout.depots else None
+    _record("appinfo: config/osarch is carried on the depot",
+            scout_depot is not None and scout_depot.osarch == "64",
+            scout_depot.osarch if scout_depot else "missing")
+    _record("appinfo: oslist is read from the same config block",
+            scout_depot is not None and scout_depot.is_linux,
+            scout_depot.oslist if scout_depot else "missing")
+    _record("appinfo: an osarch app info omits is empty, not invented",
+            by_id.get(402) is not None and by_id[402].osarch == "",
+            by_id[402].osarch if 402 in by_id else "missing")
+
+    # The lua path has its own classifier, and it is the one that guards a plan
+    # with no app info at all. Same two facts, or the readers disagree.
+    _record("plan: classify calls a low depot content when the app says so",
+            plan_mod.classify(402, "", "", content_below=True) == "content")
+    _record("plan: and leaves it a runtime without that claim",
+            plan_mod.classify(402, "", "") == "runtime")
+    _record("plan: a language from app info outranks a nameless depot",
+            plan_mod.classify(405, "", "", language="russian") == "language")
 
     # --- os: the lua.tools vocabulary, which PLATFORM_TAGS matched none of
     #

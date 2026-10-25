@@ -4,18 +4,18 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2242** distinct, read off the 2026-10-24 runs:
-`zaku_check` 1760 -- **1760 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2257** distinct, read off the 2026-10-24 runs:
+`zaku_check` 1775 -- **1775 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 164 and
-`buildinfo_check` 183; plus `selftest` 482. **2290** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **294**.
+`buildinfo_check` 183; plus `selftest` 482. **2305** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **299**.
 
 > **Corrected 2026-10-24.** This line read **2300**, and 2348 with
 > `manifest_check`, by adding `prep_check`'s 58 to a `zaku_check` total that
 > already runs them. Every per-suite figure in that sum was measured; only the
 > sum was wrong, and it was wrong in the direction of a larger number, which is
-> why nobody chasing a regression noticed. The distinct figures are 2242 and
-> 2290.
+> why nobody chasing a regression noticed. The distinct figures are 2257 and
+> 2305.
 
 > **2026-10-24.** The eleven `_watchdog_checks` are the only change to the counts
 > since the 1693 above: they were measured red one at a time against the seam they
@@ -109,6 +109,41 @@ payload, the RUNE backend and the proxy DRM method.
 > 2026-10-15 note below describes, and the defence is the same: read the figure
 > off the run, write the per-suite numbers beside it, **and date the line**, so a
 > paragraph nobody has touched is visible as one.
+
+## 2026-10-24 - a language pack whose name says nothing, and a 4 GB game called config
+
+**Two fields the VDF was already holding.** `parse_depots` read `oslist` and stopped, so `Depot` had
+no `osarch` and no language. `--osarch` therefore reached DepotDownloaderMod without zaku being able
+to say which depot the flag would pick, and `role` called a depot a language pack only when its
+*name* said so. Portal's four language packs are named nothing at all -- depots 405-408 with
+`config/language` russian, spanish, french and german -- so every one of them classified as `config`
+and left a default run with a reason that was not true.
+
+**The larger one came out of the same read.** Every depot in Portal's app info is numbered below
+`FIRST_APP_DEPOT`, so `role` called all ten `config` and `build_plan` skipped all ten: a default
+`zaku get` for the title selected no content depot, downloaded nothing, and reported success. The
+fix is not a lower threshold. It is the app's own numbering -- when the app id *and* every
+manifest-bearing depot sit below the block, the content is down there, because no real app ships
+only config depots. `parse_depots` marks that on every depot it builds, and a modern app has at
+least one depot above 1000, so the rule never fires for anything that already worked. Steam's own
+runtimes stay excluded whatever the app does.
+
+**Where the rule lives matters more than the rule.** `Depot.role` and `is_content` are the one answer
+both plans read, and the lua path's `plan.classify` took `language` and `content_below` as arguments
+so the two readers cannot disagree -- the same defect the `oslist` fold was written for a day
+earlier, where two readers held two spellings of one field.
+
+Fifteen checks in `_platform_checks`, against fixtures built from `api.steamcmd.net`'s real answers
+for app 400 (depots 401-410, their `oslist`, `language` and public gids) and app 1070560
+(`config/osarch "64"`). The plan assertions are on the **chosen list**, not on the role table: a
+table that says "content" while `build_plan` still skips is exactly the shape this defect had.
+Five mutations, each measured red -- the two parse lines dropped, the app's numbering dropped,
+`role` back to reading names, and `plan.classify` ignoring the flag. They were measured by applying
+each edit and running `_platform_checks` alone, not through `_redability.py`, for the reason the
+entry below records: the driver's baseline child hangs on the store search on this host.
+
+**1775 passed, 0 failed**; `selftest` 482, `prep_check` 58, `manifest_check` 48 -- **2257** distinct,
+**2305** with the last.
 
 ## 2026-10-24 - the metadata that looked missing was a field, not a transport
 
@@ -6234,7 +6269,7 @@ decision, not a parse bug, so it is written down rather than changed here.
 | **Achievements** | **Not ready to build, and `PLAN.md` Â§1 is wrong.** On 4019220 not one of the 32 names is in the game exe â€” a Unity/Mono title keeps them in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets` â€” and not one matches `ACH_\d+`. So the feature as specified would return zero for this title and report success. The 32 names, display names, descriptions and `hidden` flags are in `SOVEREIGN.ini` at `C:\Users\Mfree\Downloads\Dressmaker\Dressmaker` as ground truth. Needs a design decision before code. |
 | **Appid from a library** | `zaku fix --all-under` could resolve an appid from `appmanifest_<appid>.acf` and does not. Blocked on a real `.acf` fixture; `acf.py` refuses to fabricate one and there is no Steam library here to capture one from. |
 | **A rendering guard for `cmd_fix`** | The three restore guards drive `fix.game`, not the CLI's print condition, so they cannot catch a revert of it. Needs an output-capture seam. |
-| **Content depots below 1000** | `Depot.role` calls every depot id under `FIRST_APP_DEPOT` (1000) `config`, and `choose()` skips those unless `--include-shared`. Portal's content depots are 402/403/404, so a default run against an old Valve title selects **no content depot at all** (found 2026-10-24). The safe fix is not a lower threshold -- it is "if every manifest-bearing depot of an app is below 1000, they are content", since no real app ships only config depots. Operator decision. |
+| ~~**Content depots below 1000**~~ | **Fixed 2026-10-24.** `Depot.role` called every depot under `FIRST_APP_DEPOT` `config`, and `build_plan` skipped those, so Portal (401-410) selected nothing. The rule now reads the app's own numbering: when the app id and every manifest-bearing depot sit below the block, they are content. See the entry at the top of this file. |
 | **ColdClient apply** | Detection only. Build when a title to test it against exists. |
 | **DLC** | `[app::dlcs]` written but **never executed** â€” DRAMAtical has no DLC. |
 | **UI** | Library contract is in place. `fix.many` does not yet expose `Job` objects for live progress or take a `cancel` callable â€” probably the first thing to change. |

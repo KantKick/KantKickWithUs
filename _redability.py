@@ -3097,6 +3097,56 @@ MUTATIONS = [
         "fetch.build forwards use_manifesthub",
     ),
 
+    # ---- the two app-info keys `Depot` was not carrying, and the low-id rule.
+    # Each of these was a field the VDF already held and this module threw away,
+    # so the checks they turn red are the ones that read the field rather than
+    # the ones that read a summary.
+    (
+        "appinfo: `config/language` is not read, so a language pack is only a "
+        "language pack when its name says so",
+        "appinfo.py",
+        "        language = (_first_str(body.get(\"language\"))\n"
+        "                    or _first_str(vdf.get(body, \"config\", \"language\")))",
+        "        language = _first_str(body.get(\"language\"))",
+        "language pack whose name says nothing",
+    ),
+    (
+        "appinfo: `config/osarch` is not read, so the 64-bit depot cannot be told "
+        "from the 32-bit one",
+        "appinfo.py",
+        "        osarch = (_first_str(body.get(\"osarch\"))\n"
+        "                  or _first_str(vdf.get(body, \"config\", \"osarch\")))",
+        "        osarch = _first_str(body.get(\"osarch\"))",
+        "config/osarch is carried on the depot",
+    ),
+    (
+        "appinfo: the app's own numbering is dropped, so an old title's content "
+        "goes back to being read as shared config and a default run selects "
+        "nothing",
+        "appinfo.py",
+        "                    language=language,\n"
+        "                    content_below_threshold=content_below,\n"
+        "                ))\n                continue",
+        "                    language=language,\n                ))\n                continue",
+        "low depot ids are its content",
+    ),
+    (
+        "appinfo: `role` ignores the language app info states and goes back to "
+        "reading names",
+        "appinfo.py",
+        "        if self.language or _looks_like_language(self.name):",
+        "        if _looks_like_language(self.name):",
+        "language packs are language, not config",
+    ),
+    (
+        "plan: the lua path ignores the app's numbering, so the two readers "
+        "disagree about what a low depot id means",
+        "plan.py",
+        "        if content_below:\n            return CONTENT",
+        "        if False:\n            return CONTENT",
+        "classify calls a low depot content",
+    ),
+
 ]
 
 

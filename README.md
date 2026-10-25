@@ -874,6 +874,22 @@ block, which `parse_depots` reads — with the depot's own top-level field winni
 when a dump has both. A depot silent in both places is **kept**, with a visible
 reason, because guessing wrong in either direction is expensive.
 
+**`osarch`, and a language pack whose name says nothing.** Both sit in the same
+`config` block and both are read now: `zaku info` reports `osarch` (`"64"` where
+Steam states it, empty where it does not), and a depot with `config/language` set
+is a language pack whatever it is called — before this, only a name containing
+"Language", "French" and so on was. `--osarch` was always a pass-through to
+DepotDownloaderMod; what was missing was zaku's own table being able to say which
+depot that flag would pick.
+
+**And a number rule with one exception.** Steam numbers a title's own depots from
+1000 upwards, so anything below it is shared config — except on the handful of old
+Valve titles that predate the convention. Portal's depots are 401-410 and
+Half-Life 2's are 221-234; read by number alone, the whole game was `config`, a
+default run selected nothing and exited 0. When the app id *and* every depot it
+manifests are below 1000, they are content — decided once in `parse_depots`, not
+by a lower threshold, so every modern app is untouched.
+
 When there is no `oslist`, the **depot name** decides, from two vocabularies
 consulted in order:
 
@@ -3455,15 +3471,15 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1760 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
+python zaku_check.py     # 1775 checks over provider/plan/keys/cdn/acf/fetch/prep/fix
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 294 mutations, each shown to turn a check red
+python _redability.py    # 299 mutations, each shown to turn a check red
 ```
 
-**2242 distinct checks across the suites above; 2290 with `manifest_check`.**
+**2257 distinct checks across the suites above; 2305 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
 58 (prep), 56 (pics), 164 (fixes) and 183 (buildinfo) are **already inside the 1760** —

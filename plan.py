@@ -600,7 +600,8 @@ def listing_paths(listing: Callable[[int, int, str], tuple[Iterable[str], str]] 
     return list(paths or ()), str(why or "")
 
 
-def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False) -> str:
+def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False,
+             language: str = "", content_below: bool = False) -> str:
     """Content, language, shared, runtime, or unknown.
 
     `unknown` is a real answer. App info frequently omits `oslist` and a depot
@@ -615,10 +616,16 @@ def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False) -> 
     Source-engine titles: Half-Life 2's depots are 221-234, so on its real
     package every one of them was classified `runtime` and skipped, and the run
     reported success having fetched 407 MiB of soundtrack DLC and none of the
-    game. Nothing else in a plan trusts a heuristic over a statement the package
+    game.    Nothing else in a plan trusts a heuristic over a statement the package
     makes about itself -- a verified sidecar already beats a lua pin, and a pin
     beats a commented line -- and a depot somebody pinned a *build* for, with a
     key beside it, is not a platform runtime.
+
+    `language` and `content_below` are the two facts app info carries and the
+    package cannot: a language pack's `config/language`, and an old title that
+    numbers its own content below the shared block. Both were read in
+    `appinfo.Depot` first; this is the same answer reaching the path that plans
+    from a lua, so the two readers cannot disagree.
     """
     if depot_id in RUNTIME_DEPOTS:
         return RUNTIME
@@ -626,14 +633,17 @@ def classify(depot_id: int, oslist: str, name: str, *, pinned: bool = False) -> 
     # calls "Russian" is a language pack whatever it is numbered, and a first cut
     # that consulted the number first turned Half-Life 2's eight language depots
     # into eight *unknown* depots -- fetched, 5.73 GiB of the wrong language.
-    if _looks_like_language(name, oslist):
+    if language or _looks_like_language(name, oslist):
         return LANGUAGE
     if oslist or name:
         return CONTENT
     # Nothing says what this depot is, so its number is the last thing left.
-    # Below the threshold that means a platform runtime -- unless the package
-    # pinned a build for it, which is a statement and a number is not.
+    # Below the threshold that means a platform runtime -- unless the app numbers
+    # all of its content there (Portal's 402/403/404, Half-Life 2's 221-234), or
+    # the package pinned a build for it, which is a statement and a number is not.
     if depot_id < appinfo_mod.FIRST_APP_DEPOT:
+        if content_below:
+            return CONTENT
         # Visible and unexplained beats silently skipped: unknown is fetched, and
         # says so in the table rather than disappearing behind "runtime".
         return UNKNOWN if pinned else RUNTIME
@@ -725,12 +735,15 @@ def build_plan(package: provider_mod.Package, *,
         info = depots.get(entry, None)
         depot_name = getattr(info, "name", "") or lua.names.get(entry, "")
         oslist = getattr(info, "oslist", "") or ""
+        language = getattr(info, "language", "") or ""
+        content_below = bool(getattr(info, "content_below_threshold", False))
         # Resolved first: whether this depot is pinned decides how it is
         # classified, so classifying before resolving would consult the wrong
         # question.
         resolved = _resolve_one(lua, sidecar_manifests, public, entry)
         role = classify(entry, oslist, depot_name,
-                        pinned=bool(resolved["manifest"]))
+                        pinned=bool(resolved["manifest"]),
+                        language=language, content_below=content_below)
 
         row = DepotPlan(
             depot_id=entry,

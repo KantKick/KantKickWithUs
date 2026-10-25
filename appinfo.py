@@ -133,13 +133,36 @@ class Depot:
     name: str = ""
     maxsize: int = 0
     oslist: str = ""
+    # `config/osarch`. "64" on the 64-bit depot of a title that ships both
+    # architectures, empty on everything that does not say so. Without it zaku
+    # could pass `--osarch` through to DepotDownloaderMod but could not say which
+    # depot that flag was going to pick -- see `PORTING.md` §6.
+    osarch: str = ""
+    # `config/language` on a language pack. `role` used to infer this from the
+    # depot's *name* alone, which reads "English Language" correctly and reads a
+    # pack whose name says nothing as content.
+    language: str = ""
     encrypted: bool = False
     language_source: str = ""
+    #: Set by `parse_depots`: every manifest this app has is numbered below
+    #: `FIRST_APP_DEPOT`. True of a handful of old Valve titles and of nothing
+    #: current -- see `role`. It is a fact about the app rather than about one
+    #: depot, which is why it is carried here instead of recomputed per caller.
+    content_below_threshold: bool = False
 
     @property
     def is_content(self) -> bool:
-        """Is this one of the game's own depots rather than shared config?"""
-        return self.depot_id >= FIRST_APP_DEPOT
+        """Is this one of the game's own depots rather than shared config?
+
+        The number decides, with the one exception the app itself declares: a
+        title whose every depot is numbered below the threshold keeps its
+        content there, and `parse_depots` marks that on each depot it builds.
+        Steam's own runtimes stay excluded whatever the app does.
+        """
+        if self.depot_id in RUNTIME_DEPOTS:
+            return False
+        return (self.depot_id >= FIRST_APP_DEPOT
+                or self.content_below_threshold)
 
     @property
     def role(self) -> str:
@@ -162,11 +185,22 @@ class Depot:
         `dlc` is deliberately absent from this list. Whether a depot is DLC lives
         in the *local* `appmanifest_*.acf` as `dlcappid` and is not in app info at
         all; `harvest` reports that split from what is actually on disk.
+
+        **A low id is shared config unless the whole app is numbered there.**
+        Steam numbers a game's own depots from 1000 upwards, and a few old titles
+        predate the convention: Portal's content is 402/403/404 and Half-Life 2's
+        is 221-234. The number alone called every one of those config, so a
+        default run selected no content depot at all and reported success. The
+        exception is the app's own claim (`content_below_threshold`), not a lower
+        threshold, and it is only set when *nothing* the app manifests is
+        numbered above the block.
         """
-        if self.depot_id < FIRST_APP_DEPOT:
-            return "runtime" if self.depot_id in RUNTIME_DEPOTS else "config"
-        if _looks_like_language(self.name):
+        if self.depot_id in RUNTIME_DEPOTS:
+            return "runtime"
+        if self.language or _looks_like_language(self.name):
             return "language"
+        if self.depot_id < FIRST_APP_DEPOT:
+            return "content" if self.content_below_threshold else "config"
         return "content" if (self.oslist or self.name) else "unknown"
 
     @property
@@ -209,6 +243,8 @@ class Depot:
             "name": self.name,
             "maxsize": self.maxsize,
             "oslist": self.oslist,
+            "osarch": self.osarch,
+            "language": self.language,
             "content": self.is_content,
             "known": self.known(),
         }
@@ -363,7 +399,7 @@ def parse_app_info_print(text: str, appid: int = 0) -> AppInfo | None:
                  or _branch_buildid(vdf.get(body, "depots"))),
         source="app_info_print",
     )
-    info.depots = parse_depots(vdf.get(body, "depots"))
+    info.depots = parse_depots(vdf.get(body, "depots"), info.appid)
     info.branches = discover_branches(vdf.get(body, "depots"))
     return info
 
@@ -445,7 +481,31 @@ def _manifest_branches(depots: Any) -> Iterable[str]:
                 yield key
 
 
-def parse_depots(depots: Any) -> list[Depot]:
+def _content_below_threshold(depots: Any, appid: int) -> bool:
+    """Does this app number its own content below the shared block?
+
+    Steam numbers a game's own depots from 1000 upwards, keeping the block below
+    it for the client, the runtimes, shared config and language packs. A handful
+    of old Valve titles predate the convention -- Portal's depots are 401-410 and
+    Half-Life 2's are 221-234 -- so a rule keyed on the number alone classifies
+    the entire game as config, selects nothing, and reports success.
+
+    **The test is the app's own numbering, not a lower threshold.** A single
+    manifest-bearing depot above the block -- which is every modern app, and the
+    app's own shared-config depot in particular -- leaves this False and the
+    threshold exactly as it was. The app id has to be below the block as well:
+    a current app that happens to manifest only a low shared depot is not an old
+    title with its content down there, it is an app with no content, and calling
+    that depot content would download config for a game that has none here.
+    """
+    if not 0 < appid < FIRST_APP_DEPOT:
+        return False
+    numbered = [vdf.as_int(key) for key, body in vdf.as_dict(depots).items()
+                if vdf.as_dict(vdf.get(body, "manifests"))]
+    return bool(numbered) and all(0 < d < FIRST_APP_DEPOT for d in numbered)
+
+
+def parse_depots(depots: Any, appid: int = 0) -> list[Depot]:
     """Every (depot, branch, manifest) triple under a `depots` block.
 
     A depot's manifests are nested one level deeper than they first look:
@@ -459,9 +519,16 @@ def parse_depots(depots: Any) -> list[Depot]:
 
     The `oslist` for a depot lives in the sibling `depots/<id>/` block only on
     older dumps; newer ones drop it. Both are tried and a miss is recorded as
-    unknown rather than invented (see `Depot.oslist_unknown`).
+    unknown rather than invented (see `Depot.oslist_unknown`). `osarch` and
+    `language` live in the same `config` block, and neither has ever been written
+    at the depot's top level, so they are read the same way -- top level first,
+    for a dump old enough to disagree.
+
+    `appid` is only used for `_content_below_threshold`, which decides whether a
+    low depot id is this app's content or its shared config.
     """
     out: list[Depot] = []
+    content_below = _content_below_threshold(depots, appid)
     for depot_key, depot_body in vdf.as_dict(depots).items():
         depot_id = vdf.as_int(depot_key)
         if depot_id <= 0:
@@ -480,6 +547,16 @@ def parse_depots(depots: Any) -> list[Depot]:
         # `plan.os_matches` then had to guess around.
         oslist = (_first_str(body.get("oslist"))
                   or _first_str(vdf.get(body, "config", "oslist")))
+        # `config/osarch` is "64" or "32" and is absent on a title that ships one
+        # architecture, which is not the same as "32" -- an empty answer means
+        # not stated, exactly as it does for `oslist`.
+        osarch = (_first_str(body.get("osarch"))
+                  or _first_str(vdf.get(body, "config", "osarch")))
+        # A language pack's `config/language` is the language's name; a content
+        # depot's is the empty string, which is why empty has to mean "not a
+        # language pack" rather than "English".
+        language = (_first_str(body.get("language"))
+                    or _first_str(vdf.get(body, "config", "language")))
         manifests = vdf.as_dict(body.get("manifests"))
         if not manifests:
             continue
@@ -510,6 +587,9 @@ def parse_depots(depots: Any) -> list[Depot]:
                     # depot-level `maxsize` only exists on the older dumps.
                     maxsize=vdf.as_int(entries.get("size")) or maxsize,
                     oslist=oslist,
+                    osarch=osarch,
+                    language=language,
+                    content_below_threshold=content_below,
                 ))
                 continue
             for manifest_key, value in entries.items():
@@ -524,6 +604,9 @@ def parse_depots(depots: Any) -> list[Depot]:
                     name=name,
                     maxsize=maxsize,
                     oslist=oslist,
+                    osarch=osarch,
+                    language=language,
+                    content_below_threshold=content_below,
                 ))
     return out
 

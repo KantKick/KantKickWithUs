@@ -152,14 +152,15 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py
 ```
 
-**2242 distinct checks, 2290 with `manifest_check` added** - no
+**2257 distinct checks, 2305 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
-> Updated 2026-10-24. `zaku_check` **1760** (1760 passed, no environment
+> Updated 2026-10-24. `zaku_check` **1775** (1775 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
-> `manifest_check` **48** -- **2242**, **2290** with it. The seven new ones are
-> the `oslist`/`buildid` homes in `pics_check`; the eleven before them are
-> `_watchdog_checks`; `_redability` carries **294** labels. The 2300 this line
+> `manifest_check` **48** -- **2257**, **2305** with it. The fifteen latest are
+> the `osarch`/`config.language`/low-id checks in `_platform_checks`; before them
+> the seven `oslist`/`buildid` homes in `pics_check` and eleven
+> `_watchdog_checks`; `_redability` carries **299** labels. The 2300 this line
 > carried counted `prep_check` twice.
 
 > Corrected on 2026-10-23. `zaku_check` is **1638** (1638 passed, **no**

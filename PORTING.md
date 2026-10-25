@@ -415,12 +415,12 @@ estimate from 1–2 days to about half a day plus a dependency.
 4. run `python zaku_check.py` and fix anything the new cases surface
 5. online-fix installer (§7) — **done 2026-10-23**
 6. depot retry, then the 120 s stuck timeout (§9) — **done 2026-10-23 / 2026-10-24**
-7. `osarch` and `config.language` in `appinfo` (`smd.md` §3 item 1) — 1 h, and it is the item that
-   makes the metadata question in §6/API options stop being asked. **Two of its three keys were read
-   from the wrong home and are done** (2026-10-24): `oslist` lives in the depot's `config` block and
-   `buildid` in `depots/branches/<branch>`, both now read there with the old locations kept as a
-   fallback. What is left is `osarch` on `Depot` and `config.language` feeding `role` instead of the
-   depot's name
+7. `osarch` and `config.language` in `appinfo` (`smd.md` §3 item 1) — **done 2026-10-24**, all three
+   keys. `oslist` and `osarch` are read from the depot's `config` block (top level kept as a fallback
+   for old dumps), `buildid` from `depots/branches/<branch>`, and `role` reads a language pack off
+   `config.language` before it looks at the depot's name. The same read exposed the low-id rule:
+   Portal numbers its content 401-410, so `Depot.role` called the whole game config and a default
+   run selected nothing. The rule is now the app's own numbering — see `CHANGELOG.md`, 2026-10-24
 8. `--force` on the free-space refusal (`smd.md` §3 item 2) — 30 min, and the only item on this list
    that fixes a run which is currently unstartable rather than adding a capability
 9. three or four structurally malformed manifests with their expected reasons (§11) — ~1 h; a

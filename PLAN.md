@@ -1,10 +1,10 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-24: **2242** distinct checks green (`zaku_check` 1760,
-> which already contains `prep_check` 58, plus `selftest` 482), **2290** with
+> Status as of 2026-10-24: **2257** distinct checks green (`zaku_check` 1775,
+> which already contains `prep_check` 58, plus `selftest` 482), **2305** with
 > `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 294: eight for ManifestHub corroboration, six for the
+> header carried 2300/2348 by counting `prep_check` twice. Mutations 299: five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for
 > the stall watch (`STUCK_TIMEOUT`, the validating retry).
