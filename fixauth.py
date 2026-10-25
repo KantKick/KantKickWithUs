@@ -92,6 +92,16 @@ RYUU_BASE = "https://generator.ryuu.lol"
 
 LUA_SESSION_FILE = "luatools-session.json"
 
+# A token the operator pasted, as opposed to the session a login code produces.
+#
+# The two are not the same thing and must not share a file. A session carries a
+# refresh token and an expiry, so it renews itself; a pasted token carries
+# neither, and `store_lua` would make it *fail* -- `Session.expired()` treats an
+# absent expiry as expired, which is right for a session and wrong here. So a
+# pasted token is its own small file, and it is exactly `ZY_FIXES_TOKEN`
+# persisted: good until the service refuses it.
+LUA_TOKEN_FILE = "luatools-token.json"
+
 # Same name `gamefixes.ENV_TOKEN` uses, spelled out here for the same reason
 # `gamefixes.env_token` spells it out: the environment guard in `zaku_check`
 # finds reads by matching a string literal, and a read hidden behind an
@@ -485,6 +495,75 @@ def load_lua(directory: Path | str = "") -> Any:
     )
 
 
+def lua_token_path(directory: Path | str = "") -> Path:
+    """Where a hand-pasted lua.tools token lives. Beside the session, not in it."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / LUA_TOKEN_FILE
+
+
+def store_lua_token(value: str, *, directory: Path | str = "") -> Path:
+    """Persist a token the operator pasted. Returns the path, never the value.
+
+    Refuses an empty one for the reason `store` does: writing `""` over a working
+    token destroys it and reports success. Nothing is sent to the service here --
+    a token that turns out to be wrong is reported by the first download, which
+    is the only place that can tell.
+    """
+    token = (value or "").strip()
+    if not token:
+        raise ValueError("refusing to store an empty lua.tools token: that would "
+                         "overwrite a working one and report success")
+    path = lua_token_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"token": token, "stored": time.time()},
+                               indent=1), encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_lua_token(directory: Path | str = "") -> str:
+    """The pasted token, or `""`. The file only -- no environment read.
+
+    An environment read inside here would make `lua_token()`'s order impossible
+    to check, and that order is the whole decision: the variable wins, then this
+    file, then the session that renews itself, then guest.
+    """
+    path = lua_token_path(directory)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    token = payload.get("token")
+    return token.strip() if isinstance(token, str) else ""
+
+
+def drop_lua_token(directory: Path | str = "") -> bool:
+    """Delete the pasted token. False when there was none."""
+    try:
+        lua_token_path(directory).unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{lua_token_path(directory)} could not be removed: "
+                      f"{exc}") from exc
+
+
+def describe_lua_token(directory: Path | str = "") -> dict[str, Any]:
+    """Whether a pasted token exists, and where. **No value, ever.**"""
+    path = lua_token_path(directory)
+    present = bool(load_lua_token(directory))
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    return {"path": str(path), "present": present, "exists": path.is_file(),
+            "mode": oct(mode) if mode else ""}
+
+
 def drop_lua(directory: Path | str = "") -> bool:
     """Delete the stored lua.tools session. False when there was none."""
     try:
@@ -527,14 +606,23 @@ def describe_lua(directory: Path | str = "") -> dict[str, Any]:
 def describe_lua_text(directory: Path | str = "") -> str:
     """`describe_lua()` as sentences, with no value in them."""
     info = describe_lua(directory)
+    pasted = describe_lua_token(directory)
     if not info["present"]:
-        return "\n".join([
-            "luatools: no session stored.",
-            f"  expected at {info['path']}",
-            "  run `/login` in the LuaTools Discord bot, then `zaku auth "
-            "luatools --code <CODE>`",
-            "  browsing needs none: `zaku fixes` works as a guest",
-        ])
+        lines = ["luatools: no session stored.",
+                 f"  expected at {info['path']}"]
+        if pasted["present"]:
+            # A pasted token works and a session does not, so saying "no
+            # session" alone would read as "downloads are refused".
+            lines = [f"luatools: a pasted token is stored at {pasted['path']}.",
+                     "  it has no refresh token, so it works until the service "
+                     "refuses it",
+                     "  `zaku auth logout --service luatools` removes it"]
+        else:
+            lines += ["  run `/login` in the LuaTools Discord bot, then `zaku auth "
+                      "luatools --code <CODE>`",
+                      "  or paste one: `zaku auth luatools --token <TOKEN>`"]
+        lines.append("  browsing needs none: `zaku fixes` works as a guest")
+        return "\n".join(lines)
     lines = ["luatools: signed in" +
              (f" as {info['email']}" if info["email"] else "") + "."]
     if info["display_name"]:
@@ -547,6 +635,9 @@ def describe_lua_text(directory: Path | str = "") -> str:
                      + ("  (renews itself)" if info["refreshable"]
                         else "  (** no refresh token stored -- sign in again "
                              "when this expires **)"))
+    if pasted["present"]:
+        lines.append(f"  pasted    {pasted['path']} (used before the session, "
+                     f"and has no refresh)")
     lines.append("  the value is never printed. `zaku auth logout --service "
                  "luatools` removes it.")
     if info.get("warning"):
@@ -557,14 +648,19 @@ def describe_lua_text(directory: Path | str = "") -> str:
 def lua_token(directory: Path | str = "") -> str:
     """The lua.tools bearer to use now, or `""` for guest.
 
-    Three sources, in this order, and the order is the decision:
+    Four sources, in this order, and the order is the decision:
 
     1. **`ZY_FIXES_TOKEN` in the environment.** Still wins, because somebody
        may want it for CI or a one-off, and a variable a person exports by
        hand should not be silently ignored in favour of a file they may not
        know exists.
-    2. **The stored session.**
-    3. **Guest** -- `""`, which every caller already treats as "browse, and
+    2. **A token the operator pasted** (`store_lua_token`). After the variable
+       and before the session, because it is the credential somebody chose for
+       this machine; it has no expiry and no refresh token, so it is used until
+       the service refuses it rather than being second-guessed here.
+    3. **The stored session**, renewed on the way past when it is about to
+       expire.
+    4. **Guest** -- `""`, which every caller already treats as "browse, and
        refuse to download".
 
     **The renewal lives here rather than in `gamefixes`, and that is what keeps
@@ -582,6 +678,10 @@ def lua_token(directory: Path | str = "") -> str:
     from_env = os.environ.get(LUA_ENV_TOKEN, "").strip()
     if from_env:
         return from_env
+
+    pasted = load_lua_token(directory)
+    if pasted:
+        return pasted
 
     session = load_lua(directory)
     if not session.access:

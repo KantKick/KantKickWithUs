@@ -269,11 +269,27 @@ option name each one sets, and the page draws what it is given -- the same
 contract as the OS and provider pickers, for the same reason: a tab naming a
 source the command has no flag for is a button that dies in `parse_args`.
 
-**lua.tools is browsable and not fetchable from the panel**, and it offers no
-Fetch button rather than one that fails. Its archive needs a token and a build,
-and both live in `zaku fixes --fetch`. HVAuto is the opposite case -- fetchable
-by nobody without a browser -- so its rows show the Cloudflare obstacle and a
-disabled button. Two sources, two honest empty halves.
+**The one credential this page accepts is lua.tools', and it is pasted, not
+typed into an argv.** Its catalogue is public and its archive is not, so the
+panel has a password field and a `POST /api/fix-token` whose body carries the
+value. Three places a token must never reach decided the shape: a query string
+(history, access logs), a job's argv (`ps`, and the job log the page reads
+back), and any response body (`/api/status` answers a boolean). `Forget`
+removes the pasted token and leaves a signed-in session, because the two
+credentials have different lifetimes and mixing them would mean signing out to
+rotate one.
+
+**Fetch sends `--fetch --slot fix`, and that is the real reason `--slot` exists.**
+`--fetch` alone downloads the build the fix was cut for and then applies the
+zip: correct for a terminal, absurd behind a button on one catalogue row, where
+it queues a whole game for a 40 MB archive. The slot makes the panel's half an
+explicit choice of the command rather than a side effect of it. A release with
+no archive slot gets no button, and a rehearsal (`--dry-run`) is answered before
+the token gate, so the machine with no account can still read the plan.
+
+HVAuto is the opposite case -- fetchable by nobody without a browser -- so its
+rows show the Cloudflare obstacle and a disabled button. Two sources, two honest
+empty halves.
 
 **No count is reported as success when the list is empty.** "`lua.tools` has no
 fix for this title" is stated as an absence, with the title named, because a

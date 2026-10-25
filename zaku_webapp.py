@@ -244,6 +244,13 @@ KINDS = {
             "hvauto": ("--hvauto", False),
             "crakfiles": ("--crakfiles", False),
             "dry_run": ("--dry-run", False),
+            # lua.tools is the one source whose fetch is a *workflow*: the fix's
+            # lua pins a build, and `--fetch` downloads that build and then
+            # applies the zip. `--slot` narrows it to one slot, which is what
+            # the panel's Fetch button sends: `--fetch --slot fix` grabs the
+            # archive and stops, so the operator gets a file to apply rather
+            # than a game downloaded to their queue without being asked.
+            "fetch": ("--fetch", False),
         },
         "value_flags": {
             "out": "--out",
@@ -338,8 +345,14 @@ class Server:
     """The pieces the request handler needs, in one place to be testable."""
 
     def __init__(self, token: str = "", root: str | None = None,
-                 max_running: int = 0) -> None:
+                 max_running: int = 0, auth_dir: str = "") -> None:
         self.token = token
+        # Where a credential the page is handed gets stored. Empty means
+        # `fixauth.DEFAULT_DIR`, which is what the CLI uses -- and a check passes
+        # a temporary directory instead, because a suite that wrote a token into
+        # the operator's real credential store would be a suite that changes the
+        # machine it runs on.
+        self.auth_dir = auth_dir
         # `zakuro_cli.DEFAULT_ROOT`, not `appinfo.destination`: the question here
         # is what a run will be told to write into, and that default is chosen in
         # the argument parser where every other command's is.
@@ -415,6 +428,15 @@ class Server:
             # than after a job fails, because "Ryuu's catalogue is browsable" and
             # "an archive can be downloaded" are two different facts.
             "ryuu_ready": bool(fixauth.load().value or fixauth.ryuu_key()),
+            # The same question for lua.tools, and the same rule: a boolean, never
+            # a value. Three sources count, in `fixauth.lua_token`'s order -- the
+            # environment, a pasted token, a signed-in session -- because a
+            # panel that said "no token" while `ZY_FIXES_TOKEN` is exported
+            # would be telling the operator to paste what they already set.
+            "lua_ready": bool(
+                os.environ.get(fixauth.LUA_ENV_TOKEN, "").strip()
+                or fixauth.load_lua_token(self.auth_dir)
+                or fixauth.load_lua(self.auth_dir).access),
             "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
                        "options": sorted([*KINDS[k]["flags"],
                                           *KINDS[k]["value_flags"]])}
@@ -447,6 +469,31 @@ class Server:
         except SystemExit as exc:
             code = str(getattr(exc, "code", "") or "")
         return {"refuses": bool(code), "code": code, "path": str(target)}
+
+    # -- the lua.tools token the page is handed ------------------------
+
+    def store_lua_token(self, value: str) -> dict:
+        """Store a lua.tools token the operator pasted. **Never returns it.**
+
+        The one place in this file that writes something other than a job, and
+        it does it here rather than through an argv on purpose: `fixauth`'s rule
+        is that a credential never touches anything that can print it, and an
+        argv lands in `ps`, in a job's log and in a shell history. So the value
+        goes body -> this function -> a `0600` file, and the answer is a boolean.
+
+        A token that turns out to be wrong is not caught here -- nothing is sent
+        to the service, because the only place that can tell is a download, and
+        failing at the first fetch with the server's own 401 is more useful than
+        a second request that guesses.
+        """
+        fixauth.store_lua_token(value, directory=self.auth_dir)
+        return {"stored": True, "lua_ready": True}
+
+    def clear_lua_token(self) -> dict:
+        """Forget the pasted token. A signed-in session, if any, is untouched."""
+        return {"removed": fixauth.drop_lua_token(self.auth_dir),
+                "lua_ready": bool(fixauth.load_lua(self.auth_dir).access
+                                  or os.environ.get(fixauth.LUA_ENV_TOKEN, "").strip())}
 
     # -- asking what fixes exist ---------------------------------------
 
@@ -800,6 +847,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"cancelled": ok}, 202 if ok else 409)
         if path == "/api/jobs/clear":
             return self._json({"cleared": self.app.jobs.clear_finished()})
+        if path == "/api/fix-token":
+            return self._fix_token()
+        if path == "/api/fix-token/clear":
+            return self._json(self.app.clear_lua_token())
         if path == "/api/upload":
             return self._upload()
         if path == "/api/library":
@@ -920,6 +971,24 @@ class Handler(BaseHTTPRequestHandler):
         raw = urllib.parse.parse_qs(
             urllib.parse.urlparse(self.path).query).get("path", [""])[0].strip()
         return self.app.folder_answer(raw)
+
+    def _fix_token(self):
+        """Take a lua.tools token from the page, store it, and answer a boolean.
+
+        A `POST` with the value in the **body**, never the query string: a
+        credential in a URL lands in browser history and in any access log in
+        front of the socket, which is the same reason the event stream is the
+        only route that takes one that way -- and there it is the job's token,
+        not a third party's.
+        """
+        token = str(self._body().get("token") or "").strip()
+        if not token:
+            return self._json({"error": "no token given"}, 400)
+        try:
+            answer = self.app.store_lua_token(token)
+        except (OSError, ValueError) as exc:
+            return self._json({"error": str(exc)}, 400)
+        return self._json(answer, 201)
 
     def _fixes(self):
         """What one of the four fix catalogues publishes for one title.

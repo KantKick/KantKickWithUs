@@ -3099,7 +3099,11 @@ def _webapp_checks(record, web_mod, parser) -> None:
     import zakuro_cli
 
     token = "check-token"
-    app = web_mod.Server(token=token)
+    # A temporary credential directory, because this suite exercises the route
+    # that stores one. A check that wrote a token into `~/.local/share/zaku`
+    # would change the machine it runs on and could invalidate a real session.
+    app = web_mod.Server(token=token,
+                         auth_dir=_tf.mkdtemp(prefix="zaku-webauth-"))
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), web_mod.Handler)
     httpd.daemon_threads = True
     web_mod.Handler.app = app
@@ -3278,6 +3282,128 @@ def _webapp_checks(record, web_mod, parser) -> None:
         finally:
             _gf.resolve, _lf.for_name, _lf.fetch = _seams
 
+        # --- the lua.tools token, pasted by hand --------------------------
+        #
+        # The one route in this file that stores a credential, and the checks are
+        # about what it must *not* do: echo the value, or let it reach a body the
+        # page can read back.
+        _secret = "check-secret-token-123"
+        code, body = ask("/api/fix-token", method="POST", body={"token": _secret})
+        _stored = _json.loads(body) if code in (200, 201) else {}
+        record("web: a pasted lua.tools token is stored, and the answer says so "
+               "without being it",
+               code == 201 and _stored.get("stored") is True
+               and _stored.get("lua_ready") is True
+               and _secret.encode() not in body,
+               f"{code} {body[:120]}")
+
+        code, body = ask("/api/status")
+        _status = _json.loads(body)
+        record("web: and the status the page reads reports the token exists, "
+               "never its value",
+               _status.get("lua_ready") is True and _secret.encode() not in body,
+               f"lua_ready={_status.get('lua_ready')}")
+
+        record("web: an empty token is refused rather than stored",
+               ask("/api/fix-token", method="POST", body={"token": " "})[0] == 400)
+
+        code, body = ask("/api/fix-token/clear", method="POST")
+        _cleared = _json.loads(body) if code == 200 else {}
+        _after = _json.loads(ask("/api/status")[1])
+        record("web: forgetting the token removes it, and the page is told",
+               _cleared.get("removed") is True
+               and _cleared.get("lua_ready") is False
+               and _after.get("lua_ready") is False,
+               f"{code} {body[:90]}")
+
+        # The page's own half of it: an element, a reader, and a tab gate. A
+        # route nothing on the page calls is an API the operator cannot reach,
+        # and a credential box shown under a tab that cannot use it is an
+        # invitation to paste a secret into a field that ignores it -- which is
+        # why the row is display-gated on the lua tab and not merely labelled.
+        _page = (web_mod.STATIC / "index.html").read_text(encoding="utf-8")
+        record("web page: the lua.tools token has a password field, and the field "
+               "posts to the route that stores it",
+               'id="fix-token"' in _page and 'type="password"' in _page
+               and _page.count("/api/fix-token") >= 2,
+               "no token field, or nothing that posts it")
+        record("web page: and the row is only shown on the source that takes a "
+               "token, because the other three take none",
+               'id="fix-token-row"' in _page
+               and '$("#fix-token-row").style.display' in _page
+               and 'fixSource.id === "lua"' in _page,
+               "the token row is not gated on the lua tab")
+        record("web page: and a lua.tools Fetch sends `--fetch --slot fix`, so "
+               "the button grabs the archive rather than the build behind it",
+               'options.fetch = true' in _page
+               and 'options.slot = "fix"' in _page,
+               "the page's Fetch does not ask for the archive slot")
+
+        # --- `--fetch --slot fix` grabs the archive and nothing else ------
+        #
+        # This is what the panel's Fetch sends for lua.tools. The assertion is on
+        # the slots actually requested from the service: the full `--fetch`
+        # downloads the lua *and* the build it pins, which is a game-sized job
+        # behind a button that says "Fetch" on one archive row.
+        import contextlib as _ctxlib
+        import io as _io
+        import fixauth as _fa
+        _slots: list[str] = []
+        _fix_out = Path(_tf.mkdtemp(prefix="zaku-fixpanel-"))
+
+        def _fetch_slot_from(release):
+            """Run the panel's Fetch argv for one release, seams patched.
+
+            The seams are the store lookup, the catalogue and the download, so
+            everything this measures is the command's own branch choice. The
+            download is recorded rather than performed: what is being checked is
+            *which slots* it asks for, and no bytes are needed to answer that.
+            """
+            _gf.resolve = lambda q: _gf.Resolved(appid="552520",
+                                                 name="Far Cry 5",
+                                                 in_catalogue=True)
+            _gf.fixes = lambda appid: [release]
+            _gf.download = lambda fix_id, slot, dest, token="": (
+                _slots.append(slot), Path(dest))[1]
+            _fa.lua_token = lambda directory="": "tok"
+            _argv = zakuro_cli.build_parser().parse_args(
+                ["fixes", "552520", "--fetch", "--slot", "fix", "--out",
+                 str(_fix_out)])
+            _ctx = zakuro_cli.Context(args=_argv, creds=None, queue=None)
+            with _ctxlib.redirect_stdout(_io.StringIO()), \
+                    _ctxlib.redirect_stderr(_io.StringIO()):
+                return zakuro_cli.cmd_fixes(_ctx)
+
+        _saved = (_gf.resolve, _gf.fixes, _gf.download, _fa.lua_token)
+        try:
+            _code = _fetch_slot_from(_gf.Fix(
+                id="fix-1", appid="552520", title="22672075",
+                fix_filename="552520.zip", has_fix=True))
+        finally:
+            (_gf.resolve, _gf.fixes, _gf.download, _fa.lua_token) = _saved
+        record("web: a lua.tools fetch from the panel takes the archive slot "
+               "and stops, rather than downloading the build",
+               _code == 0 and _slots == [_gf.SLOT_FIX],
+               f"exit {_code}, slots {_slots}")
+
+        # A release whose only slot is the lua has no archive to grab, and the
+        # refusal names the slot rather than quietly taking the other one.
+        _slots.clear()
+        _refusal = ""
+        _saved = (_gf.resolve, _gf.fixes, _gf.download, _fa.lua_token)
+        try:
+            try:
+                _fetch_slot_from(_gf.Fix(id="fix-2", appid="552520",
+                                         manifest_filename="552520.lua",
+                                         has_manifest=True))
+            except SystemExit as exc:
+                _refusal = str(exc)
+        finally:
+            (_gf.resolve, _gf.fixes, _gf.download, _fa.lua_token) = _saved
+        record("web: and a release with no archive slot is refused by name, not "
+               "downloaded as something else",
+               "no fix slot" in _refusal and not _slots, _refusal[:100])
+
         # --- and the page draws it ----------------------------------------
         _page = ask("/")[1]
         record("web: the page carries the fix panel, and its tabs are built from "
@@ -3286,6 +3412,11 @@ def _webapp_checks(record, web_mod, parser) -> None:
                                         b"drawFixSources", b'id="apply-archive"'))
                and b"fix_sources" in _page,
                f"{len(_page)} bytes")
+        record("web: and the panel offers a token field, which is a password "
+               "input rather than a text box",
+               b'type="password" id="fix-token"' in _page
+               and b'id="fix-token-forget"' in _page,
+               "token field")
 
         # --- applying an archive the operator has -------------------------
         #

@@ -3370,6 +3370,26 @@ MUTATIONS = [
         '      <div class="opts"></div>',
         "the page carries the fix panel",
     ),
+    # The two ways the token half of the panel lies: it hands the secret back in
+    # the answer, or the button meant to grab one archive takes the other slot.
+    (
+        "web: the token route echoes the token it stored, so a credential lands "
+        "in the body the page reads back -- and in whatever logs that body",
+        "zaku_webapp.py",
+        '        return {"stored": True, "lua_ready": True}',
+        '        return {"stored": True, "lua_ready": True, "token": value}',
+        "without being it",
+    ),
+    (
+        "web: the panel's Fetch takes the manifest slot instead of the archive, "
+        "so the button that should hand over a zip downloads a lua and stops",
+        "zakuro_cli.py",
+        '            step("fetching the fix")\n'
+        '            gamefixes.download(fix.id, gamefixes.SLOT_FIX, archive, token=token)',
+        '            step("fetching the fix")\n'
+        '            gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, archive, token=token)',
+        "takes the archive slot and stops",
+    ),
 ]
 
 

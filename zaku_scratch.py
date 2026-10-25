@@ -75,6 +75,7 @@ RESIDUE_PREFIXES: tuple[str, ...] = (
     "zaku-guard-",
     "zaku-fixjobs-",
     "zaku-fixpanel-",
+    "zaku-webauth-",
     "zaku-credit-",
     "zaku-credit-fetch-",
     "zaku-credit-excluded-",

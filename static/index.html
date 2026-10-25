@@ -447,6 +447,14 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         <button class="act go" id="fix-ask">Look up</button>
       </div>
       <div class="opts" id="fix-sources"></div>
+      <div class="pathrow" id="fix-token-row" style="margin-top:8px">
+        <input type="password" id="fix-token" spellcheck="false" class="pathbox"
+          autocomplete="off"
+          placeholder="lua.tools token — pasted once, stored on this machine">
+        <button class="act" id="fix-token-store">Store token</button>
+        <button class="act" id="fix-token-forget">Forget</button>
+      </div>
+      <div class="hint" id="fix-token-note"></div>
       <div class="hint" id="fix-note"></div>
       <div class="rows" id="fix-rows"><div class="empty">no catalogue asked yet</div></div>
       <div class="pathrow" style="margin-top:10px">
@@ -871,11 +879,81 @@ function packOptions(kindName) {
 // jobs are where writing belongs.
 let fixSource = null;          // one entry of `status.fix_sources`
 const fixLast = { appid: "", game: "" };
+// The last catalogue answer, kept so the token row can repaint the rows it
+// decides the disabled state of -- storing a token turns Fetch on, and a panel
+// that only updated its note would leave the button greyed until the operator
+// asked the catalogue again for an answer it already had.
+let fixLastAnswer = null;
+
+// The lua.tools token the operator pastes. **It goes in the body of a POST and
+// nowhere else** -- not a query string (that lands in history and access logs),
+// not the job argv (that lands in `ps` and in a job's log), and it is never read
+// back out: `/api/status` says whether one exists and nothing more. The field is
+// a password input so it cannot be shoulder-read or autofilled from a saved form.
+let luaReady = false;
+
+function paintToken() {
+  $("#fix-token-note").textContent = luaReady
+    ? "lua.tools: a token is stored here. Fetch grabs the fix archive; it is "
+      + "not printed back."
+    : "lua.tools: no token. Browsing works; fetching needs one pasted above, or "
+      + "`zaku auth luatools --code`.";
+  $("#fix-token-note").className = luaReady ? "hint good" : "hint";
+  $("#fix-token-forget").disabled = !luaReady;
+  if (fixSource && fixSource.id === "lua" && fixLastAnswer) {
+    renderFixRows(fixLastAnswer);
+  }
+}
+
+async function storeToken() {
+  const box = $("#fix-token");
+  const value = box.value.trim();
+  const note = $("#fix-token-note");
+  if (!value) { note.textContent = "paste a token first"; note.className = "hint bad"; return; }
+  try {
+    const answer = await api("/api/fix-token", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: value }),
+    });
+    // Cleared whatever the answer: a field still holding it is a field a
+    // screenshot or a screen-share can read.
+    box.value = "";
+    if (!answer || answer.error) throw new Error((answer && answer.error) || "not stored");
+    luaReady = Boolean(answer.lua_ready);
+    paintToken();
+  } catch (e) {
+    note.textContent = e && e.message ? e.message : String(e);
+    note.className = "hint bad";
+  }
+}
+
+async function forgetToken() {
+  const note = $("#fix-token-note");
+  try {
+    const answer = await api("/api/fix-token/clear", { method: "POST" });
+    luaReady = Boolean(answer && answer.lua_ready);
+    paintToken();
+  } catch (e) {
+    note.textContent = e && e.message ? e.message : String(e);
+    note.className = "hint bad";
+  }
+}
+$("#fix-token-store").onclick = storeToken;
+$("#fix-token-forget").onclick = forgetToken;
+$("#fix-token").addEventListener("keydown", (e) => { if (e.key === "Enter") storeToken(); });
 
 function paintTabs() {
   for (const b of document.querySelectorAll("#fix-sources button")) {
     b.setAttribute("aria-pressed", String(fixSource && b.dataset.source === fixSource.id));
   }
+  // The token is lua.tools' alone: Ryuu takes a cookie and the two link
+  // catalogues take nothing. A credential box sitting under a tab that cannot
+  // use it invites the operator to paste a secret into a field that will ignore
+  // it, so it is only there when the tab it belongs to is.
+  // `style.display`, not the `hidden` attribute: `.pathrow` sets `display: flex`
+  // and a class selector beats the attribute, so `hidden` would change nothing.
+  $("#fix-token-row").style.display =
+    fixSource && fixSource.id === "lua" ? "" : "none";
 }
 
 function drawFixSources(sources) {
@@ -910,6 +988,7 @@ async function askFixes() {
     // The command's own refusal, verbatim. An unreachable catalogue and a title
     // the store does not know are different answers and this file does not get
     // to paraphrase either of them.
+    fixLastAnswer = null;
     $("#fix-count").textContent = "";
     $("#fix-rows").innerHTML = "";
     $("#fix-rows").appendChild(el("div", "empty", "nothing to show"));
@@ -922,6 +1001,7 @@ async function askFixes() {
   $("#fix-game").value = a.appid ? String(a.appid) : game;
   // An empty catalogue is stated as an absence, never as a success with no
   // rows -- DESIGN.md's rule 1 is exactly this case.
+  fixLastAnswer = a.count ? a : null;
   if (!a.count) {
     $("#fix-count").textContent = "";
     $("#fix-rows").innerHTML = "";
@@ -965,13 +1045,21 @@ function renderFixRows(a) {
     if (f.obstacle) left.appendChild(el("div", "why", f.obstacle));
     row.appendChild(left);
     const acts = el("div", "acts");
-    // lua.tools offers no Fetch here on purpose: its archive needs a token and
-    // a build, and the workflow for it is `zaku fixes --fetch` (Get a game ->
-    // apply its fix). A button this page cannot make work is not offered.
-    if (fixSource && fixSource.id !== "lua") {
+    // lua.tools is the one source whose fetch is a workflow, and the panel asks
+    // for the narrow half of it: `--fetch --slot fix` grabs the archive and
+    // stops. A release with only a manifest slot has no archive to grab, so it
+    // gets no button -- the lua it ships is fetched by `zaku fixes --fetch`.
+    const hasArchive = fixSource && (fixSource.id === "lua"
+      ? (f.slots || []).includes("fix")
+      : true);
+    if (fixSource && hasArchive) {
       const btn = el("button", "act", "Fetch");
-      btn.disabled = Boolean(f.obstacle) || !f.applicable;
-      btn.title = f.obstacle || `fetch ${f.filename || "the archive"} into the folder above`;
+      const why = f.obstacle
+        || (fixSource.id === "lua" && !luaReady
+            ? "paste a lua.tools token above first"
+            : "");
+      btn.disabled = Boolean(why) || !f.applicable;
+      btn.title = why || `fetch ${f.filename || "the archive"} into the folder above`;
       btn.onclick = () => fetchFix(a, f);
       acts.appendChild(btn);
     }
@@ -987,6 +1075,12 @@ async function fetchFix(a, f) {
   // The flag name the source declares, so a source added to the server's table
   // reaches this without a second list here.
   if (fixSource.option) options[fixSource.option] = true;
+  if (fixSource.id === "lua") {
+    // The narrow half of `zaku fixes --fetch`: the archive, not the build it was
+    // cut for. `--slot` is what makes that a choice rather than a side effect.
+    options.fetch = true;
+    options.slot = "fix";
+  }
   const target = fixLast.appid || $("#fix-game").value.trim();
   note.textContent = `fetching ${f.filename || f.name} from ${a.label}\u2026`;
   note.className = "hint";
@@ -1278,6 +1372,10 @@ api("/api/status").then((s) => {
     const tab = document.querySelector('#fix-sources button[data-source="ryuu"]');
     if (tab) tab.title = "Ryuu's catalogue is public, but an archive needs a credential";
   }
+  // Whether lua.tools can fetch, as a boolean the server computed. The token
+  // itself never comes back over the wire -- there is nothing here to read.
+  luaReady = Boolean(s.lua_ready);
+  paintToken();
 
   // ---- the pickers the server owns -------------------------------------
   //

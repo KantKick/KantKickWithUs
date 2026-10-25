@@ -3068,11 +3068,35 @@ name, switching tabs and coming back all cost one catalogue request and no
 archive bytes. **Fetch is a queued job**, not a request the browser waits on,
 and it is the only path that writes — which is why it has a bar and a log.
 
-**lua.tools is browsable and not fetchable from here**, and the page says so by
-not offering the button: its archive needs a token and a build, and the workflow
-for it is `zaku fixes <appid> --fetch` (or Get a game with *apply its fix*
-ticked). HVAuto is the other way round — a catalogue you can read and cannot
-fetch, so its rows carry a Cloudflare obstacle and a disabled button.
+**lua.tools is browsable without an account and fetchable with a pasted token.**
+Its catalogue is public; its archive is not. So the panel carries a password
+field, and the value goes in the **body** of `POST /api/fix-token` and nowhere
+else — not a query string (browser history, access logs), not a job's argv
+(`ps`, and the job's own log). `fixauth.store_lua_token` writes it `0600` beside
+the session and the answer is a boolean: `/api/status` says whether a token
+exists and never what it is, and the field is cleared on the way out whatever
+the server said. **Forget** is `POST /api/fix-token/clear`, and it leaves a
+signed-in session alone, because a pasted token and a session are two
+credentials with two lifetimes. Until one exists the Fetch button is disabled
+with *paste a lua.tools token above first* rather than queuing a job that will
+refuse.
+
+The row is on the lua.tools tab only. Ryuu takes a cookie and the two link
+catalogues take nothing, so a token box under either would be a field that
+ignores what is typed into it. That is also why it is hidden with
+`style.display` rather than the `hidden` attribute: `.pathrow` sets
+`display: flex`, and a class selector beats the attribute.
+
+**Fetch for lua.tools sends `--fetch --slot fix`.** Not `--fetch`: that one
+downloads the build the fix was cut for and then applies the zip, which is right
+in a terminal and wrong behind a button on one archive row — it would put a game
+the operator never asked for into the queue. The slot narrows it to the archive
+and stops, and a release with no archive slot gets no button at all. `--dry-run`
+is checked before the token gate in that branch, so a rehearsal on a machine with
+no account still prints the plan instead of refusing.
+
+HVAuto is the other way round — a catalogue you can read and cannot fetch, so
+its rows carry a Cloudflare obstacle and a disabled button.
 
 The four tabs are drawn from `/api/status`, not from a list in the HTML, for the
 reason the OS and provider pickers are: a tab naming a source the command has no
@@ -3595,22 +3619,25 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1826 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
+python zaku_check.py     # 1836 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 315 mutations, each shown to turn a check red
+python _redability.py    # 317 mutations, each shown to turn a check red
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2308 distinct checks across the suites above; 2356 with `manifest_check`.**
+**2318 distinct checks across the suites above; 2366 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the 1826** —
-adding them again is what made the previous `1679` wrong. Only `manifest_check` is
+58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the
+1836** — adding them again is what made the previous `1679` wrong. Only
+`manifest_check` is
 genuinely additional. (These figures are read off the **2026-10-25** runs. The last
-six are `_webapp_checks`', for the fix panel and `/api/fixes`; before them the 41
+ten are `_webapp_checks`', for the fix panel, `/api/fixes` and the lua.tools
+token — six for the four-source panel, four for the token and its Fetch; before
+them the 41
 `_link_checks` the HVAuto and CrakFiles catalogues added -- and before those the
 ManifestHub corroboration work and its 25 offline `_keypool_checks`, then the
 Ryuu JSON switch, whose 25 page-parser checks became 22 catalogue checks, then
@@ -3644,12 +3671,12 @@ hubcap endpoints — **67 requests, 17 distinct URLs, all under a 20-second
 timeout**. Where the network answers that is 61 s and green; where it blackholes,
 67 × 20 s is past the driver's own 600 s child timeout and the sweep dies at the
 gate. `_redability._offline()` now refuses every non-loopback request and prints
-how many it refused: the baseline is **1007 checks, 0 failed, ~55 s, 51 refused
+how many it refused: the baseline is **1017 checks, 0 failed, ~55 s, 53 refused
 (17 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
-The full sweep is therefore bounded, not hung: **315 mutations × ~55 s ≈ 4.8
+The full sweep is therefore bounded, not hung: **317 mutations × ~55 s ≈ 4.8
 hours**, so it is a background run. `--only` remains the thing a commit needs.
 
 `verify_depot.py` is not a test but the audit that makes the others mean

@@ -2887,6 +2887,22 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
     if not found:
         raise SystemExit(f"no fix is published for {target.name or appid}")
     fix = _pick_fix(found)
+    # **`--slot` here means "fetch this one and stop", not "which of the two
+    # this command fetches anyway".** It exists because a front end asking for
+    # the fix archive does not want the build: `zaku fixes --fetch` downloads the
+    # game the fix was cut for and then applies the zip, which is right for a
+    # terminal and wrong for a button labelled Fetch on one catalogue row. The
+    # default path is untouched, ordering rule and all.
+    only = (getattr(ctx.args, "slot", "") or "").strip().lower()
+    if only and only not in gamefixes.SLOTS:
+        raise SystemExit(
+            f"--slot {only!r} is not a slot. It is "
+            + " or ".join(repr(s) for s in gamefixes.SLOTS) + ".")
+    if only and not fix.has_slot(only):
+        raise SystemExit(
+            f"this fix has no {only} slot. It carries "
+            + (", ".join(s for s in gamefixes.SLOTS if fix.has_slot(s))
+               or "neither slot") + ".")
     # **`fixauth.lua_token`, not `gamefixes.env_token`** -- environment first,
     # then the stored session, renewed on the way past if it is about to
     # expire. Resolved here, once, and passed down as the parameter every
@@ -2901,6 +2917,52 @@ def _fetch_one_fix(ctx: Context, target, found: list, out_dir: Path) -> int:
     # down to `cmd_luatools` where the gate used to live. A rehearsal that stops
     # at the *last* step has already done the first two.
     dry_run = bool(getattr(args, "dry_run", False))
+
+    # ---- 0. one slot, and nothing else ----
+    if only == gamefixes.SLOT_MANIFEST:
+        named = out_dir / fixapply.manifest_slot_name(fix)
+        if dry_run:
+            step(f"would fetch the lua pinning the build: {named} "
+                 f"(1 of {gamefixes.DAILY_LIMIT} today)")
+            return 0
+        if not token:
+            raise SystemExit(
+                f"the lua is fetched with a lua.tools token and none is set. "
+                f"Either set {gamefixes.ENV_TOKEN}, run `zaku auth luatools "
+                f"--token <TOKEN>`, or point at a lua you have with --for-lua.")
+        step("fetching the lua pinning the build")
+        gamefixes.download(fix.id, gamefixes.SLOT_MANIFEST, named, token=token)
+        log.note(f"  it names the build: pass it on with --for-lua \"{named}\"")
+        return 0
+    if only == gamefixes.SLOT_FIX:
+        given = (getattr(args, "from_zip", "") or "").strip()
+        archive = Path(given).expanduser() if given else \
+            out_dir / fix.filename(gamefixes.SLOT_FIX)
+        if given:
+            step(f"using the fix you named: {archive}")
+        elif dry_run:
+            # Before the token gate, not after: a rehearsal sends no request, so
+            # requiring a credential to print the plan would make `--dry-run`
+            # fail on exactly the machine that needs it most -- the one with no
+            # account yet, reading what the fetch would do before signing in.
+            step(f"would fetch the fix: {archive} "
+                 f"(1 of {gamefixes.DAILY_LIMIT} today)")
+            return 0
+        elif not token:
+            # The same refusal `gamefixes.download` would raise, but said before
+            # a directory is created, and naming the two things that fix it.
+            raise SystemExit(
+                f"fetching the fix's own zip needs a lua.tools token, and none "
+                f"is set. Either set {gamefixes.ENV_TOKEN}, store one with "
+                f"`zaku auth luatools --token <TOKEN>`, or point at a zip you "
+                f"already have with --from.")
+        else:
+            step("fetching the fix")
+            gamefixes.download(fix.id, gamefixes.SLOT_FIX, archive, token=token)
+        log.note("  apply it with:")
+        log.note(f"    zaku fixapply \"<game dir>\" --from \"{archive}\" "
+                 f"--fix-id {fix.id}" + (f" --title {fix.title}" if fix.title else ""))
+        return 0
 
     # ---- 1. the lua ----
     lua = Path(args.for_lua).expanduser() if getattr(args, "for_lua", "") else None
@@ -3406,12 +3468,37 @@ def cmd_auth(ctx: Context) -> int:
 
     if action == "luatools":
         code = (getattr(ctx.args, "code", "") or "").strip()
+        pasted = (getattr(ctx.args, "token", "") or "").strip()
+        if pasted:
+            # **The token route: no network, no exchange, no refresh token.**
+            # It exists because a token somebody already has in hand is a
+            # credential, and the only other way in was a Discord login code --
+            # which is fine until the bot is unreachable or the session has no
+            # refresh and expires. Stored beside the session and used until the
+            # service refuses it; `lua_token` orders the four sources.
+            try:
+                where_token = fixauth.store_lua_token(pasted)
+            except (OSError, ValueError) as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+            if as_json:
+                print(json.dumps({"stored": True,
+                                  **fixauth.describe_lua_token()}, indent=1))
+            else:
+                log.note(f"stored at {where_token}")
+                log.note("  the value is never printed. It has no refresh token, "
+                         "so it works until the service refuses it; "
+                         "`zaku auth logout --service luatools` removes it.")
+            return 0
         if not code:
-            print("the login code goes after --code", file=sys.stderr)
+            print("a login code goes after --code, or a token after --token",
+                  file=sys.stderr)
             print("  run `/login` in the LuaTools Discord bot; it answers with a "
                   "6-character code that is valid for five minutes",
                   file=sys.stderr)
             print("  then: zaku auth luatools --code ABC123", file=sys.stderr)
+            print("  or paste a token you already have: zaku auth luatools "
+                  "--token <TOKEN>", file=sys.stderr)
             print("  browsing needs none of this: `zaku fixes` works as a guest",
                   file=sys.stderr)
             return 2
@@ -3441,8 +3528,13 @@ def cmd_auth(ctx: Context) -> int:
         # logout that left a live key behind would report a removal it did not do.
         removed_key = fixauth.drop_ryuu_key()
         removed_lua = False
+        removed_lua_token = False
         if wanted in ("", "luatools"):
+            # The pasted token goes with the session: both are lua.tools
+            # credentials, and a logout that left one behind would report a
+            # removal it did not do -- the same rule the Ryuu key follows.
             removed_lua = fixauth.drop_lua()
+            removed_lua_token = fixauth.drop_lua_token()
         if as_json:
             print(json.dumps({"removed": removed, "key_removed": removed_key,
                               "luatools_removed": removed_lua,
@@ -3457,13 +3549,17 @@ def cmd_auth(ctx: Context) -> int:
             log.note("no stored credential to remove")
         if removed_lua:
             log.note(f"removed {fixauth.lua_session_path()}")
+        if removed_lua_token:
+            log.note(f"removed {fixauth.lua_token_path()}")
         return 0
 
     info = fixauth.describe()
     key = fixauth.describe_ryuu_key()
     if as_json:
         print(json.dumps({**info, "key": key,
-                          "luatools": fixauth.describe_lua()}, indent=1))
+                          "luatools": fixauth.describe_lua(),
+                          "luatools_token": fixauth.describe_lua_token()},
+                         indent=1))
     else:
         print(fixauth.describe_text())
         print("")
@@ -3472,7 +3568,8 @@ def cmd_auth(ctx: Context) -> int:
         print(fixauth.describe_lua_text())
     return 1 if not (info["present"] or key["present"]
                      or key["from_env"]
-                     or fixauth.describe_lua()["present"]) else 0
+                     or fixauth.describe_lua()["present"]
+                     or fixauth.describe_lua_token()["present"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -5456,7 +5553,10 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "Ryuu, HVAuto and CrakFiles publish archives and no lua "
                         "pinning a build, so only 'fix' is fetchable and "
                         "'manifest' is refused with the reason rather than "
-                        "quietly fetching the other one")
+                        "quietly fetching the other one. With --fetch it means "
+                        "'fetch this one and stop': 'fix' grabs the archive "
+                        "without downloading the build it was made for, and "
+                        "'manifest' grabs the lua alone")
     p.add_argument("--dry-run", action="store_true",
                    help="with --ryuu/--hvauto/--crakfiles, say which archive "
                         "would be fetched and where; with --fetch, rehearse the "
@@ -5510,6 +5610,12 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "`zaku auth luatools`. Single-use and valid for five "
                         "minutes; exchanging it stores a session that renews "
                         "itself. Never echoed back")
+    p.add_argument("--token", default="", metavar="TOKEN",
+                   help="a lua.tools access token you already have, for "
+                        "`zaku auth luatools --token`. Stored beside the "
+                        "session and used until the service refuses it -- it "
+                        "carries no refresh token, which is the difference "
+                        "between this and `--code`. Never echoed back")
     p.add_argument("--service", default="", metavar="NAME",
                    choices=["", "luatools"],
                    help="with `logout`, remove only this service's credential. "

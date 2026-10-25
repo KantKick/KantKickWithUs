@@ -4,11 +4,28 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2308** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1826 -- **1826 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2318** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1836 -- **1836 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2356** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **315**.
+`buildinfo_check` 183; plus `selftest` 482. **2366** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **317**.
+
+> **2026-10-25, the token and the button.** The fix panel got the one credential
+> lua.tools needs: a password field, `POST /api/fix-token` writing a `0600` file,
+> `/api/status` answering a boolean and never the value, and a Fetch that sends
+> `--fetch --slot fix` so the archive is what arrives rather than the build it
+> was cut for. `zaku_check` 1826 -> **1836** (+10: four route, three page, two
+> command, one tab gate), mutations 315 -> **317**, and all ten `--only "web:"`
+> mutations measured red -- including the two added here, one echoing the token
+> back in the response and one swapping the slot.
+>
+> **The finding was the order of two `elif`s in a branch written minutes
+> earlier.** `--fetch --slot fix` consulted the token before `--dry-run`, so a
+> rehearsal demanded a credential it would not spend. The machine with no
+> account -- the one that wants to read the plan before signing in -- was the one
+> that got the refusal. Nothing caught it but rereading the branch; the check
+> that covers it does not, because the panel never sends `--dry-run` and a
+> signed-in host never took the other path.
 
 > **2026-10-25.** The first move was the two link catalogues -- `fixes_check` 165
 > -> **206** (+41, `_link_checks`), mutations 301 -> **311**, all ten red through
@@ -175,8 +192,8 @@ the baseline failed before a single mutation ran: `scratch: and every prefix the
 modules create is one the sweep looks for [uncovered: zaku_check.py:...]`. The
 guard added on 2026-10-24 for exactly this found it on the first run.
 
-`1826 passed, 0 failed`; 2308 distinct with `selftest` 482, 2356 with
-`manifest_check` 48; 315 mutations.
+`1836 passed, 0 failed`; 2318 distinct with `selftest` 482, 2366 with
+`manifest_check` 48; 317 mutations.
 
 ## 2026-10-25 - two more fix sources, and the one of them that cannot be fetched
 
