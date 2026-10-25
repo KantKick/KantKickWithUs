@@ -269,15 +269,36 @@ option name each one sets, and the page draws what it is given -- the same
 contract as the OS and provider pickers, for the same reason: a tab naming a
 source the command has no flag for is a button that dies in `parse_args`.
 
-**The one credential this page accepts is lua.tools', and it is pasted, not
-typed into an argv.** Its catalogue is public and its archive is not, so the
-panel has a password field and a `POST /api/fix-token` whose body carries the
-value. Three places a token must never reach decided the shape: a query string
+**The credentials this page accepts are pasted, never typed into an argv.** Four
+secrets, one route, one file each: `lua` (a lua.tools token), `ryuu_cookie` and
+`ryuu_key` (either is enough for an archive), and `hubcap` (a manifest provider's
+key). `POST /api/credential` takes the service and the value in its **body**.
+Three places a secret must never reach decided that shape: a query string
 (history, access logs), a job's argv (`ps`, and the job log the page reads
-back), and any response body (`/api/status` answers a boolean). `Forget`
-removes the pasted token and leaves a signed-in session, because the two
-credentials have different lifetimes and mixing them would mean signing out to
-rotate one.
+back), and any response body -- `/api/status` answers a `ready` boolean per
+service and nothing else.
+
+**One row per secret, placed where it is used.** `lua` under the lua.tools tab,
+the two Ryuu ones under Ryuu, and `hubcap` beside the *provider picker* on the
+download panel, because hubcap is a manifest provider rather than a fix
+catalogue. `CREDS_FOR_FIX` in the page is that placement, and the page's rows
+are drawn from the server's `credentials` list rather than written in the HTML --
+the same contract as the fix tabs and the OS picker. `Forget` removes one file:
+the pasted lua.tools token leaves a signed-in session alone, and the Ryuu key
+leaves the cookie, because those are credentials with different lifetimes and a
+shared button must not sign anybody out.
+
+**The environment wins, and the page says so.** Every reader in `fixauth` checks
+its variable before its file, so a row whose variable is exported reports
+`from_env` and its note says a paste would be shadowed. That is the only honest
+thing a field can do in front of a credential it does not outrank.
+
+**A stored key must be one the driver reads.** `provider.Ryuu()` and
+`provider.Hubcap()` compose argument → environment → file, through
+`fixauth.ryuu_key()` / `hubcap_key()`. Hubcap was environment-only until this
+field existed, which meant the page had nowhere to put a key; the check that
+fails if the store stops being consulted is
+`provider: a hubcap key stored by the page is the key the provider sends`.
 
 **Fetch sends `--fetch --slot fix`, and that is the real reason `--slot` exists.**
 `--fetch` alone downloads the build the fix was cut for and then applies the

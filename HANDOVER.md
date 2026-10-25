@@ -577,22 +577,22 @@ nothing.
 
 Read off the 2026-10-25 runs, which are the 2026-10-24 figures plus `fixes_check`'
 41 `_link_checks` for the HVAuto and CrakFiles catalogues, their ten mutations, and
-the fix panel's ten checks and six mutations (the figures this file used to carry
+the fix panel's fifteen checks and six mutations (the figures this file used to carry
 were 1638, and 1693 after the checkpoint, before the stall watch; 1779 and 2261
 before the link catalogues):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **1836**, 0 failed | clean-tree run on 2026-10-25, after the lua.tools token and its Fetch, the fix panel and `/api/fixes`, the HVAuto/CrakFiles catalogues, the checkpoint, the stall watch, `pics_check`, the app-info keys, the real Ryuu catalogue, the fixture-sibling guard and the two residue-sweep checks |
+| `zaku_check` | **1843**, 0 failed | clean-tree run on 2026-10-25, after the four stored credentials and their rows, the fix panel and `/api/fixes`, the HVAuto/CrakFiles catalogues, the checkpoint, the stall watch, `pics_check`, the app-info keys, the real Ryuu catalogue, the fixture-sibling guard and the two residue-sweep checks |
 | `prep_check` | **58** | |
 | `selftest` | **482** | |
 | `manifest_check` | **48** | |
-| | **2318**, or **2366** with `manifest_check` | distinct: `prep_check` is already inside `zaku_check` |
-| `_redability` | **317** mutations | 6 for the fix panel, two of them the lua.tools token, 10 for the HVAuto/CrakFiles catalogues, 5 for `osarch`/`config.language`/the low-id rule, 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch, 1 for a fixture root that is its own `mkdtemp` directory again, 1 for a residue sweep that drops `prep-check-` and finds nothing; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
+| | **2325**, or **2373** with `manifest_check` | distinct: `prep_check` is already inside `zaku_check` |
+| `_redability` | **318** mutations | 6 for the fix panel, one of them the credential route, one the hubcap store, 10 for the HVAuto/CrakFiles catalogues, 5 for `osarch`/`config.language`/the low-id rule, 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch, 1 for a fixture root that is its own `mkdtemp` directory again, 1 for a residue sweep that drops `prep-check-` and finds nothing; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
 
 The driver's baseline no longer uses the network at all, which is what the older notes here
 were waiting on. `_redability._offline()` refuses every non-loopback request for the length of
-a run and counts them: the baseline is **1017 checks, 0 failed, ~55 s, 53 requests refused (17
+a run and counts them: the baseline is **1024 checks, 0 failed, ~55 s, 53 requests refused (17
 distinct)** — `store.steampowered.com`, `lua.tools`, `manifest.luastools.xyz`,
 `hubcapmanifest.com`. Loopback is let through because the web seam serves its own page on
 127.0.0.1 and that is the thing under test. `buildinfo_check`'s seven `_fetch_one_fix`
@@ -601,7 +601,7 @@ name; they now take `_resolved_recorded()`, built from `real_fixes_3768760.json`
 
 **The five `osarch`/language mutations can now be measured through the driver**
 (`--only osarch`), and the hand measurement they got was the workaround this removed. Full
-sweep arithmetic, measured rather than guessed: 317 mutations x ~55 s per child plus one
+sweep arithmetic, measured rather than guessed: 318 mutations x ~55 s per child plus one
 baseline is **about 4.8 hours**, so it is a background run, not a tool-call one; `--only`
 remains what a commit needs. Its prints are flushed, so the log of such a run shows progress
 instead of nothing until exit.

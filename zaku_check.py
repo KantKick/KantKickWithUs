@@ -3282,57 +3282,134 @@ def _webapp_checks(record, web_mod, parser) -> None:
         finally:
             _gf.resolve, _lf.for_name, _lf.fetch = _seams
 
-        # --- the lua.tools token, pasted by hand --------------------------
+        # --- the credentials the page may store ----------------------------
         #
-        # The one route in this file that stores a credential, and the checks are
-        # about what it must *not* do: echo the value, or let it reach a body the
-        # page can read back.
+        # Four secrets behind one route, and the checks are about the two things
+        # a store like this gets wrong: echoing a value back, and writing a file
+        # that nothing reads. The second is the reason the provider half is here
+        # -- `Hubcap()` was environment-only until the page grew a field for it.
+        import fixauth as _fa
+        import provider as _prov
         _secret = "check-secret-token-123"
-        code, body = ask("/api/fix-token", method="POST", body={"token": _secret})
+        code, body = ask("/api/credential", method="POST",
+                         body={"service": "lua", "value": _secret})
         _stored = _json.loads(body) if code in (200, 201) else {}
+        _said_rows = {c["id"]: c for c in _stored.get("credentials") or []}
         record("web: a pasted lua.tools token is stored, and the answer says so "
                "without being it",
                code == 201 and _stored.get("stored") is True
-               and _stored.get("lua_ready") is True
+               and _said_rows.get("lua", {}).get("ready") is True
                and _secret.encode() not in body,
                f"{code} {body[:120]}")
 
         code, body = ask("/api/status")
-        _status = _json.loads(body)
-        record("web: and the status the page reads reports the token exists, "
-               "never its value",
-               _status.get("lua_ready") is True and _secret.encode() not in body,
-               f"lua_ready={_status.get('lua_ready')}")
+        _creds = {c["id"]: c for c in _json.loads(body).get("credentials") or []}
+        record("web: the status the page draws its credential rows from names all "
+               "four, and says which are available without printing any",
+               set(_creds) == {"lua", "ryuu_cookie", "ryuu_key", "hubcap"}
+               and _creds["lua"]["ready"] is True
+               and all(c.get("label") and c.get("about") is not None
+                       for c in _creds.values())
+               and _secret.encode() not in body,
+               f"{sorted(_creds)} lua={_creds.get('lua')}")
 
-        record("web: an empty token is refused rather than stored",
-               ask("/api/fix-token", method="POST", body={"token": " "})[0] == 400)
+        record("web: an empty value is refused rather than stored",
+               ask("/api/credential", method="POST",
+                   body={"service": "lua", "value": " "})[0] == 400)
 
-        code, body = ask("/api/fix-token/clear", method="POST")
+        code, body = ask("/api/credential", method="POST",
+                         body={"service": "nonsense", "value": _secret})
+        _said = _json.loads(body).get("error", "") if code == 400 else ""
+        record("web: and an unknown service is refused by name, listing the four",
+               code == 400 and "nonsense" in _said
+               and all(s in _said for s in ("lua", "ryuu_cookie", "ryuu_key",
+                                            "hubcap")),
+               f"{code} {_said[:90]}")
+
+        # A machine that exports the token has it ready whatever the file says,
+        # so the assertion is written around the environment rather than assuming
+        # there is none -- an unconditional `ready is False` is a check that goes
+        # red on the host of the one person using this tool.
+        _lua_env = bool(_os.environ.get(_fa.LUA_ENV_TOKEN, "").strip())
+        code, body = ask("/api/credential/clear", method="POST",
+                         body={"service": "lua"})
         _cleared = _json.loads(body) if code == 200 else {}
-        _after = _json.loads(ask("/api/status")[1])
-        record("web: forgetting the token removes it, and the page is told",
+        _lua_after = {c["id"]: c for c in _cleared.get("credentials") or []}.get("lua", {})
+        record("web: forgetting one removes that one, and the answer is the new "
+               "state rather than a guess at it",
                _cleared.get("removed") is True
-               and _cleared.get("lua_ready") is False
-               and _after.get("lua_ready") is False,
-               f"{code} {body[:90]}")
+               and _lua_after.get("ready") == _lua_env,
+               f"{code} lua={_lua_after.get('ready')} env={_lua_env}")
 
-        # The page's own half of it: an element, a reader, and a tab gate. A
-        # route nothing on the page calls is an API the operator cannot reach,
-        # and a credential box shown under a tab that cannot use it is an
-        # invitation to paste a secret into a field that ignores it -- which is
-        # why the row is display-gated on the lua tab and not merely labelled.
+        # ---- the store is read by the thing that sends the key --------------
+        #
+        # `fixauth.DEFAULT_DIR` is the seam, and it is the real one: the CLI reads
+        # an empty `directory` through it, so pointing it at the page's auth dir
+        # asks the question "would a fetch carry this key" without writing a
+        # credential into the operator's own store. The two environment variables
+        # are unset for the length of it because an exported key wins over the
+        # file, which would make the file look ignored -- or, worse, make this
+        # pass without the store being read at all.
+        _saved_dir = _fa.DEFAULT_DIR
+        _saved_env = {k: _os.environ.pop(k, None)
+                      for k in (_fa.HUBCAP_KEY_ENV, _fa.RYUU_KEY_ENV)}
+        _fa.DEFAULT_DIR = Path(app.auth_dir)
+        try:
+            ask("/api/credential", method="POST",
+                body={"service": "hubcap", "value": _secret})
+            record("provider: a hubcap key stored by the page is the key the "
+                   "provider sends, so the field is not a file nothing reads",
+                   _prov.Hubcap().key == _secret, f"key set: {bool(_prov.Hubcap().key)}")
+            record("provider: and hubcap reports itself configured because of it",
+                   _prov.Hubcap().configured() is True)
+
+            ask("/api/credential", method="POST",
+                body={"service": "ryuu_key", "value": _secret})
+            record("provider: the same for Ryuu's API key, which the driver "
+                   "sends as X-Auth-Key",
+                   _prov.Ryuu().key == _secret
+                   and _prov.Ryuu()._headers().get(_fa.RYUU_KEY_HEADER) == _secret,
+                   f"key set: {bool(_prov.Ryuu().key)}")
+        finally:
+            _fa.DEFAULT_DIR = _saved_dir
+            for _k, _v in _saved_env.items():
+                if _v is not None:
+                    _os.environ[_k] = _v
+
+        # The page's own half: an element, a reader, and where each row belongs.
+        # A route nothing on the page calls is an API the operator cannot reach,
+        # and a credential box under a tab that cannot use it is an invitation to
+        # paste a secret into a field that ignores it.
         _page = (web_mod.STATIC / "index.html").read_text(encoding="utf-8")
-        record("web page: the lua.tools token has a password field, and the field "
-               "posts to the route that stores it",
-               'id="fix-token"' in _page and 'type="password"' in _page
-               and _page.count("/api/fix-token") >= 2,
-               "no token field, or nothing that posts it")
-        record("web page: and the row is only shown on the source that takes a "
-               "token, because the other three take none",
-               'id="fix-token-row"' in _page
-               and '$("#fix-token-row").style.display' in _page
-               and 'fixSource.id === "lua"' in _page,
-               "the token row is not gated on the lua tab")
+        record("web page: a credential row is a password field that posts the "
+               "value to /api/credential, and the rows come from the server's "
+               "list rather than a list in the page",
+               'input.type = "password"' in _page
+               and _page.count("/api/credential") >= 2
+               and "creds = s.credentials" in _page
+               and "function credRow(" in _page,
+               "no password field, or nothing that posts it")
+        record("web page: the rows follow the fix tab, and Ryuu's two are on "
+               "Ryuu -- the two link catalogues take no credential at all",
+               "CREDS_FOR_FIX" in _page and 'ryuu: ["ryuu_cookie", "ryuu_key"]' in _page
+               and 'lua: ["lua"]' in _page,
+               "the credential rows are not gated on the fix tab")
+        record("web page: and Hubcap's key follows the provider picker, because "
+               "hubcap is a manifest provider rather than a fix source",
+               'id="hubcap-cred"' in _page
+               and '$("#opt-provider").value === "hubcap"' in _page,
+               "the hubcap row is not gated on the provider select")
+        record("web page: and the one provider this page can configure is not "
+               "the one the picker disables -- a key field behind an option "
+               "that cannot be chosen is reachable from nowhere",
+               'p.name !== "hubcap"' in _page,
+               "the hubcap option is disabled when it has no key")
+        record("web page: and readiness comes from that list, not from the two "
+               "loose flags the status used to send -- a page reading a field "
+               "the server stopped sending is a page whose buttons stay grey",
+               "lua_ready" not in _page and "ryuu_ready" not in _page
+               and "credReady(" in _page and "ryuuReady(" in _page,
+               "the page still reads a status field that is gone")
         record("web page: and a lua.tools Fetch sends `--fetch --slot fix`, so "
                "the button grabs the archive rather than the build behind it",
                'options.fetch = true' in _page
@@ -3412,11 +3489,12 @@ def _webapp_checks(record, web_mod, parser) -> None:
                                         b"drawFixSources", b'id="apply-archive"'))
                and b"fix_sources" in _page,
                f"{len(_page)} bytes")
-        record("web: and the panel offers a token field, which is a password "
-               "input rather than a text box",
-               b'type="password" id="fix-token"' in _page
-               and b'id="fix-token-forget"' in _page,
-               "token field")
+        record("web: and the panel offers the credential rows, whose fields are "
+               "password inputs rather than text boxes",
+               b'id="fix-creds"' in _page and b'id="hubcap-cred"' in _page
+               and b'input.type = "password"' in _page
+               and b'forget.dataset.role = "forget"' in _page,
+               "credential rows")
 
         # --- applying an archive the operator has -------------------------
         #

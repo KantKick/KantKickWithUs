@@ -3529,6 +3529,11 @@ def cmd_auth(ctx: Context) -> int:
         removed_key = fixauth.drop_ryuu_key()
         removed_lua = False
         removed_lua_token = False
+        # The Hubcap key joins the two with an empty `--service`: a logout that
+        # left one of the four credentials behind would report a removal it did
+        # not do, which is the rule the two lines below are already written to.
+        removed_hubcap = (fixauth.drop_hubcap_key()
+                          if wanted in ("", "hubcap") else False)
         if wanted in ("", "luatools"):
             # The pasted token goes with the session: both are lua.tools
             # credentials, and a logout that left one behind would report a
@@ -3538,27 +3543,38 @@ def cmd_auth(ctx: Context) -> int:
         if as_json:
             print(json.dumps({"removed": removed, "key_removed": removed_key,
                               "luatools_removed": removed_lua,
+                              "hubcap_removed": removed_hubcap,
                               **fixauth.describe(),
                               "key": fixauth.describe_ryuu_key(),
-                              "luatools": fixauth.describe_lua()}, indent=1))
+                              "luatools": fixauth.describe_lua(),
+                              "hubcap": fixauth.describe_hubcap_key()}, indent=1))
         elif removed:
             log.note(f"removed {fixauth.session_path()}")
         if removed_key:
             log.note(f"removed {fixauth.ryuu_key_path()}")
-        if not (removed or removed_key):
+        # All four are consulted, not the Ryuu pair alone: `--service hubcap` on a
+        # machine with no hubcap key used to print "no stored credential to
+        # remove" *after* removing one, because the first two were the only ones
+        # this condition knew about.
+        if not (removed or removed_key or removed_lua or removed_lua_token
+                or removed_hubcap):
             log.note("no stored credential to remove")
         if removed_lua:
             log.note(f"removed {fixauth.lua_session_path()}")
         if removed_lua_token:
             log.note(f"removed {fixauth.lua_token_path()}")
+        if removed_hubcap:
+            log.note(f"removed {fixauth.hubcap_key_path()}")
         return 0
 
     info = fixauth.describe()
     key = fixauth.describe_ryuu_key()
+    hubcap = fixauth.describe_hubcap_key()
     if as_json:
         print(json.dumps({**info, "key": key,
                           "luatools": fixauth.describe_lua(),
-                          "luatools_token": fixauth.describe_lua_token()},
+                          "luatools_token": fixauth.describe_lua_token(),
+                          "hubcap": hubcap},
                          indent=1))
     else:
         print(fixauth.describe_text())
@@ -3566,10 +3582,21 @@ def cmd_auth(ctx: Context) -> int:
         print(fixauth.describe_ryuu_key_text())
         print("")
         print(fixauth.describe_lua_text())
+        print("")
+        # **Reported but not settable here**: the store exists so the page's field
+        # has somewhere to write, and a `zaku auth hubcap --key` would be a second
+        # way to do what `ZY_HUBCAP_KEY` already does. Saying it exists is the
+        # part that matters -- a status that omits one of the four credentials is
+        # a status that reads as "nothing stored" while a download works.
+        print(f"hubcap key: {'stored' if hubcap['present'] else 'none stored'} "
+              f"({hubcap['path']})"
+              + (f", and {fixauth.HUBCAP_KEY_ENV} is set" if hubcap["from_env"] else "")
+              + ". The value is never printed.")
     return 1 if not (info["present"] or key["present"]
                      or key["from_env"]
                      or fixauth.describe_lua()["present"]
-                     or fixauth.describe_lua_token()["present"]) else 0
+                     or fixauth.describe_lua_token()["present"]
+                     or hubcap["present"] or hubcap["from_env"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -5617,9 +5644,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "carries no refresh token, which is the difference "
                         "between this and `--code`. Never echoed back")
     p.add_argument("--service", default="", metavar="NAME",
-                   choices=["", "luatools"],
+                   choices=["", "luatools", "hubcap"],
                    help="with `logout`, remove only this service's credential. "
-                        "Omitted removes both")
+                        "Omitted removes all three")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_auth, auth=False)
 

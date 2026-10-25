@@ -3370,15 +3370,26 @@ MUTATIONS = [
         '      <div class="opts"></div>',
         "the page carries the fix panel",
     ),
-    # The two ways the token half of the panel lies: it hands the secret back in
-    # the answer, or the button meant to grab one archive takes the other slot.
+    # The three ways the credential half of the panel lies: it hands the secret
+    # back in the answer, it writes a file the provider never reads, or the
+    # button meant to grab one archive takes the other slot.
     (
-        "web: the token route echoes the token it stored, so a credential lands "
+        "web: the credential route echoes the secret it stored, so a value lands "
         "in the body the page reads back -- and in whatever logs that body",
         "zaku_webapp.py",
-        '        return {"stored": True, "lua_ready": True}',
-        '        return {"stored": True, "lua_ready": True, "token": value}',
+        '        return {"stored": True, "service": service,\n'
+        '                "credentials": self.credentials()}',
+        '        return {"stored": True, "service": service,\n'
+        '                "credentials": self.credentials(), "value": value}',
         "without being it",
+    ),
+    (
+        "provider: the hubcap key the page stored is ignored, so the field "
+        "writes a file nothing reads and downloads keep failing the same way",
+        "provider.py",
+        "        self.key = (key or fixauth.hubcap_key()).strip()",
+        "        self.key = (key or env_hubcap_key()).strip()",
+        "is the key the provider sends",
     ),
     (
         "web: the panel's Fetch takes the manifest slot instead of the archive, "

@@ -311,6 +311,43 @@ FIX_SOURCES = {
     "crakfiles": {"label": "CrakFiles", "flag": "--crakfiles"},
 }
 
+# The secrets this page may store, one entry per secret and one file each.
+#
+# **A credential is not a fix source**, which is why this table exists next to
+# `FIX_SOURCES` rather than inside it: lua.tools has one token, Ryuu has two
+# (a session cookie and an API key, either enough), and Hubcap is not a fix
+# source at all -- it is a *manifest* provider, so its key belongs on the
+# download panel rather than under a fix tab. The page draws its fields from
+# here for the reason the tabs are drawn from the server: a field for a secret
+# nothing stores is a box that eats what is typed into it.
+#
+# `env` is the variable that can also supply each one. An environment variable
+# wins over the file in every reader in this tree, so a page that invited a paste
+# while one was exported would be offering to store something that is shadowed --
+# it says "set in the environment" instead.
+CREDENTIALS: dict[str, dict] = {
+    "lua": {
+        "label": "lua.tools token",
+        "about": "the fix archive, and the lua pinning the build it was cut for",
+        "env": fixauth.LUA_ENV_TOKEN,
+    },
+    "ryuu_cookie": {
+        "label": "Ryuu session cookie",
+        "about": "a fix archive from Ryuu -- the credential measured to work there",
+        "env": "",
+    },
+    "ryuu_key": {
+        "label": "Ryuu API key",
+        "about": "sent as X-Auth-Key; the archive's own 401 names it",
+        "env": fixauth.RYUU_KEY_ENV,
+    },
+    "hubcap": {
+        "label": "Hubcap API key",
+        "about": "manifest downloads through the hubcap provider",
+        "env": fixauth.HUBCAP_KEY_ENV,
+    },
+}
+
 # What `getplan`'s `--os` accepts, in the order the page offers them. Declared
 # here so the page's picker and the command's `choices=` are one list and not
 # two that drift: a page offering an OS the parser refuses is a button that
@@ -423,20 +460,13 @@ class Server:
             "fix_sources": [{"id": k, "label": v["label"],
                              "option": v["flag"].lstrip("-").replace("-", "_")}
                             for k, v in FIX_SOURCES.items()],
-            # Whether Ryuu has a credential, as a boolean and never the value --
-            # `fixauth.describe`'s rule. The panel says so before a Fetch rather
-            # than after a job fails, because "Ryuu's catalogue is browsable" and
-            # "an archive can be downloaded" are two different facts.
-            "ryuu_ready": bool(fixauth.load().value or fixauth.ryuu_key()),
-            # The same question for lua.tools, and the same rule: a boolean, never
-            # a value. Three sources count, in `fixauth.lua_token`'s order -- the
-            # environment, a pasted token, a signed-in session -- because a
-            # panel that said "no token" while `ZY_FIXES_TOKEN` is exported
-            # would be telling the operator to paste what they already set.
-            "lua_ready": bool(
-                os.environ.get(fixauth.LUA_ENV_TOKEN, "").strip()
-                or fixauth.load_lua_token(self.auth_dir)
-                or fixauth.load_lua(self.auth_dir).access),
+            # Every secret the page can store, with whether each one is already
+            # available -- a boolean per entry and never a value, which is
+            # `fixauth.describe`'s rule applied at the HTTP boundary. One list
+            # rather than a key per service: the page draws its credential rows
+            # from it, and a service added here reaches the page without a second
+            # list, the same contract as `fix_sources` and `providers`.
+            "credentials": self.credentials(),
             "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
                        "options": sorted([*KINDS[k]["flags"],
                                           *KINDS[k]["value_flags"]])}
@@ -470,30 +500,97 @@ class Server:
             code = str(getattr(exc, "code", "") or "")
         return {"refuses": bool(code), "code": code, "path": str(target)}
 
-    # -- the lua.tools token the page is handed ------------------------
+    # -- the secrets the page is handed --------------------------------
 
-    def store_lua_token(self, value: str) -> dict:
-        """Store a lua.tools token the operator pasted. **Never returns it.**
+    def credentials(self) -> list[dict]:
+        """Every storable secret, and whether it is already available.
+
+        Read by the page to draw its credential rows and by nothing else. Each
+        entry reports `ready` -- "a request would carry this now" -- which is the
+        question the Fetch buttons ask, and `from_env`, which is the reason a
+        field can be populated-in-effect and yet have no file behind it.
+        """
+        return [{"id": name, "label": spec["label"], "about": spec["about"],
+                 "env": spec["env"],
+                 "from_env": bool(spec["env"]
+                                  and os.environ.get(spec["env"], "").strip()),
+                 "ready": self.credential_ready(name)}
+                for name, spec in CREDENTIALS.items()]
+
+    def credential_ready(self, service: str) -> bool:
+        """Whether that secret would be sent now. **Never returns a value.**
+
+        Each service has its own precedence and this asks it rather than
+        restating it: `fixauth.lua_token` orders environment, pasted token and
+        signed-in session, `fixauth.ryuu_key` orders environment then file, and a
+        Ryuu download accepts either the cookie or the key.
+        """
+        if service == "lua":
+            return bool(os.environ.get(fixauth.LUA_ENV_TOKEN, "").strip()
+                        or fixauth.load_lua_token(self.auth_dir)
+                        or fixauth.load_lua(self.auth_dir).access)
+        if service == "ryuu_cookie":
+            return bool(fixauth.load(self.auth_dir).value)
+        if service == "ryuu_key":
+            return bool(fixauth.ryuu_key(self.auth_dir))
+        if service == "hubcap":
+            return bool(fixauth.hubcap_key(self.auth_dir))
+        raise KeyError(f"no such credential: {service!r}. It is one of: "
+                       f"{', '.join(CREDENTIALS)}.")
+
+    def store_credential(self, service: str, value: str) -> dict:
+        """Store one secret the operator pasted. **Never returns it.**
 
         The one place in this file that writes something other than a job, and
         it does it here rather than through an argv on purpose: `fixauth`'s rule
         is that a credential never touches anything that can print it, and an
         argv lands in `ps`, in a job's log and in a shell history. So the value
-        goes body -> this function -> a `0600` file, and the answer is a boolean.
+        goes body -> this function -> a `0600` file, and the answer is the new
+        state of `credentials()`, which is booleans.
 
-        A token that turns out to be wrong is not caught here -- nothing is sent
-        to the service, because the only place that can tell is a download, and
-        failing at the first fetch with the server's own 401 is more useful than
-        a second request that guesses.
+        A key that turns out to be wrong is not caught here -- nothing is sent to
+        the service, because the only place that can tell is a request, and
+        failing at the first one with the server's own 401 is a better answer
+        than a second request that guesses.
         """
-        fixauth.store_lua_token(value, directory=self.auth_dir)
-        return {"stored": True, "lua_ready": True}
+        if service not in CREDENTIALS:
+            raise KeyError(f"no such credential: {service!r}. It is one of: "
+                           f"{', '.join(CREDENTIALS)}.")
+        pasted = (value or "").strip()
+        if not pasted:
+            raise ValueError("no value given")
+        if service == "lua":
+            fixauth.store_lua_token(pasted, directory=self.auth_dir)
+        elif service == "ryuu_cookie":
+            fixauth.store(pasted, origin="ryuu", directory=self.auth_dir)
+        elif service == "ryuu_key":
+            fixauth.store_ryuu_key(pasted, directory=self.auth_dir)
+        else:
+            fixauth.store_hubcap_key(pasted, directory=self.auth_dir)
+        return {"stored": True, "service": service,
+                "credentials": self.credentials()}
 
-    def clear_lua_token(self) -> dict:
-        """Forget the pasted token. A signed-in session, if any, is untouched."""
-        return {"removed": fixauth.drop_lua_token(self.auth_dir),
-                "lua_ready": bool(fixauth.load_lua(self.auth_dir).access
-                                  or os.environ.get(fixauth.LUA_ENV_TOKEN, "").strip())}
+    def clear_credential(self, service: str) -> dict:
+        """Forget one stored secret. Anything it outranks is untouched.
+
+        "Anything it outranks" is the whole point: forgetting a pasted lua.tools
+        token leaves a signed-in session alone, and forgetting a Ryuu key leaves
+        the cookie alone, because those are two credentials with two lifetimes
+        and one `Forget` button must not sign anybody out.
+        """
+        if service not in CREDENTIALS:
+            raise KeyError(f"no such credential: {service!r}. It is one of: "
+                           f"{', '.join(CREDENTIALS)}.")
+        if service == "lua":
+            removed = fixauth.drop_lua_token(self.auth_dir)
+        elif service == "ryuu_cookie":
+            removed = fixauth.logout(self.auth_dir)
+        elif service == "ryuu_key":
+            removed = fixauth.drop_ryuu_key(self.auth_dir)
+        else:
+            removed = fixauth.drop_hubcap_key(self.auth_dir)
+        return {"removed": removed, "service": service,
+                "credentials": self.credentials()}
 
     # -- asking what fixes exist ---------------------------------------
 
@@ -847,10 +944,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"cancelled": ok}, 202 if ok else 409)
         if path == "/api/jobs/clear":
             return self._json({"cleared": self.app.jobs.clear_finished()})
-        if path == "/api/fix-token":
-            return self._fix_token()
-        if path == "/api/fix-token/clear":
-            return self._json(self.app.clear_lua_token())
+        if path == "/api/credential":
+            return self._credential()
+        if path == "/api/credential/clear":
+            return self._credential_clear()
         if path == "/api/upload":
             return self._upload()
         if path == "/api/library":
@@ -972,23 +1069,39 @@ class Handler(BaseHTTPRequestHandler):
             urllib.parse.urlparse(self.path).query).get("path", [""])[0].strip()
         return self.app.folder_answer(raw)
 
-    def _fix_token(self):
-        """Take a lua.tools token from the page, store it, and answer a boolean.
+    def _credential(self):
+        """Take one secret from the page, store it, and answer the new state.
 
-        A `POST` with the value in the **body**, never the query string: a
-        credential in a URL lands in browser history and in any access log in
-        front of the socket, which is the same reason the event stream is the
-        only route that takes one that way -- and there it is the job's token,
-        not a third party's.
+        A `POST` with both the service and the value in the **body**, never the
+        query string: a credential in a URL lands in browser history and in any
+        access log in front of the socket, which is the same reason the event
+        stream is the only route that takes one that way -- and there it is the
+        job's token, not a third party's.
         """
-        token = str(self._body().get("token") or "").strip()
-        if not token:
-            return self._json({"error": "no token given"}, 400)
+        body = self._body()
+        service = str(body.get("service") or "").strip().lower()
+        value = str(body.get("value") or "")
+        if not service:
+            return self._json({"error": "a service is required: "
+                                        f"{', '.join(CREDENTIALS)}"}, 400)
         try:
-            answer = self.app.store_lua_token(token)
+            answer = self.app.store_credential(service, value)
+        except KeyError as exc:
+            return self._json({"error": exc.args[0]}, 400)
         except (OSError, ValueError) as exc:
             return self._json({"error": str(exc)}, 400)
         return self._json(answer, 201)
+
+    def _credential_clear(self):
+        """Forget one stored secret. The body names which, and nothing else."""
+        service = str(self._body().get("service") or "").strip().lower()
+        try:
+            answer = self.app.clear_credential(service)
+        except KeyError as exc:
+            return self._json({"error": exc.args[0]}, 400)
+        except OSError as exc:
+            return self._json({"error": str(exc)}, 400)
+        return self._json(answer)
 
     def _fixes(self):
         """What one of the four fix catalogues publishes for one title.

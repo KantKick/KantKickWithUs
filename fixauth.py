@@ -418,6 +418,115 @@ def describe_ryuu_key_text(directory: Path | str = "") -> str:
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------- hubcap
+#
+# The third credential, and the same shape as Ryuu's key rather than a new one:
+# one string, one file, sent as a bearer header. It exists because hubcap was
+# environment-only (`ZY_HUBCAP_KEY`), so the one place this tool offers to store
+# a key -- the page -- had nowhere to put it, and a key pasted there would have
+# been written to a file nothing reads. `provider.Hubcap` reads `hubcap_key()`,
+# which is the environment first and the file second, exactly like `ryuu_key()`.
+
+HUBCAP_KEY_FILE = "hubcap-key"
+
+# Spelled out rather than imported from `provider`, for the reason
+# `RYUU_KEY_ENV` gives: the environment guard in `zaku_check` matches string
+# literals, and it is the same variable `provider.py` reads.
+HUBCAP_KEY_ENV = "ZY_HUBCAP_KEY"
+
+
+def hubcap_key_path(directory: Path | str = "") -> Path:
+    """Where a stored Hubcap API key lives. Beside the other two."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / HUBCAP_KEY_FILE
+
+
+def _read_hubcap_key(directory: Path | str = "") -> dict[str, Any]:
+    """The key file as a dict, or `{}`. Never raises -- see `load()`."""
+    path = hubcap_key_path(directory)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        log.warn(f"{path} could not be read ({exc}); continuing with no Hubcap "
+                 f"API key. Delete it to clear the state.")
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def store_hubcap_key(value: str, *, directory: Path | str = "") -> Path:
+    """Write an API key. Returns the path, never the value.
+
+    Refuses an empty key for the reason `store()` refuses an empty cookie:
+    writing `""` over a working credential destroys it and reports success.
+    """
+    token = (value or "").strip()
+    if not token:
+        raise ValueError("refusing to store an empty API key: that would "
+                         "overwrite a working one and report success")
+    path = hubcap_key_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"value": token, "stored": time.time()}, indent=1),
+                    encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_hubcap_key(directory: Path | str = "") -> str:
+    """The stored API key, or `""`. The file only -- no environment read."""
+    token = _read_hubcap_key(directory).get("value", "")
+    return token.strip() if isinstance(token, str) else ""
+
+
+def hubcap_key(directory: Path | str = "") -> str:
+    """The Hubcap API key to send now, or `""` for none.
+
+    Two sources in the order `ryuu_key()` uses, and for the same reason: an
+    exported variable should not be silently ignored in favour of a file the
+    operator may not know exists.
+    """
+    from_env = os.environ.get(HUBCAP_KEY_ENV, "").strip()
+    if from_env:
+        return from_env
+    return load_hubcap_key(directory)
+
+
+def drop_hubcap_key(directory: Path | str = "") -> bool:
+    """Delete the stored API key. False when there was none."""
+    path = hubcap_key_path(directory)
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{path} could not be removed: {exc}") from exc
+
+
+def describe_hubcap_key(directory: Path | str = "") -> dict[str, Any]:
+    """What `zaku auth status` says about the key. **No value, ever.**"""
+    path = hubcap_key_path(directory)
+    raw = _read_hubcap_key(directory)
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    try:
+        stored = float(raw.get("stored", 0) or 0)
+    except (TypeError, ValueError):
+        stored = 0.0
+    out = {"service": "hubcap-key", "path": str(path), "exists": path.is_file(),
+           "present": bool(load_hubcap_key(directory)), "stored": stored,
+           "mode": oct(mode) if mode else "", "env": HUBCAP_KEY_ENV,
+           "from_env": bool(os.environ.get(HUBCAP_KEY_ENV, "").strip())}
+    if out["present"] and mode and os.name != "nt" and mode & 0o077:
+        out["warning"] = (f"{path} is readable by others (mode {oct(mode)}); "
+                          f"a credential should be 0600")
+    return out
+
+
 # ---------------------------------------------------------------- lua.tools
 #
 # A session, not a credential string, because unlike Ryuu's cookie this one

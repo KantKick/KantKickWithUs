@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+import fixauth
 import log
 import luatools
 import manifest as manifest_mod
@@ -379,7 +380,12 @@ class Ryuu:
     name = "ryuu"
 
     def __init__(self, key: str = "") -> None:
-        self.key = (key or env_ryuu_key()).strip()
+        # **Three sources, and the store is the third.** `fixauth.ryuu_key()`
+        # reads `ZY_RYUU_KEY` and then the file, so an explicit argument still
+        # wins, an exported variable still beats a file nobody remembers, and a
+        # key pasted into the page -- which has no environment to export into --
+        # is finally used by the driver rather than written and ignored.
+        self.key = (key or fixauth.ryuu_key()).strip()
 
     def configured(self) -> bool:
         return bool(self.key)
@@ -466,7 +472,11 @@ class Hubcap:
     name = "hubcap"
 
     def __init__(self, key: str = "") -> None:
-        self.key = (key or env_hubcap_key()).strip()
+        # `fixauth.hubcap_key()` is `ZY_HUBCAP_KEY` then the stored file, the
+        # same order `ryuu_key()` documents. There was no store at all until the
+        # page gained a field for it, which is why this class used to be
+        # environment-only and says so when it has no key.
+        self.key = (key or fixauth.hubcap_key()).strip()
 
     def configured(self) -> bool:
         return bool(self.key)

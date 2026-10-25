@@ -4,11 +4,31 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2318** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1836 -- **1836 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2325** distinct, read off the 2026-10-25 runs:
+`zaku_check` 1843 -- **1843 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2366** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **317**.
+`buildinfo_check` 183; plus `selftest` 482. **2373** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **318**.
+
+> **2026-10-25, the four credentials.** One route replaced `/api/fix-token`: `POST
+> /api/credential` with `{service, value}` for `lua`, `ryuu_cookie`, `ryuu_key`
+> and `hubcap`, and `/api/status` now sends a `credentials` list with a `ready`
+> boolean each instead of two loose flags. Each row sits where its secret is used
+> -- the two Ryuu ones under the Ryuu tab, hubcap under the provider picker -- and
+> `zaku_check` 1836 -> **1843**, mutations 317 -> **318**, baseline 1017 -> **1024**.
+>
+> **The finding was an old one wearing a new field: hubcap's key was
+> environment-only.** `provider.Hubcap()` read `ZY_HUBCAP_KEY` and nothing else,
+> so a page with a field for it would have written a file the driver never read --
+> a box that looks like it worked, which is the failure mode this repository keeps
+> finding. `fixauth` gained a store and both providers now compose argument ->
+> environment -> file; `provider: the hubcap key the page stored is ignored` turns
+> that check red and is the reason the store exists at all.
+>
+> A small one beside it: `zaku auth logout` deleted three credentials out of four.
+> It now takes `--service hubcap` and an unqualified logout removes the hubcap key
+> with the rest, because a removal that leaves something behind reports a removal
+> it did not do.
 
 > **2026-10-25, the token and the button.** The fix panel got the one credential
 > lua.tools needs: a password field, `POST /api/fix-token` writing a `0600` file,
@@ -192,8 +212,10 @@ the baseline failed before a single mutation ran: `scratch: and every prefix the
 modules create is one the sweep looks for [uncovered: zaku_check.py:...]`. The
 guard added on 2026-10-24 for exactly this found it on the first run.
 
-`1836 passed, 0 failed`; 2318 distinct with `selftest` 482, 2366 with
-`manifest_check` 48; 317 mutations.
+`1826 passed, 0 failed`; 2308 distinct with `selftest` 482, 2356 with
+`manifest_check` 48; 315 mutations -- the figures as this commit measured them,
+not as they stand now. The token and the four credentials below took them to
+1843, 2325, 2373 and 318.
 
 ## 2026-10-25 - two more fix sources, and the one of them that cannot be fetched
 

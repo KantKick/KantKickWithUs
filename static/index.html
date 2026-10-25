@@ -346,6 +346,10 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         </select>
         <button class="act go" id="run-auto">Run them all</button>
       </div>
+      <!-- Hubcap's key, shown only when hubcap is the chosen source: it is a
+           manifest provider, not a fix catalogue, so under any other source
+           this would be a field that ignores what is typed into it. -->
+      <div id="hubcap-cred"></div>
       <div class="opts">
         <label id="allow-lib-label" hidden><input type="checkbox"
           id="opt-allow-lib"> allow it in a Steam library</label>
@@ -447,14 +451,9 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         <button class="act go" id="fix-ask">Look up</button>
       </div>
       <div class="opts" id="fix-sources"></div>
-      <div class="pathrow" id="fix-token-row" style="margin-top:8px">
-        <input type="password" id="fix-token" spellcheck="false" class="pathbox"
-          autocomplete="off"
-          placeholder="lua.tools token — pasted once, stored on this machine">
-        <button class="act" id="fix-token-store">Store token</button>
-        <button class="act" id="fix-token-forget">Forget</button>
-      </div>
-      <div class="hint" id="fix-token-note"></div>
+      <!-- One row per secret the selected source needs, drawn in `paintCreds`
+           from `/api/status`'s `credentials`. -->
+      <div id="fix-creds"></div>
       <div class="hint" id="fix-note"></div>
       <div class="rows" id="fix-rows"><div class="empty">no catalogue asked yet</div></div>
       <div class="pathrow" style="margin-top:10px">
@@ -885,76 +884,132 @@ const fixLast = { appid: "", game: "" };
 // asked the catalogue again for an answer it already had.
 let fixLastAnswer = null;
 
-// The lua.tools token the operator pastes. **It goes in the body of a POST and
-// nowhere else** -- not a query string (that lands in history and access logs),
-// not the job argv (that lands in `ps` and in a job's log), and it is never read
-// back out: `/api/status` says whether one exists and nothing more. The field is
-// a password input so it cannot be shoulder-read or autofilled from a saved form.
-let luaReady = false;
+// ---- the credentials the page may store --------------------------------
+//
+// One row per secret, and the rows are drawn from `/api/status`'s `credentials`
+// rather than written here -- the server declares which secrets exist, what each
+// is for, and which variable can also supply it. **A credential is not a fix
+// source**: Hubcap is a manifest provider, so its key sits on the download panel
+// and not under a fix tab, which is why this is a table rather than a field.
+//
+// **The value goes in the body of a POST and nowhere else** -- not a query
+// string (history, access logs), not the job argv (that lands in `ps` and in the
+// job log this page reads back). Nothing here ever reads one out again: the
+// answer and `/api/status` carry booleans. Every field is a password input, so
+// it cannot be shoulder-read or autofilled from a saved form, and it is cleared
+// by the repaint that follows a successful store.
+let creds = [];
 
-function paintToken() {
-  $("#fix-token-note").textContent = luaReady
-    ? "lua.tools: a token is stored here. Fetch grabs the fix archive; it is "
-      + "not printed back."
-    : "lua.tools: no token. Browsing works; fetching needs one pasted above, or "
-      + "`zaku auth luatools --code`.";
-  $("#fix-token-note").className = luaReady ? "hint good" : "hint";
-  $("#fix-token-forget").disabled = !luaReady;
-  if (fixSource && fixSource.id === "lua" && fixLastAnswer) {
-    renderFixRows(fixLastAnswer);
+// Which secrets belong to which fix tab. `hvauto` and `crakfiles` take none.
+const CREDS_FOR_FIX = { lua: ["lua"], ryuu: ["ryuu_cookie", "ryuu_key"] };
+
+function cred(id) { return creds.find((c) => c.id === id) || null; }
+function credReady(id) { const c = cred(id); return Boolean(c && c.ready); }
+// Either Ryuu credential is enough for an archive: the cookie is the one measured
+// to work there, the key is the one the archive's 401 names.
+function ryuuReady() { return credReady("ryuu_cookie") || credReady("ryuu_key"); }
+
+function credNote(entry) {
+  if (entry.from_env && entry.env) {
+    return `${entry.env} is set in this environment and wins over anything `
+      + `stored here, so a paste would not be used.`;
   }
+  if (entry.ready) return "stored here. The value is never read back.";
+  return entry.about || "not set.";
 }
 
-async function storeToken() {
-  const box = $("#fix-token");
-  const value = box.value.trim();
-  const note = $("#fix-token-note");
-  if (!value) { note.textContent = "paste a token first"; note.className = "hint bad"; return; }
-  try {
-    const answer = await api("/api/fix-token", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: value }),
-    });
-    // Cleared whatever the answer: a field still holding it is a field a
-    // screenshot or a screen-share can read.
-    box.value = "";
-    if (!answer || answer.error) throw new Error((answer && answer.error) || "not stored");
-    luaReady = Boolean(answer.lua_ready);
-    paintToken();
-  } catch (e) {
-    note.textContent = e && e.message ? e.message : String(e);
-    note.className = "hint bad";
-  }
+function credRow(entry) {
+  const wrap = el("div");
+  wrap.dataset.cred = entry.id;
+  const row = el("div", "pathrow");
+  row.style.marginTop = "8px";
+  const input = document.createElement("input");
+  input.type = "password";
+  input.className = "pathbox";
+  input.spellcheck = false;
+  input.autocomplete = "off";
+  input.placeholder = `${entry.label} \u2014 pasted once, stored on this machine`;
+  const store = el("button", "act", "Store");
+  store.dataset.role = "store";
+  const forget = el("button", "act", "Forget");
+  forget.dataset.role = "forget";
+  forget.disabled = !entry.ready;
+  const note = el("div", entry.ready ? "hint good" : "hint", credNote(entry));
+
+  const save = async () => {
+    const value = input.value.trim();
+    if (!value) { note.textContent = "paste a value first"; note.className = "hint bad"; return; }
+    try {
+      const answer = await api("/api/credential", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service: entry.id, value }),
+      });
+      // Cleared whatever the answer: a field still holding a secret is a field a
+      // screenshot or a screen-share can read.
+      input.value = "";
+      if (!answer || answer.error) throw new Error((answer && answer.error) || "not stored");
+      creds = answer.credentials || creds;
+      paintCreds();
+    } catch (e) {
+      note.textContent = e && e.message ? e.message : String(e);
+      note.className = "hint bad";
+    }
+  };
+  store.onclick = save;
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+  forget.onclick = async () => {
+    try {
+      const answer = await api("/api/credential/clear", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service: entry.id }),
+      });
+      if (!answer || answer.error) throw new Error((answer && answer.error) || "not removed");
+      creds = answer.credentials || creds;
+      paintCreds();
+    } catch (e) {
+      note.textContent = e && e.message ? e.message : String(e);
+      note.className = "hint bad";
+    }
+  };
+  row.append(input, store, forget);
+  wrap.append(row, note);
+  return wrap;
 }
 
-async function forgetToken() {
-  const note = $("#fix-token-note");
-  try {
-    const answer = await api("/api/fix-token/clear", { method: "POST" });
-    luaReady = Boolean(answer && answer.lua_ready);
-    paintToken();
-  } catch (e) {
-    note.textContent = e && e.message ? e.message : String(e);
-    note.className = "hint bad";
+// Repaint every credential row this page shows, and the Fetch buttons that read
+// readiness. Called after a store or a forget, where the answer carries the new
+// state -- so the page never guesses what a write did.
+function paintCreds() {
+  const fixBox = $("#fix-creds");
+  fixBox.innerHTML = "";
+  for (const id of (fixSource && CREDS_FOR_FIX[fixSource.id]) || []) {
+    const entry = cred(id);
+    if (entry) fixBox.appendChild(credRow(entry));
   }
+  const capBox = $("#hubcap-cred");
+  capBox.innerHTML = "";
+  if ($("#opt-provider").value === "hubcap") {
+    const entry = cred("hubcap");
+    if (entry) capBox.appendChild(credRow(entry));
+  }
+  // Readiness is what disables Fetch, so the rows have to be redrawn after a
+  // credential changes -- a button greyed out with "paste a token" over an
+  // answer already on screen is the panel refusing work it could do now.
+  if (fixLastAnswer) renderFixRows(fixLastAnswer);
 }
-$("#fix-token-store").onclick = storeToken;
-$("#fix-token-forget").onclick = forgetToken;
-$("#fix-token").addEventListener("keydown", (e) => { if (e.key === "Enter") storeToken(); });
 
 function paintTabs() {
   for (const b of document.querySelectorAll("#fix-sources button")) {
     b.setAttribute("aria-pressed", String(fixSource && b.dataset.source === fixSource.id));
   }
-  // The token is lua.tools' alone: Ryuu takes a cookie and the two link
-  // catalogues take nothing. A credential box sitting under a tab that cannot
-  // use it invites the operator to paste a secret into a field that will ignore
-  // it, so it is only there when the tab it belongs to is.
-  // `style.display`, not the `hidden` attribute: `.pathrow` sets `display: flex`
-  // and a class selector beats the attribute, so `hidden` would change nothing.
-  $("#fix-token-row").style.display =
-    fixSource && fixSource.id === "lua" ? "" : "none";
+  // The credential rows follow the tab, because they belong to the source: a
+  // box under a tab that cannot use it invites a secret into a field that will
+  // ignore it.
+  paintCreds();
 }
+
+// The provider picker decides whether Hubcap's key row is on the page at all.
+$("#opt-provider").addEventListener("change", paintCreds);
 
 function drawFixSources(sources) {
   const box = $("#fix-sources");
@@ -1054,9 +1109,15 @@ function renderFixRows(a) {
       : true);
     if (fixSource && hasArchive) {
       const btn = el("button", "act", "Fetch");
+      // A disabled Fetch names what would unlock it, and the answer differs by
+      // source: lua.tools one token, Ryuu a cookie or a key, the two link
+      // catalogues nothing at all (their obstacle is the link, not us).
       const why = f.obstacle
-        || (fixSource.id === "lua" && !luaReady
+        || (fixSource.id === "lua" && !credReady("lua")
             ? "paste a lua.tools token above first"
+            : "")
+        || (fixSource.id === "ryuu" && !ryuuReady()
+            ? "paste a Ryuu cookie or API key above first"
             : "");
       btn.disabled = Boolean(why) || !f.applicable;
       btn.title = why || `fetch ${f.filename || "the archive"} into the folder above`;
@@ -1368,14 +1429,17 @@ api("/api/status").then((s) => {
   drawFixSources(s.fix_sources || []);
   const fixOut = $("#fix-out");
   if (fixOut && !fixOut.value.trim()) fixOut.value = suggested;
-  if (s.fix_sources && s.fix_sources.length && s.ryuu_ready === false) {
-    const tab = document.querySelector('#fix-sources button[data-source="ryuu"]');
-    if (tab) tab.title = "Ryuu's catalogue is public, but an archive needs a credential";
+  // Which secrets are already available, as booleans the server computed. The
+  // values themselves never come back over the wire -- there is nothing here to
+  // read, and the rows below are the only place a new one can go.
+  creds = s.credentials || [];
+  paintCreds();
+  // A tab whose archive needs a credential says so on hover, using the same
+  // readiness the Fetch buttons use rather than a second opinion about it.
+  const ryuuTab = document.querySelector('#fix-sources button[data-source="ryuu"]');
+  if (ryuuTab && !ryuuReady()) {
+    ryuuTab.title = "Ryuu's catalogue is public, but an archive needs a credential";
   }
-  // Whether lua.tools can fetch, as a boolean the server computed. The token
-  // itself never comes back over the wire -- there is nothing here to read.
-  luaReady = Boolean(s.lua_ready);
-  paintToken();
 
   // ---- the pickers the server owns -------------------------------------
   //
@@ -1395,7 +1459,11 @@ api("/api/status").then((s) => {
     // A provider that is not configured is still offered, but not silently:
     // picking it is a choice the operator can make, and choosing the wrong one
     // is recoverable, whereas hiding it makes the list lie about what exists.
-    if (!p.configured) opt.disabled = true;
+    //
+    // **Hubcap is the exception, and only because this page can configure it.**
+    // Disabling it would put the key field behind an option that cannot be
+    // chosen -- a control whose only remedy is on the other side of itself.
+    if (!p.configured && p.name !== "hubcap") opt.disabled = true;
     $("#opt-provider").appendChild(opt);
   }
 
