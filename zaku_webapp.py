@@ -1238,10 +1238,12 @@ class Handler(BaseHTTPRequestHandler):
         for the reason the source is in `_fixes`: an unknown one is a caller's
         mistake, not one of the services being down.
 
-        `branch` is accepted and passed through for `requestbranch`, which needs
-        a branch name. The panel offers only the two asks that need nothing but
-        an app id; the third is command-line only, and that is a fact about the
-        form rather than a capability this route lacks.
+        `branch` is `requestbranch`'s one argument, and it is a name the operator
+        has and the catalogue does not: the panel draws a field beside the third
+        button and keeps the button disabled until something is in it. A caller
+        posting `branch` with no name is refused here rather than handed to the
+        command, for the reason an unknown kind is -- it is a mistake in the
+        request, not an answer from the service.
         """
         body = self._body()
         game = str(body.get("game") or "").strip()
@@ -1254,6 +1256,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(
                 {"error": f"no such request: {kind!r}. It is one of: "
                           + ", ".join(ryuufixes.REQUEST_PATHS)}, 400)
+        if kind == "branch" and not branch:
+            return self._json(
+                {"error": "a branch ask needs a branch name: POST {game, "
+                          "request: \"branch\", branch: NAME}"}, 400)
         return self._json(self.app.ryuu_request(game, kind, branch))
 
     def _library(self):

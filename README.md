@@ -3096,17 +3096,19 @@ name, switching tabs and coming back all cost one catalogue request and no
 archive bytes. **Fetch is a queued job**, not a request the browser waits on,
 and it is the only path that writes — which is why it has a bar and a log.
 
-**Two of Ryuu's four endpoints are an ask, and the panel offers both.**
-`POST /api/ryuu/request` takes `{game, request}` and runs `zaku fixes <game>
---ryuu --ryuu-request update|game --json`: one button asks for the fix of the
-build Steam serves now, the other asks for a title the catalogue does not carry.
-It is a `POST` because it costs something — a rate-limited allowance at Ryuu — so
-it happens when a button is pressed and never as part of a lookup. The answer is
-the service's own sentence, printed verbatim, and the two asks are two buttons
-rather than one that guesses: the answer that most needs "add this title" is an
-error, not an empty row list, and a button that decided from it would confidently
-offer the wrong ask. `--ryuu-request branch` needs a branch name, so it stays on
-the command line and the panel says so.
+**Three of Ryuu's four endpoints are an ask, and the panel offers all three.**
+`POST /api/ryuu/request` takes `{game, request, branch?}` and runs `zaku fixes
+<game> --ryuu --ryuu-request update|game|branch --json`: one button asks for the
+fix of the build Steam serves now, one asks for a title the catalogue does not
+carry, one asks for a non-public branch to be packaged. It is a `POST` because it
+costs something — a rate-limited allowance at Ryuu — so it happens when a button
+is pressed and never as part of a lookup. The answer is the service's own
+sentence, printed verbatim, and the asks are separate buttons rather than one
+that guesses: the answer that most needs "add this title" is an error, not an
+empty row list, and a button that decided from it would confidently offer the
+wrong ask. The branch ask alone needs an argument, so it has a text field beside
+it — disabled while the box is empty — and the route refuses a `branch` request
+with no name rather than sending one nobody named.
 
 **lua.tools is browsable without an account and fetchable with a pasted token.**
 Its catalogue is public; its archive is not. So the panel carries a password

@@ -1086,6 +1086,15 @@ MUTATIONS = [
         "an unknown request is refused by name",
     ),
     (
+        "ryuu request: a branch ask with no branch name is handed to the "
+        "command, so the page's third ask can post a request for a branch "
+        "nobody named",
+        "zaku_webapp.py",
+        '        if kind == "branch" and not branch:',
+        "        if False:",
+        "a branch ask with no branch name is refused",
+    ),
+    (
         "ryuu request: the command runs the catalogue first, so 'add this title' "
         "is answered with 'not on Ryuu' for the one app id it exists for",
         "zakuro_cli.py",

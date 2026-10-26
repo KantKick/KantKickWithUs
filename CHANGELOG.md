@@ -4,11 +4,35 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2353** distinct, read off the 2026-10-25 runs:
-`zaku_check` 1871 -- **1871 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2355** distinct, read off the 2026-10-26 runs:
+`zaku_check` 1873 -- **1873 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2401** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **331**.
+`buildinfo_check` 183; plus `selftest` 482. **2403** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **332**.
+
+> **2026-10-26, the panel can ask for a branch too.** The third request endpoint
+> was command-line only yesterday because a branch is a name, and a name needs a
+> field. It has one now: a text box under the two app-id buttons, and the button
+> beside it disabled until something is typed.
+>
+> **The name is a page variable, not the input's value at press time.**
+> `requestFix` greys the whole row while a request is in flight by repainting it,
+> so reading `#fix-branch` from the DOM would have worked once and then emptied the
+> box mid-flight on every ask. The repaint writes the variable back into the field
+> instead, and a keystroke only re-decides the button's disabled state -- re-rendering
+> on input would drop focus one character in.
+>
+> **The route refuses a nameless branch ask with a 400**, matching its refusal of an
+> unknown kind: a `request: "branch"` with no name is a mistake in the caller, not
+> an answer from the service, and `ryuufixes.request_url` was already refusing to
+> build the URL. Before this, the page could not have produced the mistake, so the
+> route passed it down; now the form can, so the route names the field it wants.
+>
+> Three checks: one on the page (all three asks drawn, the branch one with its
+> field, and `body.branch = branch` in the post), two on the route (the 400 with
+> nothing sent, and the name arriving at `ryuufixes.request` as `("branch", "440",
+> "beta")`). `zaku_check` 1871 -> **1873**, mutations 331 -> **332**, driver baseline
+> 1052 -> **1054**, the new mutation red through `--only`.
 
 > **2026-10-25, the panel can ask.** The three Ryuu endpoints were wired for the
 > command line this morning; two of them are buttons under the Ryuu tab now, because

@@ -3338,6 +3338,26 @@ def _webapp_checks(record, web_mod, parser) -> None:
                    code == 200 and _asked_rx == [("game", "999999", "")],
                    f"{code} asks={_asked_rx}")
 
+            _asked_rx.clear()
+            code, body = ask("/api/ryuu/request", method="POST",
+                             body={"game": "440", "request": "branch"})
+            _said = _json.loads(body).get("error", "") if code == 400 else ""
+            record("web: a branch ask with no branch name is refused, rather "
+                   "than sent as a request for a branch nobody named",
+                   code == 400 and "branch" in _said and not _asked_rx,
+                   f"{code} {_said[:70]} asks={_asked_rx}")
+
+            code, body = ask("/api/ryuu/request", method="POST",
+                             body={"game": "440", "request": "branch",
+                                   "branch": "beta"})
+            _ans = _json.loads(body)
+            record("web: the branch ask reaches the command with the name it "
+                   "was given, so the third endpoint is served rather than "
+                   "described",
+                   code == 200 and _ans.get("ok") is True
+                   and _asked_rx == [("branch", "440", "beta")],
+                   f"{code} asks={_asked_rx}")
+
             # The argv, handed to the real parser. `--dry-run` in it would make
             # the route report a rehearsal as a request; `--out` would be a
             # download flag on an ask.
@@ -3349,8 +3369,8 @@ def _webapp_checks(record, web_mod, parser) -> None:
                    and "--dry-run" not in _argv and "--out" not in _argv
                    and _parsed.game == "440", str(_argv))
             _branch_argv = app.ryuu_request_argv("440", "branch", "beta")
-            record("web: the branch ask carries its branch, so the route can "
-                   "serve the third endpoint the panel does not draw",
+            record("web: the branch ask carries its branch in the argv, so the "
+                   "page's third ask sends the name it was given",
                    parser.parse_args(_branch_argv).ryuu_branch == "beta",
                    str(_branch_argv))
         finally:
@@ -3639,11 +3659,15 @@ def _webapp_checks(record, web_mod, parser) -> None:
                and b'input.type = "password"' in _page
                and b'forget.dataset.role = "forget"' in _page,
                "credential rows")
-        record("web page: the Ryuu tab draws both asks, and each posts to the "
-               "route rather than riding along with a lookup",
+        record("web page: the Ryuu tab draws all three asks, the branch one "
+               "with a field beside it, and each posts to the route rather "
+               "than riding along with a lookup",
                b'id="fix-request"' in _page
                and b"Ask Ryuu for an update" in _page
                and b"Ask Ryuu to add this title" in _page
+               and b"Ask Ryuu for this branch" in _page
+               and b'field.id = "fix-branch"' in _page
+               and b'body.branch = branch' in _page
                and b'api("/api/ryuu/request"' in _page
                and b"if (!fixSource || fixSource.id !== \"ryuu\") return;" in _page,
                "no ask row, or it posts to something else")

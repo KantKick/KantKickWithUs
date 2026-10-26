@@ -1,10 +1,10 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-25: **2353** distinct checks green (`zaku_check` 1871,
-> which already contains `prep_check` 58, plus `selftest` 482), **2401** with
+> Status as of 2026-10-26: **2355** distinct checks green (`zaku_check` 1873,
+> which already contains `prep_check` 58, plus `selftest` 482), **2403** with
 > `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 331: five for the panel's two Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch), seven for Ryuu's three request endpoints (`--dry-run`, the
+> header carried 2300/2348 by counting `prep_check` twice. Mutations 332: six for the panel's three Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch in the argv, the branch missing from the request), seven for Ryuu's three request endpoints (`--dry-run`, the
 > ordering before the catalogue, the two refusals, the quoting, the 429), seven for the fix panel (the credential route, the hubcap store, the Test verdict), ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for

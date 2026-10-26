@@ -454,7 +454,7 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       <!-- One row per secret the selected source needs, drawn in `paintCreds`
            from `/api/status`'s `credentials`. -->
       <div id="fix-creds"></div>
-      <!-- The two asks Ryuu answers, drawn only under its tab. They are the one
+      <!-- The three asks Ryuu answers, drawn only under its tab. They are the one
            thing in this panel that costs something at the service, so they are
            buttons and never part of a refresh. -->
       <div id="fix-request"></div>
@@ -1187,31 +1187,38 @@ $("#fix-game").addEventListener("keydown", (e) => { if (e.key === "Enter") askFi
 
 // ---- asking Ryuu to generate something ------------------------------------
 //
-// Two of `/api`'s four documented endpoints are not lookups: `requestupdate`
+// Three of `/api`'s four documented endpoints are not lookups: `requestupdate`
 // asks for the fix of the build Steam serves now, `request` asks for a title the
-// catalogue does not carry. Each is an ask to a person at Ryuu and each is rate
-// limited, so they are buttons that spend one when pressed -- never part of a
-// lookup, or a panel redraw would ask every time.
+// catalogue does not carry, `requestbranch` asks for a non-public branch to be
+// packaged. Each is an ask to a person at Ryuu and each is rate limited, so they
+// are buttons that spend one when pressed -- never part of a lookup, or a panel
+// redraw would ask every time.
 //
-// **Two buttons rather than one clever one.** A single button guessing which ask
-// is right would have to decide from the catalogue's answer, and the answer that
-// most needs "add this title" is the one with no rows at all -- including the
-// refusal for a title `for_appid` cannot resolve, which is an *error* rather than
-// an empty catalogue. Guessing there is how a panel confidently offers the wrong
-// ask.
+// **Three buttons rather than one clever one.** A single button guessing which
+// ask is right would have to decide from the catalogue's answer, and the answer
+// that most needs "add this title" is the one with no rows at all -- including
+// the refusal for a title `for_appid` cannot resolve, which is an *error* rather
+// than an empty catalogue. Guessing there is how a panel confidently offers the
+// wrong ask.
+//
+// **The branch ask carries its own field**, because a branch is a name the
+// operator has and no catalogue lists: the button stays disabled while the box is
+// empty, and the name is kept in `fixBranch` so a repaint (which happens on every
+// press, to grey the row while one request is in flight) does not erase it.
 let fixRequestBusy = false;
+let fixBranch = "";
 
 function paintRequest() {
   const box = $("#fix-request");
   box.innerHTML = "";
   if (!fixSource || fixSource.id !== "ryuu") return;
+  // The same reason Fetch is disabled: a request with no credential is a
+  // refusal from the command, and greying the button says so before the press.
+  const auth = ryuuReady() ? "" : "paste a Ryuu cookie or API key above first";
   const row = el("div", "pathrow");
   row.style.marginTop = "8px";
   const ask = (kind, label, why) => {
     const b = el("button", "act", label);
-    // The same reason Fetch is disabled: a request with no credential is a
-    // refusal from the command, and greying the button says so before the press.
-    const auth = ryuuReady() ? "" : "paste a Ryuu cookie or API key above first";
     b.disabled = Boolean(auth) || fixRequestBusy;
     b.title = auth || why;
     b.onclick = () => requestFix(kind);
@@ -1224,27 +1231,65 @@ function paintRequest() {
         "a title its catalogue does not list. one rate-limited request"),
   );
   box.appendChild(row);
+
+  const branchRow = el("div", "pathrow");
+  branchRow.style.marginTop = "6px";
+  const field = el("input", "pathbox");
+  field.type = "text";
+  field.id = "fix-branch";
+  field.spellcheck = false;
+  field.placeholder = "a branch name, e.g. beta";
+  field.value = fixBranch;
+  const branchBtn = el("button", "act", "Ask Ryuu for this branch");
+  // A repaint would be a keystroke's worth of lost focus, so the field updates
+  // the button in place instead of redrawing the row.
+  const paintBranch = () => {
+    const none = fixBranch.trim() ? "" : "type a branch name first";
+    branchBtn.disabled = Boolean(auth || none) || fixRequestBusy;
+    branchBtn.title = auth || none
+      || "have a non-public branch of this build packaged. one rate-limited request";
+  };
+  field.addEventListener("input", () => { fixBranch = field.value; paintBranch(); });
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !branchBtn.disabled) requestFix("branch");
+  });
+  branchBtn.onclick = () => requestFix("branch");
+  branchRow.append(field, branchBtn);
+  box.appendChild(branchRow);
+  paintBranch();
+
   box.appendChild(el("div", "hint",
-    "Either ask spends one of Ryuu's rate-limited requests, and neither is sent "
-    + "until you press. A request for one branch needs a branch name, so it is "
-    + "command-line only: --ryuu-request branch --ryuu-branch NAME."));
+    "Each ask spends one of Ryuu's rate-limited requests, and none is sent until "
+    + "you press. The branch ask is the one that needs something typed: a branch "
+    + "is a name the catalogue does not carry."));
 }
 
 async function requestFix(kind) {
   const note = $("#fix-note");
   const game = $("#fix-game").value.trim() || fixLast.appid;
   if (!game) { note.textContent = "type an app id first"; note.className = "hint bad"; return; }
+  const branch = fixBranch.trim();
+  if (kind === "branch" && !branch) {
+    note.textContent = "a branch ask needs a branch name";
+    note.className = "hint bad";
+    return;
+  }
   if (fixRequestBusy) return;
   fixRequestBusy = true;
   paintRequest();
-  note.textContent = kind === "game"
-    ? `asking Ryuu to add ${game}\u2026`
-    : `asking Ryuu for an update to ${game}\u2026`;
+  const said = {
+    update: `asking Ryuu for an update to ${game}\u2026`,
+    game: `asking Ryuu to add ${game}\u2026`,
+    branch: `asking Ryuu to package ${branch} of ${game}\u2026`,
+  };
+  note.textContent = said[kind] || `asking Ryuu: ${kind}\u2026`;
   note.className = "hint";
   try {
+    const body = { game, request: kind };
+    if (kind === "branch") body.branch = branch;
     const a = await api("/api/ryuu/request", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ game, request: kind }),
+      body: JSON.stringify(body),
     });
     if (!a || a.error) throw new Error((a && a.error) || "no answer");
     // The service's own sentence, exactly as the route handed it over: "already

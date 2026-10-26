@@ -332,10 +332,9 @@ zero next to a green tick is the failure rule 1 exists for.
 
 Added 2026-10-25 with `--ryuu-request`. Ryuu's `/api` documents four paths and
 `provider.Ryuu` used one; the other three ask a person at Ryuu to generate
-something, and two of them need nothing but an app id. Those two are buttons
-under the Ryuu tab.
+something, and all three are buttons under the Ryuu tab.
 
-**Both are a `POST`, and neither is part of a lookup.** `POST /api/ryuu/request`
+**Each is a `POST`, and none is part of a lookup.** `POST /api/ryuu/request`
 takes `{game, request, branch?}`, runs `zaku fixes <game> --ryuu --ryuu-request
 <kind> --json` and returns the command's own JSON: `{ok, appid, request, status,
 detail}`. `detail` is the service's sentence, printed verbatim and unflagged --
@@ -344,22 +343,27 @@ them. The lookup's `--dry-run` is the opposite rule on purpose: a `GET` may be
 repeated by anybody, and an ask spends one of a rate-limited allowance, so it
 happens when a button is pressed and never when the panel redraws.
 
-**Two buttons rather than one that guesses.** A single button deciding between
-"update" and "add this title" would have to read the catalogue's answer, and the
-answer that most needs the second is an *error* rather than an empty list --
-`for_appid` refuses for a title Ryuu does not carry. Guessing there is how a
-panel offers the wrong ask with confidence, so both are drawn and each says what
-it asks.
+**Two app-id buttons rather than one that guesses.** A single button deciding
+between "update" and "add this title" would have to read the catalogue's answer,
+and the answer that most needs the second is an *error* rather than an empty
+list -- `for_appid` refuses for a title Ryuu does not carry. Guessing there is how
+a panel offers the wrong ask with confidence, so both are drawn and each says
+what it asks.
 
 **`game` is answered before the catalogue is read**, inside the command. Asking
 the catalogue first would answer "not on Ryuu" to the one question this endpoint
 exists for, and the route inherits the ordering rather than reimplementing it --
 which is also why a check fails if the web route ever resolves the title itself.
 
-**The third endpoint is not drawn.** `--ryuu-request branch` needs a branch name,
-which is a field this panel does not have, so it stays on the command line and
-the panel's hint says so. A route that silently sent `branch` with no name would
-be a request for a branch nobody named.
+**The third endpoint needs an argument, so it has a field.** `--ryuu-request
+branch` asks for a branch to be packaged, and a branch name is a thing the
+operator knows and no catalogue lists. So the button sits beside a text field
+rather than being hidden away on the command line: it is disabled while the box
+is empty, and `POST /api/ryuu/request` refuses `{request: "branch"}` with no
+`branch` with a 400 that names the field -- the same rule as an unknown kind,
+because it is a mistake in the request rather than an answer from the service.
+The name lives in a page variable, so the repaint that greys the row while a
+request is in flight does not erase what was typed.
 
 **These three are documented, not measured** -- unlike the archive and the gate.
 One live request answered `2xx` and that is the whole of the evidence; what the

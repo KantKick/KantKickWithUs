@@ -18,7 +18,7 @@ the date). The distinction is the point of the file: the archive route was
 | `GET /api/download/{appid}` | `file_type`, `branch` | the generator: the lua/keys package for one app | `provider.Ryuu.fetch` — `zaku get --provider ryuu`, `zaku plan`, the page's Fetch |
 | `GET /requestupdate` | `appid`, `branch` (default `public`) | ask for the fix of the build Steam serves now | `ryuufixes.request("update")` — `zaku fixes <appid> --ryuu --ryuu-request update`, and the page's **Ask Ryuu for an update** |
 | `GET /request` | `appid` | ask for a title that is not in the catalogue to be added | `ryuufixes.request("game")` — `--ryuu-request game`, and the page's **Ask Ryuu to add this title** |
-| `GET /requestbranch` | `appid`, `branch` (**required**) | ask for a non-public branch to be packaged | `ryuufixes.request("branch")` — `--ryuu-request branch --ryuu-branch NAME`; command line only, because a branch needs a name |
+| `GET /requestbranch` | `appid`, `branch` (**required**) | ask for a non-public branch to be packaged | `ryuufixes.request("branch")` — `--ryuu-request branch --ryuu-branch NAME`, and the page's **Ask Ryuu for this branch** with its name field |
 
 Two more endpoints matter and `/api` does not document them, because they are not
 the generator:
@@ -98,7 +98,9 @@ the docs name it, but the docs also say `manifest` and omitted both return a
 lookups: each one asks a person at Ryuu to generate something, and all three are
 rate limited. That is why they are a command the operator runs
 (`--ryuu-request update|game|branch`) and never something a batch does on its way
-past.
+past. The page draws all three under Ryuu's tab; the branch one carries the name
+it needs in a field beside it, because that name is the thing being requested and
+nothing else knows it.
 
 Measured once, 2026-10-25: `/request?appid=440` with the stored session and key
 answered `2xx`, so the credentials the docs promise do reach these endpoints. The
