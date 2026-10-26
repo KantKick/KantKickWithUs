@@ -4,11 +4,60 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2364** distinct, read off the 2026-10-26 runs:
-`zaku_check` 1882 -- **1882 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2368** distinct, read off the 2026-10-26 runs:
+`zaku_check` 1886 -- **1886 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2412** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **337**.
+`buildinfo_check` 183; plus `selftest` 482. **2416** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **343**.
+
+> **2026-10-26, Ryuu's three request endpoints measured, and they do not take the
+> credential the docs name.** One request each, app 440, with the key as
+> `X-Auth-Key`: `/requestupdate` answered `200 {"message":"Already the latest
+> version"}`, `/request` `200 {"message":"Game is already in database"}`,
+> `/requestbranch?branch=public` `400 {"error":"The public branch cannot be
+> requested"}`. The matrix is in `ryuu.md`.
+>
+> **Only the key authenticates them.** The same `/requestupdate?appid=440`, four
+> ways: key `200`, **the live session cookie `403` with an HTML page**, both `200`,
+> neither `403` with the same HTML. That cookie is not stale -- in the same minute
+> it opened the archive gate (`/api/download/1` -> `404 Game not found`), and it is
+> the one `zaku auth ryuu --cookie` stores for downloads. On these endpoints it is
+> silently ignored, and a wrong cookie is indistinguishable from no cookie at all.
+> `/api` says `session / auth_key parameter / X-Auth-Key header` on all four; for
+> these three that sentence is only true of the key.
+>
+> **So the refusal path was wrong in two ways, and one of them printed HTML.**
+> These endpoints answer **`403`**, never the archive's `401` -- so `request()`,
+> which raised only on 401, returned a refused ask as "the service's answer" and
+> the CLI printed a page of `<!doctype html>` at the operator while dropping the
+> sentence that says what to do. And `_refusal_note`, written for archives, offers
+> a session cookie as the remedy: precisely the route measured not to work here.
+> `request()` now raises on 401 **and** 403 with the service's own `error`, or
+> "no JSON body: ..." when the answer is HTML, followed by
+> `_request_refusal_note`, which names `X-Auth-Key` and nothing else. A cookie with
+> no key is still sent -- the server decides, and the archive takes it -- but the
+> operator is told before a rate-limited request is spent on the refusal.
+>
+> **Two more facts worth the requests.** `/request?appid=440` says "already in
+> database" for a title the *fixes catalogue* does not list, so "not on Ryuu" from
+> `for_appid` means "no fix to download" and an ask for such a title is not a
+> duplicate. And `/requestbranch` refuses `public` by name, which is the branch
+> the page's field most invites somebody to type.
+>
+> **Found in passing, and it was a crash:** `_get`'s non-401/404 branch read
+> `text[:160]` -- an undefined name -- so a `429` or a `500` from a mirror raised
+> `NameError` from inside the handler instead of reporting the status. Fixed to
+> `body[:160]`, with a check and a mutation. Nothing had exercised it because the
+> two statuses that function names are the two nobody gets by accident.
+>
+> **And the marker earned itself.** The `--only` run that would verify these was
+> killed at the tool timeout while a `zaku_webapp.py` mutation was applied, leaving
+> `if False:` in the route registration. The next start of the driver repaired the
+> file from the `.zaku-red` marker byte for byte, which is the first time the
+> mechanism was needed since it was written.
+>
+> Six mutations, all red through `--only "ryuu request:"`; `zaku_check`
+> 1882 -> **1886**, mutations 337 -> **343**, driver baseline 1063 -> **1067**.
 
 > **2026-10-26, the last sentence `zaku fix` prints has a check now.** The offer
 > to launch the game and undo the patch -- "Launch it. `zaku fix <dir> --restore`

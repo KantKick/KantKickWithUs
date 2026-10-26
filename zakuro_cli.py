@@ -3792,19 +3792,21 @@ def _ryuu_request(ctx: Context, kind: str) -> int:
         raise SystemExit(str(exc)) from exc
 
     # Two credentials, same order as `--ryuu`: the argument, then the store. The
-    # key is the easier route and the one `/api` documents first in its own curl
-    # examples, but the cookie is equally valid, so both are sent when both exist
-    # -- `_credential_headers` decides that, not this function.
+    # key is the one the *request* endpoints accept -- measured 2026-10-26 -- and
+    # the cookie is still sent when it exists, because the server decides and
+    # because the archive path takes it. What is not done is *promising* it: a
+    # cookie alone spends a request to learn what `ryuufixes._request_refusal_note`
+    # already says, so the operator is told before it is spent.
     key = (getattr(ctx.args, "ryuu_key", "") or "").strip() or fixauth.ryuu_key()
     session = fixauth.load()
     if not dry_run and not session.value and not key:
         raise SystemExit(
-            "no Ryuu credential is stored, and every request endpoint documents "
-            f"the same auth as the archive: a session cookie (log in at "
-            f"{fixauth.RYUU_BASE} once, then `zaku auth ryuu --cookie`) or an "
-            f"API key (set `{fixauth.RYUU_KEY_ENV}`, pass `--ryuu-key`, or "
-            f"`zaku auth ryuu --key`), which goes out as the "
-            f"{ryuufixes.KEY_HEADER} header. Nothing was sent.")
+            "no Ryuu credential is stored. These endpoints take an API key, sent "
+            f"as the {ryuufixes.KEY_HEADER} header -- set "
+            f"`{fixauth.RYUU_KEY_ENV}`, pass `--ryuu-key`, or store one with "
+            f"`zaku auth ryuu --key`. A session cookie is not accepted here: "
+            f"measured 2026-10-26, a live cookie that downloads archives answers "
+            f"403 on `/requestupdate`. Nothing was sent.")
 
     if dry_run:
         step(f"would ask Ryuu ({kind}): {url}")
@@ -3816,6 +3818,12 @@ def _ryuu_request(ctx: Context, kind: str) -> int:
         "session cookie and API key" if session.value and key
         else "session cookie" if session.value
         else "API key (X-Auth-Key)"))
+    if session.value and not key:
+        log.warn("  there is no API key here, and these endpoints ignore the "
+                 "session cookie: measured 2026-10-26, a live cookie that "
+                 "downloads archives answers 403 on `/requestupdate`. Each "
+                 "request is rate limited, so this one is likely to be spent on "
+                 "that refusal. `zaku auth ryuu --key` is the route.")
     try:
         status, said = ryuufixes.request(kind, wanted, branch=branch,
                                         cookie=session.value, key=key)

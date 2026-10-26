@@ -365,12 +365,19 @@ because it is a mistake in the request rather than an answer from the service.
 The name lives in a page variable, so the repaint that greys the row while a
 request is in flight does not erase what was typed.
 
-**These three are documented, not measured** -- unlike the archive and the gate.
-One live request answered `2xx` and that is the whole of the evidence; what the
-checks assert is the argv, the path-per-kind, the quoting and the refusals. The
-panel says "one rate-limited request" on both buttons for the same reason: the
-only cost this interface imposes on a third party is here, and a user who does
-not know a button costs something has not been told what it does.
+**Measured 2026-10-26**, all three, one request each -- the answers, and the
+`X-Auth-Key`-only auth that contradicts `/api`, are in `ryuu.md`. Two things that
+follow for this panel: a refusal comes back as a `403` rather than the archive's
+`401`, so the sentence it prints names the **key** and never suggests logging in
+again (a session cookie is ignored by these endpoints, measured with the live one
+that downloads archives); and `/requestbranch` refuses `public` by name, so the
+field beside the branch button is for a non-public branch and the service's own
+`400` is the answer to typing `public`. What the checks still assert offline is
+the argv, the path-per-kind, the quoting, the local refusal with no credential,
+and both refusal shapes stubbed. The panel says "one rate-limited request" on the
+buttons for the same reason: the only cost this interface imposes on a third party
+is here, and a user who does not know a button costs something has not been told
+what it does.
 
 ---
 

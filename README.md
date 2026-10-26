@@ -2696,10 +2696,16 @@ exactly that app id. Exit codes are two — **0** the service accepted it, **2**
 did not — and the service's own sentence is printed either way, because "already
 queued" and "slow down" are sentences only the body has.
 
-**These three are documented, not measured**, unlike the archive and the gate; the
-credentials they take are the documented three-way auth and one live request
-answered `2xx` on 2026-10-25. [`ryuu.md`](ryuu.md) is the reference: every endpoint,
-which credential each accepts, the `file_type` difference that was measured, the
+**Measured 2026-10-26, and two of the docs were wrong about them.** One request
+each: `/requestupdate` answered `200 {"message":"Already the latest version"}`,
+`/request` `200 {"message":"Game is already in database"}`, and
+`/requestbranch?branch=public` `400 {"error":"The public branch cannot be
+requested"}`. The auth is not the documented three-way one: **only `X-Auth-Key`
+opens these three** — the live session cookie that downloads archives is silently
+ignored and answers the same HTML `403` as no credential, and a refusal is a
+`403`, never the archive's `401`. So a refused ask is reported with the service's
+sentence and a note naming the key, instead of a page of HTML and an offer to log
+in again. [`ryuu.md`](ryuu.md) carries the matrix, the `file_type` difference, the
 `branch=public` trap, and what is deliberately not implemented.
 
 **007 First Light, end to end, measured:**

@@ -1,10 +1,10 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-26: **2364** distinct checks green (`zaku_check` 1882,
-> which already contains `prep_check` 58, plus `selftest` 482), **2412** with
+> Status as of 2026-10-26: **2368** distinct checks green (`zaku_check` 1886,
+> which already contains `prep_check` 58, plus `selftest` 482), **2416** with
 > `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 337: five for `zaku fix`'s rendering (the undo offer's two halves, the warn/note level, the appid label, an appid of 0 printed as one), six for the panel's three Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch in the argv, the branch missing from the request), seven for Ryuu's three request endpoints (`--dry-run`, the
+> header carried 2300/2348 by counting `prep_check` twice. Mutations 343: six for Ryuu's three request endpoints as measured live (the 403, the two refusal shapes, the note that stops offering a cookie, the body in a 4xx/5xx report, the CLI's cookie warning), five for `zaku fix`'s rendering (the undo offer's two halves, the warn/note level, the appid label, an appid of 0 printed as one), six for the panel's three Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch in the argv, the branch missing from the request), seven for Ryuu's three request endpoints (`--dry-run`, the
 > ordering before the catalogue, the two refusals, the quoting, the 429), seven for the fix panel (the credential route, the hubcap store, the Test verdict), ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for
@@ -390,9 +390,12 @@ things.
 > was the only one in use, and the other three were a method with no caller under a
 > docstring that said "subcommands". They are `zaku fixes <appid> --ryuu
 > --ryuu-request update|game|branch` now, with `--dry-run` and one exit code for
-> "accepted" against one for "not". **Documented, not measured** -- see `ryuu.md`
-> for what is which, and `CHANGELOG.md` 2026-10-25 for the one live request that was
-> spent.
+> "accepted" against one for "not". **Measured 2026-10-26**, all three, and the
+> measurement changed the code: only `X-Auth-Key` authenticates them (the live
+> cookie that downloads archives is ignored), a refusal is a `403` rather than the
+> archive's `401`, and `/requestbranch` refuses `public` by name. `ryuu.md` has the
+> matrix; `CHANGELOG.md` 2026-10-25 is the one live request that was spent before
+> this.
 
 **What a "fix" is, and why this is not part of the patch.** A LuaTools fix is a
 per-game bundle for problems that are *not* Steam DRM — OnlineFix, Rockstar,

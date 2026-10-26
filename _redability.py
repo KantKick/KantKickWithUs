@@ -325,6 +325,65 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    # ---- what the live measurement of Ryuu's three request endpoints changed.
+    #
+    # Measured 2026-10-26: these endpoints answer `403` for a missing or bad
+    # credential, never `401`, and only `X-Auth-Key` opens them -- the live
+    # session cookie that downloads archives is ignored. Before that, a refusal
+    # printed an HTML page at the operator and the note offered the cookie as a
+    # remedy.
+    (
+        "ryuu request: a 403 is returned as an ordinary answer again, so a "
+        "refused request prints a page of HTML and loses the sentence saying "
+        "what to do",
+        "ryuufixes.py",
+        "        if exc.code in (401, 403):",
+        "        if exc.code == 401:",
+        "a 403 from a request is a credential refusal too",
+    ),
+    (
+        "ryuu request: a non-JSON refusal body is replaced with the archive's "
+        "own 401 sentence, so an HTML 403 reads as an answer about credentials "
+        "it does not contain",
+        "ryuufixes.py",
+        '    return f"no JSON body: {head}" if head else UNAUTHORIZED',
+        '    return UNAUTHORIZED',
+        "an HTML 403 with only a cookie",
+    ),
+    (
+        "ryuu request: the refusal offers a session cookie as the remedy, "
+        "which is the one route measured not to authenticate these endpoints",
+        "ryuufixes.py",
+        '    return (f"  Only {KEY_HEADER} is accepted on the request endpoints: a session "',
+        '    return (f"  Log in at {BASE} once, then `zaku auth ryuu --cookie` and paste "\n'
+        '            f"the session cookie -- a session is also accepted here. "',
+        "an HTML 403 with only a cookie",
+    ),
+    (
+        "ryuu request: an HTTP error that is neither 401 nor 404 says nothing "
+        "about the body, which is the branch that used to name an undefined "
+        "variable and raise NameError",
+        "ryuufixes.py",
+        '            f"{body[:160].decode(\'utf-8\', \'replace\')}") from exc',
+        '            f"") from exc',
+        "reports the status and what came with it",
+    ),
+    (
+        "ryuu request: a stored cookie and no key is spent silently, so a "
+        "rate-limited request goes on a refusal the tool already knows about",
+        "zakuro_cli.py",
+        "    if session.value and not key:",
+        "    if False:",
+        "a cookie with no key is sent and the operator is warned",
+    ),
+    (
+        "ryuu request: the CLI offers a session cookie as a route again, which "
+        "sends somebody to re-authenticate a credential the endpoint ignores",
+        "zakuro_cli.py",
+        '            f"`zaku auth ryuu --key`. A session cookie is not accepted here: "',
+        '            f"`zaku auth ryuu --key`. A session cookie is also accepted here: "',
+        "saying the cookie will not do",
+    ),
     # ---- what `zaku fix` prints.
     #
     # The condition these four aim at lived inside `cmd_fix` as an `if` no check

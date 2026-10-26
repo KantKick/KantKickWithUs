@@ -2040,8 +2040,63 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
         ryuufixes.urllib.request.urlopen = real_open
     _record("ryuufixes: a 401 on a request says the key was refused, not to log "
             "in again",
-            ryuufixes.KEY_HEADER in refusal and "--cookie" in refusal,
+            ryuufixes.KEY_HEADER in refusal and "--cookie" not in refusal,
             refusal[-90:])
+    # **`--cookie` used to be in this assertion, and the measurement says it must
+    # not be.** Measured 2026-10-26: the live session cookie that downloads
+    # archives answers 403 on `/requestupdate`, while the same value as
+    # `X-Auth-Key` answers 200. A refusal that offered the cookie would send the
+    # operator to the one route measured to fail.
+    #
+    # The request endpoints answer **403**, not 401 -- `{"error":"Invalid or
+    # expired auth key"}` when a key was spent, an HTML page otherwise -- so that
+    # is the status the next two checks spend.
+    def _forbidden(asked, timeout=60):
+        raise _urlerr.HTTPError(
+            asked.full_url, 403, "Forbidden", {},
+            io.BytesIO(b'{"error":"Invalid or expired auth key"}'))
+
+    ryuufixes.urllib.request.urlopen = _forbidden
+    try:
+        ryuufixes.request("update", 440, key="THE-KEY")
+        forbidden = ""
+    except ryuufixes.Unauthenticated as exc:
+        forbidden = str(exc)
+    except Exception as exc:  # noqa: BLE001 - the wrong answer is the failure
+        forbidden = f"raised {type(exc).__name__}: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    _record("ryuufixes: a 403 from a request is a credential refusal too, and "
+            "the service's own sentence survives",
+            "Invalid or expired auth key" in forbidden
+            and ryuufixes.KEY_HEADER in forbidden
+            and "401" not in forbidden,
+            forbidden[-110:])
+
+    def _forbidden_html(asked, timeout=60):
+        raise _urlerr.HTTPError(asked.full_url, 403, "Forbidden", {},
+                                io.BytesIO(b"<!doctype html><title>403</title>"))
+
+    ryuufixes.urllib.request.urlopen = _forbidden_html
+    try:
+        ryuufixes.request("update", 440, cookie="THE-COOKIE")
+        html_refusal = ""
+    except ryuufixes.Unauthenticated as exc:
+        html_refusal = str(exc)
+    except Exception as exc:  # noqa: BLE001
+        html_refusal = f"raised {type(exc).__name__}: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    # A cookie alone gets an HTML page, so the note has to name the key rather
+    # than a remedy the server has just ignored.
+    _record("ryuufixes: an HTML 403 with only a cookie says the cookie was "
+            "ignored and names the key, and does not paste the page as if it "
+            "were an answer",
+            "no JSON body" in html_refusal
+            and ryuufixes.KEY_HEADER in html_refusal
+            and "--cookie`" not in html_refusal
+            and len(html_refusal) < 700,
+            html_refusal[-140:])
 
     # A non-2xx is the answer, not an exception: "already queued" and "rate
     # limited" are sentences only the body has.
@@ -2065,6 +2120,30 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
             "words instead of raised",
             busy_status == 429 and busy_said == "slow down",
             f"{busy_status} {busy_said!r}")
+
+    # An HTTP error that is neither 401 nor 404. This branch read `text[:160]`,
+    # an undefined name, so a 429 or a 500 from a mirror raised `NameError` *from
+    # inside the handler* and the command died with a traceback instead of
+    # naming the status. Nothing had exercised it: the two statuses the module
+    # names are the two nobody gets by accident.
+    def _boom(asked, timeout=60):
+        raise _urlerr.HTTPError(asked.full_url, 500, "Server Error", {},
+                                io.BytesIO(b"upstream is down"))
+
+    ryuufixes.urllib.request.urlopen = _boom
+    try:
+        ryuufixes._get("https://generator.ryuu.lol/fixes/x.zip")
+        boom = ""
+    except ryuufixes.Unreachable as exc:
+        boom = str(exc)
+    except Exception as exc:  # noqa: BLE001 - a raise here is the failure
+        boom = f"raised {type(exc).__name__}: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_open
+    _record("ryuufixes: an HTTP error that is neither 401 nor 404 reports the "
+            "status and what came with it, rather than raising NameError",
+            "500" in boom and "upstream is down" in boom and "NameError" not in boom,
+            boom[-110:])
 
     # **The command**, and the ordering that makes `game` possible at all: a
     # title Ryuu does not list has no catalogue entry, so a branch that looked the
@@ -2120,10 +2199,22 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
             code == 0 and not calls and "would ask Ryuu (update)" in text,
             f"{code} {why} {calls} {text[:70]}")
 
+    # A cookie and no key: still sent, because the server decides and the archive
+    # path takes it -- but measured to be ignored here, so the operator is told
+    # before a rate-limited request is spent on learning it.
+    code, why, calls, text = _run_request(["--ryuu-request", "game"], cookie="C")
+    _record("ryuu cli: a cookie with no key is sent and the operator is warned "
+            "it will not authenticate here",
+            code == 0 and calls == [("game", "440", "")]
+            and "ignore the session cookie" in text,
+            f"{code} {why} {calls} {text[-90:]}")
+
     code, why, calls, text = _run_request(["--ryuu-request", "game"])
+    # It named both routes until 2026-10-26, when the measurement showed the
+    # cookie is not one of them on these endpoints.
     _record("ryuu cli: a request with no credential is refused before anything "
-            "is sent, naming both routes",
-            code == -1 and not calls and "session cookie" in why
+            "is sent, naming the key and saying the cookie will not do",
+            code == -1 and not calls and "not accepted here" in why
             and ryuufixes.KEY_HEADER in why, why[:90])
 
     code, why, calls, text = _run_request(["--ryuu-request", "branch"], key="K")

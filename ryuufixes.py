@@ -39,6 +39,11 @@ both are present both are sent, because the server decides; when the request is
 refused, the message says which credential was used, so "your key is wrong" and
 "your session expired" stop being the same sentence.
 
+**The three request endpoints spend it differently, and that is measured now.**
+On `/requestupdate` only `X-Auth-Key` works: the live session cookie that
+downloads archives answers a `403` HTML page, the same one as no credential. The
+matrix is in `ryuu.md` and the reasoning in the note above `request_url`.
+
 **The parser refuses rather than returns nothing.** There is no schema and no
 version field on this endpoint, so a renamed field or an error page served with a
 200 would otherwise produce an empty or short catalogue -- which reads exactly
@@ -302,7 +307,15 @@ def _get(url: str, headers: dict[str, str] | None = None,
                 f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}") from exc
         if exc.code == 404:
             raise Unreachable(f"{url} -> HTTP 404 (not there)") from exc
-        raise Unreachable(f"{url} -> HTTP {exc.code} {text[:160]}") from exc
+        # `body[:160]`, not `text[:160]`, which was an undefined name: every
+        # answer that was neither 401 nor 404 -- a 429, a 500, a proxy's 502 --
+        # raised `NameError` from inside this handler instead of reporting the
+        # status. Found 2026-10-26 while measuring the request endpoints, on the
+        # first line of this function anybody had exercised with a 4xx that was
+        # not one of the two it names.
+        raise Unreachable(
+            f"{url} -> HTTP {exc.code} "
+            f"{body[:160].decode('utf-8', 'replace')}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise Unreachable(f"{url} -> {exc}") from exc
 
@@ -421,6 +434,45 @@ def check(cookie: str = "", key: str = "") -> dict[str, Any]:
             "detail": f"refused: HTTP {status}" + (f" {said}" if said else "")}
 
 
+def _refusal_said(body: bytes) -> str:
+    """The service's own refusal sentence, or what it sent instead of one.
+
+    A refused request answers `{"error":"Invalid or expired auth key"}` when a
+    key was spent, and a bare HTML page when one was not -- measured 2026-10-26.
+    Both have to be reported honestly, so a non-JSON body is described rather
+    than replaced with a sentence this module made up.
+    """
+    try:
+        said = json.loads(body.decode("utf-8", "replace")).get("error")
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        said = ""
+    if isinstance(said, str) and said.strip():
+        return said.strip()
+    head = body[:80].decode("utf-8", "replace").strip().replace("\n", " ")
+    return f"no JSON body: {head}" if head else UNAUTHORIZED
+
+
+def _request_refusal_note(cookie: str = "", key: str = "") -> str:
+    """What a refusal from a *request* endpoint means, given what was sent.
+
+    Deliberately not `_refusal_note`. That one offers a session cookie as an
+    alternative, which is right for an archive and **measured wrong here**: on
+    2026-10-26 the live cookie that downloads archives answered `403` HTML on
+    `/requestupdate`, and the same value sent as `X-Auth-Key` answered `200`. A
+    note that sent the operator to the one route measured to fail would be worse
+    than none, and this repository has the entry for that class already.
+    """
+    if key.strip():
+        return (f"  An API key was sent as {KEY_HEADER}, which is the route that "
+                f"works on these endpoints, so this refusal is the key itself: "
+                f"wrong, expired or revoked. `zaku auth ryuu --key` replaces "
+                f"it, or set `ZY_RYUU_KEY` for one run.")
+    return (f"  Only {KEY_HEADER} is accepted on the request endpoints: a session "
+            f"cookie is ignored there and answers the same 403 as sending "
+            f"nothing (measured 2026-10-26). Set `ZY_RYUU_KEY`, pass "
+            f"`--ryuu-key`, or store one with `zaku auth ryuu --key`.")
+
+
 def _refusal_note(cookie: str = "", key: str = "") -> str:
     """What a 401 means, given which credential was actually sent.
 
@@ -445,12 +497,19 @@ def _refusal_note(cookie: str = "", key: str = "") -> str:
 
 # --------------------------------------------------------------- requesting
 
-# Do the three request endpoints spend a credential the same way the archive
-# does? That is what `/api` documents -- `Auth: session / auth_key parameter /
-# X-Auth-Key header` on all four endpoints, the archive's own 401 naming the same
-# three -- and it is **not** measured, unlike the archive and the gate. Asking, to
-# find out, would spend one of a rate-limited allowance on a question the operator
-# did not ask; a request is an action somebody chose, not a probe.
+# **Measured 2026-10-26, and the answer is no.** `/api` documents
+# `Auth: session / auth_key parameter / X-Auth-Key header` on all four endpoints,
+# and on `/requestupdate` that is not what happens: the key sent as `X-Auth-Key`
+# answers `200 {"message":"Already the latest version"}`, while the **same live
+# session cookie that downloads fix archives** answers a `403` HTML page -- the
+# same page as no credential at all. So the cookie is silently ignored here, and
+# a missing or bad credential is not the archive's `401` JSON either: it is a
+# `403`, with `{"error":"Invalid or expired auth key"}` when a key was sent and
+# an HTML page when one was not.
+#
+# That is why `request()` raises on 401 **and** 403: measured, the request
+# endpoints never answered 401, and treating a 403 as an ordinary answer printed a
+# page of HTML at the operator. `ryuu.md` carries the matrix.
 
 
 def request_url(kind: str, appid: int | str, branch: str = "") -> str:
@@ -502,17 +561,24 @@ def request(kind: str, appid: int | str, *, branch: str = "",
     are a command the operator runs and never something a batch does on its way
     past.
 
-    **A non-2xx is returned, not raised.** The body of these endpoints *is* the
-    answer -- "already requested", "queued", "not found", a rate-limit sentence --
-    and turning that into an exception here would replace the service's words with
-    this module's guess at them. Only a 401 raises, because that one is not an
-    answer about the game, and it is the one case where the operator has something
-    to do: `_refusal_note` says which credential was spent and what replaces it.
+    **A non-2xx that is about the game is returned, not raised.** The body of
+    these endpoints *is* the answer -- `{"message":"Already the latest version"}`,
+    `{"error":"The public branch cannot be requested"}` -- and turning that into
+    an exception here would replace the service's words with this module's guess
+    at them. Measured 2026-10-26, both of those arrive with a status that says
+    which kind of answer it is: 200 accepted, 400 refused.
 
-    **Nothing here is measured live.** See the note above this section: the archive
-    and the gate were measured, these three are what the docs say and are labelled
-    as such. What *is* asserted is everything that can be: the URL a kind maps to,
-    the quoting, the headers, and the refusal when there is no credential.
+    **401 and 403 raise.** Neither is an answer about the game: measured, the
+    endpoints answer `403` for a missing or bad credential -- JSON
+    `{"error":"Invalid or expired auth key"}` when a key was spent, an HTML page
+    otherwise -- and never answered `401` at all. Returning the 403 was printing
+    a page of HTML at the operator and losing the one sentence that says what to
+    do about it; `_request_refusal_note` is that sentence.
+
+    **Measured live on 2026-10-26**, all three endpoints, one request each, with
+    the numbers in `ryuu.md`. What is still asserted offline is everything that
+    can be: the URL a kind maps to, the quoting, the headers, the refusal when
+    there is no credential, and now the two refusal shapes above.
     """
     url = request_url(kind, appid, branch)
     auth = _credential_headers(cookie, key)
@@ -535,10 +601,10 @@ def request(kind: str, appid: int | str, *, branch: str = "",
             body = exc.read(65536)
         except Exception:  # noqa: BLE001 - the status is still the answer
             body = b""
-        if exc.code == 401:
+        if exc.code in (401, 403):
             raise Unauthenticated(
-                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"
-                f"\n{_refusal_note(cookie, key)}") from exc
+                f"Ryuu refused the request ({exc.code}): {_refusal_said(body)}"
+                f"\n{_request_refusal_note(cookie, key)}") from exc
         return exc.code, body.decode("utf-8", "replace").strip()
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise Unreachable(f"could not reach {url}: {exc}") from exc
