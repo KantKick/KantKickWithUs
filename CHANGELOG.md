@@ -4,11 +4,43 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2355** distinct, read off the 2026-10-26 runs:
-`zaku_check` 1873 -- **1873 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2364** distinct, read off the 2026-10-26 runs:
+`zaku_check` 1882 -- **1882 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2403** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **332**.
+`buildinfo_check` 183; plus `selftest` 482. **2412** with `manifest_check` 48,
+the one suite that is genuinely additional. Mutations **337**.
+
+> **2026-10-26, the last sentence `zaku fix` prints has a check now.** The offer
+> to launch the game and undo the patch -- "Launch it. `zaku fix <dir> --restore`
+> undoes everything above." -- was made by an `if` inside `cmd_fix` that nothing
+> reached. The three restore guards in `zaku_check.py` prove the *data* it reads:
+> a successful restore reports `patched` with nothing changed, a real patch
+> reports what it changed. They drive `fix.game` and stop there, so the printer
+> asked its own question in a branch no check called. `PLAN.md` section 6 said so
+> in one line -- "needs an output-capture seam" -- and the line was two days old
+> when a revert of that condition would still have left the suite green.
+>
+> `cmd_fix`'s human branch is now `zakuro_cli._fix_text(outcomes)`, and the same
+> shape as `_scan_text` for the same reason: a function that returns what to say
+> can be called with four `Outcome` values instead of four games on disk. It
+> returns `(level, line)` pairs rather than finished strings, because the choice
+> between `log.say` and `log.warn` is part of the answer -- a refusal is a warning
+> and a summary is a note -- and a seam returning pre-joined text would have
+> moved that decision back inside `cmd_fix` where it started.
+>
+> **`_fix_render_checks` is a seam, not a block in `run()`**, for the reason this
+> file already records twice: the mutation driver calls seams, and a check inline
+> in `run()` is not one, so five mutations aimed at a printer would have reported
+> NOT RED with nothing fired at all. Nine checks construct the four states an
+> outcome ends in; all five mutations are red through `--only "fix render"`.
+>
+> **One wart kept rather than fixed under a guard:** the offer is still derived
+> from `outcomes[0]`. Under `--all-under` with several games it is made once, for
+> the first one, which reads oddly whichever outcome speaks. Changing that here
+> would have been a behaviour change wearing a test's clothes.
+>
+> `zaku_check` 1873 -> **1882**, mutations 332 -> **337**, driver baseline
+> 1054 -> **1063**.
 
 > **2026-10-26, the panel can ask for a branch too.** The third request endpoint
 > was command-line only yesterday because a branch is a name, and a name needs a

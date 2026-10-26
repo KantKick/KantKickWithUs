@@ -226,6 +226,13 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # processes with the timeout shortened.
                         (zaku_check._watchdog_checks, "watchdog"),
                         (zaku_check._fix_queue_checks, "fixjobs"),
+                          # What `zaku fix` prints, and the one line it must not
+                          # print. Its own seam because the mutation target is
+                          # `zakuro_cli._fix_text`, a pure function over
+                          # `Outcome` values: every check in it constructs the
+                          # four states rather than building a game, and the
+                          # `fixjobs` seam cannot see a printer it never calls.
+                          (zaku_check._fix_render_checks, "fixrender"),
                         (zaku_check._guard_refusal_checks, "guard"),
                         (zaku_check._config_home_checks, "confighome"),
                           # The SteamCMD install path: the archive and the
@@ -318,6 +325,56 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    # ---- what `zaku fix` prints.
+    #
+    # The condition these four aim at lived inside `cmd_fix` as an `if` no check
+    # touched: the restore guards proved the *data* said "nothing changed" and
+    # the printer asked its own question. A revert put "Launch it, and
+    # `--restore` undoes it" after an undo -- advice about an event that did not
+    # happen -- with the suite green.
+    (
+        "fix render: the undo offer ignores whether anything changed, so a "
+        "successful --restore is told to launch the game and offered an undo of "
+        "the undo",
+        "zakuro_cli.py",
+        "    if (first is not None and first.state == fix_mod.PATCHED\n"
+        "            and (first.emulated or first.unpacked)):",
+        "    if first is not None and first.state == fix_mod.PATCHED:",
+        "a restore is not, though it reports the same state",
+    ),
+    (
+        "fix render: the offer is made whatever the state, so a failed run is "
+        "told to launch a game that was not patched",
+        "zakuro_cli.py",
+        "    if (first is not None and first.state == fix_mod.PATCHED\n"
+        "            and (first.emulated or first.unpacked)):",
+        "    if first is not None:",
+        "a failed run is not told to launch anything",
+    ),
+    (
+        "fix render: a refusal is printed as a note, so the one line that "
+        "matters reads like the summary around it",
+        "zakuro_cli.py",
+        "            lines.append((log.WARNED, one.reason))",
+        "            lines.append((log.NOTED, one.reason))",
+        "a refusal is rendered as a warning",
+    ),
+    (
+        "fix render: the appid line loses its label, so a run over several games "
+        "cannot say which game an id belongs to",
+        "zakuro_cli.py",
+        '        label = one.game if len(outcomes) > 1 else ""',
+        '        label = ""',
+        "labelled with its game",
+    ),
+    (
+        "fix render: a game with no appid is printed as `appid 0`, which is a "
+        "number the game does not have",
+        "zakuro_cli.py",
+        "        if one.appid:",
+        "        if one.appid is not None:",
+        "a game with no appid gets no appid line",
+    ),
     (
         "os: the bare-token tier finds nothing, so every lua.tools depot name "
         "goes back to being kept -- this is the fault the bare table was added for",

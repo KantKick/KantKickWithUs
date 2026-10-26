@@ -2629,7 +2629,6 @@ def cmd_fix(ctx: Context) -> int:
                                 emit=_quiet_if(quiet or as_json),
                                 max_running=ctx.args.max_running,
                                 stream=sys.stdout if not (quiet or as_json) else None)
-        outcome = outcomes[0]
 
     if as_json:
         import json
@@ -2639,23 +2638,51 @@ def cmd_fix(ctx: Context) -> int:
         for one in outcomes:
             print(one.detail or one.reason)
     else:
-        log.say("")
-        for one in outcomes:
-            label = one.game if len(outcomes) > 1 else ""
-            if one.appid:
-                log.say(f"{label + '  ' if label else ''}appid {one.appid}")
-            if not one.ok and one.reason:
-                log.warn(one.reason)
-# Only for a real patch. A dry run changed nothing, and telling someone
-        # to launch a game and then offering to undo it would be advice about an
-        # event that did not happen. A successful **restore** also reports
-        # `patched`, so the state alone was not enough of a test -- after an undo
-        # this offered to undo the undo.
-        if (outcome.state == fix_mod.PATCHED
-                and (outcome.emulated or outcome.unpacked)):
-            log.say("Launch it. `zaku fix <dir> --restore` undoes everything "
-                    "above.")
+        for level, line in _fix_text(outcomes):
+            (log.warn if level == log.WARNED else log.say)(line)
     return fix_mod.summarise(outcomes)
+
+
+def _fix_text(outcomes: list) -> list[tuple[str, str]]:
+    """The human rendering of a `zaku fix` run, as `(level, line)` pairs.
+
+    Separated from the printing for the same reason `_scan_text` is: the one
+    decision in this command nothing could reach was the condition below that
+    offers an undo. The three restore guards in `zaku_check.py` pin the *data*
+    it reads -- a successful restore reports `patched` with nothing changed --
+    but they drive `fix.game`, so a revert of the condition itself would have
+    left the suite green and put "Launch it, and `--restore` undoes it" after an
+    undo again.
+
+    The level is part of the answer rather than decoration. A refusal is a
+    warning and a summary is a note, and returning pre-formatted strings would
+    have made that choice untestable for the sake of a shorter return type.
+
+    The undo offer is made once, from `outcomes[0]`, which is what the inline
+    version did: under `--all-under` with several games it reads oddly either
+    way, and narrowing it to one is not a decision to change while adding a
+    guard to it.
+    """
+    lines: list[tuple[str, str]] = [(log.NOTED, "")]
+    for one in outcomes:
+        label = one.game if len(outcomes) > 1 else ""
+        if one.appid:
+            lines.append((log.NOTED,
+                          f"{label + '  ' if label else ''}appid {one.appid}"))
+        if not one.ok and one.reason:
+            lines.append((log.WARNED, one.reason))
+
+    first = outcomes[0] if outcomes else None
+    # Only for a real patch. A dry run changed nothing, and telling someone to
+    # launch a game and then offering to undo it would be advice about an event
+    # that did not happen. A successful **restore** also reports `patched`, so the
+    # state alone was not enough of a test -- after an undo this offered to undo
+    # the undo.
+    if (first is not None and first.state == fix_mod.PATCHED
+            and (first.emulated or first.unpacked)):
+        lines.append((log.NOTED, "Launch it. `zaku fix <dir> --restore` undoes "
+                                 "everything above."))
+    return lines
 
 
 def _quiet_if(quiet: bool):

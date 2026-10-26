@@ -4927,6 +4927,73 @@ def _guard_refusal_checks(record) -> None:
            _printed[:120])
 
 
+def _fix_render_checks(record) -> None:
+    """What `zaku fix` prints, including the one line it must not print.
+
+    Split out of `run()` for `_redability.py`, on the same reasoning as the other
+    seams: a reset list prevents a stale module, it cannot make an uncalled check
+    run. This is the condition that decides whether a finished run is told to
+    launch the game and offered an undo, and until `zakuro_cli._fix_text` existed
+    it was the one decision in `cmd_fix` nothing could reach. The three restore
+    guards drive `fix.game` and pin the *data* -- a successful restore reports
+    `patched` with nothing changed -- while the printer asked its own question in
+    a branch no check called. A revert of it put "Launch it, and `--restore`
+    undoes it" after an undo, which is advice about an event that did not happen,
+    and the suite stayed green.
+
+    Built from `Outcome` values rather than from a game on disk, because this is
+    the printer and the four shapes it has to tell apart are the four states an
+    outcome ends in. The fixtures that produce those states are the restore
+    guards in `run()`.
+    """
+    import zakuro_cli
+
+    def lines(outcomes):
+        return zakuro_cli._fix_text(outcomes)
+
+    def offered(outcomes) -> bool:
+        return any("Launch it" in line for _level, line in lines(outcomes))
+
+    record("fix: a real patch is told to launch the game",
+           offered([fix_mod.Outcome(game="g", state=fix_mod.PATCHED, ok=True,
+                                    emulated=["steam_api.dll"])]))
+    # The same state with nothing changed is exactly what a successful
+    # `--restore` returns, which is why `state` alone could not decide it.
+    record("fix: a restore is not, though it reports the same state",
+           not offered([fix_mod.Outcome(game="g", state=fix_mod.PATCHED,
+                                        ok=True)]))
+    record("fix: nor is a dry run, which changed nothing either",
+           not offered([fix_mod.Outcome(game="g", state=fix_mod.DRY_RUN,
+                                        ok=True)]))
+    record("fix: a SteamStub-only patch counts as a change too",
+           offered([fix_mod.Outcome(game="g", state=fix_mod.PATCHED, ok=True,
+                                    unpacked=["BGI.exe"])]))
+    record("fix: a failed run is not told to launch anything",
+           not offered([fix_mod.Outcome(game="g", state=fix_mod.FAILED_STATE,
+                                        ok=False, reason="no steam_api.dll")]))
+
+    # The level is part of the answer: a refusal is a warning and a summary is a
+    # note. A seam returning pre-formatted strings would have left that choice
+    # untestable, which is the same class of gap as the condition above.
+    failed = lines([fix_mod.Outcome(game="g", state=fix_mod.FAILED_STATE,
+                                    ok=False, reason="no steam_api.dll")])
+    record("fix: a refusal is rendered as a warning, not a note",
+           (log_mod.WARNED, "no steam_api.dll") in failed
+           and (log_mod.NOTED, "no steam_api.dll") not in failed, str(failed))
+    record("fix: a game's appid is a note, unlabelled when it is the only one",
+           (log_mod.NOTED, "appid 7") in lines(
+               [fix_mod.Outcome(game="a", state=fix_mod.NOTHING, ok=True,
+                                appid=7)]))
+    record("fix: and labelled with its game when several ran",
+           (log_mod.NOTED, "a  appid 7") in lines(
+               [fix_mod.Outcome(game="a", state=fix_mod.NOTHING, ok=True,
+                                appid=7),
+                fix_mod.Outcome(game="b", state=fix_mod.NOTHING, ok=True)]))
+    record("fix: a game with no appid gets no appid line",
+           not any("appid" in line for _level, line in lines(
+               [fix_mod.Outcome(game="a", state=fix_mod.NOTHING, ok=True)])))
+
+
 def _fix_queue_checks(record, clean_dir=None, quiet=None) -> None:
     """`fix.submit_many`: the queue a UI drives, and the phases a job reports.
 
@@ -10253,6 +10320,12 @@ def run() -> list[tuple[str, bool]]:
             f"emulated={r5.emulated} unpacked={r5.unpacked}")
     _record("fix: while a patch does report what it changed",
             bool(d4.emulated or d4.unpacked), f"{d4.emulated} {d4.unpacked}")
+
+    # The printer that acts on those three facts is checked in
+    # `_fix_render_checks`, which is a seam rather than a block here: the
+    # mutation driver calls seams, so a check inline in `run()` cannot be made
+    # red and would measure nothing (see that function's docstring).
+    _fix_render_checks(_record)
 
     # --- zaku fix: the journal, and Steamless ---
     #
