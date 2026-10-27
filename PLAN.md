@@ -258,6 +258,21 @@ test. Caught by `git diff`, not by the suite.
 > The full sweep is therefore bounded at **about 4.6 hours** (301 x ~55 s) rather
 > than unbounded — a background run; `--only` is still what a commit needs.
 
+> **2026-10-27: the run reached the mutations and measured 320 of them with a
+> dead child.** The 2026-10-26 sweep finished at `21 of 343 mutations went red`,
+> and every one of the other 320 printed `** NOT RED **` with `(nothing fired at
+> all)`. Three were re-measured by hand afterwards and all three were red, so that
+> list was not a list of escaped guards: each child after the twenty-first exited
+> without running the suite, which the timing alone shows -- 21 children at ~57 s,
+> 320 at under 3 s, and 1067 checks do not run in three seconds. The parent read
+> the child's check names and nothing else, so the exit code and the stderr
+> traceback it had captured went unread and a dead child printed the same line as
+> a check that cannot fail. `--emit` now prints a check count before any name and
+> the parent reads it with the exit code; anything short of the parent's own
+> baseline is `NOT MEASURED`, counted apart from blind, and the summary says how
+> many. A full run is `343 x ~57 s = about 5.4 hours` -- a background run, as the
+> note above already said. See `CHANGELOG.md` 2026-10-27.
+
 **`zaku config --init` was exercised by hand before the checks existed.** The
 first run of the new command wrote `C:\Users\Mfree\AppData\Roaming\zaku\config.json`
 during a manual test and it was not cleaned up. That file is gone now, and the

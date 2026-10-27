@@ -36,6 +36,14 @@ def _record(name: str, passed: bool, detail: str = "") -> None:
 # hubcapmanifest.com before this existed.
 REFUSED: list[str] = []
 
+# **The one line the measuring child prints before any check name.** The parent
+# reads the child's stdout for the substring a mutation is supposed to fire; a
+# child that dies on the way prints nothing, and "nothing fired" was reported as
+# "the check cannot fail" -- which is the worst verdict this driver can give and
+# looks identical to a genuinely blind check. This prefix is what makes a suite
+# that ran and passed distinguishable from a child that never got there.
+_RAN_PREFIX = "## ran "
+
 # What `urlopen` is still allowed to reach. The web seam starts a real server on
 # a loopback port and fetches its own page, which is local I/O and not a network
 # dependency; everything else is somebody's server and a 20-second timeout.
@@ -3697,7 +3705,18 @@ def main() -> int:
         # inside the parent's directory and is cleaned up by the parent's exit.
         sys.dont_write_bytecode = True
         with zaku_scratch.scratch():
-            failed = [name for name, ok in run_fixes_checks() if not ok]
+            results = run_fixes_checks()
+        failed = [name for name, ok in results if not ok]
+        # **A count, before the names, so the parent can tell "no check failed"
+        # from "no check ran".** The parent reads the child's stdout and looks for
+        # the substring it expects among the failures; a child that dies on the
+        # way -- a seam raising outside a wrapper, `zaku_scratch` unable to build
+        # its fixtures, an import error from the mutation itself -- prints
+        # *nothing*, and "nothing fired" was reported as "the check cannot fail".
+        # That is the worst report this file can give and it was given 320 times
+        # by one run on 2026-10-26; the count makes the two cases distinguishable,
+        # and `len(results)` is what the parent's own baseline saw.
+        print(f"{_RAN_PREFIX}{len(results)} checks, {len(failed)} failed")
         for name in failed:
             print(name)
         return 0
@@ -3800,6 +3819,11 @@ def main() -> int:
 
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     blind = 0
+    # **Counted apart from `blind`.** A mutation whose child died is not a
+    # mutation that escaped: one is missing work, the other is a guard that does
+    # not guard. Folding the first into the second is how a run reports a number
+    # that reads as a rigorous suite while testing nothing.
+    unmeasured = 0
     # Every line below is flushed. A full sweep is hours, and Python block-buffers
     # stdout into a file: the 2026-10-24 slice ran to completion and wrote nothing
     # visible until it exited, which is the same "is it hung?" question the
@@ -3837,6 +3861,13 @@ def main() -> int:
                         "original": source}),
             encoding="utf-8")
         dirty = False
+        # A child that did not return, or that returned without running the
+        # suite, is *not a verdict*. Both halves of that are read from the child
+        # now; before, only the timeout was noticed and an instantly-dying child
+        # was reported as a check that cannot fail.
+        returned = False
+        rc: int | None = None
+        measured: int | None = None
         try:
             path.write_text(source.replace(old, new, 1), encoding="utf-8")
             _clear_bytecode()
@@ -3844,7 +3875,20 @@ def main() -> int:
                 [sys.executable, str(HERE / "_redability.py"), "--emit"],
                 capture_output=True, text=True, env=env, cwd=str(HERE),
                 timeout=600)
-            fired = [line for line in done.stdout.splitlines() if line.strip()]
+            returned = True
+            rc = done.returncode
+            stdout_lines = done.stdout.splitlines()
+            for line in stdout_lines:
+                if line.startswith(_RAN_PREFIX):
+                    with contextlib.suppress(IndexError, ValueError):
+                        measured = int(line[len(_RAN_PREFIX):].split()[0])
+                    break
+            # The count line is not a check name, so it is not read as one.
+            # The checks leak their own prints into this stream (the parent's
+            # baseline leaks the same way) and those are left alone: a name that
+            # carries the expected substring is the verdict either way.
+            fired = [line for line in stdout_lines
+                     if line.strip() and not line.startswith(_RAN_PREFIX)]
         except BaseException as exc:                # noqa: BLE001
             # A child that times out at 600 s, or dies on a signal, is *not* a
             # measurement -- it is the absence of one. It used to fall through to
@@ -3890,6 +3934,30 @@ def main() -> int:
         if hit:
             print(f"  RED  {label}", flush=True)
             print(f"       via: {hit[0][:96]}", flush=True)
+        elif not returned or rc != 0 or measured != len(results):
+            # **A child that ran no checks is not a green one.** This is asked
+            # *after* `hit` on purpose: a mutation whose own check fired is red
+            # even if the child died afterwards, so this branch can only ever
+            # refine a NOT RED into a missing measurement, never the reverse.
+            #
+            # It is written because of 2026-10-26: one full run of 343 mutations
+            # reported **320** NOT RED, every one of them with "nothing fired at
+            # all", because every child after the twenty-first exited without
+            # running the suite. Three of those were measured by hand afterwards
+            # and all three were red, so the log was not a list of escaped
+            # mutations -- it was a list of mutations nobody had measured, and
+            # nothing in it said so.
+            unmeasured += 1
+            print(f"  !! NOT MEASURED  {label}", flush=True)
+            if returned:
+                why = ("exited non-zero" if rc != 0
+                       else "did not run the whole suite")
+                ran = ("no checks at all" if measured is None
+                       else f"{measured} checks")
+                print(f"     the child {why}: rc={rc}, ran {ran} of "
+                      f"{len(results)}", flush=True)
+                for line in done.stderr.strip().splitlines()[-4:]:
+                    print(f"     stderr: {line[:120]}", flush=True)
         else:
             blind += 1
             print(f"  ** NOT RED ** {label}", flush=True)
@@ -3900,9 +3968,22 @@ def main() -> int:
                       flush=True)
 
     print()
-    print(f"{len(selected) - blind} of {len(selected)} mutations went red",
-          flush=True)
-    return 1 if blind else 0
+    # **A run that could not measure some mutations says so in the summary.**
+    # "21 of 343 went red" and "21 of 343 went red, and 320 were never
+    # measured" share their first clause and are different results: the first
+    # reads as a suite that tests nothing, the second as a run to repeat.
+    if unmeasured:
+        print(f"** {unmeasured} mutation(s) were never measured: the child ran "
+              f"none of the checks, so there is no verdict for them **",
+              flush=True)
+    # **`unmeasured` comes off the numerator as well as the denominator.** The
+    # first cut of this only counted `blind`, so a run where two mutations died
+    # and none was measured printed "2 of 2 mutations went red" -- the same
+    # sentence as a perfect run, directly above the line saying neither had a
+    # verdict.
+    print(f"{len(selected) - blind - unmeasured} of {len(selected)} mutations "
+          f"went red", flush=True)
+    return 1 if (blind or unmeasured) else 0
 
 
 if __name__ == "__main__":

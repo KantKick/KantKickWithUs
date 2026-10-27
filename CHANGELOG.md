@@ -10,6 +10,71 @@ contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482. **2416** with `manifest_check` 48,
 the one suite that is genuinely additional. Mutations **343**.
 
+> **2026-10-27, the full sweep reported 320 mutations green and had measured
+> none of them.** The run started on 2026-10-26 ended at `21 of 343 mutations
+> went red`, and **320** of the other verdicts were `** NOT RED **` followed by
+> `(nothing fired at all -- the check cannot fail)`. That is the worst sentence
+> this driver can print, and it was false: three of the 320 were measured by hand
+> afterwards -- `attribution`, `provider`, `batch` -- and all three came back
+> **red**, each firing exactly the check its label names.
+>
+> **The children died and the parent was not looking.** Every mutation is
+> measured in its own `--emit` child, and the parent read one thing: the check
+> names on that child's stdout. A child that never reaches the suite prints
+> nothing, and "nothing fired" was already the wording for a check that genuinely
+> cannot fail, so a corpse and a blind check produced the same line. The timing
+> says the same thing without any of that reasoning: the first 21 children took
+> **~57 s** each and the 320 after them averaged **under 3 s**, and 1067 checks
+> do not run in three seconds.
+>
+> **Why is not known, and the two channels that would have said so were thrown
+> away.** The parent captured each child's exit code and stderr and used neither.
+> Every child measured since exits 0 with the failures on stdout, so the
+> mechanism -- a seam raising outside a wrapper, `zaku_scratch` unable to build
+> its fixtures, an import broken by the mutation itself, something about a run
+> that has already spawned twenty processes -- was not reproduced. What is fixed
+> is that the next occurrence names itself instead of reading as a green suite.
+>
+> **The child now says how much it ran, and the parent reads that and the exit
+> code.** `--emit` prints `## ran N checks, M failed` before any check name; a
+> child that exited non-zero **or** that ran a different number of checks than
+> the parent's own baseline is reported as `!! NOT MEASURED` with its exit code,
+> its count, and the last four lines of stderr -- the two things the old line
+> `(nothing fired at all)` could not say and the one place the cause was visible.
+> It is asked **after** the expected check, so a mutation whose own check fired is
+> still red even if the child died afterwards: the new branch can only refine a
+> NOT RED into a missing measurement, never the reverse. The expected count is
+> `len(results)` from the parent's own baseline, which is a number rather than a
+> claim for the same reason the offline count is.
+>
+> **Never measured is counted apart from blind.** A mutation whose child died is
+> missing work, not an escaped guard, and the summary separates them:
+> `** 320 mutation(s) were never measured: the child ran none of the checks, so
+> there is no verdict for them **` above `21 of 343 mutations went red`, exit 1.
+> Folding the two together is how a run prints a number that reads as a rigorous
+> suite while testing nothing, which is what happened here -- and the first cut of
+> this change had that bug in its own direction: it took the unmeasured off the
+> denominator only, so two mutations that died printed **`2 of 2 mutations went
+> red`** directly above the line saying neither had a verdict.
+>
+> **Verified both ways.** Two synthetic mutations through the real driver: a
+> mutated module that does not parse (`rc=1`, ran no checks, reported NOT MEASURED
+> with the `SyntaxError`), and a child handed an empty result list (`rc=0`, `ran 0
+> checks of 1067`, reported NOT MEASURED). A real slice -- `--only "os evidence:"`
+> -- is still **3 of 3 red**, and the new run's first verdict is red as well. The
+> four `zaku_check` assertions that read this file as text still hold: the marker
+> is written before the edit, carries the original, is released only after the
+> restore is verified, and is replayed by the next run.
+>
+> **The sweep was relaunched on 2026-10-27** in the background, log
+> `/tmp/red-full2.log`, at **343 x ~57 s = about 5.4 hours**, baseline
+> `1067 passed, 0 failed`. The suites have not been run since this edit and should
+> not be until the sweep ends: `zaku_check` measures the tree, and the driver
+> holds a mutation applied for a minute at a time, so a suite run now would report
+> failures that belong to a mutation. One number to watch either way: the
+> baseline's offline count reads **57 refused (18 distinct)** today against
+> **53 (17)** in the run above, and that drift is not explained.
+
 > **2026-10-26, Ryuu's three request endpoints measured, and they do not take the
 > credential the docs name.** One request each, app 440, with the key as
 > `X-Auth-Key`: `/requestupdate` answered `200 {"message":"Already the latest
