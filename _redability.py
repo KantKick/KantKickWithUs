@@ -1151,10 +1151,10 @@ MUTATIONS = [
         "ryuufixes: every non-2xx on a request is treated as a refused "
         "credential, so a rate limit is reported as a bad key",
         "ryuufixes.py",
-        '        if exc.code == 401:\n            raise Unauthenticated(\n'
-        '                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"',
+        '        if exc.code in (401, 403):\n            raise Unauthenticated(\n'
+        '                f"Ryuu refused the request ({exc.code}): {_refusal_said(body)}"',
         '        if True:\n            raise Unauthenticated(\n'
-        '                f"Ryuu refused the request ({exc.code}): {UNAUTHORIZED}"',
+        '                f"Ryuu refused the request ({exc.code}): {_refusal_said(body)}"',
         "non-2xx on a request is returned",
     ),
     (
@@ -2415,7 +2415,7 @@ MUTATIONS = [
         "get: the record is written whether or not the run came out clean, so a "
         "half-finished download leaves a file naming a build that is not all there",
         "fetch.py",
-        "    if outcome.ok:\n        _write_record(appid, outcome, plan, resolution, "
+        "    if outcome.ok and downloaded:\n        _write_record(appid, outcome, plan, resolution, "
         "options, fetched)",
         "    if True:\n        _write_record(appid, outcome, plan, resolution, "
         "options, fetched)",

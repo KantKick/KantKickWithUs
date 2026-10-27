@@ -10,6 +10,46 @@ contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482. **2416** with `manifest_check` 48,
 the one suite that is genuinely additional. Mutations **343**.
 
+> **2026-10-27, the two mutations that had stopped measuring anything are
+> re-pointed, and the sweep was restarted rather than left holding a stale
+> list.** The same full run left `SKIP (pattern gone)` on two of the 343: the
+> anchor text they mutate no longer exists, so they measured nothing and
+> reported neither red nor green.
+>
+> | | |
+> |---|---|
+> | `ryuufixes: every non-2xx on a request is treated as a refused credential` | the request path is `if exc.code in (401, 403):` since 2026-10-26 and its sentence interpolates `_refusal_said(body)`; the anchor still said `== 401` and `{UNAUTHORIZED}` |
+> | `get: the record is written whether or not the run came out clean` | `fetch.py` writes the record for a run that finished **and downloaded** something, so the anchor's `if outcome.ok:` is now `if outcome.ok and downloaded:` |
+>
+> Both `expect` strings still name checks that exist (`fixes_check.py:2119`,
+> `zaku_check.py:6828`), so only the anchors moved. **Measured before being
+> trusted, and in a copy:** the tree was copied to `%TEMP%`, the two anchors
+> re-pointed there, and each mutation applied and run through the same `--emit`
+> child the driver spawns. Both are **red** -- the first fires
+> `ryuufixes: a non-2xx on a request is returned with the service's words instead
+> of raised` and nothing else, the second fires `get: a half-finished run writes
+> no record, though one depot is there` with the history check beside it. The
+> copy's own baseline carries one failure a checkout does not (`os: a name naming
+> two platforms is kept for the target`), which is why the proof is the child
+> rather than a `--only` driver run: the driver's gate aborts before the first
+> mutation there. The real file is byte-identical to the measured copy (`cmp`),
+> so what was measured is what is committed.
+>
+> **Two things came out of doing it that way.** The rewrite went in through a
+> heredoc script whose `write_text` translated `\n` on the way out, so every line
+> ended `\r\r\n` and `git diff` showed all 3990 lines as changed -- which is what
+> a whole-file diff means, and the byte counts (`\r\n` and bare `\n`) agreed with
+> it while saying nothing about it. Both files were rewritten to single `\r\n`
+> and the mutation was measured again over the corrected bytes. And the sweep
+> already running had the *old* list in memory: left alone it would have printed
+> two `SKIP`s for mutations that are now measured, so it was stopped at 29
+> verdicts -- 29 red, none unmeasured -- and restarted from byte one as
+> `/tmp/red-full3.log`. That restart is the second time the marker was needed for
+> real: the kill left `goldberg.py` mutated under `goldberg.py.zaku-red`, and the
+> new run printed `REPAIRED goldberg.py from an abandoned marker (autocrack: the
+> library lookup takes whichever manifest parsed first..., pid 21000)` and was
+> clean before its baseline.
+
 > **2026-10-27, the full sweep reported 320 mutations green and had measured
 > none of them.** The run started on 2026-10-26 ended at `21 of 343 mutations
 > went red`, and **320** of the other verdicts were `** NOT RED **` followed by
@@ -66,9 +106,11 @@ the one suite that is genuinely additional. Mutations **343**.
 > is written before the edit, carries the original, is released only after the
 > restore is verified, and is replayed by the next run.
 >
-> **The sweep was relaunched on 2026-10-27** in the background, log
-> `/tmp/red-full2.log`, at **343 x ~57 s = about 5.4 hours**, baseline
-> `1067 passed, 0 failed`. The suites have not been run since this edit and should
+> **The sweep was relaunched on 2026-10-27** in the background at
+> **343 x ~57 s = about 5.4 hours**, baseline `1067 passed, 0 failed`. It was
+> stopped once, at 29 verdicts, to re-point two stale anchors and restarted --
+> **read `/tmp/red-full3.log`**; `/tmp/red-full2.log` is the aborted first
+> attempt, whose 29 verdicts were all red. The suites have not been run since this edit and should
 > not be until the sweep ends: `zaku_check` measures the tree, and the driver
 > holds a mutation applied for a minute at a time, so a suite run now would report
 > failures that belong to a mutation. One number to watch either way: the
