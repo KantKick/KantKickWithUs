@@ -244,10 +244,14 @@ zaku fixapply <game> --from online-fix       # install, into the journal fixappl
 Install goes through `fixapply`'s record so `.zaku-fixes/` and the restore path keep working — the
 archive is not applied raw.
 
-## 8. Renderer — backlogged 2026-10-23
+## 8. Renderer — **done 2026-10-27**, `zaku_tui.py`
 
-**Backlogged, not dropped.** The findings now live in `README.md` §Backlog so the next person
-starts from them rather than re-reading the Go.
+**Done as a reimplementation from the description, not as a port.** shino's
+`internal/tui` is AGPL-3.0 and none of its code came across; what did is the shape
+`shino.md` records — per-character gradient, box frame, five-row wordmark, per-stage
+frame rates, `easeOutCubic` intro, compact layout under 52x14. Half-block cover art
+is the one piece not built, because it needs a JPEG decoder and this repo installs
+nothing; `README.md` §Backlog has the long form.
 
 shino's `internal/tui` is good: per-character gradient, half-block cover art (`▀` fg/bg), per-stage
 frame rates, `easeOutCubic` intro, compact mode under 52×14. It is also a full day or two in Python

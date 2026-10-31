@@ -51,6 +51,7 @@ spacebunny/
     ├── convos.py      read previous opencode conversations out of its SQLite db
     ├── zakuro_cli.py  the CLI; 27 subcommands, no logic of its own
     ├── zaku_webapp.py the browser front end; stdlib-only, drives the CLI
+    ├── zaku_tui.py    the terminal front end; the same server, ANSI only
     ├── autopatch.py   the small patcher: swap, settings, and a whole-ness check
     ├── zakurotool.py  the `zakuro-tool` deployment backend, and the repair after it
     ├── rune.py        the vendored RUNE payload: pinned, hashed, never fetched

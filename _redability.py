@@ -322,7 +322,13 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # yield no id, a DLC whose name is not there -- and a
                           # seam sharing a fixture with the patching seams cannot
                           # state an absence it laid out itself.
-                          (zaku_check._autocrack_checks, "autocrack")):
+                          (zaku_check._autocrack_checks, "autocrack"),
+                          # The terminal front end. Its own seam because the
+                          # claims are about a *frame* -- exact width at every
+                          # size, a bar that is not full at 0.999, one rule about
+                          # which key opens a field -- and none of them can be
+                          # seen from a seam that renders nothing.
+                          (zaku_check._tui_checks, "tui")):
         try:
             with _offline():
                 seam(_record)
@@ -3199,6 +3205,35 @@ MUTATIONS = [
         "            if body and _manifest_is(body, depot_id, manifest_id):",
         "            if body:",
         "a package manifest for a different build is refused",
+    ),
+    (
+        "tui: the bar rounds instead of truncating, so 99.9% draws a full bar "
+        "and a job that died a hundred lines into a 3 GiB file reads as finished",
+        "zaku_tui.py",
+        "    filled = int(share * width)",
+        "    filled = round(share * width)",
+        "a bar is full only at exactly 1.0",
+    ),
+    (
+        "tui: the frame pads by the raw string rather than by what is visible, "
+        "so every line carrying a colour drifts two columns per escape and the "
+        "right-hand border wanders",
+        "zaku_tui.py",
+        "    return text + \" \" * max(width - len(visible(text)), 0)",
+        "    return text + \" \" * max(width - len(text), 0)",
+        "fit pads by what is visible",
+    ),
+    (
+        "tui: a value flag is toggled as though it were a boolean, so `space` on "
+        "--branch sets it to True and the run asks for a branch called True",
+        "zaku_tui.py",
+        "            if row.toggle is None:\n"
+        "                self.message = f\"--{row.key.replace('_', '-')} takes a "
+        "value: e\"\n                return None",
+        "            if False:\n"
+        "                self.message = f\"--{row.key.replace('_', '-')} takes a "
+        "value: e\"\n                return None",
+        "space says a value is not a toggle",
     ),
     (
         "request code: the response is used as it comes instead of being "

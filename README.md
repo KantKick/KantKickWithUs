@@ -3042,6 +3042,44 @@ This is not the process-wide allowance, and there isn't one from the environment
 programmatically — so on the download path `ZY_CONNECTIONS` and
 `--max-threads` are the only concurrency controls there are.
 
+## `zaku tui` — the same thing in a terminal
+
+```
+zaku tui
+zaku tui --render-once --size 100x30 | less    # one frame, no terminal needed
+```
+
+`Bink-lab/Shino`'s `internal/tui` is the best-looking thing in either repo, and
+this is its shape reimplemented: a seven-stop gradient painted **per character**
+rather than per line, a box-drawn frame, a five-row block-letter wordmark, per-stage
+frame rates, an `easeOutCubic` intro, and a compact layout under 52x14. No
+`curses` (`Curses` is not on Windows), no `rich`, no dependency: the escapes are
+ANSI, VT is turned on through `ctypes` on Windows, and keys come from `msvcrt`
+there and `termios` elsewhere. A console that refuses VT gets the same interface in
+ASCII rather than an error.
+
+**It drives the same server `zaku web` does.** `zaku_webapp.Server` builds every
+argv and `jobs.JobManager` runs it, so a run started from the terminal is the run
+the page would have started — one pipeline, three front ends. The action menu is
+*derived* from `KINDS` too, so a kind the server cannot run cannot appear as a row.
+
+Stages, in order: **sources** (the machine's library, plus an app id, a `.lua`
+package, or pasted `depot:manifest` pairs) → **actions** (every kind that fits that
+subject) → **options** (that kind's own flags, `auto` starting with the patch on
+because that is what its name says) → **run** (phase, bar, rate, ETA, log tail) →
+**done**.
+
+**What it does not have is cover art.** Shino draws a JPEG at two pixels per cell
+as `▀`, and nothing in the standard library decodes JPEG. The wordmark is the
+substitute; a dependency for six rows of a header is not worth the property the
+rest of the tool keeps.
+
+`--render-once` is not a debugging leftover: a suite has no terminal, so a front end
+that cannot render one frame to a pipe is a front end nothing can assert anything
+about. That is where the 55 `zaku_check` claims about this file come from — the
+width of every line at seven sizes, the bar at 0.999, which key opens a field, and
+that every run goes through `Server.start` rather than a command line of its own.
+
 ## `zaku web` — the same thing in a browser
 
 ```
@@ -4118,23 +4156,22 @@ values upstream coldloader writes are load-bearing. They are **not**, for this
 title — nothing wrote one, the client loaded and the game ran — so the watchdog
 that undoes them was never built.
 
-### Terminal UI (shino) — backlogged 2026-10-23
+### Terminal UI (shino) — **done 2026-10-27**, in `zaku_tui.py`
 
-**Not wanted now, and the findings are recorded so nobody re-derives them.**
-`Bink-lab/Shino`'s `internal/tui` is the best-looking part of either repo and it
-changes no behaviour: bubbletea + lipgloss, one SGR sequence per character over
-seven gradient stops, `easeOutCubic` intro, per-stage frame rates (33/50/80/120
-ms), half-block cover art (`▀` with the top pixel as foreground and the bottom as
-background, two pixels per terminal cell), native file dialogs on Windows and
-macOS, compact layout under 52×14, mouse hit-testing, and a hand-drawn 5-row
-banner.
+**The estimate was wrong in one direction and right in another.** It said "1–2
+days (`curses` or `rich`) plus a dependency either way"; the dependency was the
+part that had to be abandoned — `curses` is not on Windows and `rich` is a package
+this repo does not take — so the renderer is ANSI plus `ctypes` for VT, and it is
+one file. What it does cost is the one thing `curses` would have given for free:
+every width, every wrap and every box edge is arithmetic that a test has to pin,
+which is why `zaku_check` measures the frame at seven sizes instead of trusting
+the layout to look right.
 
-Cost in Python: 1–2 days (`curses` or `rich`) plus a dependency either way, for
-zero functional gain over the current CLI.
-
-**The cheaper route to the same goal** is finishing the web view in
-`zaku_webapp.py`, where the gradient is CSS and the cover art is an `<img>` —
-which is why that is the item to promote first if this ever comes off the list.
+**Not built, deliberately:** half-block cover art (`▀` fg/bg, two pixels per cell)
+needs a JPEG decoder, which is a dependency. Native file dialogs are the same
+story. Mouse hit-testing is a console-mode feature that does not exist on every
+terminal it would have to run in. The wordmark, the gradient, the intro, the
+per-stage frame rates and the 52x14 compact mode are all in.
 
 Licence: Shino is AGPL-3.0. The shapes above are facts and can be reimplemented;
 pasting `renderGradientText` or `thumbnailLines` verbatim would make this repo a

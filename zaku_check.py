@@ -2281,6 +2281,290 @@ def _manifest_source_checks(record) -> None:
             "; ".join(_said[-3:])[:96])
 
 
+# =======================================================================  tui
+
+def _tui_checks(record) -> None:
+    """The terminal front end: the drawing, the keys, and the one rule about argv.
+
+    Split out of `run()` for the reason `_redability.py` keeps giving -- a
+    mutation aimed at code the driver never enters reports NOT RED -- and because
+    everything here is a pure function of a small record, which is what lets this
+    seam assert the things a terminal cannot be asked: the exact width of every
+    line, the bar at 0.999, and what `q` means while a field is being typed.
+
+    **No job is started through the CLI here.** `_StubServer` is the seam: the
+    claim is that the front end asks the server for a run and passes the kind,
+    target and options through untouched, and a real `scan` would test the CLI
+    instead -- which has its own seam, and which would make this one slow.
+    """
+    import zaku_tui                                                # noqa: PLC0415
+    import zaku_webapp as webapp_mod                               # noqa: PLC0415
+
+    # --- the ramp, the gradient and the width arithmetic
+    record("tui: the ramp starts at its first stop and wraps onto it",
+            zaku_tui.ramp_at(0.0) == zaku_tui.GRADIENT[0]
+            and zaku_tui.ramp_at(1.0) == zaku_tui.GRADIENT[0])
+    record("tui: a mix reaches both ends and clamps outside them",
+            zaku_tui.mix((0, 0, 0), (255, 255, 255), 1.0) == (255, 255, 255)
+            and zaku_tui.mix((0, 0, 0), (255, 255, 255), 2.0) == (255, 255, 255)
+            and zaku_tui.mix((0, 0, 0), (255, 255, 255), -1.0) == (0, 0, 0))
+    _painted = zaku_tui.gradient("zaku")
+    record("tui: a gradient is one escape per character, not one per line",
+            _painted.count("\x1b[38;2;") == 4
+            and _painted.endswith(zaku_tui.RESET)
+            and zaku_tui.visible(_painted) == "zaku")
+    record("tui: and painting nothing paints nothing",
+            zaku_tui.gradient("") == "")
+    # **The padding is measured with the escapes taken out.** This is the bug
+    # that makes a coloured frame drift one column per line, and it is invisible
+    # until somebody puts a `|` on the right-hand edge and sees it wander.
+    record("tui: fit pads by what is visible, so colour cannot widen a cell",
+            len(zaku_tui.visible(zaku_tui.fit(_painted, 10))) == 10
+            and zaku_tui.fit("ab", 5) == "ab   ")
+    record("tui: clip never returns more than the width it was given",
+            len(zaku_tui.clip("abcdef", 4)) == 4
+            and zaku_tui.clip("abcdef", 4).endswith("…")
+            and zaku_tui.clip("abc", 3) == "abc"
+            and not zaku_tui.clip("abc", 0))
+
+    # --- the bar, which is a claim rather than decoration
+    record("tui: a bar is full only at exactly 1.0",
+            zaku_tui.bar(1.0, 10, colour=False) == "#" * 10
+            and zaku_tui.bar(0.999, 10, colour=False).count("#") == 9
+            and "#" not in zaku_tui.bar(0.0, 10, colour=False))
+    record("tui: and a zero width is one cell rather than a crash",
+            len(zaku_tui.bar(0.5, 0, colour=False)) == 1)
+    record("tui: the coloured bar is the same bar under the colour",
+            zaku_tui.visible(zaku_tui.bar(0.5, 4)) == "██░░")
+
+    # --- the wordmark and the intro
+    _banner = zaku_tui.banner_lines()
+    record("tui: the wordmark is five rows of one width",
+            len(_banner) == 5 and len({len(row) for row in _banner}) == 1,
+            str([len(row) for row in _banner]))
+    record("tui: and one row per glyph, so a missing letter cannot go unnoticed",
+            all(len(zaku_tui.BANNER[c]) == 5 for c in zaku_tui.WORDMARK))
+    record("tui: the intro is eased, pinned at both ends, and monotone",
+            zaku_tui.ease_out_cubic(0.0) == 0.0
+            and zaku_tui.ease_out_cubic(1.0) == 1.0
+            and zaku_tui.ease_out_cubic(-4.0) == 0.0
+            and zaku_tui.ease_out_cubic(4.0) == 1.0
+            and all(zaku_tui.ease_out_cubic(i / 10)
+                    <= zaku_tui.ease_out_cubic((i + 1) / 10)
+                    for i in range(10)))
+
+    # --- keys, in all three of the encodings a terminal uses
+    record("tui: an arrow is read from xterm, an old console and a new one",
+            zaku_tui.key_from("\x1b[A") == "up"
+            and zaku_tui.key_from("\x1b[B") == "down"
+            and zaku_tui.key_from("\x1b[C") == "right"
+            and zaku_tui.key_from("\x1b[D") == "left"
+            and zaku_tui.key_from("\x00H") == "up"
+            and zaku_tui.key_from("\xe0P") == "down")
+    record("tui: enter, esc, space, backspace and ctrl-c are named, not passed on",
+            [zaku_tui.key_from(c) for c in ("\r", "\x1b", " ", "\x7f", "\x03")]
+            == ["enter", "esc", "space", "backspace", "ctrl-c"])
+    record("tui: a printable key is itself and an unknown sequence is nothing",
+            zaku_tui.key_from("j") == "j"
+            and zaku_tui.key_from("\x1b[Z") == ""
+            and zaku_tui.key_from("\x00") == "")
+
+    # --- the rows, and the one list that must not be written by hand
+    _entries = [
+        {"appid": 7, "name": "There", "dest": "C:/there", "there": True,
+         "size_on_disk": 2048},
+        {"appid": 8, "name": "Gone", "dest": "", "there": False,
+         "size_on_disk": 0},
+    ]
+    _sources = zaku_tui.sources_rows(_entries)
+    record("tui: the source list is the library and then the three inputs",
+            [row.key for row in _sources]
+            == ["folder:C:/there", "folder:", "app", "package", "pairs"],
+            str([row.key for row in _sources]))
+    record("tui: and a folder that is not there says so rather than vanishing",
+            _sources[0].note == "" and _sources[1].note == "gone")
+    record("tui: a library row carries the id and the size it was given",
+            "7" in _sources[0].detail and "KiB" in _sources[0].detail,
+            _sources[0].detail)
+
+    # **The menu is `KINDS`, filtered by subject.** A hand-written menu here is
+    # the defect the browser page was built to avoid, and with a worse blast
+    # radius: the terminal is where somebody goes when the page is what is broken.
+    for _subject in sorted({spec["subject"]
+                            for spec in webapp_mod.KINDS.values()}):
+        _want = sorted(kind for kind, spec in webapp_mod.KINDS.items()
+                       if spec["subject"] == _subject)
+        _got = [row.key for row in zaku_tui.action_rows(_subject)]
+        record(f"tui: the menu for a {_subject} is every kind for one", _got == _want,
+                f"{_got} vs {_want}")
+
+    # --- options come from the same table
+    _auto = zaku_tui.option_rows("auto", {})
+    _keys = [row.key for row in _auto if row.key]
+    record("tui: the option rows are the kind's own flags, out of KINDS",
+            set(_keys) == (set(webapp_mod.KINDS["auto"]["flags"])
+                           | (set(webapp_mod.KINDS["auto"]["value_flags"]) - {"out"})),
+            str(sorted(_keys)))
+    record("tui: --out is shown and not offered, because the server adds it",
+            _auto[-1].label == "--out" and _auto[-1].note == "added"
+            and _auto[-1].key == "")
+    record("tui: a kind that downloads nothing has no --out row",
+            "--out" not in [row.label for row in zaku_tui.option_rows("scan", {})])
+    record("tui: `auto` starts with the patch on, which is what its name says",
+            zaku_tui.default_options("auto") == {"api_emulator": True}
+            and zaku_tui.default_options("scan") == {})
+
+    # --- the state machine, against a stub server
+    class _StubJob:
+        id = "stub"
+
+        def to_dict(self):
+            return {"state": "running", "phase": "scanning", "fraction": 0.4,
+                    "done": 4, "total": 10, "rate": 10.0, "eta": 1.0,
+                    "seconds": 1.0, "log": ["== scan running =="], "error": "",
+                    "result": ""}
+
+    class _StubServer:
+        def __init__(self) -> None:
+            self.calls: list = []
+            self.jobs = None
+
+        def start(self, kind, target, options):
+            self.calls.append((kind, target, dict(options)))
+            return _StubJob()
+
+    _server = _StubServer()
+    _app = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    record("tui: enter on a folder asks what to do with that folder",
+            _app.on_key("enter") is None and _app.stage == "actions"
+            and _app.subject == "folder" and _app.target == "C:/there",
+            f"{_app.stage} {_app.subject} {_app.target}")
+    _app.on_key("esc")
+    record("tui: and esc goes back to the list", _app.stage == "sources")
+    _app.cursor = 1
+    _app.on_key("enter")
+    record("tui: a folder that is gone is refused rather than run",
+            _app.stage == "sources" and "not there" in _app.message,
+            _app.message)
+    _app.cursor = 2
+    record("tui: a printable key on a list row selects nothing",
+           _app.on_key("3") is None and not _app.editing)
+    _app.on_key("enter")
+    _app.on_key("3")
+    _app.on_key("1")
+    _app.on_key("enter")
+    record("tui: typing on the app row becomes the target, and enter takes it",
+            _app.stage == "actions" and _app.subject == "app"
+            and _app.target == "31", f"{_app.subject} {_app.target!r}")
+
+    # **The argv rule.** `_StubServer.start` is the only door: the kind, the
+    # target and the options arrive untouched, and nothing here builds a command
+    # line of its own.
+    _app2 = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    _app2.on_key("enter")
+    record("tui: the first action is one of the folder kinds",
+            _app2.selected() is not None
+            and _app2.selected().key in webapp_mod.KINDS
+            and webapp_mod.KINDS[_app2.selected().key]["subject"] == "folder",
+            str(_app2.selected()))
+    _kind_now = _app2.selected().key
+    _app2.on_key("enter")
+    record("tui: a kind's options start at its defaults",
+            _app2.stage == "options" and _app2.kind == _kind_now, _app2.kind)
+    _first_toggle = next((row for row in _app2.rows() if row.toggle is not None), None)
+    if _first_toggle is not None:
+        _app2.on_key("space")
+        record("tui: space turns a boolean on, in the options it will send",
+                _app2.options.get(_first_toggle.key) is True,
+                str(_app2.options))
+    _app2.on_key("enter")
+    record("tui: enter starts it through the server, not through the CLI",
+            _server.calls == [(_kind_now, "C:/there", _app2.options)],
+            str(_server.calls))
+    record("tui: and the run stage is the job's own reading",
+            _app2.stage == "run" and _app2.live.get("phase") == "scanning",
+            f"{_app2.stage} {_app2.live.get('state')}")
+
+    # A value flag, which is the other half of the options screen.
+    _app3 = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    _app3.stage, _app3.kind, _app3.options, _app3.cursor = "options", "auto", {}, 0
+    _app3.cursor = [row.key for row in _app3.rows()].index("branch")
+    for _char in ("e", "p", "u", "b", "enter"):
+        _app3.on_key(_char)
+    record("tui: a value flag takes what was typed into it",
+            _app3.options.get("branch") == "pub", str(_app3.options))
+    _app3.on_key("space")
+    record("tui: and space says a value is not a toggle instead of flipping it",
+            "takes a value" in _app3.message, _app3.message)
+
+    # `q` is a character while something is being typed, and a quit otherwise.
+    _app3.stage, _app3.cursor = "sources", 2
+    _app3.on_key("enter")
+    _app3.on_key("q")
+    record("tui: q inside a text field is a q", _app3.editing and _app3.edit == "q",
+           f"editing={_app3.editing} {_app3.edit!r}")
+    _app3.on_key("esc")
+    record("tui: and q outside one is a quit", _app3.on_key("q") == "quit")
+
+    # --- the frame itself: exact shape at every size, and compact below 52x14
+    for _size in ((120, 40), (100, 30), (80, 24), (60, 20), (52, 14), (50, 12),
+                  (34, 8)):
+        _frame = zaku_tui.App(_server, colour=True, size=_size,
+                              entries=_entries).frame(0.5)
+        _widest = max((len(zaku_tui.visible(line)) for line in _frame), default=0)
+        record(f"tui: a {_size[0]}x{_size[1]} frame is exactly that shape",
+                len(_frame) == _size[1] and _widest <= _size[0],
+                f"{len(_frame)} lines, widest {_widest}")
+    _compact = zaku_tui.App(_server, colour=True, size=(50, 12),
+                            entries=_entries).frame(0.5)
+    record("tui: under 52x14 there is no banner and the keys are still there",
+            not any("█" in line for line in _compact)
+            and zaku_tui.visible(_compact[-1]).startswith("up/down"),
+            zaku_tui.visible(_compact[-1])[:40])
+    _wide = zaku_tui.App(_server, colour=True, size=(100, 30),
+                         entries=_entries).frame(0.5)
+    record("tui: and at 100x30 the keys line names the quit key",
+            "q quit" in zaku_tui.visible(_wide[-2]))
+    _app2.stage = "run"
+    _run_frame = "".join(zaku_tui.visible(line) for line in _app2.frame(0.5))
+    _bar_line = next((line for line in _run_frame.splitlines()
+                      if "40.0%" in line), "")
+    record("tui: a job at 40% shows the reading and has empty cells left",
+           bool(_bar_line) and "#" in _bar_line and "-" in _bar_line,
+           _bar_line.strip())
+
+    # --- it is a front end: no CLI, no subprocess, one door
+    _source = Path(zaku_tui.__file__).read_text(encoding="utf-8")
+    record("tui: the front end never calls the CLI itself",
+            "zakuro_cli" not in _source and "subprocess" not in _source)
+    record("tui: and every run goes through the server object",
+            "self.server.start(" in _source and "jobs.JobManager(" not in _source)
+
+    # --- without a terminal it says so, and offers the one frame instead
+    _saved = zaku_tui.at_a_terminal
+    zaku_tui.at_a_terminal = lambda: False
+    try:
+        _refused = zaku_tui.run(_server)
+    finally:
+        zaku_tui.at_a_terminal = _saved
+    record("tui: with no terminal it refuses rather than drawing into a pipe",
+            _refused == 2, str(_refused))
+
+    # --- and it is reachable the way everything else is
+    import zakuro_cli                                              # noqa: PLC0415
+    _parser = zakuro_cli.build_parser({})
+    _args = _parser.parse_args(["tui", "--render-once", "--size", "40x9"])
+    record("tui: `zaku tui` is a command, and --render-once reaches it",
+            _args.render_once is True and _args.size == "40x9"
+            and _args.func.__name__ == "cmd_tui")
+    _said = _cli("tui", "--render-once", "--size", "70x15", "--no-colour")
+    _lines = _said.stdout.splitlines()
+    record("tui: and one frame is exactly the rows it was asked for",
+           len(_lines) == 15
+           and max((len(line) for line in _lines), default=0) <= 70,
+           f"{len(_lines)} lines, rc={_said.returncode}")
+
+
 # =====================================================================  autocrack
 
 def _autocrack_checks(record) -> None:
@@ -8859,6 +9143,10 @@ def run() -> list[tuple[str, bool]]:
     # whose name does not exist -- and a seam sharing a fixture with the patching
     # seams could not state an absence it had set up itself.
     _autocrack_checks(_record)
+
+    # The terminal front end: a pure renderer, a stage machine, and the one rule
+    # that it asks the same server the page does for a run.
+    _tui_checks(_record)
 
     # A source file is not a downloader. This is the real bug: running from this
     # repo's own directory, `shutil.which("DepotDownloader")` matched

@@ -5064,6 +5064,36 @@ def cmd_web(ctx: Context) -> int:
     return 0
 
 
+def cmd_tui(ctx: Context) -> int:
+    """The terminal front end.
+
+    **The same backend as `zaku web`**, not a second one: `zaku_webapp.Server`
+    builds every argv and `jobs.JobManager` runs it, so a run started here is the
+    run the page would have started and the run `zaku <verb> <target>` would have
+    run. The rendering is `zaku_tui`'s; this only passes the flags through, the
+    way `cmd_web` does, and for the same reason -- an argument resolved here
+    rather than in the parser that owns it is an argument that can disagree.
+
+    **`--render-once` is not a debugging leftover.** It is how the interface is
+    checked: a suite has no terminal to draw into, so a front end that cannot
+    render one frame to a pipe is a front end nothing can assert anything about.
+    """
+    import zaku_tui
+
+    argv: list[str] = []
+    if getattr(ctx.args, "out", ""):
+        argv += ["--root", str(ctx.args.out)]
+    if getattr(ctx.args, "max_running", 0):
+        argv += ["--max-running", str(ctx.args.max_running)]
+    if not getattr(ctx.args, "colour", True):
+        argv += ["--no-colour"]
+    if getattr(ctx.args, "render_once", False):
+        argv += ["--render-once"]
+    if getattr(ctx.args, "size", ""):
+        argv += ["--size", ctx.args.size]
+    return zaku_tui.main(argv)
+
+
 def cmd_archive(ctx: Context) -> int:
     """Pack a patched game folder so it can be sent to somebody.
 
@@ -5926,6 +5956,27 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     made.append(p)
     p.set_defaults(func=cmd_web, auth=False)
 
+    p = sub.add_parser("tui", parents=[out],
+                       help="the same front end in a terminal, with no browser")
+    # Declared here because it is declared on `web`, not on the `out` parent:
+    # `--json` and `--quiet` ride in on that parent and this command has no
+    # result to make machine-readable, but `--out` is where a download lands and
+    # a terminal front end starts downloads.
+    p.add_argument("--out", default=str(DEFAULT_ROOT),
+                   help="where downloads started from the interface should go")
+    p.add_argument("--no-colour", "--no-color", dest="colour",
+                   action="store_false", default=True,
+                   help="no colour at all: an ascii box and no gradient, which "
+                        "is also what a console without VT gets regardless")
+    p.add_argument("--render-once", action="store_true",
+                   help="print one frame and exit, for a pipe or a check")
+    p.add_argument("--size", default="",
+                   help="COLSxROWS to lay the frame out for, with --render-once")
+    # Registered like `web`: this command writes downloads, so the config file's
+    # root belongs to it.
+    made.append(p)
+    p.set_defaults(func=cmd_tui, auth=False)
+
     p = sub.add_parser("scan", help="report what a game needs, and change nothing")
     p.add_argument("game", nargs="*", help="one or more game directories")
     p.add_argument("--list", default="",
@@ -6216,7 +6267,8 @@ def _main(*, parsed_args, parser, args_in) -> int:
     # declare it, and reaching for it unconditionally was an `AttributeError` on
     # every one of them.
     #
-    # **`web` is exempt, and it has to be.** It inherits the configured root, so
+    # **`web` and `tui` are exempt, and they have to be.** Each inherits the
+    # configured root, so
     # on a machine whose config names a Steam library this check refused to
     # start the server -- which stops `scan` and `fix` and `crack` from being
     # reachable at all, and none of those three write a download. The guard that
@@ -6233,7 +6285,12 @@ def _main(*, parsed_args, parser, args_in) -> int:
     # and none of the three sentences that say what to do next. Measured
     # 2026-10-23 on a config whose `out` was a library, where `zaku getraw
     # --dry-run` answered with the label alone and exit 1.
-    if getattr(args, "out", "") and args.func is not cmd_web:
+    # `cmd_tui` is in the tuple for the same reason as `cmd_web` and with the same
+    # consequence measured: on this machine the configured root is `C:\Games`, so
+    # a startup guard made `zaku tui` exit before it drew anything -- an interface
+    # that cannot start on the machine whose root is the reason to point somewhere
+    # else. The guard still runs per job, which is where it refuses with its code.
+    if getattr(args, "out", "") and args.func not in (cmd_web, cmd_tui):
         try:
             guard_destination(args.out,
                               getattr(args, "allow_in_steam_library", False))

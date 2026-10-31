@@ -4,12 +4,73 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2385** distinct: `zaku_check` 1903, read off the
-2026-10-27 run -- **1903 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2440** distinct: `zaku_check` 1958, read off the
+2026-10-27 run -- **1958 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-27 edit. **2433** with `manifest_check` 48, the one suite
-that is genuinely additional. Mutations **345**.
+reached by the 2026-10-27 edit. **2488** with `manifest_check` 48, the one suite
+that is genuinely additional. Mutations **348**.
+
+> **2026-10-27, the terminal front end exists, and it cost one dependency it did
+> not spend.** `zaku tui` is `zaku_tui.py`: Shino's shape -- a seven-stop gradient
+> painted per character, a box frame, a five-row wordmark, per-stage frame rates,
+> an `easeOutCubic` intro, compact under 52x14 -- reimplemented from `shino.md`'s
+> description, because that repo is AGPL and none of its code can come across.
+> `README.md`'s backlog entry priced it at "1-2 days (`curses` or `rich`) plus a
+> dependency either way"; **both of those were unavailable** -- `curses` is not on
+> Windows and this repo installs nothing -- so the renderer is ANSI with VT enabled
+> through `ctypes`, keys from `msvcrt` or `termios`, and a frame drawn in ASCII when
+> a console refuses VT. What it does not have is half-block cover art: `▀` needs a
+> JPEG decoded at two pixels per cell, and nothing in the standard library does it.
+>
+> **It is a front end, and the checks say so structurally.** Every run goes through
+> `zaku_webapp.Server.start`, which is the same argv builder the browser page uses,
+> and the action menu is derived from `KINDS` -- so a kind the server cannot run
+> cannot be offered as a row. `zaku_check` reads the module and asserts both
+> (`zakuro_cli` and `subprocess` appear nowhere in it), because the failure this
+> guards against is a second pipeline that is right until it is not.
+>
+> **Four things were found while building it, and three of them were bugs.**
+>
+> | | |
+> |---|---|
+> | `q` meant two things | it was quit *and* the key that opened a text field, so a
+> target containing `q` could not be typed. Only `enter` opens a field now, and the
+> check asserts that a printable key on a list row selects nothing |
+> | the bar's clamp was dead code | `if share < 1.0: filled = min(filled, width - 1)`
+> after `int(share * width)` can never change `filled`. A mutation pointed at it did
+> not go red, which is the same statement. Deleted, and the mutation re-pointed at
+> `int` versus `round` -- which *is* load-bearing: `round(0.999 * 10)` is a full bar,
+> so a job that died at 96% would read as finished |
+> | `zaku tui` refused to start on this machine | the CLI's up-front
+> `guard_destination` refused `C:\Games` before the interface drew anything, which is
+> the exact defect `web` is exempt from and for the same reason. `tui` joins it; the
+> guard still runs per job, one level down |
+> | `--render-once` died in a pipe | Windows picks a stream's encoding from the code
+> page when it is not a console, so printing the first `╭` raised `cp1252 cannot
+> encode`. `utf8_stdout()` with `errors="replace"` is the fix, and the glyphs are
+> only drawn when colour is on |
+>
+> **Its own seam, and 55 checks in it.** Everything above `Terminal` is a pure
+> function of a small record, so the seam can assert what a terminal cannot be asked:
+> the frame is exactly N lines and never wider than the width asked for at seven
+> sizes, `fit` pads by *visible* width so a coloured line cannot drift a column per
+> escape, `bar(0.999)` leaves a cell empty, `key_from` reads `\x1b[A`, `\x00H` and
+> `\xe0H`, the menu for every subject equals the kinds for that subject, and every
+> run reaches `Server.start` with kind, target and options untouched.
+>
+> **Three mutations added and all three measured red in place**, each firing exactly
+> the check it names, each restored byte-identically and verified the way the driver
+> verifies it: the bar rounded, the frame padded by the raw string, a value flag
+> toggled as a boolean. **345 -> 348.** The full sweep has still not been re-run.
+>
+> **One defect in this file is worth naming because it would have hidden all three.**
+> The new seam was written calling the module-level `_record` rather than the
+> `record` it is handed, so under `_redability` its checks would have landed in
+> `zaku_check.CHECKS` and the child would have reported nothing fired -- `NOT RED`
+> on three mutations that measure red. The seam ran green ad hoc and said
+> "0 checks" once, which is what caught it. A seam is only measurable through the
+> recorder it is given.
 
 > **2026-10-27, the third request-code service is in the ladder, and the vendor's
 > two requirements are why the ladder is records rather than strings.**
