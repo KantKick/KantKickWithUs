@@ -87,6 +87,7 @@ import hashlib
 import hmac
 import lzma
 import struct
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -106,6 +107,15 @@ USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 # A manifest is ~140 KB and the mirror is overseas half the time; 120s is a
 # ceiling, not an expectation. The default timeout for every HTTP call here.
 MIRROR_TIMEOUT = 120
+
+# The longest a `429` is ever waited out. A service that documents a rate
+# limit says how long in `Retry-After`, and honouring it is the difference
+# between "at capacity" and "not reachable" -- but a caller here is a guest
+# on somebody else's budget with a cache and two other routes to try, so the
+# wait is bounded rather than taken at its word. ManifestDeX's own documented
+# limit is 60 requests a minute; five seconds covers a queue of a few while
+# making "wait an hour, do not come back" cost five seconds, not an hour.
+RETRY_AFTER_CAP = 5
 
 # Compression containers. Valve changed from LZMA1 to Zstd and both are in the
 # wild depending on depot age. Kept because `decompress()` is used on depot
@@ -522,8 +532,30 @@ decrypt_filenames = decrypt_filename
 
 # ----------------------------------------------------------------- transport
 
+def parse_retry_after(value: str | None, cap: int = RETRY_AFTER_CAP) -> int:
+    """Whole seconds to wait, from a `Retry-After` header. `0` means do not wait.
+
+    The header has two legal shapes -- a number of seconds and an HTTP date --
+    and only the first is acted on. A date is the shape nobody sends and this
+    code has no measurement of, so it reads as "no wait" rather than as a guess
+    at the clock; a header that is not a positive integer reads the same way.
+
+    **Clamped to `cap`, not taken at its word.** The number is a stranger's
+    estimate of its own queue, and the caller is holding a sweep: waiting the
+    number out is the failure mode where one busy host stalls a library for an
+    hour and every line in the log says the tool is working.
+    """
+    if not value:
+        return 0
+    text = value.strip()
+    if not text.isdigit():
+        return 0
+    return min(int(text), cap)
+
+
 def http_get(url: str, timeout: int = MIRROR_TIMEOUT,
-             headers: dict[str, str] | None = None) -> bytes | None:
+             headers: dict[str, str] | None = None,
+             retry_after: bool = False) -> bytes | None:
     """GET a URL.
 
     **`None` when the request did not complete** -- a timeout, a DNS failure, a
@@ -534,24 +566,42 @@ def http_get(url: str, timeout: int = MIRROR_TIMEOUT,
     says it does not have this build is an *absence*, and a mirror that could
     not be reached is a *fault*.
 
+    **`retry_after` opts in to treating a `429` as an instruction.** A service
+    that documents a rate limit says how long to wait, and a caller that asks
+    for this waits once -- for `parse_retry_after`'s answer, capped -- and tries
+    again. It is off by default and off for every caller that did not ask: a
+    host that is busy is a host that is busy, and silently sleeping on its
+    behalf is a decision nobody made.
+
     Never raises for a network condition: a mirror that is down is an outcome to
     report, and the caller has other mirrors and a cache to try. The warning is
     the reason, so the log says which URL failed and how.
     """
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.read()
-    except urllib.error.HTTPError as exc:
-        if exc.code in (404, 410):
-            log.note(f"{url} -> HTTP {exc.code}")
-            return b""
-        log.warn(f"{url} -> HTTP {exc.code}")
-        return None
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        log.warn(f"{url} -> {exc}")
-        return None
+    waited = False
+    while True:
+        request = urllib.request.Request(
+            url, headers={"User-Agent": USER_AGENT, **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (404, 410):
+                log.note(f"{url} -> HTTP {exc.code}")
+                return b""
+            wait = 0
+            if retry_after and not waited and exc.code == 429:
+                wait = parse_retry_after(exc.headers.get("Retry-After")
+                                         if exc.headers else None)
+            if wait:
+                waited = True
+                log.note(f"{url} -> HTTP 429, waiting {wait}s as it asked")
+                time.sleep(wait)
+                continue
+            log.warn(f"{url} -> HTTP {exc.code}")
+            return None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            log.warn(f"{url} -> {exc}")
+            return None
 
 
 def _parse_code(text: str) -> str:

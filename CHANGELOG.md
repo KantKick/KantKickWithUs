@@ -4,11 +4,62 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2368** distinct, read off the 2026-10-26 runs:
-`zaku_check` 1886 -- **1886 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2385** distinct: `zaku_check` 1903, read off the
+2026-10-27 run -- **1903 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482. **2416** with `manifest_check` 48,
-the one suite that is genuinely additional. Mutations **343**.
+`buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
+reached by the 2026-10-27 edit. **2433** with `manifest_check` 48, the one suite
+that is genuinely additional. Mutations **345**.
+
+> **2026-10-27, the third request-code service is in the ladder, and the vendor's
+> two requirements are why the ladder is records rather than strings.**
+> `manifest.manifestdex.com` documents a `GET /{manifestId}` that answers with a
+> request code as plain text, plus two things no other service in the ladder says:
+> a request **must** identify itself as `ManifestDeX/1.0`, and capacity is a `429`
+> carrying `Retry-After`. Both are honoured now. **Neither is measured** -- the file
+> that keeps those two sentences apart is `manifestdex.md`, and it says plainly that
+> no request has left this tree for that host.
+>
+> **`gmrc.REQUEST_CODE_SERVICES` is a tuple of `Service` records.** It was a tuple
+> of format strings, and the two things this service needs live in the *call*, not
+> in the URL: a `headers` mapping for the transport and a `retry_after` flag on it.
+> Special-casing the URL beside the loop is exactly how one service quietly stops
+> being asked the way it asked to be. The two anonymous entries are `Service(url)`
+> with both fields at their defaults, so nothing about them changed -- which the
+> existing request-code checks confirm rather than assume.
+>
+> **`cdn.http_get` gained `retry_after=`, off by default, so every other caller is
+> untouched.** The defect it fixes is a flattening: every status but `404`/`410`
+> returned `None`, so "at capacity" and "not reachable" were the same answer and the
+> header was never read. On a `429` from a caller that opted in it now waits
+> `cdn.parse_retry_after(...)` seconds, once, and tries again; a second `429` is the
+> answer. **The value is clamped to `RETRY_AFTER_CAP` (5 s) rather than taken at its
+> word**, and an HTTP date, a blank, a negative or a missing header all read as *no
+> wait*: a header whose shape nobody here has measured is not a reason to sleep, and
+> a sweep that sits still on one busy host is indistinguishable from one that works.
+>
+> **Checked where the mistakes are.** `zaku_check` asserts the ladder's order, that
+> only this service gets an agent, that the header reaches the *transport* and not
+> just the record meant to carry it, that the third answers when the first two do not
+> and is asked last, and the four decisions in the wait: one retry, a second `429` is
+> final, a caller that did not ask never sleeps, and the real `time.sleep` is back
+> afterwards. `urlopen` is replaced rather than a socket opened, so it all runs
+> offline. **17 checks, 1886 -> 1903 passed, 0 failed.**
+>
+> **Two mutations added, both measured in place and both red** -- the third service
+> asked as a browser (`each service is asked with the header it documents`) and the
+> `429` read as a fault again (`a 429 is waited out once and the answer is taken`).
+> The `plain http` mutation's anchor moved with the ladder into `Service(...)`, still
+> red, still firing `the services are asked over https`. Each one restored
+> byte-identically and verified the way the driver verifies it. **343 -> 345
+> mutations** -- and the full sweep has *not* been re-run: the last one ended at 21 of
+> 343 with 320 never measured, so today's number is a count of mutations, not a count
+> of reds.
+>
+> **What is still the vendor's word.** `200` is a bare decimal, `429`/`502`/`504`
+> mean what the docs say, nothing documents a `404`, and 60 requests a minute is a
+> number from a page. The six things the checks do assert are listed beside those in
+> `manifestdex.md`, in one table, so the next person can tell which half is evidence.
 
 > **2026-10-27, the two mutations that had stopped measuring anything are
 > re-pointed, and the sweep was restarted rather than left holding a stale

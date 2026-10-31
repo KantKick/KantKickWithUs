@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import tempfile
+import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -1768,7 +1769,13 @@ def _manifest_source_checks(record) -> None:
             self.answers = answers
             self.asked: list[str] = []
 
-        def __call__(self, url: str, timeout: int = 0, headers=None):
+        # `**_rest` because `gmrc` asks a service with every argument the
+        # transport has, and one service now differs from the others in two of
+        # them. A stub that refused the extra keyword would make this seam fail
+        # by `TypeError` rather than by answering wrong, which is a crash dressed
+        # as a measurement.
+        def __call__(self, url: str, timeout: int = 0, headers=None,
+                     **_rest):
             self.asked.append(url)
             for prefix, body in self.answers.items():
                 if url.startswith(prefix):
@@ -1803,8 +1810,10 @@ def _manifest_source_checks(record) -> None:
     # is a bearer credential for that build, and the same service answers over
     # HTTPS with the same code.
     _record("request code: the services are asked over https",
-            all(url.startswith("https://") for url in gmrc_mod.REQUEST_CODE_SERVICES),
-            ", ".join(gmrc_mod.REQUEST_CODE_SERVICES))
+            all(service.url.startswith("https://")
+                for service in gmrc_mod.REQUEST_CODE_SERVICES),
+            ", ".join(service.url
+                      for service in gmrc_mod.REQUEST_CODE_SERVICES))
 
     _record("request code: the content host is Valve's, and the path is the one "
             "it serves a manifest on",
@@ -1812,6 +1821,186 @@ def _manifest_source_checks(record) -> None:
             == "https://steampipe.akamaized.net/depot/472871/manifest/"
                "7768828227208668591/5/12345",
             gmrc_mod.manifest_url(472871, 7768828227208668591, "12345"))
+
+    # ---------------------------------------------------------------------
+    # The third service, which is the only one that documents what it wants.
+    #
+    # It is in the ladder for one reason: two services that both went quiet is
+    # exactly the state this route exists to survive. Everything else about it is
+    # a difference from the other two, and each difference is a way to ask it
+    # wrong -- so each is checked rather than left to the source looking right.
+    #
+    # **None of the vendor's claims are checked here**, because none of them has
+    # been measured: `manifestdex.md` says which lines are documentation and says
+    # so plainly. What is checked is what *this* repository does with them.
+    _ladder = gmrc_mod.REQUEST_CODE_SERVICES
+    _record("request code: the ladder is three services, in that order",
+            [s.url.split("/")[2] for s in _ladder]
+            == ["gmrc.wudrm.com", "manifest.steam.run",
+                "manifest.manifestdex.com"],
+            ", ".join(s.url for s in _ladder))
+    _record("request code: and only the one that documents a user agent is "
+            "given one",
+            [s.headers() for s in _ladder]
+            == [None, None, {"User-Agent": "ManifestDeX/1.0"}],
+            str([s.headers() for s in _ladder]))
+    _record("request code: only it is worth waiting out a 429 for",
+            [s.retry_after for s in _ladder] == [False, False, True],
+            str([s.retry_after for s in _ladder]))
+
+    # The header on the wire, not the record that was meant to carry it: a
+    # `Service` whose `headers()` is never handed to the transport is a field
+    # that does nothing, and that is the failure this repository has recorded
+    # four times under other names.
+    _wire: list[tuple[str, dict]] = []
+
+    def _wire_headers(url, timeout=0, headers=None, **_rest):
+        _wire.append((url, dict(headers or {})))
+        return b""
+
+    _saved_get = cdn.http_get
+    cdn.http_get = _wire_headers
+    try:
+        gmrc_mod.request_code(7768828227208668591)
+    finally:
+        cdn.http_get = _saved_get
+    _record("request code: each service is asked with the header it documents",
+            _wire == [
+                ("https://gmrc.wudrm.com/manifest/7768828227208668591", {}),
+                ("https://manifest.steam.run/api/manifest/"
+                 "7768828227208668591", {}),
+                ("https://manifest.manifestdex.com/7768828227208668591",
+                 {"User-Agent": "ManifestDeX/1.0"})],
+            str(_wire))
+
+    _third = _Http({"https://manifest.manifestdex.com/":
+                    b"16792115632213543258"})
+    _saved_get = cdn.http_get
+    cdn.http_get = _third
+    try:
+        _code, _where = gmrc_mod.request_code(7768828227208668591)
+    finally:
+        cdn.http_get = _saved_get
+    _record("request code: the third service answers when the first two do not",
+            _code == "16792115632213543258"
+            and _where.startswith("https://manifest.manifestdex.com/"),
+            f"{_code!r} from {_where}")
+    _record("request code: and it is asked last, not first",
+            len(_third.asked) == 3
+            and _third.asked[-1].startswith("https://manifest.manifestdex.com/"),
+            str(_third.asked))
+
+    # --- the transport's half: a `429` and the header it carries
+    #
+    # `urlopen` is replaced rather than a socket opened, so this is offline in
+    # the same sense the rest of the seam is: what is measured is the decision,
+    # and the decision is where the two ways to be wrong live -- waiting when
+    # nobody asked, and reading "at capacity" as "not there".
+    class _Answer:
+        """A response object, which is all `http_get` asks of one."""
+
+        def __init__(self, body: bytes) -> None:
+            self.body = body
+
+        def read(self) -> bytes:
+            return self.body
+
+        def __enter__(self) -> "_Answer":
+            return self
+
+        def __exit__(self, *_exc) -> bool:
+            return False
+
+    def _answers(script: list) -> tuple[list, object]:
+        """`urlopen` walking `script`: an `int` is that status, `bytes` a body."""
+        calls: list = []
+
+        def _open(request, timeout=0):
+            calls.append(request)
+            answer = script[min(len(calls) - 1, len(script) - 1)]
+            if isinstance(answer, int):
+                raise urllib.error.HTTPError(request.full_url, answer, "",
+                                             {"Retry-After": "2"}, None)
+            return _Answer(answer)
+
+        return calls, _open
+
+    _real_open, _real_sleep = cdn.urllib.request.urlopen, cdn.time.sleep
+    _slept: list[int] = []
+
+    def _travel(script: list, retry_after: bool = True,
+                headers: dict | None = None):
+        calls, opener = _answers(script)
+        cdn.urllib.request.urlopen = opener
+        cdn.time.sleep = _slept.append
+        try:
+            body = cdn.http_get("https://manifest.manifestdex.com/1", 5,
+                                headers, retry_after=retry_after)
+        finally:
+            cdn.urllib.request.urlopen = _real_open
+            cdn.time.sleep = _real_sleep
+        return body, calls
+
+    _body, _calls = _travel([429, b"16792115632213543258"])
+    _record("retry-after: a 429 is waited out once and the answer is taken",
+            _body == b"16792115632213543258" and len(_calls) == 2
+            and _slept == [2], f"slept {_slept}, {len(_calls)} call(s)")
+
+    _slept.clear()
+    _body, _calls = _travel([429, 429, b"never reached"])
+    _record("retry-after: and a second 429 is the answer, not another wait",
+            _body is None and len(_calls) == 2 and _slept == [2],
+            f"slept {_slept}, {len(_calls)} call(s)")
+
+    _slept.clear()
+    _body, _calls = _travel([429, b"never reached"], retry_after=False)
+    _record("retry-after: a caller that did not ask does not sleep, which is "
+            "every caller by default",
+            _body is None and len(_calls) == 1 and _slept == [],
+            f"slept {_slept}, {len(_calls)} call(s)")
+
+    _slept.clear()
+    _body, _calls = _travel([b"16792115632213543258"],
+                            headers={"User-Agent": "ManifestDeX/1.0"})
+    _record("retry-after: the client a service asked for is the one it gets",
+            _body == b"16792115632213543258"
+            and _calls[0].get_header("User-agent") == "ManifestDeX/1.0",
+            str(_calls[0].headers))
+
+    _calls, _opener = _answers([b"x"])
+    cdn.urllib.request.urlopen = _opener
+    try:
+        cdn.http_get("https://gmrc.wudrm.com/manifest/1", 5)
+    finally:
+        cdn.urllib.request.urlopen = _real_open
+    _record("retry-after: and a service that names nobody is asked as the "
+            "browser the transport always sent",
+            _calls[0].get_header("User-agent") == cdn.USER_AGENT,
+            str(_calls[0].headers))
+
+    _record("retry-after: a number of seconds is the wait",
+            cdn.parse_retry_after("2") == 2)
+    _record("retry-after: and it is clamped, so one busy host cannot hold a "
+            "sweep",
+            cdn.parse_retry_after("600") == cdn.RETRY_AFTER_CAP
+            and cdn.parse_retry_after("600") < 600,
+            str(cdn.parse_retry_after("600")))
+    _record("retry-after: a date is the shape nothing here has measured, and it "
+            "is not waited out",
+            cdn.parse_retry_after("Wed, 21 Oct 2026 07:28:00 GMT") == 0)
+    _record("retry-after: zero, a negative, a blank and a missing header are all "
+            "no wait",
+            cdn.parse_retry_after("0") == 0
+            and cdn.parse_retry_after("-5") == 0
+            and cdn.parse_retry_after("   ") == 0
+            and cdn.parse_retry_after(None) == 0)
+    _record("retry-after: and a number with whitespace around it is a number",
+            cdn.parse_retry_after(" 3\n") == 3)
+
+    # The waits above were recorded, not taken: `time.sleep` is put back so
+    # nothing left over sits on the module for the next seam to trip on.
+    _record("retry-after: the real sleep is back after all that",
+            cdn.time.sleep == _real_sleep)
 
     # ---------------------------------------------------------------------
     # The manifest that comes back is held to the mirror's standard.

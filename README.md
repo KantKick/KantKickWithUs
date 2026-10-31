@@ -558,6 +558,15 @@ depot 472871 / manifest 7768828227208668591 — a title this tool has no licence
 for the same manifest. They are not a credential, not a cache key, and nothing
 stores one.
 
+**Three services are asked, in order, and the third is the only one that asks to be
+addressed by name.** `manifest.manifestdex.com` documents a required
+`User-Agent: ManifestDeX/1.0` and a `429` carrying `Retry-After`; both are honoured,
+and the wait is **one retry, capped at five seconds**, because a sweep that sits
+still on one busy host looks exactly like one that is working. It is asked **last**,
+only when the two anonymous services both say nothing. **Nothing that service says
+about itself has been measured** -- no request has left this tree for it -- and
+`manifestdex.md` sets its documentation beside the six claims the checks assert.
+
 The **chunk half is not a wall**: two independent pure-Rust tools do it with no
 `.NET`. [`MCbabel/Steam-Manifest-Downloader`](https://github.com/MCbabel/Steam-Manifest-Downloader)
 ships a default built-in Rust engine (`steam-vent`) that does anonymous login,

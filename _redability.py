@@ -3220,9 +3220,29 @@ MUTATIONS = [
         "request code: the services are asked over plain http, which hands the "
         "code to anyone on the path",
         "gmrc.py",
-        '    "https://gmrc.wudrm.com/manifest/{manifest}",',
-        '    "http://gmrc.wudrm.com/manifest/{manifest}",',
+        '    Service("https://gmrc.wudrm.com/manifest/{manifest}"),',
+        '    Service("http://gmrc.wudrm.com/manifest/{manifest}"),',
         "the services are asked over https",
+    ),
+    (
+        "request code: the third service is asked as a browser like the other "
+        "two, though its own documentation says a request must identify as "
+        "ManifestDeX/1.0 -- so the one service that would answer is asked as "
+        "something it will not",
+        "gmrc.py",
+        '            agent="ManifestDeX/1.0", retry_after=True),',
+        '            agent="", retry_after=True),',
+        "each service is asked with the header it documents",
+    ),
+    (
+        "request code: a 429 is read as a fault again, so a service that said "
+        "it was at capacity is written off as unreachable and the sweep takes "
+        "the mirror route for a build the third service would have given a code "
+        "for",
+        "cdn.py",
+        "            if retry_after and not waited and exc.code == 429:",
+        "            if False and exc.code == 429:",
+        "a 429 is waited out once and the answer is taken",
     ),
     (
         "request code: a zipped manifest is not unwrapped, so the content "
