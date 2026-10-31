@@ -2295,7 +2295,10 @@ def _tui_checks(record) -> None:
     **No job is started through the CLI here.** `_StubServer` is the seam: the
     claim is that the front end asks the server for a run and passes the kind,
     target and options through untouched, and a real `scan` would test the CLI
-    instead -- which has its own seam, and which would make this one slow.
+    instead -- which has its own seam, and which would make this one slow. The
+    stub is also what makes the page-parity claims checkable without a network:
+    a catalogue lookup, a Ryuu ask and a credential test are three `Ask`s, and a
+    real one would wait on a service to assert a row was drawn.
     """
     import zaku_tui                                                # noqa: PLC0415
     import zaku_webapp as webapp_mod                               # noqa: PLC0415
@@ -2361,31 +2364,51 @@ def _tui_checks(record) -> None:
             and zaku_tui.key_from("\x1b[D") == "left"
             and zaku_tui.key_from("\x00H") == "up"
             and zaku_tui.key_from("\xe0P") == "down")
-    record("tui: enter, esc, space, backspace and ctrl-c are named, not passed on",
-            [zaku_tui.key_from(c) for c in ("\r", "\x1b", " ", "\x7f", "\x03")]
-            == ["enter", "esc", "space", "backspace", "ctrl-c"])
+    record("tui: enter, esc, space, tab, backspace and ctrl-c are named, not passed on",
+            [zaku_tui.key_from(c) for c in ("\r", "\x1b", " ", "\t", "\x7f", "\x03")]
+            == ["enter", "esc", "space", "tab", "backspace", "ctrl-c"])
     record("tui: a printable key is itself and an unknown sequence is nothing",
             zaku_tui.key_from("j") == "j"
             and zaku_tui.key_from("\x1b[Z") == ""
             and zaku_tui.key_from("\x00") == "")
 
+    # --- targets: the page's "run them all" as one string
+    #
+    # **Commas split; whitespace splits only between app ids.** The page splits on
+    # any whitespace, which turns `Hollow Knight` into two jobs that both fail to
+    # resolve. This is the one place the terminal is deliberately better than the
+    # page, and it is a parsing rule rather than a second pipeline.
+    record("tui: a comma separates targets, and so does whitespace between ids",
+            zaku_tui.targets("4019220, 4783782") == ["4019220", "4783782"]
+            and zaku_tui.targets("4019220 4783782") == ["4019220", "4783782"])
+    record("tui: a name keeps its spaces, because it is one title",
+            zaku_tui.targets("Hollow Knight") == ["Hollow Knight"]
+            and zaku_tui.targets("Hollow Knight, 4783782")
+            == ["Hollow Knight", "4783782"])
+
     # --- the rows, and the one list that must not be written by hand
     _entries = [
         {"appid": 7, "name": "There", "dest": "C:/there", "there": True,
-         "size_on_disk": 2048},
+         "size_on_disk": 2048, "branch": "public"},
         {"appid": 8, "name": "Gone", "dest": "", "there": False,
-         "size_on_disk": 0},
+         "size_on_disk": 0, "branch": ""},
     ]
     _sources = zaku_tui.sources_rows(_entries)
-    record("tui: the source list is the library and then the three inputs",
+    record("tui: the source list is the library and then the four inputs",
             [row.key for row in _sources]
-            == ["folder:C:/there", "folder:", "app", "package", "pairs"],
+            == ["folder:C:/there", "folder:", "directory", "app", "package", "pairs"],
             str([row.key for row in _sources]))
     record("tui: and a folder that is not there says so rather than vanishing",
             _sources[0].note == "" and _sources[1].note == "gone")
-    record("tui: a library row carries the id and the size it was given",
-            "7" in _sources[0].detail and "KiB" in _sources[0].detail,
-            _sources[0].detail)
+    record("tui: a library row carries the id, the size and the branch it was given",
+            "7" in _sources[0].detail and "KiB" in _sources[0].detail
+            and "public" in _sources[0].detail, _sources[0].detail)
+    # **`a folder on disk` is the page's whole third tab.** Without it the terminal
+    # could only patch what the library had fetched itself, which is not what "a
+    # folder on disk" means.
+    record("tui: any folder can be named, not only one the library knows",
+            _sources[2].key == "directory"
+            and zaku_tui.SUBJECT_OF["directory"] == "folder")
 
     # **The menu is `KINDS`, filtered by subject.** A hand-written menu here is
     # the defect the browser page was built to avoid, and with a worse blast
@@ -2397,44 +2420,188 @@ def _tui_checks(record) -> None:
         _got = [row.key for row in zaku_tui.action_rows(_subject)]
         record(f"tui: the menu for a {_subject} is every kind for one", _got == _want,
                 f"{_got} vs {_want}")
+    # The one thing to do with a folder that is not a run. It lives beside the
+    # menu rather than in it, so the derivation above stays a derivation.
+    record("tui: remembering a folder is an extra row, and not a KINDS entry",
+            [row.key for row in zaku_tui.folder_extra_rows("folder")] == ["add"]
+            and not zaku_tui.folder_extra_rows("app")
+            and "add" not in webapp_mod.KINDS)
 
     # --- options come from the same table
     _auto = zaku_tui.option_rows("auto", {})
     _keys = [row.key for row in _auto if row.key]
     record("tui: the option rows are the kind's own flags, out of KINDS",
             set(_keys) == (set(webapp_mod.KINDS["auto"]["flags"])
-                           | (set(webapp_mod.KINDS["auto"]["value_flags"]) - {"out"})),
+                           | set(webapp_mod.KINDS["auto"]["value_flags"])),
             str(sorted(_keys)))
-    record("tui: --out is shown and not offered, because the server adds it",
-            _auto[-1].label == "--out" and _auto[-1].note == "added"
-            and _auto[-1].key == "")
+    # **`--out` is editable, and it was not.** The server appends its own root
+    # when nothing names a folder, which is a default and not the only answer: on
+    # a machine whose root is a Steam library every download there is refused, and
+    # a terminal with no folder box can only patch into one place forever.
+    _out_row = next(row for row in _auto if row.key == "out")
+    record("tui: --out is editable, and empty means the server's root",
+            _out_row.label == "--out" and _out_row.toggle is None
+            and "server's root" in _out_row.detail, _out_row.detail)
+    record("tui: and a folder that was named is what the row says",
+            next(row for row in zaku_tui.option_rows("auto", {"out": "D:/x"})
+                 if row.key == "out").detail == "D:/x")
     record("tui: a kind that downloads nothing has no --out row",
             "--out" not in [row.label for row in zaku_tui.option_rows("scan", {})])
     record("tui: `auto` starts with the patch on, which is what its name says",
             zaku_tui.default_options("auto") == {"api_emulator": True}
             and zaku_tui.default_options("scan") == {})
+    # The closed lists a terminal has no dropdown for, shown in the row instead.
+    _hinted = zaku_tui.option_rows("auto", {}, {"os": "windows|linux|macos"})
+    record("tui: a value the server declares a list for shows its choices",
+            next(row for row in _hinted
+                 if row.key == "os").detail == "windows|linux|macos")
 
-    # --- the state machine, against a stub server
+    # --- the stub the rest of the seam drives
     class _StubJob:
-        id = "stub"
+        def __init__(self, jid="stub", title="scan C:/there", state="running"):
+            self.id = jid
+            self.title = title
+            self.state = state
 
         def to_dict(self):
-            return {"state": "running", "phase": "scanning", "fraction": 0.4,
-                    "done": 4, "total": 10, "rate": 10.0, "eta": 1.0,
-                    "seconds": 1.0, "log": ["== scan running =="], "error": "",
-                    "result": ""}
+            return {"id": self.id, "title": self.title, "state": self.state,
+                    "phase": "scanning", "fraction": 0.4, "done": 4, "total": 10,
+                    "rate": 10.0, "eta": 1.0, "seconds": 1.0,
+                    "log": ["== scan running =="], "error": "", "result": "",
+                    "cancellable": self.state in ("queued", "running")}
+
+    class _StubJobs:
+        """The slice of `jobs.JobManager` the front end uses, and nothing else."""
+
+        def __init__(self):
+            self.kept: list = []
+            self.cancelled: list[str] = []
+            self.max_running = 2
+
+        def all(self):
+            return list(self.kept)
+
+        def active(self):
+            return [job for job in self.kept
+                    if job.state in ("queued", "running")]
+
+        def submit(self, job):
+            self.kept.append(job)
+            return job
+
+        def get(self, jid):
+            return next((job for job in self.kept if job.id == jid), None)
+
+        def cancel(self, jid):
+            job = self.get(jid)
+            if job is None or job.state not in ("queued", "running"):
+                return False
+            self.cancelled.append(jid)
+            job.state = "cancelled"
+            return True
+
+        def clear_finished(self):
+            gone = [job for job in self.kept
+                    if job.state in ("done", "failed", "cancelled")]
+            self.kept = [job for job in self.kept if job not in gone]
+            return len(gone)
+
+    _credentials = [
+        {"id": "lua", "label": "lua.tools token", "about": "an archive",
+         "env": "", "from_env": False, "ready": False},
+        {"id": "ryuu_cookie", "label": "Ryuu session cookie", "about": "an archive",
+         "env": "", "from_env": False, "ready": False},
+        {"id": "ryuu_key", "label": "Ryuu API key", "about": "X-Auth-Key",
+         "env": "", "from_env": False, "ready": True},
+        {"id": "hubcap", "label": "Hubcap API key", "about": "manifests",
+         "env": "HUBCAP_KEY", "from_env": True, "ready": True},
+    ]
 
     class _StubServer:
         def __init__(self) -> None:
             self.calls: list = []
-            self.jobs = None
+            self.jobs = _StubJobs()
+            self.root = "C:/root"
+            self.suggested_root = "C:/suggested"
+            self.asked: list = []
+            self.stored: dict = {}
+            self.added = ""
+            self.fixes_answer: dict = {
+                "ok": True, "source": "lua", "label": "lua.tools", "game": "There",
+                "appid": "7", "count": 1, "usable": 1,
+                "fixes": [{"name": "fix.zip", "build": "23388781",
+                           "filename": "fix.zip", "size": "1 MiB",
+                           "host": "lua.tools", "badges": ["repack"],
+                           "slots": ["fix"], "applicable": True, "obstacle": ""}],
+            }
+
+        def status(self):
+            return {"root": self.root, "suggested_root": self.suggested_root,
+                    "root_refused": False, "max_running": 2,
+                    "os_choices": ["windows", "linux", "macos"],
+                    "providers": [{"name": "ryuu", "configured": True, "quota": ""}],
+                    "fix_sources": [
+                        {"id": key, "label": spec["label"],
+                         "option": spec["flag"].lstrip("-").replace("-", "_")}
+                        for key, spec in webapp_mod.FIX_SOURCES.items()],
+                    "credentials": _credentials}
 
         def start(self, kind, target, options):
             self.calls.append((kind, target, dict(options)))
-            return _StubJob()
+            job = _StubJob(jid=f"job{len(self.calls)}", title=f"{kind} {target}")
+            return self.jobs.submit(job)
+
+        def fixes(self, game, source):
+            self.asked.append((game, source))
+            return dict(self.fixes_answer, source=source)
+
+        def ryuu_request(self, game, kind, branch=""):
+            self.asked.append(("ryuu", game, kind, branch))
+            return {"ok": True, "request": kind, "status": 200,
+                    "detail": "already queued for this build"}
+
+        def store_credential(self, service, value):
+            self.stored[service] = value
+            return {"stored": True, "service": service,
+                    "credentials": _credentials}
+
+        def test_credential(self, service):
+            return {"service": service, "ok": True, "detail": "works"}
+
+        def clear_credential(self, service):
+            self.stored.pop(service, None)
+            return {"removed": True, "service": service,
+                    "credentials": _credentials}
+
+        def add_library(self, path):
+            self.added = path
+            return {"added": Path(path).name, "dest": path}
+
+        def folder_answer(self, raw):
+            return {"refuses": "library" in str(raw).lower(),
+                    "code": "steam_library_download", "path": raw}
+
+    def _ui(server, *, colour=False, size=(80, 24)):
+        """An App with the server's description already taken.
+
+        `settle` is for checks and for `--render-once`; the loop never calls it.
+        Without it a row drawn from `status()` -- the credential list, the OS
+        choices -- would be missing for the first hundred milliseconds and a
+        check would be asserting against a half-drawn panel.
+        """
+        app = zaku_tui.App(server, colour=colour, size=size, entries=_entries)
+        app.settle()
+        return app
 
     _server = _StubServer()
-    _app = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    _app = _ui(_server)
+    record("tui: the source list is what the server can name", _server.calls == [])
+    # The description is asked on a thread and answered almost at once, and a
+    # panel still saying "asking the server…" after that is a claim about the
+    # clock that has stopped being true -- which is the whole reason the asks
+    # are threaded rather than blocking.
+    record("tui: a question that has been answered stops saying it is asked",
+            not str(_app.message).startswith("asking"), _app.message)
     record("tui: enter on a folder asks what to do with that folder",
             _app.on_key("enter") is None and _app.stage == "actions"
             and _app.subject == "folder" and _app.target == "C:/there",
@@ -2446,7 +2613,7 @@ def _tui_checks(record) -> None:
     record("tui: a folder that is gone is refused rather than run",
             _app.stage == "sources" and "not there" in _app.message,
             _app.message)
-    _app.cursor = 2
+    _app.cursor = 3
     record("tui: a printable key on a list row selects nothing",
            _app.on_key("3") is None and not _app.editing)
     _app.on_key("enter")
@@ -2460,7 +2627,7 @@ def _tui_checks(record) -> None:
     # **The argv rule.** `_StubServer.start` is the only door: the kind, the
     # target and the options arrive untouched, and nothing here builds a command
     # line of its own.
-    _app2 = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    _app2 = _ui(_server)
     _app2.on_key("enter")
     record("tui: the first action is one of the folder kinds",
             _app2.selected() is not None
@@ -2486,7 +2653,7 @@ def _tui_checks(record) -> None:
             f"{_app2.stage} {_app2.live.get('state')}")
 
     # A value flag, which is the other half of the options screen.
-    _app3 = zaku_tui.App(_server, colour=False, size=(80, 24), entries=_entries)
+    _app3 = _ui(_server)
     _app3.stage, _app3.kind, _app3.options, _app3.cursor = "options", "auto", {}, 0
     _app3.cursor = [row.key for row in _app3.rows()].index("branch")
     for _char in ("e", "p", "u", "b", "enter"):
@@ -2497,8 +2664,24 @@ def _tui_checks(record) -> None:
     record("tui: and space says a value is not a toggle instead of flipping it",
             "takes a value" in _app3.message, _app3.message)
 
+    # The folder box: named, sent, and refused before the run when it would be.
+    _app3.options, _app3.message = {}, ""
+    _app3.cursor = [row.key for row in _app3.rows()].index("out")
+    for _char in ("e",):
+        _app3.on_key(_char)
+    for _char in "D:/SteamLibrary":
+        _app3.on_key(_char)
+    _app3.on_key("enter")
+    record("tui: a named folder is sent with the run",
+            _app3.options.get("out") == "D:/SteamLibrary", str(_app3.options))
+    # The guard is the server's -- `folder_answer` is `guard_destination` -- so
+    # the terminal cannot say a folder is fine that a run would then refuse.
+    record("tui: and one the guard refuses says so before the run, not after",
+            "refused" in _app3.message and "allow-in-steam-library" in _app3.message,
+            _app3.message)
+
     # `q` is a character while something is being typed, and a quit otherwise.
-    _app3.stage, _app3.cursor = "sources", 2
+    _app3.stage, _app3.cursor = "sources", 3
     _app3.on_key("enter")
     _app3.on_key("q")
     record("tui: q inside a text field is a q", _app3.editing and _app3.edit == "q",
@@ -2506,23 +2689,218 @@ def _tui_checks(record) -> None:
     _app3.on_key("esc")
     record("tui: and q outside one is a quit", _app3.on_key("q") == "quit")
 
+    # --- one job per target, which is the page's "Run them all"
+    _many = _StubServer()
+    _multi = _ui(_many)
+    _multi.cursor = [row.key for row in _multi.rows()].index("app")
+    _multi.on_key("enter")
+    for _char in "4019220, 4783782":
+        _multi.on_key(_char)
+    _multi.on_key("enter")
+    record("tui: two ids in the app box are two targets",
+            _multi.targets == ["4019220", "4783782"], str(_multi.targets))
+    _multi.cursor = [row.key for row in _multi.rows()].index("auto")
+    _multi.on_key("enter")
+    _multi.on_key("enter")
+    record("tui: and running it starts one job each, on the server",
+            [call[1] for call in _many.calls] == ["4019220", "4783782"]
+            and all(call[0] == "auto" for call in _many.calls),
+            str(_many.calls))
+    record("tui: landing on the queue, because the cap decides what is in flight",
+            _multi.stage == "runs" and len(_many.jobs.kept) == 2, _multi.stage)
+
+    # --- the queue
+    _queue = [row.key for row in _multi.rows()]
+    record("tui: the queue reads newest first, the way the page's Runs tab does",
+            _queue == ["job2", "job1"], str(_queue))
+    _multi.cursor = 0
+    _multi.on_key("enter")
+    record("tui: enter opens a run", _multi.stage == "run" and _multi.job is not None)
+    _multi.on_key("esc")
+    record("tui: and esc goes back to the queue it was opened from",
+            _multi.stage == "runs", _multi.stage)
+    _multi.on_key("x")
+    record("tui: x stops the selected run, through the manager",
+            _many.jobs.cancelled == ["job2"], str(_many.jobs.cancelled))
+    _multi.on_key("s")
+    record("tui: s stops everything that is still cancellable",
+            "job1" in _many.jobs.cancelled, str(_many.jobs.cancelled))
+    _multi.on_key("c")
+    record("tui: and c clears the finished ones", _many.jobs.kept == [],
+            str(_many.jobs.kept))
+
+    # --- the fix panel
+    _fixes_server = _StubServer()
+    _fix = _ui(_fixes_server)
+    _fix.on_key("tab")
+    record("tui: tab reaches the fix panel, which is the page's Fix sources tab",
+            _fix.stage == "fixes", _fix.stage)
+    _menu = [row.key for row in _fix.rows()]
+    record("tui: one row per declared source, and lua first",
+            [key for key in _menu if key.startswith("source:")]
+            == [f"source:{ident}" for ident in webapp_mod.FIX_SOURCES], str(_menu))
+    record("tui: Ryuu's three asks are not offered under any other catalogue",
+            not any(key.startswith("request:") for key in _menu))
+    _fix.cursor = _menu.index("source:ryuu")
+    _fix.on_key("enter")
+    _requests = [row.key for row in _fix.rows() if row.key.startswith("request:")]
+    record("tui: and under Ryuu they are three rows, each one rate-limited request",
+            _requests == ["request:update", "request:game", "request:branch"],
+            str(_requests))
+    _fix.cursor = [row.key for row in _fix.rows()].index("game")
+    _fix.on_key("enter")
+    for _char in ("4", "7", "enter"):
+        _fix.on_key(_char)
+    record("tui: the title is taken into the panel, not into a run",
+            _fix.fix_game == "47", _fix.fix_game)
+    _fix.cursor = [row.key for row in _fix.rows()].index("lookup")
+    _fix.on_key("enter")
+    record("tui: a lookup is asked off the drawing thread", bool(_fix.tasks),
+            str(len(_fix.tasks)))
+    _fix.settle()
+    record("tui: and it is the server's own read-only argv that was asked",
+            _fixes_server.asked == [("47", "ryuu")], str(_fixes_server.asked))
+    record("tui: its answer becomes rows, one per entry the catalogue published",
+            _fix.answers is not None and _fix.answers.get("count") == 1
+            and any(row.key == "fix:0" for row in _fix.rows()),
+            str([row.key for row in _fix.rows()]))
+
+    # Fetch is a job, with the source's own flag and the archive slot.
+    _fix.fix_source = "lua"
+    _fix.answers = dict(_fixes_server.fixes_answer)
+    _fix.cursor = [row.key for row in _fix.rows()].index("fix:0")
+    _fix.on_key("enter")
+    record("tui: fetching a lua.tools archive is --fetch --slot fix, not the build",
+            _fixes_server.calls[-1] == ("fixes", "7", {"fetch": True, "slot": "fix",
+                                                       "out": "C:/suggested"}),
+            str(_fixes_server.calls[-1:]))
+    record("tui: and a fetch is watched as a run, with a bar",
+            _fix.stage == "run")
+
+    _fix.stage = "fixes"
+    _fix.answers = {"ok": True, "appid": "47", "count": 1, "source": "ryuu",
+                    "fixes": [{"name": "x.zip", "slots": ["fix"],
+                               "applicable": True, "obstacle": ""}]}
+    _fix.fix_source = "ryuu"
+    _fix.cursor = [row.key for row in _fix.rows()].index("fix:0")
+    _before = len(_fixes_server.calls)
+    _fix.on_key("enter")
+    record("tui: a Ryuu fetch carries the flag its table declares and no slot",
+            _fixes_server.calls[_before:] == [("fixes", "47",
+                                               {"ryuu": True, "out": "C:/suggested"})],
+            str(_fixes_server.calls[_before:]))
+
+    # An entry the catalogue says cannot be used is refused here, not started.
+    _fix.stage, _fix.fix_source = "fixes", "crakfiles"
+    _fix.answers = {"ok": True, "appid": "47", "count": 1,
+                    "fixes": [{"name": "x.zip", "slots": [],
+                               "applicable": False,
+                               "obstacle": "the host refuses this link"}]}
+    _fix.cursor = [row.key for row in _fix.rows()].index("fix:0")
+    _before = len(_fixes_server.calls)
+    _fix.on_key("enter")
+    record("tui: an entry with an obstacle is not fetched, and says why",
+            len(_fixes_server.calls) == _before
+            and "refuses this link" in _fix.message, _fix.message)
+
+    # The three asks, and the one that needs a name.
+    _fix.stage, _fix.fix_source, _fix.fix_game = "fixes", "ryuu", "47"
+    _fix.fix_branch = ""
+    _fix.cursor = [row.key for row in _fix.rows()].index("request:branch")
+    _fix.on_key("enter")
+    record("tui: a branch ask with no name is refused before it is spent",
+            "needs a branch name" in _fix.message and not _fix.tasks, _fix.message)
+    _fix.fix_branch = "beta"
+    _fix.on_key("enter")
+    _fix.settle()
+    record("tui: and with a name it is one request, answered in the service's words",
+            _fixes_server.asked[-1] == ("ryuu", "47", "branch", "beta")
+            and _fix.message == "already queued for this build",
+            f"{_fixes_server.asked[-1:]} {_fix.message!r}")
+
+    # --- the credentials
+    _cred_server = _StubServer()
+    _cred = _ui(_cred_server)
+    _cred.on_key("tab")
+    _cred.on_key("tab")
+    _cred.on_key("tab")
+    record("tui: tab reaches the secrets, which is the page's credential rows",
+            _cred.stage == "creds", _cred.stage)
+    record("tui: one row per secret the server declares, and none written here",
+            [row.key for row in _cred.rows()]
+            == [f"cred:{ident}" for ident in webapp_mod.CREDENTIALS],
+            str([row.key for row in _cred.rows()]))
+    record("tui: and each row says whether a request would carry it",
+            [row.note for row in _cred.rows()]
+            == ["not set", "not set", "stored here", "from the environment"],
+            str([row.note for row in _cred.rows()]))
+    _cred.cursor = 0
+    _cred.on_key("enter")
+    for _char in ("h", "i"):
+        _cred.on_key(_char)
+    _typed = _cred._edit_line()
+    _cred.on_key("enter")
+    record("tui: a pasted secret goes to the server and never into a job",
+            _cred_server.stored.get("lua") == "hi"
+            and not any(call[0] == "lua" for call in _cred_server.calls),
+            str(_cred_server.stored))
+    # **The field shows its length and nothing else.** A terminal has no password
+    # input, so masking is this file's job -- and a secret left on screen is a
+    # screenshot or a screen-share away from being somebody else's.
+    # **The detail has to stay printable in the runner's own encoding.** A
+    # check's name carries its detail into the mutation driver, which prints
+    # failing names to a pipe -- and `▏` has no cp1252 byte, so a failing name
+    # that included the drawn line made the measuring child undecodable and the
+    # mutation "ran no checks at all". A count is enough to say what happened.
+    record("tui: and the field it was typed into shows bullets, not the value",
+            "•" in _typed and "hi" not in _typed,
+            f"bullets={_typed.count(chr(0x2022))}, letters={'hi' in _typed}")
+    _cred.cursor, _cred.stage = 0, "creds"
+    _cred.on_key("v")
+    _cred.settle()
+    record("tui: verify is the service's own sentence about the credential",
+            _cred.message == "works", _cred.message)
+    _cred.on_key("d")
+    record("tui: and forget asks the server once, by name",
+            _cred.message == "lua forgotten", _cred.message)
+
+    # --- a folder the library has never seen, and remembering it
+    _add_server = _StubServer()
+    _add = _ui(_add_server)
+    _add.cursor = [row.key for row in _add.rows()].index("directory")
+    _add.on_key("enter")
+    for _char in "C:/games/new":
+        _add.on_key(_char)
+    _add.on_key("enter")
+    record("tui: a folder typed anywhere is a folder subject, not an app id",
+            _add.stage == "actions" and _add.subject == "folder"
+            and _add.target == "C:/games/new", f"{_add.subject} {_add.target}")
+    _add.cursor = [row.key for row in _add.rows()].index("add")
+    _add.on_key("enter")
+    record("tui: remembering it asks the server, rather than writing the library here",
+            _add_server.added == "C:/games/new", _add_server.added)
+
+    # --- the page's dials, as one line
+    _dials_app = _ui(_StubServer())
+    _dials_app.jobs = [_StubJob().to_dict()]
+    record("tui: the three dials are one line, and gone when there is no width",
+            "running" in _dials_app._dials(96)
+            and _dials_app._dials(50) == "", _dials_app._dials(96))
+
     # --- the frame itself: exact shape at every size, and compact below 52x14
     for _size in ((120, 40), (100, 30), (80, 24), (60, 20), (52, 14), (50, 12),
                   (34, 8)):
-        _frame = zaku_tui.App(_server, colour=True, size=_size,
-                              entries=_entries).frame(0.5)
+        _frame = _ui(_server, colour=True, size=_size).frame(0.5)
         _widest = max((len(zaku_tui.visible(line)) for line in _frame), default=0)
         record(f"tui: a {_size[0]}x{_size[1]} frame is exactly that shape",
                 len(_frame) == _size[1] and _widest <= _size[0],
                 f"{len(_frame)} lines, widest {_widest}")
-    _compact = zaku_tui.App(_server, colour=True, size=(50, 12),
-                            entries=_entries).frame(0.5)
+    _compact = _ui(_server, colour=True, size=(50, 12)).frame(0.5)
     record("tui: under 52x14 there is no banner and the keys are still there",
             not any("█" in line for line in _compact)
             and zaku_tui.visible(_compact[-1]).startswith("up/down"),
             zaku_tui.visible(_compact[-1])[:40])
-    _wide = zaku_tui.App(_server, colour=True, size=(100, 30),
-                         entries=_entries).frame(0.5)
+    _wide = _ui(_server, colour=True, size=(100, 30)).frame(0.5)
     record("tui: and at 100x30 the keys line names the quit key",
             "q quit" in zaku_tui.visible(_wide[-2]))
     _app2.stage = "run"
@@ -2539,6 +2917,74 @@ def _tui_checks(record) -> None:
             "zakuro_cli" not in _source and "subprocess" not in _source)
     record("tui: and every run goes through the server object",
             "self.server.start(" in _source and "jobs.JobManager(" not in _source)
+    # The four views are rows in a list, and every one of them is a `Server`
+    # method the page also reaches through a route. A view that grew its own copy
+    # of a route's rule is the second implementation this file exists to avoid.
+    for _method, _needle in (
+            ("status", "self.server.status"),
+            ("fixes", "self.server.fixes("),
+            ("ryuu_request", "self.server.ryuu_request("),
+            ("store_credential", "self.server.store_credential("),
+            ("test_credential", "self.server.test_credential("),
+            ("clear_credential", "self.server.clear_credential("),
+            ("add_library", "self.server.add_library("),
+            ("folder_answer", "self.server.folder_answer(")):
+        record(f"tui: {_method} is the server's, not a copy of it",
+                _needle in _source)
+
+    # --- the loop itself, through a fake terminal
+    #
+    # **`run()` had no check at all**, because it is the one function that needs a
+    # console -- and "it needs a console" is not a reason for the entry point to
+    # be untested, it is a reason to hand it a stand-in. What this covers is the
+    # half that is not plumbing: an idle tick draws a frame, `q` returns 0, and a
+    # frame identical to the last one is not written twice (a terminal repainting
+    # 30 times a second for nothing is a terminal that flickers).
+    class _FakeTerminal:
+        made: list = []
+
+        def __init__(self, colour=True):
+            self.colour = colour
+            self.drawn: list[list[str]] = []
+            self.keys = ["", "q"]
+            _FakeTerminal.made.append(self)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return False
+
+        def enable(self):
+            pass
+
+        def restore(self):
+            pass
+
+        def size(self):
+            return (80, 24)
+
+        def write(self, lines):
+            self.drawn.append(list(lines))
+
+        def read_key(self, timeout):
+            return self.keys.pop(0) if self.keys else "q"
+
+    _saved_terminal, _saved_at = zaku_tui.Terminal, zaku_tui.at_a_terminal
+    zaku_tui.Terminal = _FakeTerminal
+    zaku_tui.at_a_terminal = lambda: True
+    try:
+        _loop_code = zaku_tui.run(_server)
+    finally:
+        zaku_tui.Terminal, zaku_tui.at_a_terminal = _saved_terminal, _saved_at
+    _fake = _FakeTerminal.made[-1] if _FakeTerminal.made else None
+    record("tui: the loop draws one frame and `q` ends it",
+            _loop_code == 0 and _fake is not None and len(_fake.drawn) == 1
+            and len(_fake.drawn[0]) == 24, f"rc={_loop_code} "
+            f"frames={0 if _fake is None else len(_fake.drawn)}")
+    record("tui: and a frame that has not changed is not written again",
+            _fake is not None and len({tuple(line) for line in _fake.drawn})
+            == len(_fake.drawn))
 
     # --- without a terminal it says so, and offers the one frame instead
     _saved = zaku_tui.at_a_terminal
@@ -2557,12 +3003,19 @@ def _tui_checks(record) -> None:
     record("tui: `zaku tui` is a command, and --render-once reaches it",
             _args.render_once is True and _args.size == "40x9"
             and _args.func.__name__ == "cmd_tui")
+    _viewed = _parser.parse_args(["tui", "--render-once", "--view", "runs"])
+    record("tui: --view names the page tab a single frame draws",
+            _viewed.view == "runs", _viewed.view)
     _said = _cli("tui", "--render-once", "--size", "70x15", "--no-colour")
     _lines = _said.stdout.splitlines()
     record("tui: and one frame is exactly the rows it was asked for",
            len(_lines) == 15
            and max((len(line) for line in _lines), default=0) <= 70,
            f"{len(_lines)} lines, rc={_said.returncode}")
+    _runs_said = _cli("tui", "--render-once", "--size", "70x15", "--no-colour",
+                      "--view", "runs")
+    record("tui: and the view asked for is the view drawn",
+           "the queue" in _runs_said.stdout, _runs_said.stdout[:60])
 
 
 # =====================================================================  autocrack

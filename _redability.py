@@ -3236,6 +3236,43 @@ MUTATIONS = [
         "space says a value is not a toggle",
     ),
     (
+        "tui: a paste of app ids separated by a space is taken as one target, so "
+        "`zaku auto` is asked to resolve `4019220 4783782` as a title and both "
+        "downloads are lost",
+        "zaku_tui.py",
+        "    if len(parts) == 1 and len(tokens) > 1 and all(t.isdigit() for t in tokens):",
+        "    if len(parts) == 1 and False:",
+        "a comma separates targets",
+    ),
+    (
+        "tui: only the last target of a paste is started, so the other forty ids "
+        "the operator typed are silently dropped",
+        "zaku_tui.py",
+        "        for target in (self.targets or [self.target]):",
+        "        for target in [self.target]:",
+        "and running it starts one job each",
+    ),
+    (
+        "tui: a catalogue fetch carries no source flag, so a Ryuu archive request "
+        "is answered by lua.tools -- the command's default, under a panel that "
+        "said Ryuu",
+        "zaku_tui.py",
+        '        flag = str(spec.get("flag") or "")\n        if flag:\n'
+        '            options[flag.lstrip("-").replace("-", "_")] = True',
+        '        flag = str(spec.get("flag") or "")\n        if False:\n'
+        '            options[flag.lstrip("-").replace("-", "_")] = True',
+        "a Ryuu fetch carries the flag",
+    ),
+    (
+        "tui: the credential field draws what was typed, so a token is on screen "
+        "for anybody behind the operator -- a terminal has no password input, and "
+        "masking is this file's job",
+        "zaku_tui.py",
+        '        shown = "•" * len(self.edit) if self.mask else self.edit',
+        "        shown = self.edit",
+        "shows bullets",
+    ),
+    (
         "request code: the response is used as it comes instead of being "
         "parsed, so an error page becomes a request code",
         "gmrc.py",
@@ -3926,10 +3963,17 @@ def main() -> int:
         try:
             path.write_text(source.replace(old, new, 1), encoding="utf-8")
             _clear_bytecode()
+            # **`errors="replace"`, because a child's output is not this
+            # process's to encode.** A check whose *name* carries a character
+            # the runner's code page has no byte for made `text=True` raise in
+            # its reader thread, the child came back rc=0 with no stdout, and
+            # the mutation was reported as "ran no checks at all" -- not a
+            # verdict, and indistinguishable from a dead child. The count line
+            # is ASCII, so replacing what cannot be decoded costs nothing.
             done = subprocess.run(
                 [sys.executable, str(HERE / "_redability.py"), "--emit"],
-                capture_output=True, text=True, env=env, cwd=str(HERE),
-                timeout=600)
+                capture_output=True, text=True, errors="replace", env=env,
+                cwd=str(HERE), timeout=600)
             returned = True
             rc = done.returncode
             stdout_lines = done.stdout.splitlines()

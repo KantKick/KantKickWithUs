@@ -4177,6 +4177,31 @@ Licence: Shino is AGPL-3.0. The shapes above are facts and can be reimplemented;
 pasting `renderGradientText` or `thumbnailLines` verbatim would make this repo a
 derivative work.
 
+**A later pass made it the page's equal rather than a subset of it.** The first
+version could start one run and watch it; the browser could ask four catalogues
+what they publish, see the whole queue, stop everything, remember a folder the
+library had never seen, and hold the four credentials the fix tabs need. All of
+that is here now, as four views on `tab` -- `sources` (Get, By depot, A folder on
+disk and Library, which are one question), `fixes`, `runs`, `creds`:
+
+| The page | The terminal |
+|---|---|
+| "Run them all" over the id box | one job per target, split on commas and on whitespace *between app ids only* -- `Hollow Knight` stays one title, `4019220 4783782` is two runs |
+| the Runs tab | the queue, newest first: `enter` opens a run, `x` stops one, `s` stops everything, `c` clears what finished |
+| Fix sources | the same lookup (`zaku fixes <game> --json --dry-run` with the source's flag), the same rows with the command's own obstacle, Fetch as a job, and Ryuu's three asks under its tab with the branch field |
+| the credential rows | `enter` pastes, `v` spends the one request that says whether it works, `d` forgets; the field draws bullets, because a terminal has no password input |
+| the folder box and its guard | `--out` is editable, and a folder the guard refuses says so before the run rather than after it |
+| Add to the library | an extra row on a folder, and the rule moved onto `Server.add_library` so the route and the terminal ask one function |
+
+**Three things are asked off the drawing thread**, which is the difference
+between a front end and a hang: a catalogue lookup, a credential test and a Ryuu
+request each wait on a service, so they run as an `Ask` -- a thread, and an answer
+`poll` takes when it is there. Writing is never an `Ask`: a fetch, an apply and a
+scan are jobs, with a bar and a log. What stays page-only is what a browser has
+and a terminal does not need: the file picker (a terminal can read a path), the
+event stream (a pipe has no next frame, and 33 ms polling carries the same
+information), and drag-and-drop.
+
 ## Not in this repository
 
 **Downloading a game you do not own.** Anonymous manifest requests for a title

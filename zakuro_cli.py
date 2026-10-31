@@ -5091,6 +5091,8 @@ def cmd_tui(ctx: Context) -> int:
         argv += ["--render-once"]
     if getattr(ctx.args, "size", ""):
         argv += ["--size", ctx.args.size]
+    if getattr(ctx.args, "view", ""):
+        argv += ["--view", ctx.args.view]
     return zaku_tui.main(argv)
 
 
@@ -5972,6 +5974,10 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="print one frame and exit, for a pipe or a check")
     p.add_argument("--size", default="",
                    help="COLSxROWS to lay the frame out for, with --render-once")
+    p.add_argument("--view", default="",
+                   choices=["", "sources", "fixes", "runs", "creds"],
+                   help="which view to draw, with --render-once: the "
+                        "page's tabs, which the terminal cycles with tab")
     # Registered like `web`: this command writes downloads, so the config file's
     # root belongs to it.
     made.append(p)

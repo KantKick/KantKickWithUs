@@ -16,6 +16,17 @@ the first one quietly and is right until it is not, which is the sentence
 `zaku_webapp.py` opens with. The action menu is *derived* from `KINDS`, so a kind
 the server cannot run cannot appear here either.
 
+**It carries the page's surface, not a subset of it.** Four views, which are the
+page's tabs condensed where they are the same question: `sources` is Get / By
+depot / A folder on disk / Library (one list, because all four end in "this
+target, one of these actions"), `fixes` is the Fix sources panel, `runs` is the
+queue, and `creds` is the four secrets the fix tabs and Hubcap need. A run may
+name several app ids at once and becomes one job each -- the page's "Run them
+all" -- because the argv per job is still the server's. What is deliberately not
+here is the file picker on the Get panel: a browser cannot read a local file, a
+terminal already can, so `package` takes a path and skips `Server.upload`
+entirely.
+
 **Standard library only.** No `rich`, no `curses` -- `curses` is not on Windows
 and the rest of the tool installs nothing. Colour, the alternate screen and cursor
 hiding are ANSI escapes, with VT turned on through `ctypes` on Windows; keys come
@@ -29,6 +40,14 @@ layout, the gradient, the compact mode and the key handling with no
 pseudo-terminal, and why a bar that looked finished at 90% could be caught on a
 machine with no console at all.
 
+**A question that waits on a service is asked off the drawing thread.** A
+catalogue lookup, a credential test and a Ryuu request each run the real command,
+which waits on the network; on the page that is an `await` and the interface keeps
+painting. Here it is an `Ask` -- a thread and an answer taken by `poll` -- so a
+panel that is waiting says so while the clock keeps moving, instead of a terminal
+that looks hung for thirty seconds. Writing is still a job, never an `Ask`: a
+fetch, an apply and a scan go through `JobManager` with a bar and a log.
+
 **It cannot show cover art, and that is the one thing Shino has that this does
 not.** Its art is a JPEG decoded to two pixels per cell and drawn as `▀` with the
 top pixel as foreground and the bottom as background. Nothing in the standard
@@ -40,6 +59,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -65,8 +85,10 @@ GRADIENT = (
 STOPS = len(GRADIENT)
 
 # How often a stage may repaint. A download moves once a second at best and a key
-# press is instant; 33 ms is the fast one because it is the bar.
-STAGE_MS = {"sources": 50, "actions": 50, "options": 50, "run": 33, "done": 80}
+# press is instant; 33 ms is the fast one because it is the bar. The queue is the
+# slowest: it is a list of jobs whose own numbers move at the download's pace.
+STAGE_MS = {"sources": 50, "actions": 50, "options": 50, "run": 33, "done": 80,
+            "fixes": 80, "runs": 100, "creds": 100}
 
 # The intro: the gradient slides into place over this long, eased. Half a second
 # is long enough to see and short enough that a second key press is not waiting.
@@ -237,22 +259,64 @@ class Row:
     toggle: bool | None = None      # options only: on, off, or neither
 
 
+# The row a target was typed into, and the `subject` its actions are asked for.
+# Four input rows and four subjects; a library row is the fifth case and carries
+# its subject in its own key (`folder:<path>`). A row missing from here used to be
+# silently an app, which is how a folder typed into the wrong box would have been
+# offered `auto`.
+SUBJECT_OF = {"directory": "folder", "app": "app", "package": "package",
+              "pairs": "pairs"}
+
+# The views `tab` cycles, in the page's order: what to run, the fix catalogues,
+# the queue, the secrets. `sources` is four of the page's tabs at once because
+# they are one question -- a target and the actions that fit it -- and a terminal
+# that made the operator pick a tab before a path is a terminal that copied the
+# tabs rather than the work.
+VIEWS = ("sources", "fixes", "runs", "creds")
+
+
+def targets(text: str) -> list[str]:
+    """The targets in what was typed, one job each.
+
+    **Commas always split; whitespace splits only between app ids.** The page
+    splits on any whitespace, which turns `Hollow Knight` into two jobs that both
+    fail to resolve -- and it is right about `4019220 4783782`, which is the paste
+    people actually make. So: a comma is a separator in every case, and a space is
+    one only when every token is a number. A name keeps its spaces, and the paste
+    of ids works.
+    """
+    parts = [piece.strip() for piece in text.split(",")]
+    tokens = text.split()
+    if len(parts) == 1 and len(tokens) > 1 and all(t.isdigit() for t in tokens):
+        parts = tokens
+    return [piece for piece in parts if piece]
+
+
 def sources_rows(entries: list[dict]) -> list[Row]:
-    """The library, then the three things that are not a folder on disk.
+    """The library, then the four things that are not a row in it.
 
     The library arrives as a parameter rather than being read here, so a check can
     hand it a fixed list -- a suite that read the operator's real library would
     pass or fail by machine.
+
+    **`a folder on disk` is the page's whole third tab**, and it is here as one
+    row because it is one thing: a path the library has never seen, which is every
+    game that was already installed. Without it the terminal could only patch what
+    it had fetched itself.
     """
     rows = [
         Row(key=f"folder:{row['dest']}",
             label=row.get("name") or str(row.get("appid") or "?"),
-            detail=f"{row.get('appid') or '?'} · "
-                   f"{parallel.human(row.get('size_on_disk') or 0)}",
+            detail=" · ".join(b for b in (
+                str(row.get("appid") or "?"),
+                parallel.human(row.get("size_on_disk") or 0),
+                str(row.get("branch") or "")) if b),
             note="" if row.get("there") else "gone")
         for row in entries
     ]
     rows += [
+        Row(key="directory", label="a folder on disk",
+            detail="scan, patch or pack any path"),
         Row(key="app", label="app id or name",
             detail="download, patch, or ask about one title"),
         Row(key="package", label=".lua package",
@@ -277,6 +341,21 @@ def action_rows(subject: str) -> list[Row]:
             if spec.get("subject") == subject]
 
 
+def folder_extra_rows(subject: str) -> list[Row]:
+    """The one thing to do with a folder that is not a run: remember it.
+
+    The page's Add button sits beside Scan / Fix / Pack because that is the same
+    question -- "this folder" -- and the library is a record of what this machine
+    fetched, so a game from anywhere else needs one row that puts it in. It is not
+    a `KINDS` entry and must not become one: adding writes no download and runs no
+    command, which is exactly why `action_rows` stays derived from `KINDS` alone.
+    """
+    if subject != "folder":
+        return []
+    return [Row(key="add", label="add it to the library",
+                detail="remember this folder, so it appears above")]
+
+
 def default_options(kind: str) -> dict:
     """What a kind starts with, which is almost nothing.
 
@@ -288,25 +367,178 @@ def default_options(kind: str) -> dict:
     return {"api_emulator": True} if kind == "auto" else {}
 
 
-def option_rows(kind: str, chosen: dict) -> list[Row]:
-    """The flags of one kind: booleans first, then values, then `--out`.
+def option_rows(kind: str, chosen: dict,
+                hints: dict[str, str] | None = None) -> list[Row]:
+    """The flags of one kind: booleans first, then values, `--out` among them.
 
-    `--out` is not editable here because the server appends it for every download
-    kind -- offering it twice would be two places deciding where a download lands,
-    which is how one of them ends up stale.
+    **`--out` is editable, and empty means the server's root.** It was shown as a
+    read-only row because the server appends its own root for every download kind
+    -- but that is the *default*, not the only answer: the page has a folder box
+    for exactly the machine whose configured root is a Steam library, where every
+    download is refused until the operator points somewhere else. A terminal
+    without that box can only patch into one folder forever.
+
+    `hints` is what the server declares for a value -- `--os` and `--provider` are
+    closed lists, and a terminal with no dropdown shows them in the row rather
+    than leaving the operator to guess at a spelling `parse_args` will refuse.
     """
     spec = zaku_webapp.KINDS.get(kind, {})
+    hints = hints or {}
     rows = [Row(key=name, label=f"--{name.replace('_', '-')}",
                 note="on" if chosen.get(name) else "off",
                 toggle=bool(chosen.get(name)))
             for name in sorted(spec.get("flags", {}))]
-    rows += [Row(key=name, label=f"--{name.replace('_', '-')}",
-                 detail=str(chosen.get(name) or ""), note="value")
-             for name in sorted(spec.get("value_flags", {})) if name != "out"]
-    if kind in zaku_webapp.DOWNLOAD_KINDS:
+    for name in sorted(spec.get("value_flags", {})):
+        typed = chosen.get(name)
+        rows.append(Row(key=name, label=f"--{name.replace('_', '-')}",
+                        detail=str(typed) if typed else
+                               (hints.get(name) or "the server's root"),
+                        note="value" if typed else ""))
+    # A download kind that did not declare `--out` would be a kind whose folder is
+    # decided somewhere this file cannot see. Named here rather than assumed, so
+    # adding a fourth download kind is a visible omission and not a silent one.
+    if kind in zaku_webapp.DOWNLOAD_KINDS and "out" not in spec.get("value_flags", {}):
         rows.append(Row(key="", label="--out", detail="the server's root",
                         note="added"))
     return rows
+
+
+def fixes_menu(game: str, source: str, out: str, answers: dict | None,
+               branch: str = "") -> list[Row]:
+    """The fix panel's rows: what to ask, of which catalogue, and what it said.
+
+    One list rather than a form with a field per control, because a terminal has
+    one cursor -- so "the game", "the catalogue", "look it up" and "fetch that
+    one" are rows, in the order they are used. The sources come from
+    `FIX_SOURCES`, for the reason the actions come from `KINDS`: a tab the
+    command has no flag for is a button that dies in `parse_args`.
+
+    `request:` rows exist only under Ryuu, because the three asks are Ryuu's --
+    `requestupdate`, `request`, `requestbranch` -- and each spends one of a
+    rate-limited allowance, so they are rows the operator chooses rather than
+    anything a redraw can trigger.
+    """
+    rows = [
+        Row(key="game", label="game",
+            detail=game or "an app id or a game name", note="type"),
+        Row(key="out", label="fetch into",
+            detail=out or "the server's root", note="type"),
+    ]
+    for ident, spec in zaku_webapp.FIX_SOURCES.items():
+        rows.append(Row(key=f"source:{ident}", label=spec["label"],
+                        note="<" if ident == source else ""))
+    rows.append(Row(key="lookup", label="look up",
+                    detail="what this catalogue publishes, and nothing is written",
+                    note="enter"))
+    if source == "ryuu":
+        rows += [
+            Row(key="request:update", label="ask Ryuu for an update",
+                detail="the fix for the build Steam serves now", note="one request"),
+            Row(key="request:game", label="ask Ryuu to add this title",
+                detail="for a title its catalogue does not list", note="one request"),
+            Row(key="request:branch", label="ask Ryuu to package a branch",
+                detail=branch or "type a branch name", note="one request"),
+        ]
+    answer = answers or {}
+    fixes = answer.get("fixes") or []
+    for index, fix in enumerate(fixes):
+        bits = [b for b in (fix.get("build"), fix.get("size"),
+                            fix.get("host")) if b]
+        slots = fix.get("slots") or []
+        if slots:
+            bits.append(" + ".join(str(s) for s in slots))
+        obstacle = fix.get("obstacle") or ""
+        rows.append(Row(key=f"fix:{index}",
+                        label=fix.get("name") or "(the catalogue names no file)",
+                        detail=" · ".join(str(b) for b in bits),
+                        note=obstacle or ", ".join(fix.get("badges") or []) or
+                             ("" if fix.get("applicable", True) else "not usable here")))
+    if answer and not fixes:
+        rows.append(Row(key="", label="(no entry for this title)",
+                        detail="answered, and has nothing to fetch"))
+    return rows
+
+
+def runs_rows(jobs: list[dict]) -> list[Row]:
+    """The queue, newest first, the way the page's Runs tab reads.
+
+    `jobs.Job.to_dict` is the only source of these numbers -- this is a rendering
+    of the same reading the page polls, so the two front ends cannot disagree
+    about what a job is doing.
+    """
+    rows = []
+    for job in reversed(jobs):
+        fraction = float(job.get("fraction") or 0.0)
+        bits = [str(job.get("phase") or ""), f"{fraction * 100:.0f}%"]
+        if job.get("total"):
+            bits.append(parallel.human_rate(float(job.get("rate") or 0.0)))
+        detail = " · ".join(bit for bit in bits if bit)
+        rows.append(Row(key=str(job.get("id") or ""),
+                        label=str(job.get("title") or "?"), detail=detail,
+                        note=str(job.get("state") or "")))
+    return rows
+
+
+def creds_rows(entries: list[dict]) -> list[Row]:
+    """One row per storable secret, and whether a request would carry it.
+
+    `ready` and "works" are different claims -- Hubcap answers 401 to a key it
+    calls ready -- so the note says stored-or-not and `v` spends the one request
+    that can tell them apart. A value never appears here: the server answers with
+    booleans, and this file has nothing to print.
+    """
+    rows = []
+    for entry in entries:
+        note = ("from the environment" if entry.get("from_env")
+                else "stored here" if entry.get("ready") else "not set")
+        rows.append(Row(key=f"cred:{entry.get('id') or ''}",
+                        label=str(entry.get("label") or entry.get("id") or "?"),
+                        detail=str(entry.get("about") or ""), note=note))
+    return rows
+
+
+class Ask:
+    """One question asked off the drawing thread, and the answer taken later.
+
+    **A network call must not run inside a keystroke.** `Server.fixes` runs the
+    real command, which waits on a catalogue; on the page that is an `await` and
+    the interface keeps painting. A terminal that stopped drawing while a service
+    timed out would look like a hung tool, which is the one thing a front end must
+    never look like. So the call happens on a thread, `poll` takes the result when
+    it is there, and `after` decides what it means -- including what a refusal
+    means, which is the service's own sentence and not one invented here.
+    """
+
+    def __init__(self, what: str, fn, after) -> None:
+        self.what = what
+        self.answer = None
+        self.error = ""
+        self.done = False
+        self.after = after
+        self._fn = fn
+        self._thread = threading.Thread(target=self._work, daemon=True)
+
+    def start(self) -> "Ask":
+        self._thread.start()
+        return self
+
+    def _work(self) -> None:
+        try:
+            self.answer = self._fn()
+        except (SystemExit, Exception) as exc:             # noqa: BLE001
+            # `SystemExit` because that is how this tool says "here is what you
+            # should read", and a service refusal arrives that way.
+            self.error = str(exc).strip() or type(exc).__name__
+        finally:
+            self.done = True
+
+    def join(self, timeout: float = 5.0) -> None:
+        """Wait for the answer. For checks and for nothing else.
+
+        The interface never calls this: `poll` takes the answer when it is ready
+        and the frame keeps flowing until then.
+        """
+        self._thread.join(timeout)
 
 
 # ----------------------------------------------------------------- the state
@@ -320,20 +552,48 @@ class App:
         self.colour = colour
         self.size = size
         self.stage = "sources"
+        # Where `esc` goes when a run is being watched. A fetch started from the
+        # fix panel goes back there, and one started from the list goes back to
+        # the list -- "back" meaning the place the thing was started from is the
+        # only reading that does not lose the operator's place.
+        self.focus_from = "sources"
         self.cursor = 0
         self.message = ""
         self.subject = ""
         self.target = ""
+        self.targets: list[str] = []
         self.kind = ""
         self.options: dict = {}
         self.job = None
         self.live: dict = {}
+        self.jobs: list[dict] = []
+        self.status: dict = {}
         self.scroll = 0
         self.editing = False
         self.edit = ""
         self.edit_field = ""
+        self.mask = False
         self.stage_since = 0.0
         self.entries = entries if entries is not None else self._library()
+        # The fix panel's own state lives here rather than in its rows, for the
+        # reason the page keeps `fixLast` and `fixBranch` outside its renderer: a
+        # repaint must not erase what was typed, and its rows are rebuilt on every
+        # frame.
+        self.fix_game = ""
+        self.fix_source = next(iter(zaku_webapp.FIX_SOURCES), "")
+        self.fix_out = ""
+        self.fix_branch = ""
+        self.answers: dict | None = None
+        self.creds: list[dict] = []
+        # Questions in flight, oldest first. More than one, because the
+        # server's own description is one of them: a lookup pressed while it
+        # is still being answered must not be refused because the panel was
+        # waiting on something else.
+        self.tasks: list[Ask] = []
+        self._jobs_at = 0.0
+        self._local()
+        self._read_jobs()
+        self._describe()
 
     # -- reading -------------------------------------------------------
 
@@ -355,6 +615,7 @@ class App:
                     "dest": dest,
                     "there": bool(dest) and Path(dest).is_dir(),
                     "size_on_disk": raw.get("size_on_disk") or 0,
+                    "branch": raw.get("branch") or "",
                 })
             rows.sort(key=lambda row: (not row["there"], row["name"], row["appid"]))
             return rows
@@ -362,18 +623,92 @@ class App:
             self.message = f"the library could not be read: {exc}"
             return []
 
+    def _local(self) -> None:
+        """What the server already knows about itself, without asking anybody.
+
+        **`Server.status()` is a network call.** `provider.list_providers()`
+        asks Hubcap for its allowance, which is why the page pays it once on
+        load and from an `await`. A terminal that paid it on every tab press --
+        or every two seconds, which is what `poll` first did -- would freeze
+        for as long as a dead service takes to time out, in front of a screen
+        that has stopped moving. So the cheap half is read here, and the rest
+        arrives through `_describe` on a thread.
+        """
+        manager = getattr(self.server, "jobs", None)
+        self.status["root"] = str(getattr(self.server, "root", "") or
+                                  self.status.get("root") or "")
+        self.status["suggested_root"] = str(
+            getattr(self.server, "suggested_root", "") or
+            self.status.get("suggested_root") or self.status["root"])
+        self.status["max_running"] = getattr(manager, "max_running", 0) or 0
+        if not self.fix_out:
+            # The page pre-fills the box with the *suggested* root, not the
+            # configured one: on this machine the configured root is a Steam
+            # library, where every download is refused, and a control whose
+            # default is guaranteed to fail is a control that needs an
+            # explanation before it can be used.
+            self.fix_out = str(self.status.get("suggested_root") or "")
+
+    def _describe(self) -> None:
+        """The rest of `status()`, asked off the drawing thread.
+
+        Its answers are the closed lists -- the OS choices, the providers, the
+        four fix sources -- and the credential booleans. None of them is
+        needed to draw the first frame, which is the whole point: the screen
+        appears immediately and the pickers fill in when the server has
+        answered.
+        """
+        def after(answer, error) -> None:
+            if error:
+                self.message = f"the server could not describe itself: {error}"
+                return
+            answer = answer or {}
+            self.status.update(answer)
+            self.creds = answer.get("credentials") or self.creds
+            if not self.fix_out:
+                self.fix_out = str(answer.get("suggested_root") or "")
+
+        self._ask("the server", self.server.status, after)
+
+    def _read_jobs(self) -> None:
+        """One reading of the queue. A manager that has gone is not an error."""
+        manager = getattr(self.server, "jobs", None)
+        if manager is None:
+            return
+        try:
+            self.jobs = [job.to_dict() for job in manager.all()]
+        except (Exception, SystemExit):                   # noqa: BLE001
+            return
+
     def refresh(self) -> None:
+        """Re-read everything local. No network: see `_local`."""
         if self.stage == "sources":
             self.entries = self._library()
+        self._local()
+        self._read_jobs()
 
     def rows(self) -> list[Row]:
         if self.stage == "sources":
             return sources_rows(self.entries)
         if self.stage == "actions":
-            return action_rows(self.subject)
+            return action_rows(self.subject) + folder_extra_rows(self.subject)
         if self.stage == "options":
-            return option_rows(self.kind, self.options)
+            return option_rows(self.kind, self.options, self._hints())
+        if self.stage == "fixes":
+            return fixes_menu(self.fix_game, self.fix_source, self.fix_out,
+                              self.answers, self.fix_branch)
+        if self.stage == "runs":
+            return runs_rows(self.jobs)
+        if self.stage == "creds":
+            return creds_rows(self.creds)
         return []
+
+    def _hints(self) -> dict[str, str]:
+        """The closed lists the server declares, for the flags that are one."""
+        choices = [str(value) for value in self.status.get("os_choices") or []]
+        providers = [str(item.get("name")) for item in self.status.get("providers") or []
+                     if isinstance(item, dict) and item.get("name")]
+        return {"os": "|".join(choices), "provider": "|".join(providers)}
 
     def selected(self) -> Row | None:
         rows = self.rows()
@@ -385,23 +720,34 @@ class App:
         if self.editing:
             return "typing · enter to take it · esc to abandon"
         if self.stage == "sources":
-            return ("up/down move · enter choose or type · r rescan · q quit")
+            return "up/down · enter choose or type · tab views · r rescan · q quit"
         if self.stage == "actions":
-            return "up/down move · enter next · esc back · q quit"
+            return "up/down · enter next · esc back · tab views · q quit"
         if self.stage == "options":
-            return "up/down move · space toggle · e edit · enter run · esc back"
+            return "up/down · space toggle · e edit · enter run · esc back · q quit"
         if self.stage == "run":
             return "x stop · l log · esc back (the run keeps going) · q quit"
-        return "enter back to the list · r run it again · q quit"
+        if self.stage == "done":
+            return "enter back to the list · r run it again · q quit"
+        if self.stage == "runs":
+            return "up/down · enter open · x stop · s stop all · c clear · tab · q quit"
+        if self.stage == "fixes":
+            return "up/down · enter type/choose/fetch · r ask again · a secrets · q quit"
+        return "up/down · enter store · v verify · d forget · tab views · q quit"
 
     # -- keys ----------------------------------------------------------
 
     def on_key(self, key: str) -> str | None:
         """Act on one key. Returns `"quit"` when the interface should close."""
-        if key in ("ctrl-c", "q") and not self.editing:
-            return "quit"
         if self.editing:
+            if key == "ctrl-c":
+                return "quit"
             return self._typing(key)
+        if key in ("ctrl-c", "q"):
+            return "quit"
+        if key == "tab":
+            self._cycle()
+            return None
 
         rows = self.rows()
         if key in ("up", "k") and rows:
@@ -412,17 +758,18 @@ class App:
             self.message = ""
         elif key == "esc":
             self._back()
-        elif key == "r" and self.stage in ("sources", "done"):
-            if self.stage == "done":
-                return self._start()
-            self.refresh()
         elif self.stage == "sources":
             return self._sources_key(key)
         elif self.stage == "actions":
-            if key == "enter":
-                self._choose_kind()
+            return self._actions_key(key)
         elif self.stage == "options":
             return self._options_key(key)
+        elif self.stage == "runs":
+            return self._runs_key(key)
+        elif self.stage == "fixes":
+            return self._fixes_key(key)
+        elif self.stage == "creds":
+            return self._creds_key(key)
         elif self.stage == "run":
             if key == "x":
                 self._stop()
@@ -430,15 +777,18 @@ class App:
                 self.scroll = 0 if self.scroll else 1
         elif self.stage == "done":
             if key == "enter":
-                self.stage, self.cursor = "sources", 0
-                self.refresh()
+                self._back()
+            elif key == "r":
+                return self._start()
         return None
 
     def _sources_key(self, key: str) -> str | None:
         row = self.selected()
-        if row is None:
+        if key == "r":
+            self.entries = self._library()
+            self.message = f"{len(self.entries)} in the library"
             return None
-        if key != "enter":
+        if row is None or key != "enter":
             return None
         if ":" in row.key:
             dest = row.key.split(":", 1)[1]
@@ -453,26 +803,56 @@ class App:
         # same key meaning two things in the same stage.
         self.editing = True
         self.edit = ""
+        self.mask = False
         self.message = ""
+        return None
+
+    def _actions_key(self, key: str) -> str | None:
+        if key != "enter":
+            return None
+        row = self.selected()
+        if row is not None and row.key == "add":
+            self._add_to_library()
+            return None
+        self._choose_kind()
         return None
 
     def _typing(self, key: str) -> str | None:
         if key == "enter":
             text = self.edit.strip()
             self.editing = False
+            self.mask = False
             if not text:
                 self.message = "nothing typed"
                 return None
             if self.stage == "options":
                 self.options[self.edit_field] = text
+                if self.edit_field == "out":
+                    self.message = self._folder_note(text)
                 self.edit_field = ""
                 return None
+            if self.stage == "fixes":
+                field, self.edit_field = self.edit_field, ""
+                if field == "game":
+                    self.fix_game = text
+                    # The rows below belong to the old title, so they go.
+                    self.answers, self.cursor = None, 0
+                elif field == "out":
+                    self.fix_out = text
+                elif field == "branch":
+                    self.fix_branch = text
+                return None
+            if self.stage == "creds":
+                field, self.edit_field = self.edit_field, ""
+                self._store(field, text)
+                return None
             row = self.selected()
-            subject = row.key if row is not None and ":" not in row.key else "app"
+            subject = SUBJECT_OF.get(row.key if row is not None and ":"
+                                     not in row.key else "", "app")
             self._chosen(subject, text)
             return None
         if key == "esc":
-            self.editing, self.edit, self.edit_field = False, "", ""
+            self.editing, self.edit, self.edit_field, self.mask = False, "", "", False
             self.message = ""
             return None
         if key == "backspace":
@@ -484,8 +864,14 @@ class App:
 
     def _chosen(self, subject: str, target: str) -> None:
         self.subject, self.target = subject, target
+        # **One job per target.** The page's "Run them all" loops over the id box
+        # and submits each one; the composition is `auto`'s, so this is a split
+        # and not a second pipeline. A folder, a package and a paste are single
+        # targets by nature and are never split.
+        self.targets = targets(target) if subject == "app" else [target]
         self.stage, self.cursor = "actions", 0
-        self.message = ""
+        self.message = (f"{len(self.targets)} targets, one run each"
+                        if len(self.targets) > 1 else "")
 
     def _choose_kind(self) -> None:
         row = self.selected()
@@ -510,34 +896,337 @@ class App:
             return None
         if key == "e" and row.toggle is None:
             self.editing = True
+            self.mask = False
             self.edit_field = row.key
             self.edit = str(self.options.get(row.key) or "")
             return None
         return None
 
+    def _runs_key(self, key: str) -> str | None:
+        row = self.selected()
+        manager = getattr(self.server, "jobs", None)
+        if key == "enter" and row is not None and row.key:
+            job = manager.get(row.key) if manager is not None else None
+            if job is None:
+                self.message = "that run is no longer in the queue"
+                self._read_jobs()
+                return None
+            self._focus(job, from_stage="runs")
+            return None
+        if key == "x" and row is not None and row.key:
+            self._cancel(row.key)
+            return None
+        if key == "s":
+            self._stop_all()
+        elif key == "c":
+            gone = manager.clear_finished() if manager is not None else 0
+            self.message = (f"cleared {gone} finished run(s)" if gone
+                            else "nothing to clear")
+            self._read_jobs()
+        return None
+
+    def _fixes_key(self, key: str) -> str | None:
+        row = self.selected()
+        if key == "a":
+            # The secrets are the fix panel's other half: a lua.tools fetch needs
+            # a token and a Ryuu fetch needs a cookie or a key, so the way to the
+            # panel that stores one is one key from the panel that spends it.
+            self.stage, self.cursor, self.message = "creds", 0, ""
+            return None
+        if key == "r":
+            self._lookup()
+            return None
+        if key != "enter" or row is None:
+            return None
+        if row.key in ("game", "out", "branch"):
+            self.editing, self.mask = True, False
+            self.edit_field = row.key
+            self.edit = {"game": self.fix_game, "out": self.fix_out,
+                         "branch": self.fix_branch}.get(row.key, "")
+            return None
+        if row.key.startswith("source:"):
+            self.fix_source = row.key.split(":", 1)[1]
+            self.answers, self.cursor = None, 0
+            label = zaku_webapp.FIX_SOURCES.get(self.fix_source, {}).get(
+                "label", self.fix_source)
+            self.message = f"asking {label}: enter on look up"
+            return None
+        if row.key == "lookup":
+            self._lookup()
+            return None
+        if row.key.startswith("request:"):
+            self._request(row.key.split(":", 1)[1])
+            return None
+        if row.key.startswith("fix:"):
+            self._fetch(int(row.key.split(":", 1)[1]))
+            return None
+        return None
+
+    def _creds_key(self, key: str) -> str | None:
+        row = self.selected()
+        if row is None or not row.key.startswith("cred:"):
+            return None
+        service = row.key.split(":", 1)[1]
+        if not service:
+            return None
+        if key == "enter":
+            self.editing, self.mask, self.edit_field, self.edit = True, True, service, ""
+            self.message = ("typing a value · it goes to a 0600 file and is never "
+                            "read back")
+        elif key == "v":
+            self._verify(service)
+        elif key == "d":
+            self._forget(service)
+        return None
+
+    # -- doing ---------------------------------------------------------
+
+    def _add_to_library(self) -> None:
+        try:
+            answer = self.server.add_library(self.target)
+        except (KeyError, OSError, ValueError, SystemExit) as exc:
+            self.message = str(exc) or "not added"
+            return
+        self.message = f"added {answer.get('added') or self.target}"
+        self.entries = self._library()
+
+    def _folder_note(self, text: str) -> str:
+        """Whether the folder just typed would be refused, asked of the real guard.
+
+        The same question the page asks `/api/check-folder`, so the terminal
+        cannot offer the `--allow-in-steam-library` toggle on a folder that does
+        not need it -- nor hide it on the one that does.
+        """
+        try:
+            answer = self.server.folder_answer(text) or {}
+        except (Exception, SystemExit) as exc:            # noqa: BLE001
+            return f"{text}: {exc}"
+        if answer.get("refuses"):
+            return (f"{text} is refused ({answer.get('code')}); "
+                    "turn on --allow-in-steam-library to override")
+        return ""
+
+    def _lookup(self) -> None:
+        """Ask one catalogue about one title, through the server's own argv.
+
+        `/api/fixes` is `--json --dry-run` with the source's flag, so a lookup
+        cannot download -- which is what makes it safe to press twice.
+        """
+        game = self.fix_game.strip()
+        if not game and self.subject == "app":
+            game = self.target.strip()
+        if not game:
+            self.message = "type an app id or a name first"
+            return
+        source = self.fix_source
+        if source not in zaku_webapp.FIX_SOURCES:
+            self.message = "no fix source to ask"
+            return
+        label = zaku_webapp.FIX_SOURCES[source]["label"]
+
+        def after(answer, error) -> None:
+            if error:
+                self.answers = None
+                self.message = error
+                return
+            answer = answer or {}
+            if not answer.get("ok"):
+                self.answers = None
+                self.message = str(answer.get("error") or
+                                   "the catalogue could not be read")
+                return
+            self.answers = answer
+            if answer.get("appid"):
+                self.fix_game = str(answer["appid"])
+            count = int(answer.get("count") or 0)
+            self.cursor = 0
+            # An empty catalogue is stated as an absence, never as a success with
+            # no rows -- which is `DESIGN.md` rule 1 exactly.
+            self.message = (f"{answer.get('label') or label}: {count} fix(es)"
+                            if count else
+                            f"{answer.get('label') or label} has no entry for "
+                            f"{answer.get('game') or game}")
+
+        self._ask(label, lambda: self.server.fixes(game, source), after)
+
+    def _request(self, kind: str) -> None:
+        """One of Ryuu's three asks. Each spends a rate-limited request."""
+        game = self.fix_game.strip() or self.target.strip()
+        if not game:
+            self.message = "type an app id first"
+            return
+        branch = self.fix_branch.strip()
+        if kind == "branch" and not branch:
+            self.message = "a branch ask needs a branch name"
+            return
+
+        def after(answer, error) -> None:
+            if error:
+                self.message = error
+                return
+            answer = answer or {}
+            # The service's own sentence, exactly as the route handed it over:
+            # "already queued" and "slow down" are different answers and only the
+            # body knows which it sent.
+            self.message = str(answer.get("detail") or
+                               (f"Ryuu answered {answer.get('status')}"
+                                if answer.get("status") else "no answer"))
+
+        self._ask(f"Ryuu ({kind})",
+                  lambda: self.server.ryuu_request(game, kind, branch), after)
+
+    def _fetch(self, index: int) -> None:
+        """Start the archive fetch for one catalogue entry, as a job.
+
+        The options are the source's own flag from `FIX_SOURCES`, so a source
+        added to the server's table reaches this without a second list. `lua` is
+        the one whose fetch is a workflow, and the panel asks for the narrow half
+        of it -- `--fetch --slot fix`, the archive and not the build -- because
+        downloading a whole game from a Fetch button is not what the button said.
+        """
+        answer = self.answers or {}
+        fixes = answer.get("fixes") or []
+        if not 0 <= index < len(fixes):
+            return
+        fix = fixes[index]
+        if fix.get("obstacle"):
+            self.message = str(fix["obstacle"])
+            return
+        if not fix.get("applicable", True):
+            self.message = "that entry is not usable here"
+            return
+        spec = zaku_webapp.FIX_SOURCES.get(self.fix_source, {})
+        options: dict = {}
+        flag = str(spec.get("flag") or "")
+        if flag:
+            options[flag.lstrip("-").replace("-", "_")] = True
+        if self.fix_source == "lua":
+            if "fix" not in (fix.get("slots") or []):
+                self.message = ("that release has no archive: only a manifest slot, "
+                                "which `zaku fixes --fetch` fetches with the game")
+                return
+            options["fetch"] = True
+            options["slot"] = "fix"
+        if self.fix_out:
+            options["out"] = self.fix_out
+        target = str(answer.get("appid") or self.fix_game or self.target)
+        try:
+            job = self.server.start("fixes", target, options)
+        except (SystemExit, Exception) as exc:            # noqa: BLE001
+            self.message = str(exc) or "the fetch could not be started"
+            return
+        self._focus(job, from_stage="fixes")
+
+    def _store(self, service: str, value: str) -> None:
+        """Store one pasted secret. The value goes to `fixauth`, never to a job."""
+        try:
+            answer = self.server.store_credential(service, value)
+        except (KeyError, OSError, ValueError, SystemExit) as exc:
+            self.message = str(exc).strip("'") or "not stored"
+            return
+        self.creds = (answer or {}).get("credentials") or self.creds
+        self.status["credentials"] = self.creds
+        label = next((entry.get("label") for entry in self.creds
+                      if entry.get("id") == service), service)
+        self.message = f"{label} stored. The value is never read back."
+
+    def _verify(self, service: str) -> None:
+        """Ask the service whether what would be sent still works."""
+        def after(answer, error) -> None:
+            if error:
+                self.message = error
+                return
+            answer = answer or {}
+            self.message = str(answer.get("detail") or
+                               ("works" if answer.get("ok") else "no answer"))
+        self._ask(service, lambda: self.server.test_credential(service), after)
+
+    def _forget(self, service: str) -> None:
+        try:
+            answer = self.server.clear_credential(service) or {}
+        except (KeyError, OSError, SystemExit) as exc:
+            self.message = str(exc).strip("'") or "not removed"
+            return
+        self.creds = answer.get("credentials") or self.creds
+        self.status["credentials"] = self.creds
+        self.message = (f"{service} forgotten" if answer.get("removed")
+                        else f"{service} had nothing stored")
+
+    def _ask(self, what: str, fn, after) -> None:
+        # Four is arbitrary and it is a cap: every ask is a thread waiting on a
+        # service, and a hand on an arrow key can start one per press.
+        if len(self.tasks) >= 4:
+            self.message = "too many questions in flight: wait for one"
+            return
+        self.tasks.append(Ask(what, fn, after).start())
+        self.message = f"asking {what}…"
+
     def _start(self) -> str | None:
         self.message = ""
-        try:
-            self.job = self.server.start(self.kind, self.target, self.options)
-        except (SystemExit, Exception) as exc:            # noqa: BLE001
-            # A refusal from the argv builder *is* the message -- `Server.start`
-            # raises `KeyError` naming the kinds it has -- so it is reported
-            # rather than swallowed into a screen that just did nothing.
-            self.message = str(exc) or f"{self.kind} could not be started"
+        started = []
+        for target in (self.targets or [self.target]):
+            try:
+                started.append(self.server.start(self.kind, target,
+                                                 dict(self.options)))
+            except (SystemExit, Exception) as exc:        # noqa: BLE001
+                # A refusal from the argv builder *is* the message --
+                # `Server.start` raises `KeyError` naming the kinds it has -- so
+                # it is reported rather than swallowed into a screen that just
+                # did nothing.
+                self.message = str(exc) or f"{self.kind} could not be started"
+                break
+        if not started:
             return None
-        self.stage = "run"
-        self.live = self.job.to_dict()
+        if len(started) == 1:
+            self._focus(started[0], from_stage="options")
+            return None
+        # More than one is the queue's business: the cap decides how many are in
+        # flight, and watching one of several would be the terminal telling the
+        # operator a number it cannot see.
+        self.stage, self.cursor, self.scroll = "runs", 0, 0
+        self.message = f"{len(started)} queued"
+        self._read_jobs()
         return None
+
+    def _focus(self, job, from_stage: str) -> None:
+        self.job = job
+        self.live = job.to_dict() if job is not None else {}
+        self.focus_from = from_stage if from_stage in ("runs", "fixes") else "sources"
+        self.stage, self.cursor, self.scroll = "run", 0, 0
 
     def _stop(self) -> None:
         if self.job is None:
             return
-        self.message = ("stop asked for" if self.server.jobs.cancel(self.job.id)
-                        else "it has already finished")
+        self._cancel(getattr(self.job, "id", ""))
+
+    def _cancel(self, job_id: str) -> None:
+        manager = getattr(self.server, "jobs", None)
+        ok = manager.cancel(job_id) if manager is not None and job_id else False
+        self.message = "stop asked for" if ok else "it has already finished"
+        self._read_jobs()
+
+    def _stop_all(self) -> None:
+        manager = getattr(self.server, "jobs", None)
+        if manager is None:
+            self.message = "no queue to stop"
+            return
+        asked = sum(1 for job in manager.active() if manager.cancel(job.id))
+        self.message = (f"stop asked for {asked} run(s)" if asked
+                        else "nothing is running")
+        self._read_jobs()
+
+    def _cycle(self) -> None:
+        """`tab`: the next view. One key, because there is one hand."""
+        here = self.stage if self.stage in VIEWS else "sources"
+        self.stage = VIEWS[(VIEWS.index(here) + 1) % len(VIEWS)]
+        self.cursor, self.scroll, self.message = 0, 0, ""
+        if self.stage == "sources":
+            self.entries = self._library()
+        else:
+            self.refresh()
 
     def _back(self) -> None:
         self.message = ""
-        self.editing = False
         if self.stage == "actions":
             self.stage, self.cursor = "sources", 0
         elif self.stage == "options":
@@ -545,25 +1234,93 @@ class App:
         elif self.stage in ("run", "done"):
             # Back to the list while the job runs: the job belongs to the server,
             # so leaving the stage does not stop it, and the footer says so.
-            self.stage, self.cursor = "sources", 0
+            self.stage, self.cursor = self.focus_from, 0
+            self.job, self.live, self.scroll = None, {}, 0
             self.refresh()
+        else:
+            self.stage, self.cursor = "sources", 0
+            self.entries = self._library()
         self.cursor = min(self.cursor, max(len(self.rows()) - 1, 0))
 
     # -- the job -------------------------------------------------------
 
     def poll(self) -> None:
-        """Take one reading of the running job, and notice when it ends."""
-        if self.job is None:
-            return
-        try:
-            self.live = self.job.to_dict()
-        except Exception:                                # noqa: BLE001
-            return
-        if self.stage == "run" and self.live.get("state") in ("done", "failed",
-                                                             "cancelled"):
-            self.stage, self.cursor = "done", 0
+        """Take one reading of the queue, and notice when a job ends."""
+        now = time.monotonic()
+        for ask in [ask for ask in self.tasks if ask.done]:
+            self.tasks.remove(ask)
+            ask.after(ask.answer, ask.error)
+            # **"asking X…" is a claim about the clock, so it stops when the
+            # answer arrives.** `after` usually replaces it with what the
+            # question meant -- a row count, a service's sentence -- but the
+            # one ask with no message of its own (`status()`) left the panel
+            # saying it was still asking after it had answered.
+            if self.message == f"asking {ask.what}…":
+                self.message = ""
+        if self.job is not None:
+            try:
+                self.live = self.job.to_dict()
+            except Exception:                             # noqa: BLE001
+                self.live = {}
+            if self.stage == "run" and self.live.get("state") in ("done", "failed",
+                                                                 "cancelled"):
+                self.stage, self.cursor = "done", 0
+        # The queue is re-read on a clock rather than every frame: a dict per job
+        # every 16 ms is a lock per job for numbers that move once a second.
+        if now - self._jobs_at >= 0.4:
+            self._read_jobs()
+            self._jobs_at = now
+
+    def settle(self, timeout: float = 3.0) -> None:
+        """Wait for the questions in flight. For `--render-once` and checks.
+
+        The interface never calls this -- `poll` takes each answer when it is
+        ready and the frame keeps moving until then -- but one frame printed
+        to a pipe has no next frame, so the only honest thing it can show is
+        the answer it already has. Bounded, because a pipe must not wait out
+        a service that is not answering: the frame is worth having either way.
+        """
+        deadline = time.monotonic() + timeout
+        while self.tasks and time.monotonic() < deadline:
+            self.poll()
+            if self.tasks:
+                time.sleep(0.02)
 
     # -- drawing -------------------------------------------------------
+
+    def _rhythm(self) -> str:
+        """`running/cap` for the compact header, where there is no room for more."""
+        cap = self.status.get("max_running") or 0
+        running = sum(1 for job in self.jobs if job.get("state") == "running")
+        if not cap:
+            return f"{running} running" if running else ""
+        return f"{running}/{cap}"
+
+    def _dials(self, width: int) -> str:
+        """The page's three dials, as one line.
+
+        Energy, Rhythm and Motion are the page's header, and they are one line
+        here because a terminal has no room for three cards. The numbers are the
+        same ones: a rate across running jobs, how many are in flight against the
+        cap, how many are waiting, and where the leading run has got to.
+        """
+        if width < 60:
+            return ""
+        running = [job for job in self.jobs if job.get("state") == "running"]
+        queued = sum(1 for job in self.jobs if job.get("state") == "queued")
+        rate = sum(float(job.get("rate") or 0.0) for job in running
+                   if job.get("total"))
+        cap = self.status.get("max_running") or 0
+        bits = [parallel.human_rate(rate) + "/s" if running else "no throughput",
+                (f"{len(running)}/{cap} running" if cap
+                 else f"{len(running)} running"),
+                f"{queued} waiting" if queued else ""]
+        lead = running[-1] if running else None
+        if lead:
+            bits.append(f"{lead.get('phase') or 'starting'} "
+                        f"{float(lead.get('fraction') or 0) * 100:.0f}%"
+                        f" · {lead.get('title') or ''}")
+        return clip("  ".join(bit for bit in bits if bit), width)
 
     def frame(self, now: float) -> list[str]:
         """The whole screen, as lines. Pure: `now` is the only clock."""
@@ -578,9 +1335,11 @@ class App:
         return self._framed(body, width, height, intro)
 
     def _compact_head(self, width: int, intro: float) -> str:
+        rhythm = self._rhythm()
+        tail = f" · {self.stage}" + (f" · {rhythm}" if rhythm else "")
         if self.colour:
-            return gradient("zaku", start=0.15 * intro) + DIM + f" · {self.stage}" + RESET
-        return f"zaku · {self.stage}"
+            return gradient("zaku", start=0.15 * intro) + DIM + tail + RESET
+        return "zaku" + tail
 
     def _framed(self, body: list[str], width: int, height: int,
                 intro: float) -> list[str]:
@@ -612,9 +1371,14 @@ class App:
 
     def _body(self, width: int, height: int, compact: bool,
               intro: float) -> list[str]:
-        if self.stage in ("sources", "actions", "options"):
-            return self._list_body(width, height, compact, intro)
-        return self._job_body(width, height, compact, intro)
+        dials = "" if compact else self._dials(width)
+        room = height - (1 if dials else 0)
+        lines = [dials] if dials else []
+        if self.stage in ("run", "done"):
+            lines += self._job_body(width, room, compact, intro)
+        else:
+            lines += self._list_body(width, room, compact, intro)
+        return lines
 
     def _list_body(self, width: int, height: int, compact: bool,
                    intro: float) -> list[str]:
@@ -644,8 +1408,15 @@ class App:
             where = "what to run"
         elif self.stage == "actions":
             where = f"{self.subject} · {self.target}"
-        else:
+        elif self.stage == "options":
             where = f"{self.kind} · {self.target}"
+        elif self.stage == "fixes":
+            where = (f"fix sources · {self.fix_source} · "
+                     f"{self.fix_game or 'no title yet'}")
+        elif self.stage == "runs":
+            where = "the queue"
+        else:
+            where = "the secrets a fetch needs"
         tail = f"  {count} row(s)" if count else "  nothing here"
         if self.colour:
             return (BOLD + clip(where, max(width - len(tail), 1)) + RESET
@@ -653,20 +1424,38 @@ class App:
         return clip(where, max(width - len(tail), 1)) + tail
 
     def _row_line(self, row: Row, chosen: bool, width: int) -> str:
-        note = f"  {row.note}" if row.note else ""
-        detail = f"  {row.detail}" if row.detail and width > 60 else ""
+        """One row, always inside `width`.
+
+        **The note is what gets clipped last but it is not allowed to squeeze the
+        label to nothing.** A catalogue's obstacle can be a sentence, and the old
+        arithmetic subtracted its whole length from the label's room -- so a row
+        with an obstacle read as one character and an ellipsis. The label keeps at
+        least six cells, then the detail, then whatever the note has left.
+        """
+        note = row.note if row.note else ""
+        detail = row.detail if row.detail and width > 60 else ""
+        keep = width - (len(note) + 2 if note else 0)
+        label_width = max(min(keep, max(width // 2, 8)), 6)
+        text = clip(row.label, label_width)
+        if detail and len(text) + 2 < keep:
+            text += "  " + clip(detail, keep - len(text) - 2)
+        if note:
+            text += "  " + clip(note, max(width - len(text) - 2, 0))
         marker = ("▌ " if self.colour else "> ") if chosen else "  "
-        line = (clip(marker + row.label,
-                     max(width - len(note) - len(detail), 1))
-                + detail + note)
+        # The width is a property, not an intention: `zaku_check` asserts no
+        # line is wider than the frame at seven sizes, and a note that was one
+        # character too long is exactly the kind of thing only a property finds.
+        line = clip(marker + text, width)
         if chosen and self.colour:
             return BOLD + sgr(ramp_at(0.0)) + line + RESET
         return line
 
     def _edit_line(self) -> str:
+        """What is being typed. A credential shows its length and nothing else."""
+        shown = "•" * len(self.edit) if self.mask else self.edit
         if self.colour:
-            return gradient("  typing", start=0.5) + f" {self.edit}▏"
-        return f"  typing: {self.edit}▏"
+            return gradient("  typing", start=0.5) + f" {shown}▏"
+        return f"  typing: {shown}▏"
 
     def _job_body(self, width: int, height: int, compact: bool,
                   intro: float) -> list[str]:
@@ -677,8 +1466,12 @@ class App:
         rate = float(live.get("rate") or 0.0)
         eta = live.get("eta")
         bar_w = max(min(width - 24, 40), 8)
+        # The title the manager gave the job, so a run opened from the queue
+        # still says which one it is -- `kind · target` is only known when this
+        # front end started it.
+        title = str(live.get("title") or "") or f"{self.kind} · {self.target}"
         lines = [
-            clip(f"{self.kind} · {self.target}", width),
+            clip(title, width),
             clip(str(live.get("phase") or ""), width),
             f"{bar(fraction, bar_w, colour=self.colour, shift=0.2 * intro)} "
             f"{fraction * 100:5.1f}%",
@@ -710,7 +1503,7 @@ class App:
 
 KEYS = {
     "\r": "enter", "\n": "enter", "\x1b": "esc", " ": "space",
-    "\x7f": "backspace", "\b": "backspace", "\x03": "ctrl-c",
+    "\t": "tab", "\x7f": "backspace", "\b": "backspace", "\x03": "ctrl-c",
 }
 
 ARROWS = {"H": "up", "P": "down", "K": "left", "M": "right"}
@@ -894,6 +1687,9 @@ def main(argv: list[str] | None = None) -> int:
                        help="print one frame and exit, for a pipe or a test")
     parser.add_argument("--size", default="",
                        help="COLSxROWS to lay the frame out for")
+    parser.add_argument("--view", default="sources",
+                       choices=VIEWS,
+                       help="which view a single rendered frame shows")
     parser.add_argument("--no-colour", "--no-color", dest="colour",
                        action="store_false", default=True,
                        help="no SGR at all: ascii box, no gradient")
@@ -924,6 +1720,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"--size wants COLSxROWS, not {args.size!r}", file=sys.stderr)
             return 2
     app = App(server, colour=colour, size=size)
+    app.stage = args.view if args.view in VIEWS else "sources"
+    app.settle()
     for line in app.frame(INTRO_SECONDS if app.colour else 0.0):
         print(line)
     return 0

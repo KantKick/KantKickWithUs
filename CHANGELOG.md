@@ -4,12 +4,62 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2440** distinct: `zaku_check` 1958, read off the
-2026-10-27 run -- **1958 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2495** distinct: `zaku_check` 2013, read off the
+2026-10-31 run -- **2013 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-27 edit. **2488** with `manifest_check` 48, the one suite
-that is genuinely additional. Mutations **348**.
+reached by the 2026-10-31 edit. **2543** with `manifest_check` 48, the one suite
+that is genuinely additional. Mutations **352**; 7 aimed at the terminal front
+end, all 7 measured red at `--only tui`.
+
+> **2026-10-31, the terminal front end stops being a subset of the page.** `zaku
+> tui` could start one run and watch it. The page could see and control the whole
+> queue, ask four catalogues what they publish, spend one of Ryuu's rate-limited
+> asks, remember a folder the library had never seen, and hold the four credentials
+> those paths need. All of that is in `zaku_tui.py` now, as four views on `tab` --
+> `sources` (Get, By depot, A folder on disk and Library, which are one question),
+> `fixes`, `runs`, `creds` -- and it is still a front end: every view calls the
+> `Server` method the page's route calls.
+>
+> **The design held because the halves were already on the server.** `Server.fixes`
+> *is* the read-only `--json --dry-run` argv, `credentials()` answers booleans and
+> never a value, `KINDS` already carried every flag -- so the terminal's fix panel is
+> a rendering of an answer the route already returns. The one thing that moved was
+> `add_library`, **out of the request handler and onto `Server`**, because a rule
+> written once for the page and once for a terminal is the second copy this file
+> opens by warning about.
+>
+> **Five findings, four of them bugs.**
+>
+> | | |
+> |---|---|
+> | `status()` is a network call | `provider.list_providers()` asks Hubcap for its allowance. The first version read it at startup *and* every two seconds -- on a dead service that is a frozen frame and a `401` logged into the alternate screen. `_local` reads the attributes that cost nothing; `_describe` asks the rest as an `Ask` |
+> | a network call inside a keystroke | a catalogue lookup runs the real command, which waits. On the page that is an `await`; in a terminal it was a still screen for as long as the service took. `Ask` is a thread and `poll` takes the answer, and more than one may be in flight, so the startup description cannot block a lookup |
+> | `--out` was read-only | the row said "the server adds it", which is a *default* and not the only answer. The page has a folder box for exactly the machine whose root is a Steam library, where every download is refused; the terminal had no way to name another folder at all. Editable now, with `Server.folder_answer` consulted so a refused one says so before the run |
+> | a long note squeezed the label | a catalogue's obstacle is a sentence, and the row arithmetic subtracted its whole length from the label -- so an entry with an obstacle rendered as one character and an ellipsis. The label keeps half the row, and the width is clipped as a property rather than intended |
+> | splitting targets on whitespace (inherited from the page) | the page's `parseIds` splits on any whitespace, so `Hollow Knight` is two jobs that both fail to resolve. Here a comma always separates and whitespace only when every token is an id -- the paste of forty ids works and a name keeps its spaces. **The page still has this one**; it is recorded rather than fixed there |
+>
+> **The measuring harness had a hole, and this pass fell into it.** One mutation --
+> the masked credential field -- came back `NOT MEASURED: ran no checks at all` with
+> `rc=0`. Two layers down: a failing check's *name* carries its detail, that detail
+> was the drawn field, `▏` has no cp1252 byte, and the driver reads the child's
+> stdout with `text=True` -- so the reader thread raised, the child returned with no
+> stdout, and the verdict was "a child that ran nothing". Both halves are fixed: the
+> check's detail is a count, and `subprocess.run` decodes with `errors="replace"`,
+> because a child's output is not the parent's to encode. That class of non-verdict
+> is the one `PLAN.md` 0.1 has recorded four times already.
+>
+> **Measured.** `zaku_check` **2013 passed, 0 failed** (up from 1958; the TUI seam is
+> 110 checks, against a stub `Server` and a stub `JobManager`). Seven mutations at
+> `--only tui`: **7 of 7 red**, the four new ones firing exactly their own check --
+> the target split, one job per target, the source flag on a fetch, and the masked
+> field. Files restored byte-identical; 352 mutations now. It is still a front end
+> by the same structural check: `zakuro_cli` and `subprocess` appear nowhere in it.
+>
+> **Not exercised:** the terminal plumbing itself, which needs a real console -- VT
+> enable and `msvcrt` key reads degrade cleanly without one (`colour -> False`), but
+> no interactive session was possible from here. What a browser still has and a
+> terminal does not: a file dialog, the event stream, drag-and-drop, cover art.
 
 > **2026-10-27, the terminal front end exists, and it cost one dependency it did
 > not spend.** `zaku tui` is `zaku_tui.py`: Shino's shape -- a seven-stop gradient

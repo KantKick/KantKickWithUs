@@ -914,6 +914,40 @@ class Server:
         return str(target)
 
 
+    def add_library(self, raw: str) -> dict:
+        """Remember a folder the interface was pointed at, or say why not.
+
+        **The library is a record of what this machine fetched, and nothing
+        else**, which is the right rule and the reason a panel could not see
+        the games already on disk. Adding a folder writes an entry with no
+        depots and no sizes, and `library.latest()` will show it as such.
+
+        A refusal is a `ValueError` naming which of the two mistakes it was: a
+        path that does not exist and a path that is a file are different, and
+        a bare "no such folder" is not an answer to either.
+
+        It lives on `Server` rather than in the request handler because there
+        are two front ends: the page posts to the route and `zaku tui` calls
+        this. A rule written once in the handler and once in the terminal is
+        the second copy this file opens by warning about.
+        """
+        raw = (raw or "").strip()
+        if not raw:
+            raise ValueError("no path given")
+        target = Path(raw).expanduser()
+        if not target.exists():
+            raise ValueError(f"{target} does not exist")
+        if not target.is_dir():
+            raise ValueError(f"{target} is a file, not a folder")
+        entry = library.Entry(
+            name=target.name,
+            dest=str(target),
+            fetched_at=buildinfo_mod.now(),
+            tool_version="added by hand")
+        library.append(entry)
+        return {"added": entry.name, "dest": entry.dest}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "zaku"
     app: Server = None            # set by serve()
@@ -1053,21 +1087,11 @@ class Handler(BaseHTTPRequestHandler):
         was: a path that does not exist and a path that is a file are different
         mistakes and a bare "no such folder" is not an answer to either.
         """
-        raw = str(self._body().get("path") or "").strip()
-        if not raw:
-            return self._json({"error": "no path given"}, 400)
-        target = Path(raw).expanduser()
-        if not target.exists():
-            return self._json({"error": f"{target} does not exist"}, 400)
-        if not target.is_dir():
-            return self._json({"error": f"{target} is a file, not a folder"}, 400)
-        entry = library.Entry(
-            name=target.name,
-            dest=str(target),
-            fetched_at=buildinfo_mod.now(),
-            tool_version="added by hand")
-        library.append(entry)
-        return self._json({"added": entry.name, "dest": entry.dest}, 201)
+        try:
+            answer = self.app.add_library(str(self._body().get("path") or ""))
+        except ValueError as exc:
+            return self._json({"error": str(exc)}, 400)
+        return self._json(answer, 201)
 
     def _upload(self):
         """Take a `.lua`, a `.manifest` or a package zip from the page.

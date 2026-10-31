@@ -253,6 +253,23 @@ frame rates, `easeOutCubic` intro, compact layout under 52x14. Half-block cover 
 is the one piece not built, because it needs a JPEG decoder and this repo installs
 nothing; `README.md` §Backlog has the long form.
 
+**A second pass made it the page's equal, not a subset of it.** The first version
+could start one run and watch it. The browser could do four things it could not:
+see and control the whole queue, ask a fix catalogue what it publishes for a
+title, spend one of Ryuu's rate-limited asks, and hold the credentials those two
+need. All four are rows in `zaku_tui.py` now, under four views on `tab`, and the
+rule that kept it a front end survived: every one calls the same `Server` method
+the route calls, the lookup is the same `--json --dry-run` argv, and the paste of
+forty app ids is a split into forty jobs rather than a second loop over the
+pipeline. **`Server.add_library` is the one thing that moved** -- out of the
+request handler and onto `Server` -- because a rule written once for the page and
+once for the terminal is exactly the second copy this repository keeps finding.
+
+What a terminal still cannot do is what a browser gives for free: a file dialog,
+an event stream, drag-and-drop, and cover art. The first three have terminal
+equivalents (a path, a 33 ms poll, a path) and the fourth has none without a
+dependency.
+
 shino's `internal/tui` is good: per-character gradient, half-block cover art (`▀` fg/bg), per-stage
 frame rates, `easeOutCubic` intro, compact mode under 52×14. It is also a full day or two in Python
 (`curses` or `rich`) for zero functional gain.
