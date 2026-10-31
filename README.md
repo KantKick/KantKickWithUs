@@ -3054,9 +3054,12 @@ this is its shape reimplemented: a seven-stop gradient painted **per character**
 rather than per line, a box-drawn frame, a five-row block-letter wordmark, per-stage
 frame rates, an `easeOutCubic` intro, and a compact layout under 52x14. No
 `curses` (`Curses` is not on Windows), no `rich`, no dependency: the escapes are
-ANSI, VT is turned on through `ctypes` on Windows, and keys come from `msvcrt`
-there and `termios` elsewhere. A console that refuses VT gets the same interface in
-ASCII rather than an error.
+ANSI, and VT is turned on through `ctypes` in a Windows console. Keys come from
+`msvcrt` there, from `termios`/`select` on a POSIX tty, and from a reader thread
+when Windows hands over a pty — Git Bash's `mintty` is one, and it is why the
+interface looked frozen under `bash`: `isatty()` is true, `os.name` is `nt`, and
+`msvcrt.kbhit()` answers 0 for ever because there is no console handle behind it.
+A console that refuses VT gets the same interface in ASCII rather than an error.
 
 **It drives the same server `zaku web` does.** `zaku_webapp.Server` builds every
 argv and `jobs.JobManager` runs it, so a run started from the terminal is the run
@@ -3076,9 +3079,10 @@ rest of the tool keeps.
 
 `--render-once` is not a debugging leftover: a suite has no terminal, so a front end
 that cannot render one frame to a pipe is a front end nothing can assert anything
-about. That is where the 55 `zaku_check` claims about this file come from — the
-width of every line at seven sizes, the bar at 0.999, which key opens a field, and
-that every run goes through `Server.start` rather than a command line of its own.
+about. That is where the `zaku_check` claims about this file come from — the width
+of every line at seven sizes, the bar at 0.999, which key opens a field, that every
+run goes through `Server.start` rather than a command line of its own, and, in a
+child process with real bytes on stdin, that a keystroke reaches the loop at all.
 
 ## `zaku web` — the same thing in a browser
 
@@ -4034,7 +4038,10 @@ file contains no pipeline logic. The kinds on offer:
 the package, patch, then apply the title's own fix — and it is one command rather
 than a sequence the page holds. The box on the page takes one id or name per line
 and queues one job for each, so every title shows its own progress and stops on
-its own.
+its own. **What separates one target from the next is the server's rule, not the
+page's** — `zaku_webapp.split_targets`, asked through `/api/targets`: a comma, a
+semicolon or a line break always splits, a space only between app ids, so
+`Hollow Knight` is one title while `4019220 4783782` is two runs.
 
 A package is dropped onto the page or chosen with a file picker. It is posted
 raw with its name in the query string — no multipart parser, because a package
@@ -4186,7 +4193,7 @@ disk and Library, which are one question), `fixes`, `runs`, `creds`:
 
 | The page | The terminal |
 |---|---|
-| "Run them all" over the id box | one job per target, split on commas and on whitespace *between app ids only* -- `Hollow Knight` stays one title, `4019220 4783782` is two runs |
+| "Run them all" over the id box | one job per target, split by `zaku_webapp.split_targets` -- the same function the page now asks through `/api/targets`, so a name with a space stays one title in both and `4019220 4783782` is two runs in both |
 | the Runs tab | the queue, newest first: `enter` opens a run, `x` stops one, `s` stops everything, `c` clears what finished |
 | Fix sources | the same lookup (`zaku fixes <game> --json --dry-run` with the source's flag), the same rows with the command's own obstacle, Fetch as a job, and Ryuu's three asks under its tab with the branch field |
 | the credential rows | `enter` pastes, `v` spends the one request that says whether it works, `d` forgets; the field draws bullets, because a terminal has no password input |

@@ -29,9 +29,11 @@ entirely.
 
 **Standard library only.** No `rich`, no `curses` -- `curses` is not on Windows
 and the rest of the tool installs nothing. Colour, the alternate screen and cursor
-hiding are ANSI escapes, with VT turned on through `ctypes` on Windows; keys come
-from `msvcrt` there and `termios`/`select` elsewhere. A console that refuses VT
-gets the same interface in ASCII rather than an error.
+hiding are ANSI escapes, with VT turned on through `ctypes` in a Windows console;
+keys come from `msvcrt` there, from `termios`/`select` on a POSIX tty, and from a
+reader thread when Windows hands over a pty -- Git Bash's `mintty` is one --
+because `msvcrt` reads a console and nothing else. A console that refuses VT gets
+the same interface in ASCII rather than an error.
 
 **Nothing above `Terminal` touches a terminal**, on purpose. `App` is a state
 machine over `(stage, cursor, rows, job)`, `frame(t)` is a pure function of it, and
@@ -56,7 +58,9 @@ for six rows of a header is not worth the property the rest of the tool keeps.
 """
 from __future__ import annotations
 
+import codecs
 import os
+import queue
 import re
 import sys
 import threading
@@ -275,21 +279,11 @@ SUBJECT_OF = {"directory": "folder", "app": "app", "package": "package",
 VIEWS = ("sources", "fixes", "runs", "creds")
 
 
-def targets(text: str) -> list[str]:
-    """The targets in what was typed, one job each.
-
-    **Commas always split; whitespace splits only between app ids.** The page
-    splits on any whitespace, which turns `Hollow Knight` into two jobs that both
-    fail to resolve -- and it is right about `4019220 4783782`, which is the paste
-    people actually make. So: a comma is a separator in every case, and a space is
-    one only when every token is a number. A name keeps its spaces, and the paste
-    of ids works.
-    """
-    parts = [piece.strip() for piece in text.split(",")]
-    tokens = text.split()
-    if len(parts) == 1 and len(tokens) > 1 and all(t.isdigit() for t in tokens):
-        parts = tokens
-    return [piece for piece in parts if piece]
+# **The rule is the server's, not this file's.** It was written here first, and
+# the page kept its own copy -- which split on any whitespace, so `Hollow Knight`
+# went in as two jobs. One function, asked by both front ends: the page through
+# `/api/targets`, this through the name below.
+targets = zaku_webapp.split_targets
 
 
 def sources_rows(entries: list[dict]) -> list[Row]:
@@ -1528,35 +1522,143 @@ def key_from(chunk: str) -> str:
     return ""
 
 
+class _StreamKeys:
+    """Keys off a stream that is not a Windows console, read on a thread.
+
+    **`msvcrt` reads a console and nothing else, and `select` does not work on a
+    pipe or a pty on this platform.** So a terminal that is a pty -- Git Bash's
+    `mintty` is the common one, and it is where this repository is developed --
+    had no key source at all: `kbhit()` answers 0 for ever, so the interface
+    painted and every key including `q` was ignored, which is a screen that can
+    only be left by closing the window. A thread blocking on `read` is the one
+    portable answer, and it costs a daemon thread that dies with the process.
+    """
+
+    def __init__(self, stream) -> None:
+        self._chars: queue.Queue = queue.Queue()
+        # **The raw descriptor, not the buffered object.** A daemon thread parked
+        # inside `BufferedReader.read` holds that object's lock, and CPython's
+        # shutdown wants it to finalise the buffer -- so quitting the interface on
+        # a live pty died with `_enter_buffered_busy ... at interpreter shutdown`
+        # and a segmentation fault. `os.read` takes no Python-level lock, so a
+        # thread left in it is simply abandoned when the process goes, which is
+        # what a daemon thread is for. A stream with no descriptor (a check's
+        # `BytesIO`) is read directly and is never left blocked.
+        try:
+            self._fd = stream.fileno()
+        except (AttributeError, OSError, ValueError):
+            self._fd = None
+        self._stream = getattr(stream, "buffer", stream)
+        self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self) -> None:
+        while True:
+            try:
+                raw = (os.read(self._fd, 1) if self._fd is not None
+                       else self._stream.read(1))
+            except (OSError, ValueError):
+                break
+            if not raw:
+                break
+            text = raw if isinstance(raw, str) else self._decoder.decode(
+                raw, final=False)
+            for char in text:
+                self._chars.put(char)
+        # **Sticky.** A stream at EOF stays at EOF, so `take` returns "" rather
+        # than waiting out its whole timeout for a key that cannot arrive.
+        self._chars.put(None)
+
+    def take(self, timeout: float) -> str:
+        """One key, or `""` when nothing arrived inside `timeout`."""
+        try:
+            char = self._chars.get(timeout=max(timeout, 0.0))
+        except queue.Empty:
+            return ""
+        if char is None:
+            self._chars.put(None)
+            return ""
+        if char != "\x1b":
+            return char
+        # An escape sequence arrives one character at a time, so only what is
+        # already there is collected: a bare escape must stay a bare escape,
+        # which is the `esc` key. The same rule as the `termios` branch below.
+        rest = ""
+        while len(rest) < 2:
+            try:
+                more = self._chars.get(timeout=0.005)
+            except queue.Empty:
+                break
+            if more is None:
+                self._chars.put(None)
+                break
+            rest += more
+        return char + rest
+
+
+_STDIN, _STDOUT = -10, -11
+
+
+def windows_console(handle: int) -> bool:
+    """Whether that standard handle is a Windows console, not a pty or a pipe.
+
+    **`sys.stdin.isatty()` is not this question on this platform.** An MSYS
+    terminal hands Python a pty, so `isatty()` is true, `os.name` is `"nt"` and
+    there is still no console handle behind it -- which is why the two branches
+    that used to be "Windows or not" are "a console or not" here.
+    """
+    try:
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        mode = ctypes.c_uint32()
+        return bool(kernel.GetConsoleMode(kernel.GetStdHandle(handle),
+                                          ctypes.byref(mode)))
+    except (OSError, AttributeError, ImportError):
+        return False
+
+
 class Terminal:
     """The only class here that knows a screen exists."""
 
     def __init__(self, colour: bool = True) -> None:
         self.colour = colour
         self._saved = None
+        self._stream: _StreamKeys | None = None
 
     def enable(self) -> None:
         """VT on Windows; cbreak elsewhere. Idempotent by construction."""
         if os.name == "nt":
-            try:
-                import ctypes
-                handle = ctypes.windll.kernel32.GetStdHandle(-11)
-                mode = ctypes.c_uint32()
-                if not ctypes.windll.kernel32.GetConsoleMode(handle,
-                                                             ctypes.byref(mode)):
+            if windows_console(_STDOUT):
+                try:
+                    import ctypes
+                    kernel = ctypes.windll.kernel32
+                    handle = kernel.GetStdHandle(_STDOUT)
+                    mode = ctypes.c_uint32()
+                    if not kernel.GetConsoleMode(handle, ctypes.byref(mode)) or \
+                            not kernel.SetConsoleMode(handle, mode.value | 0x0004):
+                        # ENABLE_VIRTUAL_TERMINAL_PROCESSING. An old console: the
+                        # interface still runs, in ASCII, rather than refusing.
+                        self.colour = False
+                except (OSError, AttributeError, ImportError):
                     self.colour = False
-                elif not ctypes.windll.kernel32.SetConsoleMode(
-                        handle, mode.value | 0x0004):     # ENABLE_VT
-                    self.colour = False
-            except (OSError, AttributeError, ImportError):
-                # An old console or a console-less process: the interface still
-                # runs, in ASCII, rather than refusing to start.
-                self.colour = False
+            # **No console but a tty is a pty, and a pty speaks ANSI.** Dropping
+            # the colour here is what made this interface plain in the terminal
+            # it is developed in; there is no mode to set and nothing to give up.
+            if not windows_console(_STDIN):
+                self._stream = _StreamKeys(sys.stdin)
             return
-        import termios
-        import tty
-        self._saved = termios.tcgetattr(sys.stdin.fileno())
-        tty.setcbreak(sys.stdin.fileno())
+        try:
+            import termios
+            import tty
+            fileno = sys.stdin.fileno()
+            self._saved = termios.tcgetattr(fileno)
+            tty.setcbreak(fileno)
+        except (OSError, ValueError, AttributeError):
+            # There is no termios to change: stdin is a pipe or a file rather
+            # than a tty. Keys still arrive, so they are read as a stream, the
+            # same way a Windows pty is -- and that is what lets a check drive
+            # the whole loop through a pipe on a machine with no pty at all.
+            self._stream = _StreamKeys(sys.stdin)
 
     def restore(self) -> None:
         if self._saved is not None:
@@ -1594,6 +1696,8 @@ class Terminal:
 
     def read_key(self, timeout: float) -> str:
         """One key, or `""` when nothing was pressed inside `timeout`."""
+        if self._stream is not None:
+            return key_from(self._stream.take(timeout))
         deadline = time.monotonic() + timeout
         while True:
             chunk = self._poll()

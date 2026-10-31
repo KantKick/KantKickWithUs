@@ -2299,6 +2299,15 @@ def _tui_checks(record) -> None:
     stub is also what makes the page-parity claims checkable without a network:
     a catalogue lookup, a Ryuu ask and a credential test are three `Ask`s, and a
     real one would wait on a service to assert a row was drawn.
+
+    **Three things are deliberately not the stub.** A `_StubJobs` cannot say
+    whether the front end's reading of a queue matches `jobs.JobManager`'s, so the
+    cap and the three stop keys are driven against the real manager with work that
+    blocks until this seam lets it go. `_StreamKeys` is a real reader thread, so a
+    pipe is enough to prove it turns bytes into keys. And `run()` itself is driven
+    in a child process with real bytes on stdin, because every claim about the
+    loop above is made through a fake terminal that cannot say a keystroke ever
+    arrived.
     """
     import zaku_tui                                                # noqa: PLC0415
     import zaku_webapp as webapp_mod                               # noqa: PLC0415
@@ -2374,10 +2383,11 @@ def _tui_checks(record) -> None:
 
     # --- targets: the page's "run them all" as one string
     #
-    # **Commas split; whitespace splits only between app ids.** The page splits on
-    # any whitespace, which turns `Hollow Knight` into two jobs that both fail to
-    # resolve. This is the one place the terminal is deliberately better than the
-    # page, and it is a parsing rule rather than a second pipeline.
+    # **A comma, a semicolon or a line break splits; a space splits only between
+    # app ids.** A name with a space in it is the ordinary case, which is why the
+    # page's own `[\s,;]+` turned `Hollow Knight` into two jobs that both failed to
+    # resolve. The rule is `zaku_webapp.split_targets`, because both front ends
+    # split this box and two copies is how they disagreed.
     record("tui: a comma separates targets, and so does whitespace between ids",
             zaku_tui.targets("4019220, 4783782") == ["4019220", "4783782"]
             and zaku_tui.targets("4019220 4783782") == ["4019220", "4783782"])
@@ -2385,6 +2395,15 @@ def _tui_checks(record) -> None:
             zaku_tui.targets("Hollow Knight") == ["Hollow Knight"]
             and zaku_tui.targets("Hollow Knight, 4783782")
             == ["Hollow Knight", "4783782"])
+    # The page's box is a textarea that says "one per line", so a line break and
+    # the semicolon people paste from a list both have to split -- they are the
+    # separators this rule inherits from `[\s,;]+` and must keep.
+    record("tui: a line break and a semicolon separate targets too",
+            zaku_tui.targets("4019220\r\n4783782") == ["4019220", "4783782"]
+            and zaku_tui.targets("4019220; 4783782") == ["4019220", "4783782"],
+            str(zaku_tui.targets("4019220\r\n4783782; 7")))
+    record("tui: and the split is the server's function, not a second copy",
+            zaku_tui.targets is webapp_mod.split_targets)
 
     # --- the rows, and the one list that must not be written by hand
     _entries = [
@@ -3016,6 +3035,183 @@ def _tui_checks(record) -> None:
                       "--view", "runs")
     record("tui: and the view asked for is the view drawn",
            "the queue" in _runs_said.stdout, _runs_said.stdout[:60])
+
+    # --- the key source: a console, a pty, or a pipe
+    #
+    # **`isatty()` is not "there is a console".** Git Bash's mintty hands Python a
+    # pty: `os.name` is "nt", `isatty()` is true, and `msvcrt.kbhit()` answers 0
+    # for ever because there is no console handle behind it -- so the interface
+    # painted and ignored every key, `q` included, and the only way out was to
+    # close the window. The decision is `windows_console` now, and this drives it
+    # both ways. Windows only, because `msvcrt` is the half of it that is Windows
+    # only: on a POSIX tty `termios` reads keys and this bug cannot exist.
+    if os.name == "nt":
+        _probe_saved = zaku_tui.windows_console
+        _stream_saved = zaku_tui._StreamKeys
+
+        class _Recorder:
+            given: list = []
+
+            def __init__(self, stream):
+                _Recorder.given.append(stream)
+
+        try:
+            zaku_tui._StreamKeys = _Recorder
+            zaku_tui.windows_console = lambda handle: False
+            _pty = zaku_tui.Terminal(colour=True)
+            _pty.enable()
+            _pty_reads = list(_Recorder.given)
+            _pty_colour = _pty.colour
+            _Recorder.given.clear()
+            zaku_tui.windows_console = lambda handle: True
+            _console = zaku_tui.Terminal(colour=True)
+            _console.enable()
+            _console_reads = list(_Recorder.given)
+        finally:
+            zaku_tui.windows_console = _probe_saved
+            zaku_tui._StreamKeys = _stream_saved
+        record("tui: with no console handle behind the tty, keys are read off the "
+               "stream rather than through msvcrt",
+               len(_pty_reads) == 1 and _pty_reads[0] is _sys.stdin,
+               f"{len(_pty_reads)} reader(s)")
+        record("tui: and a pty keeps its colour, because ANSI is what it speaks",
+               _pty_colour is True, str(_pty_colour))
+        record("tui: while a real console is read through msvcrt, with no thread",
+               _console_reads == [], f"{len(_console_reads)} reader(s)")
+
+    # The reader itself: bytes to keys, and an escape sequence reassembled.
+    import time as _t                                                # noqa: PLC0415
+    _streamed = zaku_tui._StreamKeys(io.BytesIO("\x1b[Bq".encode("utf-8")))
+    _t.sleep(0.05)          # let the reader thread fill the queue
+    _arrow = zaku_tui.key_from(_streamed.take(2.0))
+    _letter = zaku_tui.key_from(_streamed.take(2.0))
+    _ended = _streamed.take(0.2)
+    record("tui: a stream reader turns three bytes into one arrow key and a quit",
+           _arrow == "down" and _letter == "q" and _ended == "",
+           f"{_arrow}/{_letter}/{'end' if not _ended else _ended!r}")
+
+    # **Quitting must not crash.** The reader thread is parked in the stream when
+    # the interface exits, and a thread parked inside `BufferedReader.read` holds
+    # that object's lock: CPython's shutdown then dies with
+    # `_enter_buffered_busy ... at interpreter shutdown` and a segmentation fault.
+    # It only happens on a *live* stream -- a pipe at EOF ends the thread first --
+    # which is every interactive quit in a terminal. A child process with stdin
+    # held open reproduces it, and `os.read` on the descriptor is what makes it
+    # exit 0.
+    import subprocess as _sub                                          # noqa: PLC0415
+    _parked = ("import sys\n"
+               f"sys.path.insert(0, {str(Path(zaku_tui.__file__).parent)!r})\n"
+               "import zaku_tui\n"
+               "zaku_tui.Terminal(colour=False).enable()\n")
+    _park = _sub.Popen([_sys.executable, "-c", _parked], stdin=_sub.PIPE,
+                       stdout=_sub.PIPE, stderr=_sub.PIPE)
+    try:
+        # stdin is left open and says nothing, so the reader is still parked when
+        # the interpreter starts shutting down.
+        _park_rc = _park.wait(timeout=60)
+    finally:
+        _park.stdin.close()
+        _park.stdout.close()
+        _park.stderr.close()
+    record("tui: a process with its key reader still parked exits cleanly",
+           _park_rc == 0, f"rc={_park_rc}")
+
+    # --- the queue against the real manager
+    #
+    # **`_StubJobs` cannot fail the way the manager can.** Here are real threads,
+    # a real semaphore and real `to_dict` readings: three submissions against two
+    # slots, and work that blocks until this check releases it, so "two running and
+    # one waiting" is the cap rather than a race won by a fast job.
+    import threading                                                 # noqa: PLC0415
+    _real_root = tempfile.mkdtemp(prefix="zaku-tui-queue-")
+    _gate = threading.Event()
+
+    def _hold(job):
+        job.set_phase("downloading 3 depot(s)")
+        _gate.wait(20)
+        return "finished"
+
+    def _until(predicate, timeout: float = 10.0) -> bool:
+        """Wait for the manager's threads. Bounded, so a hung cap fails here."""
+        deadline = _t.monotonic() + timeout
+        while _t.monotonic() < deadline:
+            if predicate():
+                return True
+            _t.sleep(0.01)
+        return predicate()
+
+    try:
+        _real = webapp_mod.Server(root=_real_root, auth_dir=_real_root,
+                                  max_running=2)
+        _real.status = lambda: {"root": _real_root,
+                                "suggested_root": _real_root,
+                                "max_running": 2, "os_choices": [],
+                                "providers": [], "credentials": []}
+        _held = [_real.jobs.submit(0, f"auto {n}", _hold) for n in (1, 2, 3)]
+        _until(lambda: sum(1 for j in _real.jobs.all()
+                           if j.state == "running") == 2)
+        _queue_app = zaku_tui.App(_real, colour=False, size=(80, 24), entries=[])
+        _queue_app.settle()
+        _states = [job["state"] for job in _queue_app.jobs]
+        record("tui: against the real manager, two run and the third waits its turn",
+               _states == ["running", "running", "queued"], str(_states))
+        _queue_app.stage, _queue_app.cursor = "runs", 0
+        _queue_app.on_key("x")
+        _until(lambda: _held[2].state == "cancelled")
+        record("tui: stopping the waiting run drops it without ever starting it",
+               _held[2].state == "cancelled" and _held[0].state == "running",
+               f"{[j.state for j in _held]}")
+        _queue_app.on_key("s")
+        record("tui: and s asks the manager to stop both that are in flight",
+               _queue_app.message == "stop asked for 2 run(s)",
+               _queue_app.message)
+        _gate.set()
+        _until(lambda: not _real.jobs.active())
+        record("tui: a run whose stop was asked for ends cancelled, not done",
+               [j.state for j in _held[:2]] == ["cancelled", "cancelled"],
+               f"{[j.state for j in _held]}")
+        _queue_app._read_jobs()
+        _queue_app.stage, _queue_app.cursor = "runs", 0
+        _queue_app.on_key("c")
+        record("tui: and c clears them out of the queue", not _queue_app.jobs,
+               f"{len(_queue_app.jobs)} left")
+    finally:
+        _gate.set()
+        shutil.rmtree(_real_root, ignore_errors=True)
+
+    # --- the loop, driven end to end with real key bytes
+    #
+    # `_FakeTerminal` proves the shape of the loop and cannot prove that a
+    # keystroke reaches it. This runs the real `run()` in a child process with
+    # bytes on stdin -- a pipe, no console -- and `q` in that stream has to end
+    # it with a frame already drawn. **This is the check the pty bug needed**:
+    # with `msvcrt` asked to read a pipe it saw no key at all, so the child never
+    # exited and the timeout would have said so.
+    import subprocess                                                # noqa: PLC0415
+    _child_root = tempfile.mkdtemp(prefix="zaku-tui-loop-")
+    _child = ("import sys\n"
+              f"sys.path.insert(0, {str(Path(zaku_tui.__file__).parent)!r})\n"
+              "import zaku_tui, zaku_webapp\n"
+              "zaku_tui.at_a_terminal = lambda: True\n"
+              f"server = zaku_webapp.Server(root={_child_root!r}, "
+              f"auth_dir={_child_root!r})\n"
+              "server.status = lambda: {'root': '', 'max_running': 2}\n"
+              "raise SystemExit(zaku_tui.run(server, colour=False))\n")
+    _driven = None
+    _drawn = ""
+    try:
+        _driven = subprocess.run([_sys.executable, "-c", _child],
+                                 input=b"\x1b[B\tq", capture_output=True,
+                                 timeout=60)
+        _drawn = _driven.stdout.decode("utf-8", "replace")
+    finally:
+        shutil.rmtree(_child_root, ignore_errors=True)
+    record("tui: the loop takes real key bytes off a pipe and `q` ends it",
+           _driven is not None and _driven.returncode == 0 and "q quit" in _drawn,
+           f"rc={getattr(_driven, 'returncode', None)}, {len(_drawn)} bytes, "
+           f"{(getattr(_driven, 'stderr', b'') or b'').decode('utf-8', 'replace')[:120]!r}")
+    record("tui: and it drew the frame it was asked to draw before quitting",
+           "what to run" in _drawn, _drawn[:60])
 
 
 # =====================================================================  autocrack
@@ -4571,8 +4767,30 @@ def _webapp_checks(record, web_mod, parser) -> None:
                "downloaded as something else",
                "no fix slot" in _refusal and not _slots, _refusal[:100])
 
+        # --- one target rule, asked by both front ends ---------------------
+        #
+        # The page split the id box on any whitespace, so `Hollow Knight` became
+        # two jobs that both failed to resolve -- while `zaku tui` split the same
+        # box correctly, because the rule was written there. It is one function
+        # now and the page asks this route for its answer.
+        code, body = ask("/api/targets", method="POST",
+                         body={"text": "Hollow Knight, 4019220 4783782"})
+        _targets = _json.loads(body).get("targets") if code == 200 else None
+        record("web: the id box is split by the server, not by a regex in the page",
+               _targets == ["Hollow Knight", "4019220", "4783782"],
+               f"{code} {body[:120]}")
+        record("web: and a title typed as a name is one job, not one per word",
+               _json.loads(ask("/api/targets", method="POST",
+                               body={"text": "Portal 2"})[1])["targets"]
+               == ["Portal 2"])
+
         # --- and the page draws it ----------------------------------------
         _page = ask("/")[1]
+        record("web: the page asks that route, and keeps no split of its own",
+               b'api("/api/targets"' in _page
+               and b"split(/[\\s,;]+/)" not in _page
+               and b"await parseIds(" in _page,
+               "the split is still in JavaScript")
         record("web: the page carries the fix panel, and its tabs are built from "
                "the sources the server declares",
                all(m in _page for m in (b'id="view-fixes"', b'id="fix-sources"',

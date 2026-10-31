@@ -81,6 +81,8 @@ RESIDUE_PREFIXES: tuple[str, ...] = (
     "zaku-credit-excluded-",
     "zaku-watchdog-",
     "zaku-checkpoint-",
+    "zaku-tui-queue-",
+    "zaku-tui-loop-",
     "zaku-ryuu-",
     "zaku-hubcap-",
     "zaku-local-",

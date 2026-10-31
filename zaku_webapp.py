@@ -357,6 +357,37 @@ CREDENTIALS: dict[str, dict] = {
 # page itself handed them.
 OS_CHOICES = ("windows", "linux", "macos")
 
+# What separates one target from the next in the id box, and what does not.
+#
+# **A comma, a semicolon or a line break always splits; a space does not.** The
+# page split on any whitespace once, which turned `Hollow Knight` into two jobs
+# that both failed to resolve -- a name with a space in it is the ordinary case,
+# and `4019220 4783782` is the paste people actually make. So a space is a
+# separator only when every token is a number, which is the one reading where it
+# cannot be a name.
+#
+# It lives here, and not in either front end, because both need it: `zaku tui`'s
+# app box calls this function and the page asks the `/api/targets` route for its
+# answer. Two copies of this rule is how the page and the terminal came to
+# disagree about a name in the first place.
+_TARGET_SEPARATORS = str.maketrans({";": ",", "\r": ",", "\n": ",", "\t": ","})
+
+
+def split_targets(text: str) -> list[str]:
+    """The targets in a box of ids or names, one job each."""
+    parts: list[str] = []
+    for piece in str(text or "").translate(_TARGET_SEPARATORS).split(","):
+        tokens = piece.split()
+        if len(tokens) > 1 and all(token.isdigit() for token in tokens):
+            parts.extend(tokens)
+        elif piece.strip():
+            parts.append(piece.strip())
+    # The same target twice is one job: two jobs for one id are two downloads
+    # into one folder, and the page deduplicated this before the split moved
+    # here -- so the rule it had is kept rather than dropped in the move.
+    return list(dict.fromkeys(parts))
+
+
 # Exit codes the CLI documents. Anything non-zero is a failure -- see `_work`.
 EXIT_NEEDS_ATTENTION = 1
 
@@ -1073,7 +1104,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._upload()
         if path == "/api/library":
             return self._add_library()
+        if path == "/api/targets":
+            return self._targets()
         self._json({"error": "no such route"}, 404)
+
+    def _targets(self):
+        """Split a box of ids or names into the jobs it is asking for.
+
+        **The page asks, rather than splitting in JavaScript**, because the
+        terminal splits the same box and two implementations of one rule is how
+        they came to disagree: the page turned `Hollow Knight` into two jobs and
+        the terminal did not. `POST` rather than `GET` because a name may carry a
+        `&` or a `?`, and a query string would need escaping to hand over text
+        this file then unescapes.
+        """
+        return self._json({"targets": split_targets(
+            str(self._body().get("text") or ""))})
 
     def _add_library(self):
         """Remember a folder the page was pointed at, so it appears in Games.

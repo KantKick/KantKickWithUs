@@ -3238,10 +3238,11 @@ MUTATIONS = [
     (
         "tui: a paste of app ids separated by a space is taken as one target, so "
         "`zaku auto` is asked to resolve `4019220 4783782` as a title and both "
-        "downloads are lost",
-        "zaku_tui.py",
-        "    if len(parts) == 1 and len(tokens) > 1 and all(t.isdigit() for t in tokens):",
-        "    if len(parts) == 1 and False:",
+        "downloads are lost -- and the page splits with this same function, so "
+        "the terminal and the browser lose them together",
+        "zaku_webapp.py",
+        "        if len(tokens) > 1 and all(token.isdigit() for token in tokens):",
+        "        if False:",
         "a comma separates targets",
     ),
     (

@@ -4,13 +4,68 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2495** distinct: `zaku_check` 2013, read off the
-2026-10-31 run -- **2013 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2512** distinct: `zaku_check` 2030, read off the
+2026-10-31 run -- **2030 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-31 edit. **2543** with `manifest_check` 48, the one suite
+reached by the 2026-10-31 edit. **2560** with `manifest_check` 48, the one suite
 that is genuinely additional. Mutations **352**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`.
+
+> **2026-10-31, the terminal is driven with real keys, and the page splits like the
+> terminal did.** Three things the previous commit could not claim.
+>
+> **The keys were dead under Git Bash, and that is the finding.** `Terminal`
+> decided its key source on `os.name`, so an MSYS terminal -- `mintty`, which is
+> where this repository is developed -- took the `msvcrt` branch: `isatty()` is
+> true, `os.name` is `nt`, and there is no console handle behind the pty, so
+> `kbhit()` answered 0 for ever. The interface painted and ignored every key,
+> including `q`; the only way out was to close the window. The question is
+> `windows_console()` now -- `GetConsoleMode` on the standard handle -- and a tty
+> that is not a console is read by a thread blocking on `read`, because `select()`
+> does not work on a pipe or a pty on Windows either. The same branch keeps the
+> colour it used to drop: a pty speaks ANSI without being asked.
+>
+> **And the first version of that fix crashed on quit.** A daemon thread parked
+> inside `BufferedReader.read` holds that object's lock, and CPython's shutdown
+> wants it to finalise the buffer: quitting the interface on a live pty died with
+> `_enter_buffered_busy ... at interpreter shutdown` and a segmentation fault. A
+> pipe at EOF ends the thread first, so no test written against input would have
+> shown it -- only a real terminal does. The reader takes `os.read` on the
+> descriptor now, which holds no Python-level lock, and a check reproduces the
+> case in a child process with stdin held open.
+>
+> **`Hollow Knight` was two jobs on the page.** The split rule was written in
+> `zaku_tui` and the page kept its own `text.split(/[\s,;]+/)`, so a title with a
+> space in it went in as two targets that both failed to resolve. It is
+> `zaku_webapp.split_targets` now: `zaku tui` calls it and the page asks
+> `POST /api/targets`. Separators are a comma, a semicolon and a line break -- the
+> textarea says "one per line" -- and a space only between app ids, which is the
+> one reading where a space cannot be a name. The page's `new Set` is kept as a
+> dedupe in the function, so it was a move and not a rewrite.
+>
+> **The queue is tested against the real manager, and the loop against real
+> bytes.** `_StubJobs` cannot fail the way `jobs.JobManager` can, so three
+> submissions now run against two real slots with work that blocks until the check
+> releases it: two running and one waiting is the cap, `x` drops the waiting one
+> without starting it, `s` asks the manager to stop both, and a run whose stop was
+> asked for ends `cancelled` rather than `done`. Separately, `run()` is executed in
+> a child process with `\x1b[B\tq` on stdin -- a pipe, no console -- which is the
+> check the pty bug needed and `_FakeTerminal` could never give: a fake terminal
+> cannot say a keystroke arrived.
+>
+> | | |
+> |---|---|
+> | the key source was `os.name` | an MSYS pty takes the Windows branch and has no console. Every key was ignored, `q` included |
+> | a parked reader thread on the buffered stream | quitting on a live pty died with `_enter_buffered_busy` and a segfault: the thread holds the buffer's lock and shutdown wants it. `os.read` on the descriptor is the fix, and the case is reproduced in a child with stdin held open |
+> | the page's split drifted from the terminal's | `Hollow Knight` was two jobs there and one here. One function, asked over a route; the mutation moved to `zaku_webapp.py` with it, and was re-measured there (`--only "a paste of app ids"`: 1 of 1 went red) |
+> | `select()` on Windows | it raises on a pipe, and it is not needed for a pty once a reader thread exists -- a thread blocking on `read` covers both, and says so when the stream ends |
+> | the stub proved the shape, not the behaviour | `on_key("x")` against a stub that answers `True` says nothing about a semaphore, a thread and a 0.2 s acquire timeout |
+>
+> **One more harness fix.** The temp-prefix sweep failed on the two new
+> `mkdtemp` prefixes -- which is exactly what it is for -- so `zaku-tui-queue-` and
+> `zaku-tui-loop-` are in `RESIDUE_PREFIXES` and both are removed in a `finally`.
+>
 
 > **2026-10-31, the terminal front end stops being a subset of the page.** `zaku
 > tui` could start one run and watch it. The page could see and control the whole
@@ -37,7 +92,7 @@ end, all 7 measured red at `--only tui`.
 > | a network call inside a keystroke | a catalogue lookup runs the real command, which waits. On the page that is an `await`; in a terminal it was a still screen for as long as the service took. `Ask` is a thread and `poll` takes the answer, and more than one may be in flight, so the startup description cannot block a lookup |
 > | `--out` was read-only | the row said "the server adds it", which is a *default* and not the only answer. The page has a folder box for exactly the machine whose root is a Steam library, where every download is refused; the terminal had no way to name another folder at all. Editable now, with `Server.folder_answer` consulted so a refused one says so before the run |
 > | a long note squeezed the label | a catalogue's obstacle is a sentence, and the row arithmetic subtracted its whole length from the label -- so an entry with an obstacle rendered as one character and an ellipsis. The label keeps half the row, and the width is clipped as a property rather than intended |
-> | splitting targets on whitespace (inherited from the page) | the page's `parseIds` splits on any whitespace, so `Hollow Knight` is two jobs that both fail to resolve. Here a comma always separates and whitespace only when every token is an id -- the paste of forty ids works and a name keeps its spaces. **The page still has this one**; it is recorded rather than fixed there |
+> | splitting targets on whitespace (inherited from the page) | the page's `parseIds` split on any whitespace, so `Hollow Knight` is two jobs that both fail to resolve. Here a comma always separates and whitespace only when every token is an id -- the paste of forty ids works and a name keeps its spaces. **The page still had this one at this commit**; it was fixed in the entry above, by moving the rule to `zaku_webapp.split_targets` and having the page ask for its answer |
 >
 > **The measuring harness had a hole, and this pass fell into it.** One mutation --
 > the masked credential field -- came back `NOT MEASURED: ran no checks at all` with
