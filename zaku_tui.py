@@ -839,7 +839,7 @@ class App:
         if self.stage == "sources":
             return "up/down · enter choose or type · tab views · r rescan · q quit"
         if self.stage == "actions":
-            return "up/down · enter next · esc back · tab views · q quit"
+            return "up/down · enter flags · r run now · esc back · tab views · q quit"
         if self.stage == "options":
             return "up/down · space toggle · e edit · enter run · esc back · q quit"
         if self.stage == "run":
@@ -925,9 +925,11 @@ class App:
         return None
 
     def _actions_key(self, key: str) -> str | None:
+        row = self.selected()
+        if key == "r":
+            return self._run_now(row)
         if key != "enter":
             return None
-        row = self.selected()
         if row is not None and row.key == "add":
             self._add_to_library()
             return None
@@ -998,6 +1000,31 @@ class App:
         self.options = default_options(row.key)
         self.stage, self.cursor = "options", 0
         self.message = ""
+
+    def _run_now(self, row: Row | None) -> str | None:
+        """Start the selected action with the flags it would open with.
+
+        **The options screen is a detour when there are no options to set**, and
+        the page has no equivalent of it: a browser's Get box is a box and a
+        button. `enter` still opens the flags -- that is where they are set -- but
+        a download should not cost three keypresses to say "the defaults".
+
+        The default flags are not nothing, which is the part worth stating: `auto`
+        starts with `--api-emulator`, so this starts *that* rather than an empty
+        dict. Flags already chosen for this kind are kept, because the screen that
+        shows them is the one `enter` opens -- a key that quietly dropped a
+        `--branch` somebody had typed would be worse than the keypress it saves.
+        Choosing a different kind starts it fresh, since those flags are not this
+        kind's.
+        """
+        if row is None or row.key not in zaku_webapp.KINDS:
+            # `add` on a folder is a server call rather than a run, so it has no
+            # argv to start and no flags to start it with.
+            self.message = "that row is not a run: enter for it"
+            return None
+        if row.key != self.kind:
+            self.kind, self.options = row.key, default_options(row.key)
+        return self._start()
 
     def _options_key(self, key: str) -> str | None:
         row = self.selected()

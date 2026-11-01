@@ -4,15 +4,38 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2518** distinct: `zaku_check` 2036, read off the
-2026-10-31 run -- **2036 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2521** distinct: `zaku_check` 2039, read off the
+2026-10-31 run -- **2039 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit. **2564** with `manifest_check` 48, the one suite
-that is genuinely additional. Mutations **353**; 7 aimed at the terminal front
-end, all 7 measured red at `--only tui`, and one at the queue stream, measured
-red at `--only "queue stream"`.
+that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
+end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
+`--only "queue stream"`, and one at the actions shortcut, red at
+`--only "starts with no flags"`.
 
+> **2026-10-31, `r` on an action starts it without the flags screen.** The page
+> has no options screen at all -- a box and a button -- so a terminal that turned
+> "download with the defaults" into a detour through nine option rows cost three
+> keypresses to say nothing. `enter` still opens the flags, which is where they are
+> set; `r` starts the selected action with the flags it would have opened with.
+>
+> **The default flags are the part worth stating.** `auto` starts with
+> `--api-emulator`, because a kind described as "download, patch and fix" that
+> silently skips the patch is a download behind a label that promised more. So the
+> shortcut sends `default_options(kind)` and not `{}` -- the mutation that swaps the
+> two is in the suite and it goes red, which is the difference between a shortcut
+> and a bug that looks like one.
+>
+> Flags already chosen for that kind are kept rather than reset, because the screen
+> that shows them is one `enter` away and a key that quietly dropped a `--branch`
+> somebody had typed would be worse than the keypress it saves. Choosing a
+> different kind starts it fresh: those flags were not this kind's. A folder's `add`
+> row is not a run at all and says so instead of starting one.
+>
+> Measured: `zaku_check` **2039 passed, 0 failed**; the mutation at
+> `--only "starts with no flags"` **1 of 1 went red**.
+>
 > **2026-10-31, `zaku tui` looked like it could not download a game.** The four
 > rows you can start something from came **last** in the source list, under every
 > row of the library, so a machine with ten fetches opened the interface on a wall

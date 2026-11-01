@@ -2700,6 +2700,40 @@ def _tui_checks(record) -> None:
             _app2.stage == "run" and _app2.live.get("phase") == "scanning",
             f"{_app2.stage} {_app2.live.get('state')}")
 
+    # --- `r` on an action: the same run, without stopping at the flags ------
+    #
+    # The page has no flags screen at all -- a box and a button -- so a terminal
+    # that turned "download with the defaults" into a detour through nine options
+    # cost three keypresses to say nothing. What it must not cost is a flag: the
+    # options are still `enter` away, and these two checks are the difference
+    # between skipping a screen and skipping what it was for.
+    _app.cursor = [row.key for row in _app.rows()].index("auto")
+    record("tui: r on an action starts it without stopping at the flags",
+            _app.on_key("r") is None and _app.stage == "run"
+            and _server.calls[-1] == ("auto", "31", {"api_emulator": True}),
+            f"{_app.stage} {_server.calls[-1:]}")
+    # The default is not the empty dict: `auto` starts with the patch on, and a
+    # shortcut that sent `{}` would download a game and quietly not patch it.
+    _app.kind, _app.stage = "auto", "actions"
+    _app.options = {"api_emulator": True, "dry_run": True}
+    _app.cursor = [row.key for row in _app.rows()].index("auto")
+    _app.on_key("r")
+    record("tui: and r keeps the flags already chosen rather than dropping them",
+            _server.calls[-1] == ("auto", "31",
+                                  {"api_emulator": True, "dry_run": True}),
+            str(_server.calls[-1]))
+    # A folder's `add` is a server call, not a run: there is no argv to start and
+    # no flags to start it with.
+    _add_server = _StubServer()
+    _add_app = _ui(_add_server)
+    _add_app.subject, _add_app.target = "folder", "C:/there"
+    _add_app.targets, _add_app.stage = ["C:/there"], "actions"
+    _add_app.cursor = [row.key for row in _add_app.rows()].index("add")
+    _add_app.on_key("r")
+    record("tui: and r on the row that is not a run says so instead of starting",
+            _add_server.calls == [] and "not a run" in _add_app.message,
+            f"{_add_server.calls} {_add_app.message!r}")
+
     # A value flag, which is the other half of the options screen.
     _app3 = _ui(_server)
     _app3.stage, _app3.kind, _app3.options, _app3.cursor = "options", "auto", {}, 0

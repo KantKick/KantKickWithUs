@@ -3254,6 +3254,17 @@ MUTATIONS = [
         "and running it starts one job each",
     ),
     (
+        "tui: `r` on an action starts with no flags at all, so the shortcut "
+        "downloads a game and quietly does not patch it -- `auto`'s default is the "
+        "whole difference between a download and the thing the row promises",
+        "zaku_tui.py",
+        "        if row.key != self.kind:\n"
+        "            self.kind, self.options = row.key, default_options(row.key)",
+        "        if row.key != self.kind:\n"
+        "            self.kind, self.options = row.key, {}",
+        "r on an action starts it without stopping at the flags",
+    ),
+    (
         "tui: a catalogue fetch carries no source flag, so a Ryuu archive request "
         "is answered by lua.tools -- the command's default, under a panel that "
         "said Ryuu",
