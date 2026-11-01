@@ -14,6 +14,38 @@ end, all 7 measured red at `--only tui`, one at the queue stream, measured red a
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
 
+> **2026-10-31, the watchdog check was flaky and the fixture was the flake.**
+> `zaku_check` reported, once, in a full run and never alone: `watchdog: a child
+> that writes without printing is left alone ... [stuck=True code=1 size=4096
+> took=1.1s]`. The claim is real -- bytes on disk are production, and a watch that
+> read only the child's output would kill a healthy download -- so the question was
+> whether the watch or the test was wrong.
+>
+> **Neither, quite: the test's silence was 0.15 s apart.** The seam sets
+> `STUCK_TIMEOUT = 0.5`, and the child appended 1 KiB every 0.15 s -- a 3.3x
+> margin that holds only while every append is fast. One append held for half a
+> second by the machine is enough to be killed, and on Windows a file being
+> appended to is the file an on-access scan opens, so that hold is ordinary rather
+> than exotic. Reproduced exactly: the old fixture with a single `sleep(0.6)`
+> inside its loop answers `stuck=True code=1 took=1.04s`, the same shape as the
+> failure, and the same fixture without the hold answers `stuck=False`.
+>
+> **The watch itself needed nothing.** The other candidate was that a starved
+> watchdog thread would judge a stale clock -- and it cannot, because the walk runs
+> *before* the judgement and refreshes `last_activity` from the size it reads. Six
+> runs under eight CPU hogs: 0 stalled.
+>
+> The fixture now writes 20 times at 0.1 s against a 1.0 s window (10x, and a 0.6 s
+> hold is absorbed -- 0 of 3 stalled), and the child runs for 2.0 s, **which is the
+> half that matters**: a check whose child exits before the timeout would pass no
+> matter what the watch did. `took > 1.5` asserts that. A child shorter than the
+> window under a longer timeout is a check that cannot fail, and this file has been
+> that before.
+>
+> The mutation that drops the size-to-activity update still goes red at
+> `--only "bytes on disk are not treated as production"`, so the check is not
+> weaker for having more room: 1 of 1.
+>
 > **2026-10-31, `r` on an action starts it without the flags screen.** The page
 > has no options screen at all -- a box and a button -- so a terminal that turned
 > "download with the defaults" into a detour through nine option rows cost three

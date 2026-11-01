@@ -8958,15 +8958,34 @@ def _watchdog_checks(record) -> None:
 
         # Silent, but writing. The size is the only thing that says so, and a watch
         # reading only the child's output would kill a working download.
+        #
+        # **This one gets a longer window than the rest of the seam, and that is a
+        # fix for a flake rather than a weaker claim.** The child sleeps between
+        # its appends, so the margin between "quiet" and "stuck" was 0.15 s
+        # against 0.5 s -- 3x -- and on 2026-10-31 the full suite killed it once
+        # with `stuck=True code=1 size=4096 took=1.1s`: one append held for half a
+        # second by the machine and the watch did exactly what it is documented to
+        # do. A file being appended to is the file an on-access scan opens, so a
+        # 0.5 s hold is entirely ordinary on a loaded Windows machine, and it was
+        # never a defect in the watch -- it is a fixture whose silence was 0.15 s
+        # apart pretending to be silence.
+        #
+        # So the window is 1.0 s here (10x the gap) and the child writes for 2.0 s,
+        # which is the other half of the same point: it must outlive the timeout
+        # by enough that a watch *ignoring the size* would still kill it. A shorter
+        # child under a longer timeout would pass whatever the watch did, and that
+        # is a check that cannot fail.
+        dd_mod.STUCK_TIMEOUT = 1.0
         writes = _child("import os, time",
                         f"p = {str(dest)!r}",
-                        "for i in range(6):",
+                        "for i in range(20):",
                         "    open(os.path.join(p, 'f'), 'ab').write(b'x' * 1024)",
-                        "    time.sleep(0.15)")
+                        "    time.sleep(0.1)")
         (lines, code, size, _cancelled, stuck), took = _run(writes)
+        dd_mod.STUCK_TIMEOUT = 0.5
         record("watchdog: a child that writes without printing is left alone, "
                "because bytes moving is production even when nothing is said",
-               not stuck and code == 0 and size > 0,
+               not stuck and code == 0 and size >= 15 * 1024 and took > 1.5,
                f"stuck={stuck} code={code} size={size} took={took:.1f}s")
 
         # Silent for twice the timeout, but hashing. Legitimate, and the retry
