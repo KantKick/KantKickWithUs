@@ -2901,7 +2901,9 @@ def _tui_checks(record) -> None:
 
     # --- the page's dials, as one line
     _dials_app = _ui(_StubServer())
-    _dials_app.jobs = [_StubJob().to_dict()]
+    # The view's queue is the stream's, so a reading goes in the way one arrives
+    # rather than by assigning over it -- `jobs` is a property, not a list.
+    _dials_app.stream.publish(0, [_StubJob().to_dict()])
     record("tui: the three dials are one line, and gone when there is no width",
             "running" in _dials_app._dials(96)
             and _dials_app._dials(50) == "", _dials_app._dials(96))
@@ -3178,6 +3180,79 @@ def _tui_checks(record) -> None:
     finally:
         _gate.set()
         shutil.rmtree(_real_root, ignore_errors=True)
+
+    # --- the runs view is fed, not re-read -------------------------------
+    #
+    # **This is the claim the 400 ms clock could not make.** The view used to
+    # re-read every job on a tick, so a line written a millisecond after one
+    # reading waited out the rest of the tick to be drawn -- and a run that
+    # finished in between was drawn as still running. A job is held open here so
+    # the only thing that can wake the reader is the line this check writes, and
+    # the line is timed from the write to the frame.
+    #
+    # The bar is `STREAM_INTERVAL * 0.75`: comfortably under the tick so a pass
+    # means the wake happened, and comfortably over the ~0.1 ms it actually
+    # takes, so a loaded machine does not fail on scheduling noise.
+    _stream_root = tempfile.mkdtemp(prefix="zaku-tui-stream-")
+    _release = threading.Event()
+    try:
+        _srv = webapp_mod.Server(root=_stream_root, auth_dir=_stream_root,
+                                 max_running=1)
+        _srv.status = lambda: {"root": _stream_root, "max_running": 1,
+                               "os_choices": [], "providers": [],
+                               "credentials": []}
+        _ready = []
+
+        def _blocking(job):
+            job.set_phase("downloading 3 depot(s)")
+            _ready.append(job.id)
+            _release.wait(20)
+            return "finished"
+
+        _watched = _srv.jobs.submit(0, "auto 4019220", _blocking)
+        _until(lambda: bool(_ready))
+        _view = zaku_tui.App(_srv, colour=False, size=(90, 26), entries=[])
+        _view.stage, _view.cursor = "runs", 0
+        # **Nothing polls the view and nothing re-reads its queue**: whatever is
+        # in `jobs` when the line is found got there because the queue said so.
+        _wrote = _t.monotonic()
+        _watched.append("a line the runs view has not drawn")
+        _line = "a line the runs view has not drawn"
+        _found = None
+        while _t.monotonic() - _wrote < 2.0:
+            _found = next((job for job in _view.jobs
+                           if job["id"] == _watched.id
+                           and (job.get("log") or [""])[-1] == _line), None)
+            if _found is not None:
+                break
+            _t.sleep(0.005)
+        _arrived = _t.monotonic() - _wrote
+        record("tui: a line reaches the runs view when it is written, not on a tick",
+               _found is not None
+               and _arrived < jobs_mod.STREAM_INTERVAL * 0.75,
+               f"{_arrived:.3f}s for the line, interval "
+               f"{jobs_mod.STREAM_INTERVAL}")
+        _drawn = "\n".join(_view.frame(0.0))
+        record("tui: and the runs view draws the selected run's log, "
+               "the way the page's card carries it",
+               _line in _drawn,
+               str([drawn for drawn in _drawn.splitlines()
+                    if _line in drawn])[:80])
+        # A run the queue has dropped must stop being drawn: the reading that
+        # stops listing it is a change like any other, and no job is left to
+        # announce it.
+        _release.set()
+        _until(lambda: not _srv.jobs.active())
+        _view.stage, _view.cursor = "runs", 0
+        _view._read_jobs()
+        _view.on_key("c")
+        _cleared = not _view.jobs
+        record("tui: and clearing the queue empties the view it feeds",
+               _cleared, f"{len(_view.jobs)} left")
+        _view.stream.close()
+    finally:
+        _release.set()
+        shutil.rmtree(_stream_root, ignore_errors=True)
 
     # --- the loop, driven end to end with real key bytes
     #
@@ -4342,6 +4417,58 @@ def _webapp_checks(record, web_mod, parser) -> None:
                saw[-1]["state"] if saw else "no events")
         record("web: a stream for a job that does not exist is a 404, not a hang",
                ask("/api/jobs/nosuchjob/events", query=True)[0] == 404)
+
+        # --- the stream is woken, not slept through ----------------------
+        #
+        # The route used to `sleep(0.4)` between readings, so a line written a
+        # millisecond after one reading reached the page up to 400 ms later --
+        # and a run that finished in between was reported as still running. The
+        # job below is held open on purpose, so the snapshot carrying the line
+        # can only be the one that line woke. `STREAM_INTERVAL * 0.75` because a
+        # pass has to mean the wake happened (comfortably under the tick) and a
+        # loaded machine must not fail on scheduling noise (comfortably over the
+        # tenth of a millisecond it takes).
+        import http.client as _httpclient
+        _gate = _threading.Event()
+        _held = app.jobs.submit(
+            0, "scan C:/held",
+            lambda job: (job.set_phase("scanning"),
+                         job.append("before the stream"),
+                         _gate.wait(20), "ok")[-1])
+        _time.sleep(0.2)
+        _conn = _httpclient.HTTPConnection("127.0.0.1", httpd.server_address[1],
+                                           timeout=30)
+        try:
+            _conn.request("GET", f"/api/jobs/{_held.id}/events?token={token}")
+            _resp = _conn.getresponse()
+
+            def _next_event():
+                while True:
+                    _raw = _resp.readline()
+                    if not _raw:
+                        return None
+                    if _raw.startswith(b"data: "):
+                        return _json.loads(_raw[6:])
+
+            _first = _next_event()
+            _wrote = _time.monotonic()
+            _held.append("a line the page has not seen")
+            _saw, _waited = None, None
+            for _ in range(10):
+                _event = _next_event()
+                if _event is None:
+                    break
+                if (_event.get("log") or [""])[-1] == "a line the page has not seen":
+                    _saw, _waited = _event, _time.monotonic() - _wrote
+                    break
+            record("web: the event stream is woken by a line, not slept through",
+                   _first is not None and _saw is not None
+                   and _waited < jobs_mod.STREAM_INTERVAL * 0.75,
+                   f"{_waited if _waited is None else round(_waited, 3)}s for the "
+                   f"line, interval {jobs_mod.STREAM_INTERVAL}")
+        finally:
+            _gate.set()
+            _conn.close()
 
         # --- the fix panel: one catalogue, one title, one row per entry -------
         #

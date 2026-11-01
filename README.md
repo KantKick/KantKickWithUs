@@ -4194,7 +4194,7 @@ disk and Library, which are one question), `fixes`, `runs`, `creds`:
 | The page | The terminal |
 |---|---|
 | "Run them all" over the id box | one job per target, split by `zaku_webapp.split_targets` -- the same function the page now asks through `/api/targets`, so a name with a space stays one title in both and `4019220 4783782` is two runs in both |
-| the Runs tab | the queue, newest first: `enter` opens a run, `x` stops one, `s` stops everything, `c` clears what finished |
+| the Runs tab | the queue, newest first, fed by the same stream the page reads -- and under the rows, the selected run's last six log lines, which is the page's per-card log tail: `enter` opens a run, `x` stops one, `s` stops everything, `c` clears what finished |
 | Fix sources | the same lookup (`zaku fixes <game> --json --dry-run` with the source's flag), the same rows with the command's own obstacle, Fetch as a job, and Ryuu's three asks under its tab with the branch field |
 | the credential rows | `enter` pastes, `v` spends the one request that says whether it works, `d` forgets; the field draws bullets, because a terminal has no password input |
 | the folder box and its guard | `--out` is editable, and a folder the guard refuses says so before the run rather than after it |
@@ -4204,10 +4204,22 @@ disk and Library, which are one question), `fixes`, `runs`, `creds`:
 between a front end and a hang: a catalogue lookup, a credential test and a Ryuu
 request each wait on a service, so they run as an `Ask` -- a thread, and an answer
 `poll` takes when it is there. Writing is never an `Ask`: a fetch, an apply and a
-scan are jobs, with a bar and a log. What stays page-only is what a browser has
-and a terminal does not need: the file picker (a terminal can read a path), the
-event stream (a pipe has no next frame, and 33 ms polling carries the same
-information), and drag-and-drop.
+scan are jobs, with a bar and a log.
+
+**And the queue is streamed to it, not re-read by it.** The runs view used to
+re-read every job on a 400 ms clock, which showed what the queue had looked like
+at the last tick: a line that landed a millisecond after one reading waited out
+the tick to be drawn, and a run that finished in between was drawn as still
+running. The page had never worked that way -- `/api/jobs/<id>/events` holds a
+request open and pushes a snapshot when the job moves -- so the reading moved into
+`jobs.stream`, and both front ends take it: the route writes each snapshot to the
+socket, the terminal's `JobStream` republishes it and the frame draws it. A line
+now reaches either screen in about a millisecond of being written; the 400 ms
+interval is only the ceiling for the numbers that move *without* a line -- bytes,
+rate, ETA -- which `set_progress` deliberately does not announce.
+
+What stays page-only is what a browser has and a terminal does not need: the file
+picker (a terminal can read a path) and drag-and-drop.
 
 ## Not in this repository
 

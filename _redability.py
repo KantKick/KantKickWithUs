@@ -3265,6 +3265,19 @@ MUTATIONS = [
         "a Ryuu fetch carries the flag",
     ),
     (
+        "queue stream: a change is counted but no reader is woken, so both front "
+        "ends wait out the interval for news they already had -- a log line up to "
+        "400 ms after it was written, which is the poll this replaced wearing a "
+        "stream",
+        "jobs.py",
+        "        with self._changed:\n"
+        "            self.revision += 1\n"
+        "            self._changed.notify_all()",
+        "        with self._changed:\n"
+        "            self.revision += 1",
+        "woken by a line",
+    ),
+    (
         "tui: the credential field draws what was typed, so a token is on screen "
         "for anybody behind the operator -- a terminal has no password input, and "
         "masking is this file's job",

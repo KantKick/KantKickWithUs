@@ -63,9 +63,18 @@ def _env_int(name: str, default: int) -> int:
 MAX_LOG_LINES = 500
 
 # How much of it a serialiser carries. `fix.Outcome` sends the whole thing and
-# `batch` sends a tail only on failure; this is the third serialiser and it is
-# the one a browser polls every 400 ms, so it carries a bounded tail.
+# `batch` sends a tail only on failure; this is the third serialiser, and it is
+# the one both front ends read on every change, so it carries a bounded tail.
 LOG_TAIL_LINES = 80
+
+# The ceiling on a quiet stream. A line wakes a reader, but bytes do not --
+# `set_progress` deliberately does not touch, because a depot download advances in
+# chunks and a wake per chunk would serialise a snapshot a few hundred times a
+# second. So a stream that has heard nothing for this long sends the reading
+# anyway, which is what keeps a bar moving through a long download. It is the
+# same number the browser route used to sleep for; the difference is that it is
+# now the *worst* case rather than the only case.
+STREAM_INTERVAL = 0.4
 
 # The bar, as a position in the job rather than as a byte ratio.
 #
@@ -236,6 +245,18 @@ class Job:
     payload: dict[str, Any] = field(default_factory=dict)
     _cancel: threading.Event = field(default_factory=threading.Event, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    # **Something changed, counted and announced.** A front end does not poll for
+    # this: it reads the reading it wants, remembers `revision`, and waits for the
+    # number to move. That is what the browser's `/events` stream is made of, and
+    # what `zaku tui`'s queue view is made of, from one mechanism rather than two.
+    revision: int = field(default=0, compare=False)
+    _changed: threading.Condition = field(
+        default_factory=threading.Condition, repr=False, compare=False)
+    # Set by `JobManager.submit`, and called after every touch with the condition
+    # released. It is how a front end watching the *queue* gets one number to
+    # compare while jobs come and go.
+    _on_change: Callable[[], None] | None = field(
+        default=None, repr=False, compare=False)
 
     # -- progress ------------------------------------------------------
 
@@ -312,6 +333,50 @@ class Job:
             base = 0.04
         return round(min(_NOT_DONE, base), 4)
 
+    # -- announcing ----------------------------------------------------
+
+    def _touch(self) -> None:
+        """Count one change, wake the readers, tell the queue.
+
+        **`set_progress` deliberately does not call this.** A depot download
+        advances in chunks, so a touch per chunk would wake every reader -- and a
+        browser's stream, which would then serialise and write a snapshot -- a
+        few hundred times a second to redraw a bar that is already redrawn on a
+        clock. A *line* is not on a clock; a byte count is.
+        """
+        with self._changed:
+            self.revision += 1
+            self._changed.notify_all()
+        callback = self._on_change
+        if callback is not None:
+            # Outside the condition, and outside any lock this file owns: the
+            # manager takes its own, and a callback that raised into a downloader
+            # would stop a job over a redraw.
+            callback()
+
+    def wait_for_change(self, seen: int, timeout: float) -> int:
+        """Block until this job changes past `seen`. Returns the revision.
+
+        A timeout rather than a promise, because bytes move without a line to
+        announce them: a reader that only ever woke on a change would leave the
+        bar still for as long as a large depot takes. The timeout is what makes
+        this the same reading a poll would have had, sooner.
+        """
+        with self._changed:
+            if self.revision == seen:
+                self._changed.wait(timeout)
+            return self.revision
+
+    def set_state(self, state: str) -> None:
+        """Move to a state and announce it. The only way a job's state moves.
+
+        A method rather than an assignment because the queue and the page's
+        stream both learn about a finished run from this one place; a `job.state
+        = DONE` that skipped it is a finished job a list would never notice.
+        """
+        self.state = state
+        self._touch()
+
     # -- control -------------------------------------------------------
 
     def cancel(self) -> None:
@@ -345,12 +410,15 @@ class Job:
             self.phase = name
         if announce:
             self.append(f"== {name} ==")
+        else:
+            self._touch()
 
     def append(self, line: str) -> None:
         with self._lock:
             self.log.append(line)
             if len(self.log) > MAX_LOG_LINES:
                 del self.log[: len(self.log) // 2]
+        self._touch()
 
     def set_progress(self, done: int, total: int) -> None:
         with self._lock:
@@ -427,13 +495,49 @@ class JobManager:
         self.max_running = max(1, int(max_running or _env_int(
             "ZC_MAX_RUNNING", DEFAULT_MAX_RUNNING)))
         self._slots = threading.Semaphore(self.max_running)
+        # **The queue's own revision**, bumped by every job's change and by the
+        # two things only the queue can do: take a job in, and drop one out. A
+        # front end watching the list compares one number instead of re-reading
+        # a list whose membership changes underneath it.
+        #
+        # The condition shares `_lock` rather than taking a second one, so a
+        # reader cannot see a revision increment it was not woken for: the bump
+        # and the notify are one critical section.
+        self.revision = 0
+        self._changed = threading.Condition(self._lock)
+
+    def _bump(self) -> None:
+        """Count a change to the queue, and wake its readers.
+
+        Locked, not just cheap: a `+=` from two job threads can lose a count, and
+        a lost count is a front end that waits out its timeout for news it
+        already had.
+        """
+        with self._lock:
+            self.revision += 1
+            self._changed.notify_all()
+
+    def wait_for_change(self, seen: int, timeout: float) -> int:
+        """Block until the queue changes past `seen`. Returns the revision.
+
+        The queue's half of `Job.wait_for_change`, and the reason a front end
+        watching the list needs one number rather than one condition per job.
+        """
+        with self._lock:
+            if self.revision == seen:
+                self._changed.wait(timeout)
+            return self.revision
 
     def submit(self, index: int, title: str,
                work: Callable[[Job], str], appid: int = 0) -> Job:
         job = Job(id=uuid.uuid4().hex[:12], index=index, title=title, appid=appid)
+        # The job announces its own changes to the queue, so a caller watching
+        # the list does not have to watch every job in it.
+        job._on_change = self._bump
         with self._lock:
             self._jobs[job.id] = job
             self._order.append(job.id)
+        self._bump()
         thread = threading.Thread(target=self._run, args=(job, work), daemon=True)
         thread.start()
         return job
@@ -447,15 +551,15 @@ class JobManager:
         try:
             while not acquired:
                 if job.cancelled:
-                    job.state = CANCELLED
+                    job.set_state(CANCELLED)
                     job.append("stopped before it started")
                     return
                 acquired = self._slots.acquire(timeout=0.2)
             if job.cancelled:
-                job.state = CANCELLED
+                job.set_state(CANCELLED)
                 job.append("stopped before it started")
                 return
-            job.state = RUNNING
+            job.set_state(RUNNING)
             job.started = time.time()
             token = bind(job)
             # Thread-local, so a second job running alongside this one keeps its
@@ -463,23 +567,23 @@ class JobManager:
             log.set_sink(job.append)
             try:
                 job.result = work(job) or ""
-                job.state = CANCELLED if job.cancelled else DONE
+                job.set_state(CANCELLED if job.cancelled else DONE)
             except JobCancelled:
-                job.state = CANCELLED
+                job.set_state(CANCELLED)
                 job.append("stopped")
             except _downloader_cancelled():
                 # The downloader has its own stop exception, raised from a
                 # worker thread rather than from a phase boundary. It is the same
                 # event, so it has to land the same way -- as a stop, not a
                 # failure.
-                job.state = CANCELLED
+                job.set_state(CANCELLED)
                 job.append("stopped during the download")
             except BaseException as exc:                  # noqa: BLE001
                 # `BaseException`, not `Exception`: this tool signals everything
                 # the user should read with `SystemExit`, which is not an
                 # `Exception`, and letting one of those escape here would mark
                 # the job failed and lose the message that was the whole point.
-                job.state = FAILED
+                job.set_state(FAILED)
                 job.set_failure(exc)
             finally:
                 log.set_sink(None)
@@ -514,6 +618,12 @@ class JobManager:
             for i in gone:
                 self._jobs.pop(i, None)
             self._order = [i for i in self._order if i not in gone]
+        if gone:
+            # A reading that stops listing a job is a change like any other, and
+            # the only one no job can announce: after the pop there is no job
+            # left to touch. Without this the runs view would keep drawing a
+            # run the queue had already dropped, until something else moved.
+            self._bump()
         return len(gone)
 
     def wait(self, timeout: float | None = None) -> bool:
@@ -530,6 +640,58 @@ class JobManager:
             if deadline is not None and time.time() >= deadline:
                 return False
             time.sleep(0.2)
+
+
+# ----------------------------------------------------------------- the streams
+#
+# **One streaming mechanism, two front ends.** The browser's `/events` route and
+# the terminal's runs view are the same reading of the same model, delivered the
+# same way: a snapshot when there is news, and a timeout when there is not, for
+# the numbers that move without a line. Both used to work it out themselves --
+# the route with `sleep(0.4)` and its own comparison, the terminal by re-reading
+# the whole queue on a clock -- which is two places for the interval to drift and
+# two chances for one front end to show something the other does not.
+
+
+def stream(job: Job, interval: float = STREAM_INTERVAL):
+    """Snapshots of one job, as they change. A generator that ends when it does.
+
+    Identical consecutive snapshots are not yielded: a reader woken by a change
+    it has already drawn has nothing to write, and this is where that is decided
+    rather than in each front end.
+
+    The revision is read **before** the snapshot, so a change that lands while
+    the snapshot is being taken is not missed -- the revision no longer matches
+    what was passed to the wait, so the next round does not block.
+    """
+    last = None
+    while True:
+        seen = job.revision
+        state = job.to_dict()
+        if state != last:
+            yield state
+            last = state
+        if state["state"] in (DONE, FAILED, CANCELLED):
+            return
+        job.wait_for_change(seen, interval)
+
+
+def stream_jobs(manager: JobManager, interval: float = STREAM_INTERVAL):
+    """The whole queue, as a list of readings, whenever anything in it moves.
+
+    Yields `(revision, rows)`: the revision the reading was taken at. A reader
+    that republishes these needs it, because the readings come from a thread and
+    a slow frame can carry an older list over a newer one -- with the number
+    attached, the older one is dropped instead.
+    """
+    last = None
+    while True:
+        seen = manager.revision
+        rows = [job.to_dict() for job in manager.all()]
+        if rows != last:
+            yield seen, rows
+            last = rows
+        manager.wait_for_change(seen, interval)
 
 
 # --------------------------------------------------------------- the binding

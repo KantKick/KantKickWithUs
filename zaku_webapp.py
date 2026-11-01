@@ -1380,6 +1380,13 @@ class Handler(BaseHTTPRequestHandler):
 
         Sends the state on connect and then only when it changes, so an idle
         job costs nothing and a progress bar updates without polling.
+
+        **The reading itself is `jobs.stream`, not a loop of this route's own.**
+        It wakes on a line rather than on the clock, and the interval in it is
+        only the ceiling for the numbers that move without one -- so a log line
+        reaches the page when it is written instead of up to 400 ms later. The
+        terminal's runs view reads the same generator, which is what keeps the two
+        front ends from disagreeing about what a job is doing.
         """
         job = self.app.jobs.get(job_id)
         if job is None:
@@ -1389,28 +1396,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "keep-alive")
         self.end_headers()
-        last = None
         try:
-            while True:
-                state = job.to_dict()
-                if state != last:
-                    self.wfile.write(f"data: {json.dumps(state)}\n\n".encode("utf-8"))
-                    self.wfile.flush()
-                    last = state
-                if state["state"] in (jobs.DONE, jobs.FAILED, jobs.CANCELLED):
-                    # Ending the stream has to end the socket with it. The
-                    # Connection header above says keep-alive but is only
-                    # advisory: close_connection is set from the *request*, and
-                    # an HTTP/1.1 request without "Connection: close" leaves it
-                    # False. So returning here used to leave the socket open
-                    # with the client still waiting for the stream to finish.
-                    # A browser's EventSource does not notice -- it reconnects
-                    # on its own -- but any script reading to the end hangs
-                    # until it times out, which is the client the plain JSON
-                    # routes are for.
-                    self.close_connection = True
-                    return
-                time.sleep(0.4)
+            for state in jobs.stream(job):
+                self.wfile.write(f"data: {json.dumps(state)}\n\n".encode("utf-8"))
+                self.wfile.flush()
+            # Ending the stream has to end the socket with it. The
+            # Connection header above says keep-alive but is only
+            # advisory: close_connection is set from the *request*, and
+            # an HTTP/1.1 request without "Connection: close" leaves it
+            # False. So returning here used to leave the socket open
+            # with the client still waiting for the stream to finish.
+            # A browser's EventSource does not notice -- it reconnects
+            # on its own -- but any script reading to the end hangs
+            # until it times out, which is the client the plain JSON
+            # routes are for.
+            #
+            # `jobs.stream` ends on the terminal state, so there is no
+            # check for one here: the loop below cannot leave the socket
+            # open for a job that is still running.
+            self.close_connection = True
         except (BrokenPipeError, ConnectionResetError, OSError):
             return                        # the browser went away; fine
 

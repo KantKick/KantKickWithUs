@@ -4,14 +4,68 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2512** distinct: `zaku_check` 2030, read off the
-2026-10-31 run -- **2030 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2516** distinct: `zaku_check` 2034, read off the
+2026-10-31 run -- **2034 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-31 edit. **2560** with `manifest_check` 48, the one suite
-that is genuinely additional. Mutations **352**; 7 aimed at the terminal front
-end, all 7 measured red at `--only tui`.
+reached by the 2026-10-31 edit. **2564** with `manifest_check` 48, the one suite
+that is genuinely additional. Mutations **353**; 7 aimed at the terminal front
+end, all 7 measured red at `--only tui`, and one at the queue stream, measured
+red at `--only "queue stream"`.
 
+> **2026-10-31, the runs view is streamed to instead of re-read, and the page's
+> stream turns out to have been a poll all along.** The terminal re-read every job
+> on a 400 ms clock, which is a reading taken *at the front end*: a line that
+> landed a millisecond after one reading waited out the tick to be drawn, and a
+> run that finished in between was drawn as still running. The page was assumed to
+> be the good half of this -- it opens an `EventSource` per running job -- but
+> `/api/jobs/<id>/events` held that socket open and then `time.sleep(0.4)` between
+> its own readings. The stream was a poll wearing a socket: same floor, same stale
+> window, one layer further out.
+>
+> **So the reading moved, and both front ends take it.** `jobs.stream(job)` yields
+> a snapshot on connect, on every change, and on the interval when nothing has
+> changed; `jobs.stream_jobs(manager)` does the same for the whole queue, carrying
+> the revision it was taken at. `Job._touch` already woke its own readers, and the
+> queue now has the same pair -- `JobManager.revision`, `wait_for_change`,
+> `_bump` -- so a change to any job in the list is one number for a reader watching
+> the list. The route writes each snapshot to the socket; the terminal's
+> `JobStream` republishes them and the frame draws the last one. A line now reaches
+> either screen in roughly a millisecond of being written.
+>
+> **`set_progress` still does not touch, deliberately, and that is why the interval
+> is still there.** Bytes move without a line, so a reader that only ever woke on a
+> change would leave the bar still for the length of a depot download. The 400 ms
+> is the *ceiling* now rather than the mechanism, which is the whole difference:
+> the same number, on the one path that needs it.
+>
+> | | |
+> |---|---|
+> | the page's stream was a `sleep` | `/events` compared snapshots itself and slept 0.4 s between them, so a log line reached the browser up to 400 ms late and a run that finished in between was pushed as still running. The reading is `jobs.stream` now, and the route is a writer |
+> | `clear_finished` announced nothing | dropping a run from the queue is a change to the list, and no job is left alive to announce it -- so the view kept drawing a run the queue had already dropped. A removal bumps the revision like any other change |
+> | the view kept its own copy of the queue | `App.jobs` was a list `poll` overwrote on a clock; a second copy beside the stream is how the two come to disagree. It is a property over the published reading, and `_read_jobs` (for `x`/`s`/`c`/`enter`) publishes into the stream rather than beside it |
+> | a late reading could overwrite a newer one | rows come from two threads, so `publish` drops anything older than what it holds. The revision is read **before** the rows, so a reading is never stamped with a number newer than itself |
+> | the queue had no stream at all | `Job.wait_for_change` existed and the manager had only `revision`; a reader watching a list needs the queue's half, so `JobManager` has a `Condition` sharing its own lock -- the bump and the notify are one critical section, or a reader can sleep through news it already counted |
+>
+> **The runs view also draws the log now.** The page's card carries the job's
+> tail in a `<pre>`; the terminal's queue showed a phase and a percentage, though
+> the tail had been arriving in `to_dict` all along. Under the rows, the selected
+> run's last six lines -- and none at all on a frame under 18 rows, because a log
+> that pushed two of three runs off the bottom would be the tail wagging the dog.
+>
+> **Measured.** `zaku_check` **2034 passed, 0 failed** (2030 + the four these
+> claims need: the line reaching the page, the line reaching the view, the view
+> drawing the log, and `c` emptying what the stream feeds). Mutation at
+> `--only "queue stream"` -- drop `notify_all` and keep the count -- **1 of 1 went
+> red**, firing `web: the event stream is woken by a line, not slept through` with
+> `0.411s for the line, interval 0.4`: without the wake the only thing left is the
+> ceiling, which is exactly the poll this replaced. The same case measured by hand
+> before the fix arrived in 0.0001 s.
+>
+> **One harness fix.** The new `zaku-tui-stream-` directory tripped the temp-prefix
+> sweep, which is what it is for, so it is in `RESIDUE_PREFIXES` and removed in a
+> `finally`.
+>
 > **2026-10-31, the terminal is driven with real keys, and the page splits like the
 > terminal did.** Three things the previous commit could not claim.
 >

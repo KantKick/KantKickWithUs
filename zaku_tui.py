@@ -42,6 +42,14 @@ layout, the gradient, the compact mode and the key handling with no
 pseudo-terminal, and why a bar that looked finished at 90% could be caught on a
 machine with no console at all.
 
+**The runs view is fed, not polled.** A queue re-read on a clock shows what the
+queue looked like at the last tick: a line that landed a millisecond after one
+reading waited out the tick to be drawn, and a job that appeared in between was
+drawn as though it had not. The page does not work that way -- it opens a stream
+per running job and is handed a snapshot when the job moves -- so this reads the
+same `jobs.stream`, and the page's log tail is what the runs view shows under its
+rows. There is one reading of a job in the tool and both front ends take it.
+
 **A question that waits on a service is asked off the drawing thread.** A
 catalogue lookup, a credential test and a Ryuu request each run the real command,
 which waits on the network; on the page that is an `await` and the interface keeps
@@ -68,6 +76,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import jobs
 import library
 import parallel
 import zaku_webapp
@@ -535,6 +544,74 @@ class Ask:
         self._thread.join(timeout)
 
 
+class JobStream:
+    """The queue, followed over the same stream the page reads.
+
+    **The runs view used to re-read every job on a 400 ms clock**, which is a
+    reading taken *at the front end*: news waited out the tick to be drawn, and a
+    list that changed between two readings was drawn as it had been. `jobs.stream`
+    is how the browser is told instead, so this is the terminal's end of it --
+    one mechanism, woken by a line, with an interval that is the *worst* case for
+    the numbers that move without one (bytes, rate, ETA) rather than the only
+    case.
+
+    A thread, not a comparison of the queue's revision each frame, because a
+    comparison still has to decide when to look; the point is that a line wakes a
+    reader, and only a blocked reader can be woken.
+
+    **Readings are published with the revision they were taken at.** The rows come
+    from two places -- this thread, and `_read_jobs` for a key that wants the
+    queue now -- and a slow frame must not carry an older list over a newer one.
+    """
+
+    def __init__(self, manager) -> None:
+        self._manager = manager
+        self._lock = threading.Lock()
+        self._rows: list[dict] = []
+        self._revision = 0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> "JobStream":
+        """Follow the queue, if it is one that can be followed.
+
+        The terminal seam drives a stub with `all()` and nothing else, and a stub
+        given a revision of its own would be a fake that makes the check pass
+        without the mechanism. Such a manager is read on demand instead, which is
+        all it was ever asked for.
+        """
+        if self._manager is not None and hasattr(self._manager, "wait_for_change"):
+            self._thread = threading.Thread(target=self._follow, daemon=True)
+            self._thread.start()
+        return self
+
+    def _follow(self) -> None:
+        try:
+            for revision, rows in jobs.stream_jobs(self._manager):
+                self.publish(revision, rows)
+                if self._stop.is_set():
+                    # Returning closes the generator, which is what ends the
+                    # thread: `jobs.stream_jobs` never ends by itself, because a
+                    # queue is never finished.
+                    return
+        except (Exception, SystemExit):                   # noqa: BLE001
+            return                      # a manager that has gone is not an error
+
+    def publish(self, revision: int, rows: list[dict]) -> None:
+        with self._lock:
+            if revision < self._revision:
+                return
+            self._revision, self._rows = revision, rows
+
+    def read(self) -> list[dict]:
+        with self._lock:
+            return list(self._rows)
+
+    def close(self) -> None:
+        """Stop following. The reader ends on its next wake, within one interval."""
+        self._stop.set()
+
+
 # ----------------------------------------------------------------- the state
 
 class App:
@@ -560,7 +637,6 @@ class App:
         self.options: dict = {}
         self.job = None
         self.live: dict = {}
-        self.jobs: list[dict] = []
         self.status: dict = {}
         self.scroll = 0
         self.editing = False
@@ -584,7 +660,8 @@ class App:
         # is still being answered must not be refused because the panel was
         # waiting on something else.
         self.tasks: list[Ask] = []
-        self._jobs_at = 0.0
+        # The queue is followed, not re-read: `JobStream` is the reader.
+        self.stream = JobStream(getattr(server, "jobs", None)).start()
         self._local()
         self._read_jobs()
         self._describe()
@@ -665,14 +742,33 @@ class App:
         self._ask("the server", self.server.status, after)
 
     def _read_jobs(self) -> None:
-        """One reading of the queue. A manager that has gone is not an error."""
+        """Take the queue's reading now, rather than waiting for the stream.
+
+        The stream is what keeps the view current. This is for the keys that act
+        *on* the queue -- `x`, `s`, `c`, `enter` -- where the operator pressed
+        something about a list and the answer belongs in the next frame rather
+        than whenever the reader wakes. A manager that has gone is not an error.
+        """
         manager = getattr(self.server, "jobs", None)
         if manager is None:
             return
         try:
-            self.jobs = [job.to_dict() for job in manager.all()]
+            # The revision **before** the rows, so a reading is never published
+            # under a number newer than itself: a stale list stamped as current
+            # would survive every later snapshot until the next change.
+            seen = getattr(manager, "revision", 0)
+            self.stream.publish(seen, [job.to_dict() for job in manager.all()])
         except (Exception, SystemExit):                   # noqa: BLE001
             return
+
+    @property
+    def jobs(self) -> list[dict]:
+        """The last reading the stream published -- not a read of the queue.
+
+        One name, because there is one reading: `poll` does not go and look, and a
+        second copy of the list here is how the two would come to disagree.
+        """
+        return self.stream.read()
 
     def refresh(self) -> None:
         """Re-read everything local. No network: see `_local`."""
@@ -1239,8 +1335,13 @@ class App:
     # -- the job -------------------------------------------------------
 
     def poll(self) -> None:
-        """Take one reading of the queue, and notice when a job ends."""
-        now = time.monotonic()
+        """Take the answers that are in, and notice when a job ends.
+
+        No queue reading here: `JobStream` is woken by the queue, so the frame
+        draws whatever has arrived by the time it is drawn. What is left is the
+        two things that are not the queue -- a question answered on a thread, and
+        the job this view is following reaching a state with nothing after it.
+        """
         for ask in [ask for ask in self.tasks if ask.done]:
             self.tasks.remove(ask)
             ask.after(ask.answer, ask.error)
@@ -1259,11 +1360,6 @@ class App:
             if self.stage == "run" and self.live.get("state") in ("done", "failed",
                                                                  "cancelled"):
                 self.stage, self.cursor = "done", 0
-        # The queue is re-read on a clock rather than every frame: a dict per job
-        # every 16 ms is a lock per job for numbers that move once a second.
-        if now - self._jobs_at >= 0.4:
-            self._read_jobs()
-            self._jobs_at = now
 
     def settle(self, timeout: float = 3.0) -> None:
         """Wait for the questions in flight. For `--render-once` and checks.
@@ -1377,7 +1473,8 @@ class App:
     def _list_body(self, width: int, height: int, compact: bool,
                    intro: float) -> list[str]:
         rows = self.rows()
-        room = max(height - (6 if compact else 9), 1)
+        extra = self._runs_log(width, height) if self.stage == "runs" else []
+        room = max(height - (6 if compact else 9) - len(extra), 1)
         start = 0
         if len(rows) > room:
             start = min(max(self.cursor - room // 2, 0), len(rows) - room)
@@ -1391,11 +1488,39 @@ class App:
         lines.append(self._list_head(width, len(rows)))
         for offset, row in enumerate(rows[start: start + room]):
             lines.append(self._row_line(row, start + offset == self.cursor, width))
+        lines += extra
         if self.editing:
             lines.append(self._edit_line())
         if self.message:
             lines.append(clip(self.message, width))
         return lines[: max(height - 3, 1)]
+
+    def _runs_log(self, width: int, height: int) -> list[str]:
+        """The selected run's last lines, the way the page's card carries them.
+
+        A run's log is a sentence per line, and a queue row is a phase and a
+        percentage -- so the lines belong under the list rather than inside a
+        row. **Six of them, and none at all on a short frame**: the list is what
+        the view is for, and a log that pushed two of three runs off the bottom
+        would be the tail wagging the dog.
+
+        The lines are `to_dict`'s tail, which the stream republishes on every
+        change, so this is the live log rather than the one the run ended with.
+        """
+        if height < 18:
+            return []
+        row = self.selected()
+        if row is None or not row.key:
+            return []
+        job = next((item for item in self.jobs
+                    if str(item.get("id") or "") == row.key), None)
+        if job is None:
+            return []
+        lines = [str(line) for line in (job.get("log") or []) if str(line).strip()]
+        shown = [clip("  " + line, width) for line in lines[-6:]]
+        if self.colour:
+            return [DIM + line + RESET for line in shown]
+        return shown
 
     def _list_head(self, width: int, count: int) -> str:
         if self.stage == "sources":
@@ -1766,6 +1891,7 @@ def run(server, *, colour: bool = True) -> int:
             key = terminal.read_key(STAGE_MS.get(app.stage, 50) / 1000.0)
             if key:
                 if app.on_key(key) == "quit":
+                    app.stream.close()
                     return 0
                 app.stage_since = time.monotonic()
             app.poll()
