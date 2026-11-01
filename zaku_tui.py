@@ -296,7 +296,18 @@ targets = zaku_webapp.split_targets
 
 
 def sources_rows(entries: list[dict]) -> list[Row]:
-    """The library, then the four things that are not a row in it.
+    """The four things you can start, and then the library.
+
+    **The four are first, and they were not.** They came last, under every row of
+    the library, so on a machine with ten fetches `zaku tui` opened on a wall of
+    old downloads with the four ways to start a new one below the fold -- a front
+    end that looked as though it had no way to download a game at all. The page
+    puts **Get a game** first for the same reason. The library is history: reachable,
+    below, and it says `gone` on a folder that is no longer there.
+
+    The labels are the page's own words rather than the name of the input:
+    `app id or name` answers "what do I type" and not "where do I download a
+    game", which is the question this row exists for.
 
     The library arrives as a parameter rather than being read here, so a check can
     hand it a fixed list -- a suite that read the operator's real library would
@@ -308,6 +319,20 @@ def sources_rows(entries: list[dict]) -> list[Row]:
     it had fetched itself.
     """
     rows = [
+        # The page's "Get a game" box, which is `auto` -- download, patch, fix.
+        # Several ids or names at once, one job each, because the page's box is a
+        # textarea that says "one per line" and with nowhere to say so this row
+        # looked like it took one.
+        Row(key="app", label="download a game",
+            detail="an app id or a name; several at once, separated"),
+        Row(key="pairs", label="download by depot",
+            detail="depot:manifest pairs; no lua, no package"),
+        Row(key="package", label="download a package",
+            detail="a .lua whose depots are downloaded"),
+        Row(key="directory", label="a folder on disk",
+            detail="scan, patch or pack any path"),
+    ]
+    rows += [
         Row(key=f"folder:{row['dest']}",
             label=row.get("name") or str(row.get("appid") or "?"),
             detail=" · ".join(b for b in (
@@ -316,16 +341,6 @@ def sources_rows(entries: list[dict]) -> list[Row]:
                 str(row.get("branch") or "")) if b),
             note="" if row.get("there") else "gone")
         for row in entries
-    ]
-    rows += [
-        Row(key="directory", label="a folder on disk",
-            detail="scan, patch or pack any path"),
-        Row(key="app", label="app id or name",
-            detail="download, patch, or ask about one title"),
-        Row(key="package", label=".lua package",
-            detail="a package file whose depots are downloaded"),
-        Row(key="pairs", label="depot:manifest pairs",
-            detail="paste pairs; no lua, no package"),
     ]
     return rows
 
@@ -384,6 +399,11 @@ def option_rows(kind: str, chosen: dict,
     `hints` is what the server declares for a value -- `--os` and `--provider` are
     closed lists, and a terminal with no dropdown shows them in the row rather
     than leaving the operator to guess at a spelling `parse_args` will refuse.
+
+    **An empty value says what empty means, and it used to say "the server's
+    root" for every flag.** That is `--out`'s answer; on `--branch`, `--fix-id` and
+    the rest it was a sentence about a folder standing in for "not set", which is
+    both wrong and, on a row the operator is about to type into, convincing.
     """
     spec = zaku_webapp.KINDS.get(kind, {})
     hints = hints or {}
@@ -393,10 +413,17 @@ def option_rows(kind: str, chosen: dict,
             for name in sorted(spec.get("flags", {}))]
     for name in sorted(spec.get("value_flags", {})):
         typed = chosen.get(name)
+        # Only `--out` falls back to the server's root, because only `--out` has
+        # a default decided somewhere else. Everything else is empty until it is
+        # typed, and a blank row says that; a wrong sentence in the row does not.
+        if typed:
+            detail = str(typed)
+        elif name == "out":
+            detail = "the server's root"
+        else:
+            detail = hints.get(name) or ""
         rows.append(Row(key=name, label=f"--{name.replace('_', '-')}",
-                        detail=str(typed) if typed else
-                               (hints.get(name) or "the server's root"),
-                        note="value" if typed else ""))
+                        detail=detail, note="value" if typed else ""))
     # A download kind that did not declare `--out` would be a kind whose folder is
     # decided somewhere this file cannot see. Named here rather than assumed, so
     # adding a fourth download kind is a visible omission and not a silent one.

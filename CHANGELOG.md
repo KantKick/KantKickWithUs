@@ -4,8 +4,8 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2516** distinct: `zaku_check` 2034, read off the
-2026-10-31 run -- **2034 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2518** distinct: `zaku_check` 2036, read off the
+2026-10-31 run -- **2036 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit. **2564** with `manifest_check` 48, the one suite
@@ -13,6 +13,30 @@ that is genuinely additional. Mutations **353**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, and one at the queue stream, measured
 red at `--only "queue stream"`.
 
+> **2026-10-31, `zaku tui` looked like it could not download a game.** The four
+> rows you can start something from came **last** in the source list, under every
+> row of the library, so a machine with ten fetches opened the interface on a wall
+> of old downloads with `app id or name` below the fold. The capability was there
+> and the screen never said so -- which is the same failure as not having it. The
+> page puts **Get a game** first for exactly this reason.
+>
+> The four are first now, and labelled with the page's words instead of the name
+> of the input: `download a game` (`auto` -- download, patch, fix, `--api-emulator`
+> on, several ids at once), `download by depot`, `download a package`, `a folder on
+> disk`. The library sits under them, which is what it is: history, with `gone` on
+> a folder that is no longer there.
+>
+> **And an empty option said the wrong thing.** Every value flag without a value
+> claimed "the server's root", which is `--out`'s answer and nobody else's -- so an
+> empty `--branch` offered to fetch a folder, and `--fix-id` said the same, on rows
+> the operator is about to type into. Only `--out` has that fallback now; the rest
+> are blank until they are set, and `--os`/`--provider` still show the closed lists
+> the server declares.
+>
+> Measured: `zaku_check` **2036 passed, 0 failed**. Three checks pinned the old
+> order by counting rows and are selected by key now, which is the property the
+> reordering actually has.
+>
 > **2026-10-31, the runs view is streamed to instead of re-read, and the page's
 > stream turns out to have been a poll all along.** The terminal re-read every job
 > on a 400 ms clock, which is a reading taken *at the front end*: a line that

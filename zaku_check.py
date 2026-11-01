@@ -2413,20 +2413,30 @@ def _tui_checks(record) -> None:
          "size_on_disk": 0, "branch": ""},
     ]
     _sources = zaku_tui.sources_rows(_entries)
-    record("tui: the source list is the library and then the four inputs",
+    record("tui: the source list starts with what you can start, then the library",
             [row.key for row in _sources]
-            == ["folder:C:/there", "folder:", "directory", "app", "package", "pairs"],
+            == ["app", "pairs", "package", "directory", "folder:C:/there", "folder:"],
             str([row.key for row in _sources]))
+    # **The first row is the download, and it says so.** The four ways to start
+    # something came last, under every row of the library, so a machine with ten
+    # fetches opened the interface on a wall of old downloads with no visible way
+    # to start a new one -- which is not a layout complaint, it is the front end
+    # failing to answer "where do I download a game".
+    record("tui: and the row that downloads a game is the first one, named as such",
+            _sources[0].key == "app" and "download" in _sources[0].label.lower()
+            and zaku_tui.SUBJECT_OF["app"] == "app",
+            f"{_sources[0].key}: {_sources[0].label}")
+    _library = [row for row in _sources if row.key.startswith("folder:")]
     record("tui: and a folder that is not there says so rather than vanishing",
-            _sources[0].note == "" and _sources[1].note == "gone")
+            _library[0].note == "" and _library[1].note == "gone")
     record("tui: a library row carries the id, the size and the branch it was given",
-            "7" in _sources[0].detail and "KiB" in _sources[0].detail
-            and "public" in _sources[0].detail, _sources[0].detail)
+            "7" in _library[0].detail and "KiB" in _library[0].detail
+            and "public" in _library[0].detail, _library[0].detail)
     # **`a folder on disk` is the page's whole third tab.** Without it the terminal
     # could only patch what the library had fetched itself, which is not what "a
     # folder on disk" means.
     record("tui: any folder can be named, not only one the library knows",
-            _sources[2].key == "directory"
+            any(row.key == "directory" for row in _sources)
             and zaku_tui.SUBJECT_OF["directory"] == "folder")
 
     # **The menu is `KINDS`, filtered by subject.** A hand-written menu here is
@@ -2464,6 +2474,17 @@ def _tui_checks(record) -> None:
     record("tui: and a folder that was named is what the row says",
             next(row for row in zaku_tui.option_rows("auto", {"out": "D:/x"})
                  if row.key == "out").detail == "D:/x")
+    # **"The server's root" is `--out`'s answer and nobody else's.** It was the
+    # fallback for every value flag, so an empty `--branch` claimed to be a folder
+    # and `--fix-id` said the same -- on a row the operator is about to type into,
+    # a confident sentence about the wrong thing.
+    record("tui: an empty value says nothing rather than naming the server's root",
+            next(row for row in zaku_tui.option_rows("auto", {})
+                 if row.key == "branch").detail == ""
+            and next(row for row in zaku_tui.option_rows("fixapply", {})
+                     if row.key == "fix_id").detail == "",
+            next(row for row in zaku_tui.option_rows("auto", {})
+                 if row.key == "branch").detail)
     record("tui: a kind that downloads nothing has no --out row",
             "--out" not in [row.label for row in zaku_tui.option_rows("scan", {})])
     record("tui: `auto` starts with the patch on, which is what its name says",
@@ -2621,20 +2642,27 @@ def _tui_checks(record) -> None:
     # are threaded rather than blocking.
     record("tui: a question that has been answered stops saying it is asked",
             not str(_app.message).startswith("asking"), _app.message)
+    # **Selected by key, not by position.** The rows are ordered for the
+    # operator -- what you can start first, the library under it -- and a check
+    # that counted rows instead pinned the order that made `zaku tui` look as
+    # though it could not download a game.
+    _at = lambda key: [row.key for row in _app.rows()].index(key)  # noqa: E731
+    _app.cursor = _at("folder:C:/there")
     record("tui: enter on a folder asks what to do with that folder",
             _app.on_key("enter") is None and _app.stage == "actions"
             and _app.subject == "folder" and _app.target == "C:/there",
             f"{_app.stage} {_app.subject} {_app.target}")
     _app.on_key("esc")
     record("tui: and esc goes back to the list", _app.stage == "sources")
-    _app.cursor = 1
+    _app.cursor = _at("folder:")
     _app.on_key("enter")
     record("tui: a folder that is gone is refused rather than run",
             _app.stage == "sources" and "not there" in _app.message,
             _app.message)
-    _app.cursor = 3
+    _app.cursor = _at("folder:C:/there")
     record("tui: a printable key on a list row selects nothing",
            _app.on_key("3") is None and not _app.editing)
+    _app.cursor = _at("app")
     _app.on_key("enter")
     _app.on_key("3")
     _app.on_key("1")
@@ -2647,6 +2675,7 @@ def _tui_checks(record) -> None:
     # target and the options arrive untouched, and nothing here builds a command
     # line of its own.
     _app2 = _ui(_server)
+    _app2.cursor = [row.key for row in _app2.rows()].index("folder:C:/there")
     _app2.on_key("enter")
     record("tui: the first action is one of the folder kinds",
             _app2.selected() is not None

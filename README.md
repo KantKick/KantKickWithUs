@@ -3049,6 +3049,15 @@ zaku tui
 zaku tui --render-once --size 100x30 | less    # one frame, no terminal needed
 ```
 
+**Downloading a game is the first row.** `enter` on it opens a field, you type an
+app id or a name -- several at once, separated by a comma, a space between ids, or
+one per line -- `enter` again lists the actions, `enter` on `auto` shows its flags,
+and `enter` starts it. `auto` is the page's **Get a game**: download, patch and fix
+in that order, with `--api-emulator` on. The other three rows are the page's other
+download panels: `download by depot` is Get by depot, `download a package` is the
+dropped `.lua`, and `a folder on disk` is everything that was already installed.
+The library is under them, as history rather than as the first thing you see.
+
 `Bink-lab/Shino`'s `internal/tui` is the best-looking thing in either repo, and
 this is its shape reimplemented: a seven-stop gradient painted **per character**
 rather than per line, a box-drawn frame, a five-row block-letter wordmark, per-stage
@@ -4195,6 +4204,7 @@ disk and Library, which are one question), `fixes`, `runs`, `creds`:
 |---|---|
 | "Run them all" over the id box | one job per target, split by `zaku_webapp.split_targets` -- the same function the page now asks through `/api/targets`, so a name with a space stays one title in both and `4019220 4783782` is two runs in both |
 | the Runs tab | the queue, newest first, fed by the same stream the page reads -- and under the rows, the selected run's last six log lines, which is the page's per-card log tail: `enter` opens a run, `x` stops one, `s` stops everything, `c` clears what finished |
+| Get a game, Get by depot, A package, A folder on disk | four rows at the top of `sources`, labelled with the page's own words -- `download a game` is the Get box, and the library sits under them as history |
 | Fix sources | the same lookup (`zaku fixes <game> --json --dry-run` with the source's flag), the same rows with the command's own obstacle, Fetch as a job, and Ryuu's three asks under its tab with the branch field |
 | the credential rows | `enter` pastes, `v` spends the one request that says whether it works, `d` forgets; the field draws bullets, because a terminal has no password input |
 | the folder box and its guard | `--out` is editable, and a folder the guard refuses says so before the run rather than after it |
