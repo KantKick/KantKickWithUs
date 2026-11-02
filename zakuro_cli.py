@@ -5080,6 +5080,22 @@ def cmd_tui(ctx: Context) -> int:
     """
     import zaku_tui
 
+    # **`--textual` is the widget front end, and it is a flag rather than the
+    # default.** `zaku_tui.py` is ANSI escapes so that this tool runs on a machine
+    # with nothing installed; Textual is four packages. A default that depended on
+    # what happened to be importable is a front end that differs by machine and a
+    # suite that passes or fails by one, so the plain one stays the default and
+    # this asks for the other.
+    if getattr(ctx.args, "textual", False):
+        import zaku_textual
+
+        ui: list[str] = []
+        if getattr(ctx.args, "out", ""):
+            ui += ["--root", str(ctx.args.out)]
+        if getattr(ctx.args, "max_running", 0):
+            ui += ["--max-running", str(ctx.args.max_running)]
+        return zaku_textual.main(ui)
+
     argv: list[str] = []
     if getattr(ctx.args, "out", ""):
         argv += ["--root", str(ctx.args.out)]
@@ -5970,6 +5986,9 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    action="store_false", default=True,
                    help="no colour at all: an ascii box and no gradient, which "
                         "is also what a console without VT gets regardless")
+    p.add_argument("--textual", action="store_true",
+                   help="the widget front end: real scrolling, mouse and a "
+                        "live log. Needs the `textual` package installed")
     p.add_argument("--render-once", action="store_true",
                    help="print one frame and exit, for a pipe or a check")
     p.add_argument("--size", default="",

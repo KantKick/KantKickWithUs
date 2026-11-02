@@ -4,16 +4,54 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2521** distinct: `zaku_check` 2039, read off the
+Repo: this directory. Tests: **2543** distinct: `zaku_check` 2039, read off the
 2026-10-31 run -- **2039 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-31 edit. **2564** with `manifest_check` 48, the one suite
-that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
+reached by the 2026-10-31 edit; plus `textual_check` 22, measured 2026-11-02 and
+**the one suite that needs a package installed** -- it drives the widget front end
+and therefore cannot run on a bare machine. **2586** with `manifest_check` 48, the
+one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
 
+> **2026-11-02, the front end got a real widget toolkit, behind a flag.**
+> `zaku tui --textual` is `zaku_textual.py`: Textual 8 over the same `Server`,
+> with four panes, a live log, mouse support and dialogs. `zaku tui` is unchanged
+> and **that is the decision worth recording** -- the plain front end is ANSI
+> escapes because this repository installs nothing, and a default chosen by what
+> happens to be importable is a UI that differs by machine and a suite that passes
+> or fails by one. So the dependency-free renderer stays the default and this one
+> is asked for.
+>
+> **The row model and the handlers are imported, not rewritten.** `zaku_textual`
+> takes `sources_rows`, `action_rows`, `option_rows`, `default_options`,
+> `fixes_menu`, `runs_rows`, `creds_rows` and `targets` from `zaku_tui`, and drives
+> `zaku_tui.App`'s `_chosen`, `_start`, `_run_now`, `_lookup`, `_fetch`, `_request`,
+> `_store`, `_verify`, `_forget` and `_cancel` rather than reimplementing them.
+> Two front ends that disagree about what `auto` starts with, or about the sentence
+> a refusal prints, is the "rule written twice" defect this repository keeps
+> finding; this is one rule read twice.
+>
+> **One real bug, and it was Textual's focus model.** `TabbedContent` follows
+> focus, so setting `active` while the keyboard was still in the old pane flipped
+> straight back on the next message: a download started, and the queue that was
+> supposed to show it never appeared -- `runs` for one frame, `get` for the next.
+> `action_view` now moves the focus into the pane it opens, and the check
+> ("starting a run moves to the queue and stays there") waits a pause first, so a
+> revert cannot hide behind the assertion.
+>
+> **The sweep paid for itself again.** Adding the front end brought two fixture
+> prefixes (`zaku-textual-`, `zaku-tui-lib-`) that `zaku_scratch` did not know,
+> and `zaku_check` failed on `scratch: and every prefix the modules create is one
+> the sweep looks for` before any of this was committed. It is the second defect
+> that check has caught.
+>
+> Measured: `textual_check` **22 passed, 0 failed**, driving the real widgets
+> through Textual's pilot; `zaku_check` **2039 passed, 0 failed** with `--textual`
+> in the parser.
+>
 > **2026-10-31, the watchdog check was flaky and the fixture was the flake.**
 > `zaku_check` reported, once, in a full run and never alone: `watchdog: a child
 > that writes without printing is left alone ... [stuck=True code=1 size=4096

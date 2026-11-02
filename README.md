@@ -3094,6 +3094,42 @@ of every line at seven sizes, the bar at 0.999, which key opens a field, that ev
 run goes through `Server.start` rather than a command line of its own, and, in a
 child process with real bytes on stdin, that a keystroke reaches the loop at all.
 
+### `zaku tui --textual` — the same interface with real widgets
+
+```
+zaku tui --textual
+```
+
+**Why it is a flag and not the default.** `zaku_tui.py` is ANSI escapes and
+`msvcrt` so that this tool runs on a machine with nothing installed. Textual is
+four packages. A default that depended on what happened to be importable would be
+a front end that differs by machine and a suite that passes or fails by one, so
+the dependency-free renderer is what `zaku tui` gives you and this asks for the
+other. Install it with `pip install textual`.
+
+What it adds is everything a hand-drawn frame has to reinvent: scrolling that
+follows the log, an input line with a cursor you can move inside and word-delete,
+mouse clicks and selection, four panes instead of a `tab` key, and a queue you can
+scroll while it updates. What it does not change is anything below the widgets —
+`zaku_textual.py` imports the row model from `zaku_tui` (`sources_rows`,
+`action_rows`, `option_rows`, `default_options`, `fixes_menu`, `runs_rows`,
+`creds_rows`, `targets`) and drives `zaku_tui.App`'s own handlers, so both front
+ends offer the same kinds with the same default flags and print the same sentence
+when the server refuses.
+
+The panes are the page's: **get** (pick a subject, type a box, choose one of the
+actions `KINDS` allows for it, and its flags sit under them), **fixes** (the four
+catalogues, look up, fetch, and Ryuu's three asks), **runs** (the queue with the
+selected run's log underneath, fed by `jobs.stream`, with stop, stop all and
+clear), and **secrets** (one row per storable credential, stored through a masked
+dialog, verifiable and forgettable). `1`–`4` switch panes, `r` runs, `space`
+toggles a flag, `x` stops, `q` quits.
+
+Its checks are `python textual_check.py`, a module of their own because
+`zaku_check` must keep running with nothing installed. They drive the real
+widgets through Textual's pilot — typing in the box, pressing `x`, clicking a
+button — rather than calling the methods those keys reach.
+
 ## `zaku web` — the same thing in a browser
 
 ```
