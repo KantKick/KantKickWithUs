@@ -46,6 +46,25 @@ end, all 7 measured red at `--only tui`, one at the queue stream, measured red a
 > `--only "bytes on disk are not treated as production"`, so the check is not
 > weaker for having more room: 1 of 1.
 >
+> **The rest of the seam was swept for the same defect, and one more fixture was
+> inside the bar.** Both silent-but-working fixtures lean on a clock the fixture
+> does not fully own, so both were measured under eight CPU hogs, twenty rounds
+> each: writes 1.0 s window against a 0.1 s gap (10x) -> 0 of 20 killed; the
+> hashing child's first line against a 0.5 s window (startup measured `min 23 ms,
+> median 27 ms, max 42 ms` -- 12x) -> 0 of 20 killed; the stop inside the stall
+> window, 0.5 s against a toast at 0.3 s, **1.7x** -> 0 of 20 lost, but the thin
+> one.
+>
+> **The stop fixture is what would have gone next.** The watch polls for a stop
+> every `CANCEL_POLL_INTERVAL` (0.25 s) and judges the stall on a clock of its own,
+> so a toast at 0.3 s put both decisions on the same poll and handed the answer to
+> thread scheduling. It is 0.15 s now -- a third of the window, two polls clear of
+> the judgement -- and the claim is unchanged: the stop is still inside it. The
+> remaining timing checks are not in this class: the `STREAM_INTERVAL * 0.75` bars
+> (0.3 s) sit two to three orders of magnitude above the sub-millisecond wake they
+> measure, and the `_wait_for_phase` deadlines are 30 s against work that finishes
+> in milliseconds.
+>
 > **2026-10-31, `r` on an action starts it without the flags screen.** The page
 > has no options screen at all -- a box and a button -- so a terminal that turned
 > "download with the defaults" into a detour through nine option rows cost three

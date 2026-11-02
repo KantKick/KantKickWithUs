@@ -9001,10 +9001,18 @@ def _watchdog_checks(record) -> None:
                f"stuck={stuck} code={code} lines={lines} took={took:.1f}s")
 
         # A stop arriving inside the stall window still wins, and is a stop.
+        #
+        # **The toast is a third of the way in, not halfway.** The watchdog polls
+        # for a stop every `CANCEL_POLL_INTERVAL` (0.25 s) and judges the stall on
+        # a clock of its own, so a stop raised at 0.3 s against a 0.5 s window puts
+        # both decisions on the same poll and hands the outcome to thread
+        # scheduling -- the same flake this seam already paid for once. At 0.15 s
+        # the poll two ticks away sees the stop long before a stall can be judged,
+        # and the claim is untouched: the stop is still inside the window.
         flag = {"stop": False}
 
         def _stopper() -> None:
-            time.sleep(0.3)
+            time.sleep(0.15)
             flag["stop"] = True
 
         threading.Thread(target=_stopper, daemon=True).start()
