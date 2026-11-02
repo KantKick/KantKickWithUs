@@ -46,12 +46,13 @@ is waiting for and the rest of the screen keeps moving.
 """
 from __future__ import annotations
 
+import re
 import threading
 from typing import Any
 
 from rich.markup import escape
 from rich.text import Text
-from textual import on
+from textual import on, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -60,6 +61,7 @@ from textual.widgets import (Button, Footer, Header, Input, Label, OptionList,
                              RichLog, Static, TabbedContent, TabPane)
 from textual.widgets.option_list import Option
 
+import cover
 import parallel
 import zaku_tui
 import zaku_webapp
@@ -197,7 +199,9 @@ class Zaku(App[None]):
     .hut { width: 1fr; height: 1fr; margin: 0 1 0 0; }
     OptionList { height: 1fr; border: round $primary 40%; }
     #target { height: 3; border: tall $accent; }
-    #library { height: 6; border: round $primary 25%; }
+    .foot { height: 15; }
+    #library { height: 1fr; border: round $primary 25%; }
+    #art { width: 64; height: 15; padding: 0 1; }
     #log { height: 1fr; border: round $secondary 40%; }
     #fix-fields { height: 5; }
     #fix-fields Input { width: 1fr; }
@@ -230,6 +234,8 @@ class Zaku(App[None]):
         self._rows: dict[str, list[zaku_tui.Row]] = {}
         self._sigs: dict[str, Any] = {}
         self._log_sig: tuple = ()
+        self._art_id = ""
+        self._art_timer: Any = None
         self.model = Model(server, self._woken_from_thread)
 
     # -- wiring ---------------------------------------------------------
@@ -255,8 +261,14 @@ class Zaku(App[None]):
                     yield Button("run", id="run", variant="primary")
                     yield Button("add to the library", id="add")
                     yield Button("rescan", id="rescan")
-                yield Static("the library -- enter fills the box", classes="heading")
-                yield OptionList(id="library")
+                with Horizontal(classes="foot"):
+                    with Vertical(classes="hut"):
+                        yield Static("the library -- enter fills the box",
+                                     classes="heading")
+                        yield OptionList(id="library")
+                    # The cover art for whatever the box or the library is
+                    # pointing at, drawn by `cover.py` from a PNG and `zlib`.
+                    yield Static(id="art")
             with TabPane("fixes", id="fixes"):
                 yield Static("a catalogue, read-only until you fetch",
                              classes="heading")
@@ -318,6 +330,7 @@ class Zaku(App[None]):
         self.query_one("#fix_out", Input).value = model.fix_out
         self.query_one("#fix_sources", OptionList).highlighted = 0
         self._sync()
+        self._art_later()
         self.set_interval(0.25, self._tick)
 
     def on_unmount(self) -> None:
@@ -661,6 +674,85 @@ class Zaku(App[None]):
         self.model._forget(service)
         self._sync()
 
+    # -- the cover art --------------------------------------------------
+
+    def _candidate_appid(self) -> str:
+        """Which game the pane should be drawing, if any.
+
+        The highlighted library row first, because that is a game the operator
+        has; then the first number in the box, because that is a game they just
+        typed. A folder path has no art and returns nothing, which is the honest
+        answer rather than the last game's logo still sitting there.
+        """
+        row = self._row_at("library",
+                           self.query_one("#library", OptionList).highlighted)
+        if row is not None and row.key.startswith("folder:") and row.detail:
+            first = row.detail.split(" · ")[0].strip()
+            if first.isdigit():
+                return first
+        for token in re.split(r"[\s,;]+", self._target_text()):
+            if token.isdigit():
+                return token
+        return ""
+
+    def _art_later(self) -> None:
+        """Ask for art once the box has stopped moving.
+
+        Debounced because the box is typed into one character at a time and
+        `4019220` passes through five other ids on the way in; a fetch per
+        keystroke would be six requests for five images nobody sees.
+        """
+        if self._art_timer is not None:
+            self._art_timer.stop()
+        self._art_timer = self.set_timer(0.35, self._art_now)
+
+    def _art_now(self) -> None:
+        self._art_timer = None
+        appid = self._candidate_appid()
+        if not appid:
+            if self._art_id:
+                self._art_id = ""
+                self.query_one("#art", Static).update("")
+            return
+        if appid == self._art_id:
+            return
+        self._art_id = appid
+        self.query_one("#art", Static).update(
+            f"[dim]cover art · {escape(appid)} …[/dim]")
+        self._fetch_art(appid)
+
+    @work(thread=True, exclusive=True, group="art")
+    def _fetch_art(self, appid: str) -> None:
+        """Fetch on a thread: a store front that takes eight seconds to 404 must
+        not stop the pane drawing, and `exclusive` means the id last typed wins."""
+        data = cover.fetch(appid)
+        try:
+            self.call_from_thread(self._show_art, appid, data)
+        except Exception:                                  # noqa: BLE001
+            pass                      # between `exit` and `on_unmount`
+
+    def _show_art(self, appid: str, data: bytes | None) -> None:
+        """Draw what came back, or say why there is nothing to draw."""
+        if appid != self._art_id:
+            return                    # the operator moved on while this was out
+        panel = self.query_one("#art", Static)
+        if not data:
+            panel.update(f"[dim]{escape(appid)} has no cover art on the store"
+                         "[/dim]")
+            return
+        try:
+            picture = cover.decode(data)
+        except Exception as exc:                           # noqa: BLE001
+            # Any failure at all, because the alternative is a front end that
+            # dies on an asset it could not read -- and the sentence is more
+            # useful than a traceback over a picture nobody needs.
+            panel.update(f"[dim]cover art could not be read: {escape(str(exc))}"
+                         "[/dim]")
+            return
+        width = max((panel.size.width or 0) - 2, 24)
+        height = max(panel.size.height or 0, 10)
+        panel.update(Text("\n").join(cover.cells(picture, width, height)))
+
     # -- keys and events ------------------------------------------------
 
     def action_view(self, which: str) -> None:
@@ -708,6 +800,8 @@ class Zaku(App[None]):
     def _highlighted(self, event: OptionList.OptionHighlighted) -> None:
         if event.option_list.id == "runs_list":
             self._draw_log()
+        elif event.option_list.id == "library":
+            self._art_later()
 
     @on(OptionList.OptionSelected)
     def _selected(self, event: OptionList.OptionSelected) -> None:
@@ -743,6 +837,10 @@ class Zaku(App[None]):
     @on(Input.Submitted, "#target")
     def _target_entered(self) -> None:
         self.action_run_now()
+
+    @on(Input.Changed, "#target")
+    def _target_changed(self) -> None:
+        self._art_later()
 
     @on(Button.Pressed)
     def _button(self, event: Button.Pressed) -> None:
@@ -793,6 +891,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-running", type=int, default=0,
                        help="runs in flight at once (default: the CLI's)")
     args = parser.parse_args(argv)
+    # The same call the plain front end makes: this draws `▀` for every cell of a
+    # logo, and a Windows console whose code page is not UTF-8 would raise on the
+    # first one instead of drawing it.
+    zaku_tui.utf8_stdout()
     server = zaku_webapp.Server(root=args.root or None,
                                 auth_dir=args.auth_dir or "",
                                 max_running=args.max_running)

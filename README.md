@@ -3085,7 +3085,8 @@ because that is what its name says) → **run** (phase, bar, rate, ETA, log tail
 **What it does not have is cover art.** Shino draws a JPEG at two pixels per cell
 as `▀`, and nothing in the standard library decodes JPEG. The wordmark is the
 substitute; a dependency for six rows of a header is not worth the property the
-rest of the tool keeps.
+rest of the tool keeps. `zaku tui --textual` draws the art, from the store's PNG
+logo rather than its JPEG header — see below.
 
 `--render-once` is not a debugging leftover: a suite has no terminal, so a front end
 that cannot render one frame to a pipe is a front end nothing can assert anything
@@ -3116,6 +3117,17 @@ scroll while it updates. What it does not change is anything below the widgets �
 `creds_rows`, `targets`) and drives `zaku_tui.App`'s own handlers, so both front
 ends offer the same kinds with the same default flags and print the same sentence
 when the server refuses.
+
+**Cover art is drawn in the get pane**, from `/steam/apps/<appid>/logo.png`. It is
+a PNG because it has to be: Textual ships no image decoder and neither does
+anything it depends on, so `cover.py` decodes PNG itself — `zlib` and the five
+per-scanline filters — and draws it two pixels to a cell with `▀`, which is the
+one thing `zaku_tui.py` could not do. Steam's `header.jpg`, the 460×215 art the
+page uses, is JPEG and would mean adding Pillow for a picture nobody can read at
+56 columns; the logo is already a wordmark, and it arrives on transparency,
+composited onto a fixed dark background so the art does not change colour with
+the operator's theme. A game the store does not list gets a sentence instead, and
+an answer that arrives for an id the box has moved past is dropped.
 
 The panes are the page's: **get** (pick a subject, type a box, choose one of the
 actions `KINDS` allows for it, and its flags sit under them), **fixes** (the four

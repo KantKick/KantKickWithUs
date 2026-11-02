@@ -24,14 +24,73 @@ from __future__ import annotations
 
 import asyncio
 import os
+import struct
 import tempfile
 import threading
+import zlib
 
-from textual.widgets import Input, OptionList, RichLog, TabbedContent
+from textual.widgets import Input, OptionList, RichLog, Static, TabbedContent
 
+import cover
 import zaku_textual
 import zaku_tui
 import zaku_webapp
+
+def _png(width: int, height: int, rows: list[list[tuple[int, int, int, int]]],
+         filters: list[int] | None = None) -> bytes:
+    """A PNG, encoded with one filter per row, so the decoder meets all five."""
+    kinds = filters or [0] * height
+    raw = bytearray()
+    previous = [0] * (width * 4)
+    for y in range(height):
+        flat: list[int] = []
+        for pixel in rows[y]:
+            flat.extend(pixel)
+        bpp = 4
+        encoded: list[int] = []
+        for i, value in enumerate(flat):
+            left = flat[i - bpp] if i >= bpp else 0
+            above = previous[i]
+            corner = previous[i - bpp] if i >= bpp else 0
+            kind = kinds[y]
+            if kind == 0:
+                predict = 0
+            elif kind == 1:
+                predict = left
+            elif kind == 2:
+                predict = above
+            elif kind == 3:
+                predict = (left + above) >> 1
+            else:
+                estimate = left + above - corner
+                pa, pb, pc = (abs(estimate - left), abs(estimate - above),
+                              abs(estimate - corner))
+                predict = (left if (pa <= pb and pa <= pc)
+                           else above if pb <= pc else corner)
+            encoded.append((value - predict) & 0xFF)
+        raw.append(kinds[y])
+        raw.extend(encoded)
+        previous = flat
+
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        return (struct.pack(">I", len(payload)) + kind + payload
+                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b""))
+
+
+def _raw_png(width: int, height: int, colour: int, raw: bytes,
+             extra: bytes = b"") -> bytes:
+    """A PNG for the colour types `_png` does not write: grey and palette."""
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        return (struct.pack(">I", len(payload)) + kind + payload
+                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, colour, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + extra
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 RESULTS: list[tuple[str, bool, str]] = []
 
@@ -255,6 +314,90 @@ async def _checks() -> None:
                not in str([row.label + row.detail + row.note
                            for row in app._rows.get("cred_list") or []]),
                "the value is in the row list")
+
+        # --- cover art. The decoder first: a PNG built here with one filter per
+        # row, so all five are exercised against pixels whose answer is known.
+        pixels = [
+            [(255, 0, 0, 255), (0, 255, 0, 255)],
+            [(0, 0, 255, 255), (0, 0, 0, 0)],
+            [(255, 255, 0, 255), (0, 255, 255, 128)],
+            [(255, 0, 255, 255), (128, 128, 128, 255)],
+            [(10, 20, 30, 255), (40, 50, 60, 255)],
+        ]
+        png = _png(2, 5, pixels, filters=[0, 1, 2, 3, 4])
+        picture = cover.decode(png)
+        record("cover: a PNG decodes through all five filters",
+               (picture.width, picture.height) == (2, 5)
+               and [picture.at(x, y) for y in range(5) for x in range(2)]
+               == [pixel for row in pixels for pixel in row],
+               f"{picture.width}x{picture.height}")
+
+        grey = cover.decode(_raw_png(2, 1, 0, b"\x00\x00\x7f"))
+        record("cover: a grey PNG is read as grey, not refused",
+               (grey.at(0, 0), grey.at(1, 0))
+               == ((0, 0, 0, 255), (127, 127, 127, 255)),
+               str((grey.at(0, 0), grey.at(1, 1)))
+               if grey.height > 1 else str(grey.at(1, 0)))
+        palette = cover.decode(_raw_png(
+            2, 1, 3, b"\x00\x00\x01",
+            extra=struct.pack(">I", 6) + b"PLTE" + b"\xff\x00\x00\x00\x00\xff"
+            + struct.pack(">I", zlib.crc32(b"PLTE\xff\x00\x00\x00\x00\xff"))))
+        record("cover: and a palette PNG through its table",
+               (palette.at(0, 0), palette.at(1, 0))
+               == ((255, 0, 0, 255), (0, 0, 255, 255)),
+               str(palette.at(0, 0)))
+
+        lines = cover.cells(picture, 8, 3)
+        record("cover: the art is exactly the cells it was asked for, half a "
+               "block each",
+               len(lines) == 3 and all(len(line.plain) == 8 for line in lines)
+               and all(set(line.plain) == {"▀"} for line in lines),
+               f"{[len(line.plain) for line in lines]}")
+        clear = cover.cells(cover.decode(_png(1, 2, [[(0, 0, 0, 0)],
+                                                     [(0, 0, 0, 0)]])), 1, 1)[0]
+        record("cover: a transparent logo is painted onto the pane's own "
+               "background rather than the terminal's",
+               bool(clear.spans) and "rgb(12,14,18) on rgb(12,14,18)"
+               in str(clear.spans[0].style),
+               str(clear.spans[0].style) if clear.spans else "no span")
+
+        # --- and the pane. `cover.fetch` is stood in for, so this needs no
+        # network and the answer is the PNG above.
+        real_fetch = cover.fetch
+        cover.fetch = lambda appid, **kw: png
+        try:
+            app._art_id = "736260"
+            app._show_art("736260", png)
+            await pilot.pause()
+            drawn = str(app.query_one("#art", Static).render())
+            record("textual: the get pane draws the cover art it fetched",
+                   "▀" in drawn, drawn[:40].replace("\n", " / "))
+            app._show_art("736260", None)
+            await pilot.pause()
+            said = str(app.query_one("#art", Static).render())
+            record("textual: and says so, by id, when the store has none",
+                   "no cover art" in said, said[:60])
+            app._show_art("999", png)
+            await pilot.pause()
+            record("textual: an answer for an id the box has left behind is "
+                   "dropped",
+                   "▀" not in str(app.query_one("#art", Static).render()),
+                   "the stale art was drawn")
+
+            app.query_one("#target", Input).value = "736260"
+            await pilot.pause()
+            record("textual: the id in the box is the game the art is for",
+                   app._candidate_appid() == "736260", app._candidate_appid())
+            app.query_one("#target", Input).value = "D:/Games/Some Game"
+            await pilot.pause()
+            record("textual: and a path has no art, rather than the last "
+                   "game's logo left on screen",
+                   app._candidate_appid() == "", app._candidate_appid())
+        finally:
+            cover.fetch = real_fetch
+            if app._art_timer is not None:
+                app._art_timer.stop()
+                app._art_timer = None
 
     app.model.stream.close()
 

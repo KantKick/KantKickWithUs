@@ -4,18 +4,44 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2543** distinct: `zaku_check` 2039, read off the
+Repo: this directory. Tests: **2553** distinct: `zaku_check` 2039, read off the
 2026-10-31 run -- **2039 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-31 edit; plus `textual_check` 22, measured 2026-11-02 and
+reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2586** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2596** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
 
+> **2026-11-02, the get pane draws cover art, and the decoder is `zlib`.**
+> `cover.py` reads Steam's `/logo.png` and draws it two pixels to a cell with `▀`.
+> It decodes PNG itself because **Textual has no image decoder and neither does
+> any of its dependencies** -- markdown-it-py, mdit-py-plugins, platformdirs,
+> pygments, rich, typing-extensions -- so "a decoder it already depends on" is
+> the standard library's `zlib`. All five scanline filters, colour types 0, 2, 3,
+> 4 and 6; 8-bit only, and a 16-bit or Adam7 file is refused by name rather than
+> drawn as convincing noise.
+>
+> **The logo and not the header, and that is a trade worth stating.** `header.jpg`
+> is the 460x215 art the page uses and it is JPEG; nothing here reads JPEG without
+> Pillow. The logo is a wordmark on transparency, which is what a text pane wants
+> anyway. Measured on `736260`: 1063x362, **112 ms** to decode, and identical to
+> Pillow at the first, middle and last pixel. A game the store does not list --
+> all of `4019220`'s asset paths answer 404 -- gets a sentence, not a crash and
+> not the previous game's logo left on screen.
+>
+> The fetch is debounced by 0.35 s and runs on a worker, because `4019220` is
+> typed a character at a time and five of those prefixes are ids that do not
+> exist; an answer that lands after the box has moved on is dropped.
+>
+> Measured: `textual_check` **32 passed, 0 failed** (ten new: the five filters,
+> grey, palette, the cell geometry, the transparency composite, and the pane --
+> including the stale answer and the no-art sentence); `zaku_check` **2039
+> passed, 0 failed**.
+>
 > **2026-11-02, the front end got a real widget toolkit, behind a flag.**
 > `zaku tui --textual` is `zaku_textual.py`: Textual 8 over the same `Server`,
 > with four panes, a live log, mouse support and dialogs. `zaku tui` is unchanged
