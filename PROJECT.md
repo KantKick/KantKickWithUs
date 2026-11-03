@@ -144,11 +144,12 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 1848
+python zaku_check.py                         # 2080
 python prep_check.py                         # 58
 python selftest.py                           # 482
+python textual_check.py                      #  32, the terminal front end (needs textual)
 python manifest_check.py                     # 48
-python _redability.py                        # 319 mutations, a child process each
+python _redability.py                        # 354 mutations, a child process each
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
@@ -156,7 +157,7 @@ The driver's baseline and every mutation child run with **no network**: a
 non-loopback request is refused immediately and counted in the `offline:` line,
 because the live store and catalogue calls it used to make (67 of them, each with
 a 20-second timeout) are what made a slow network look like a hung sweep.
-Baseline **1029 checks, 0 failed, ~55 s**; a full run is **~4.8 hours** (319 ×
+Baseline **1029 checks, 0 failed, ~55 s**; a full run is **~5.4 hours** (354 ×
 ~55 s), so it is a background job, and `--only` is what a commit needs.
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
@@ -171,7 +172,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py && python zaku_scratch.py
 ```
 
-**2330 distinct checks, 2378 with `manifest_check` added** - no
+**2594 distinct checks, 2628 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 The last command is the residue sweep, and it is a check rather than a tidy-up
@@ -182,9 +183,12 @@ prints any entry in `%TEMP%` whose name starts with one of the prefixes
 behind; it reads nothing of the repository. **`0 leftovers`, exit 0** on this
 checkout after all seven suites.
 
-> Updated 2026-10-25. `zaku_check` **1848** (1848 passed, no environment
+> Updated 2026-11-03. `zaku_check` **2080** (2080 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
-> `manifest_check` **48** -- **2330**, **2378** with it. The latest twenty-two are
+> `textual_check` **32** (needs `textual` installed),
+> `manifest_check` **48** -- **2594**, **2628** with it; mutations **354**, up from
+> 319. The 232 `zaku_check` gained are the terminal front end's and the uploader's;
+> before them the twenty-two were
 > the fix panel's, in `_webapp_checks` -- `/api/fixes` over a socket, the `fixapply`
 > job the page starts, the page's own markers, and the four stores behind
 > `/api/credential` with the providers that read them; before them the 41

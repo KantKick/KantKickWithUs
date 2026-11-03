@@ -3901,22 +3901,25 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 1848 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
+python zaku_check.py     # 2080 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
+python textual_check.py  #  32 checks, the terminal front end; needs `textual` installed
 python buildinfo_check.py# 183 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 319 mutations, each shown to turn a check red
+python _redability.py    # 354 mutations, each shown to turn a check red
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2330 distinct checks across the suites above; 2378 with `manifest_check`.**
+**2594 distinct checks across the suites above; 2628 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
 58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the
-1848** — adding them again is what made the previous `1679` wrong. Only
+2080** — adding them again is what made the previous `1679` wrong. Only
 `manifest_check` is
-genuinely additional. (These figures are read off the **2026-10-25** runs. The last
+genuinely additional. (These figures are read off the **2026-11-03** runs; `zaku_check` gained 232
+since 2026-10-25 -- the terminal front end's and the uploader's -- and mutations
+went 319 -> 354. Of the 1848 read on 2026-10-25, the last
 twenty-two are `_webapp_checks`', for the fix panel, `/api/fixes` and the four
 credentials — six for the four-source panel, sixteen for the credential rows, the
 Test probe and the Fetch that spends them; before them the 41
@@ -3958,7 +3961,7 @@ how many it refused: the baseline is **1029 checks, 0 failed, ~55 s, 53 refused
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
-The full sweep is therefore bounded, not hung: **319 mutations × ~55 s ≈ 4.8
+The full sweep is therefore bounded, not hung: **354 mutations × ~55 s ≈ 5.4
 hours**, so it is a background run. `--only` remains the thing a commit needs.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
@@ -4209,20 +4212,14 @@ has: a text area of files or folders to carry in (one path per line, sent as one
 folder panel and the Games panel have them, because a Pack can be started
 from either.
 
-**One thing it still cannot do:**
-
-- **`--allow-in-steam-library` is a refusal with no control attached.** The
-  refusal carries a `code` (`fdf03e0`) and the page can show which one it was,
-  but there is no checkbox, so the only way past it is the command line. This is
-  worth drawing **only when the folder the page names would actually refuse**,
-  which is not every folder — a control that is always there for a condition
-  that is usually false teaches the operator to ignore it.
-
-Three more are declared in the server's kind table and reachable only by hand,
-which is the same defect at a smaller size: `--os` and `--provider` have no
-control on the page, so `zaku auto` there always takes the parser's defaults
-(`--os windows`, and the first configured provider). The flags work; the page
-just never sends them.
+**All three `auto` options have controls, and this passage used to say they did
+not** (`PLAN.md` §4 carries the correction). `--os` and `--provider` are selects
+filled from `/api/status`, and `#allow-lib-label` is a checkbox shown **only
+when `/api/check-folder` says the named folder would be refused** — a control
+that is always present for a condition that is usually false is a control the
+operator learns to ignore. `_web_page_checks` holds all three, and holds them as
+pairs: each needs its element *and* the JS line that sends it, because an
+element with no reader is a picture of a control.
 
 Also undecided, and deliberately: `.desktop` is for a Linux host and this is
 Windows; the token travels as `?token=` on the event stream because an
