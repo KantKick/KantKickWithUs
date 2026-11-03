@@ -2415,7 +2415,8 @@ def _tui_checks(record) -> None:
     _sources = zaku_tui.sources_rows(_entries)
     record("tui: the source list starts with what you can start, then the library",
             [row.key for row in _sources]
-            == ["app", "pairs", "package", "directory", "folder:C:/there", "folder:"],
+            == ["app", "pairs", "package", "directory", "file",
+                "folder:C:/there", "folder:"],
             str([row.key for row in _sources]))
     # **The first row is the download, and it says so.** The four ways to start
     # something came last, under every row of the library, so a machine with ten
@@ -8288,9 +8289,13 @@ def _fetch_job_checks(record) -> None:
     # are declared here. A kind whose verb is not in this table is a kind whose
     # positional nothing has an opinion about, which is the state this table
     # exists to end.
+    # `upload` reads its positional as a single file, and it is the same "file"
+    # `batch` is declared as -- which is why the entry is not the interesting
+    # part: the check is that a kind cannot be added without one.
     _POSITIONAL = {"scan": "folder", "fix": "folder", "crack": "folder",
                    "archive": "folder", "fixapply": "folder",
                    "luatools": "package", "verify": "app", "batch": "file",
+                   "upload": "file",
                    "auto": "app", "getraw": "pairs", "fixes": "app"}
     _undeclared = [f"{k}->{v['verb']}" for k, v in web_mod.KINDS.items()
                    if v["verb"] not in _POSITIONAL]
@@ -8361,10 +8366,53 @@ def _fetch_job_checks(record) -> None:
     # is still the thing the kind's target names, and so still has to be
     # declared rather than inferred.
     record("web: every kind says whether its target is a folder, an app, a "
-           "package or a set of pairs",
-           all(k.get("subject") in ("folder", "app", "package", "pairs")
+           "package, a file or a set of pairs",
+           all(k.get("subject") in ("folder", "app", "package", "pairs",
+                                    "file")
                for k in web_mod.KINDS.values()),
            str({k: v.get("subject") for k, v in web_mod.KINDS.items()}))
+
+    # --- sending an archive is a control, not a command line ----------------
+    #
+    # The page and the terminal both derive their actions from `KINDS`, filtered
+    # by subject, so one entry is a control in both. **The subject has to be
+    # `file`**: `zaku upload` takes the archive, not the folder it came from, and
+    # a `folder` subject would hand it a directory and earn the refusal.
+    record("web: sending an archive is a kind whose target is a file, so the "
+           "page and the terminal both come by the control from one entry",
+           web_mod.KINDS["upload"]["subject"] == "file"
+           and web_mod.FILE_KINDS == ("upload",)
+           and "upload" not in web_mod.FOLDER_KINDS
+           and "upload" not in web_mod.DOWNLOAD_KINDS,
+           str({k: web_mod.KINDS[k].get("subject")
+                for k in web_mod.KINDS if k == "upload"}))
+
+    _up_flags = web_mod.Server()._argv(
+        "upload", r"C:\Games\Baba Is You [ZAKURO].7z",
+        {"to": "fileditch,0807", "dry_run": True})
+    try:
+        cli_mod.build_parser().parse_args(_up_flags)
+        _up_ok, _up_why = True, ""
+    except SystemExit:
+        _up_ok, _up_why = False, " ".join(_up_flags)
+    record("web: and the argv it builds for an upload is one the command takes",
+           _up_ok and _up_flags[:2] == ["upload",
+                                        r"C:\Games\Baba Is You [ZAKURO].7z"]
+           and "--to" in _up_flags and "fileditch,0807" in _up_flags,
+           _up_why or " ".join(_up_flags))
+
+    # The terminal's row model reads the same table, so the row exists in both
+    # front ends without a second list -- and `SUBJECT_OF` is what turns it into
+    # the upload action instead of quietly defaulting to an app, which is how a
+    # row used to end up offering `auto` to a typed path.
+    import zaku_tui as _tui_mod
+    record("tui: the upload row is in the source list, its subject is the "
+           "kind's own, and the action behind it is `KINDS`' -- not a menu "
+           "written here",
+           any(row.key == "file" for row in _tui_mod.sources_rows([]))
+           and _tui_mod.SUBJECT_OF.get("file") == "file"
+           and [row.key for row in _tui_mod.action_rows("file")] == ["upload"],
+           str([row.key for row in _tui_mod.action_rows("file")]))
 
     # The kinds the page offers on a folder that already exists, and nothing else.
     record("web: a folder row is offered the folder kinds and nothing else",
@@ -8740,6 +8788,568 @@ def _fetch_job_checks(record) -> None:
     fetch_mod._phase(None, "ignored")
     fetch_mod._progress(None, 5, 10)
     record("get: _phase and _progress are no-ops without a job", True)
+
+
+def _upload_checks(record) -> None:
+    """The uploader: the bytes on the wire, and the refusals before they go.
+
+    Offline by construction -- `upload.urllib.request.urlopen` is replaced, the
+    way every other seam in this file does it -- and what is asserted is the
+    request that *would* have gone out: method, URL, headers and body. That is
+    the part a third-party API can get wrong silently, and it is the part no
+    amount of reading the docs twice settles.
+
+    **Three shapes are checked rather than described**, because each has
+    already been a defect elsewhere in this repository: a token in a URL (it
+    ends up in logs), an answer that is an HTML page where JSON was expected
+    (the tool reported a decoder error instead of the host), and a host whose
+    limit is discovered after the bytes were spent.
+    """
+    import archive as archive_mod
+    import upload as up
+
+    work = Path(tempfile.mkdtemp(prefix="zaku-upload-"))
+    payload = b"zaku" * 4096
+    made = work / "Baba Is You [ZAKURO].zip"
+    made.write_bytes(payload)
+    tiny = work / "tiny.bin"
+    tiny.write_bytes(b"0123456789")
+
+    class _Reply:
+        def __init__(self, payload, code=200, headers=None):
+            self.payload = (payload if isinstance(payload, bytes)
+                            else json.dumps(payload).encode("utf-8"))
+            self.code = code
+            self.headers = headers or {}
+
+        def read(self, *_args):
+            return self.payload
+
+        def getcode(self):
+            return self.code
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return False
+
+    def _serve(routes):
+        """An opener that records each request and answers the first match."""
+        seen: list[dict] = []
+
+        def opener(request, timeout=None):
+            data = getattr(request, "data", None)
+            body = data.read() if hasattr(data, "read") else (data or b"")
+            if isinstance(body, str):
+                body = body.encode("utf-8")
+            seen.append({"url": request.full_url,
+                         "method": request.get_method(),
+                         "headers": {k.title(): v
+                                     for k, v in request.header_items()},
+                         "body": body})
+            for match, answer in routes:
+                if match in request.full_url:
+                    return answer if isinstance(answer, _Reply) else _Reply(answer)
+            raise AssertionError(
+                f"unexpected request {request.get_method()} {request.full_url}")
+
+        return opener, seen
+
+    real_open = up.urllib.request.urlopen
+
+    # ---- the registry. Four were given; three have a published contract.
+    listing = up.available()
+    record("upload: the five hosts are listed, and the one with no readable "
+           "contract is not silently dropped",
+           [row["key"] for row in listing]
+           == ["fileditch", "0807", "dropdrive", "vikingfile", "mocha"]
+           and [row["key"] for row in listing if row["implemented"]]
+           == ["fileditch", "0807", "dropdrive", "vikingfile"],
+           str([row["key"] for row in listing]))
+    mocha = listing[-1]
+    record("upload: Mocha's refusal names the endpoint and the status that "
+           "makes it unreadable, rather than calling it unsupported",
+           "401" in mocha["why"] and "/api/files/transfers" in mocha["why"],
+           mocha["why"][:120])
+
+    try:
+        up.send(made, "mocha")
+        refused = ""
+    except up.Refused as exc:
+        refused = str(exc)
+    record("upload: asking for it anyway is refused by name",
+           "Mocha" in refused and "cannot be uploaded" in refused,
+           refused[:120])
+
+    try:
+        up.send(made, "fileditchh")
+        unknown = ""
+    except up.Refused as exc:
+        unknown = str(exc)
+    record("upload: an unknown host is a refusal that lists the real keys, not "
+           "a fallback -- `--to fileditchh` uploading to FileDitch anyway "
+           "would be a wrong answer with nothing to show it",
+           "unknown host" in unknown and "fileditch" in unknown
+           and "dropdrive" in unknown, unknown[:140])
+
+    # ---- FileDitch: a raw PUT, the file as the body.
+    opener, seen = _serve([("upload.php", {
+        "success": True, "url": "https://itsfileditchfiles.st/aa/bb/game.zip",
+        "filename": made.name, "size": len(payload)})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(made, "fileditch", token="tok-secret")
+    finally:
+        up.urllib.request.urlopen = real_open
+    wire = seen[0] if seen else {"url": "", "method": "", "headers": {},
+                                 "body": b""}
+    record("upload: FileDitch is a PUT with the file as the body, its name in "
+           "the query, and Content-Length set because urllib will not send a "
+           "file body without one",
+           wire["method"] == "PUT"
+           and "filename=Baba%20Is%20You%20%5BZAKURO%5D.zip" in wire["url"]
+           and wire["headers"].get("Content-Length") == str(len(payload))
+           and wire["body"] == payload
+           and rows[0].ok and rows[0].url.endswith("game.zip"),
+           f"{wire['method']} {wire['url']} {wire['headers']}")
+    record("upload: the token rides in the Authorization header and nowhere in "
+           "the URL -- FileDitch's own documentation says a URL ends up in "
+           "logs, histories and Referer headers",
+           "tok-secret" not in wire["url"]
+           and wire["headers"].get("Authorization") == "Bearer tok-secret")
+
+    # ---- a limit is a refusal before the bytes, not a 413 after them.
+    guarded = up.HOSTS
+    attempted: list[int] = []
+
+    def _never(*_args, **_kwargs):
+        attempted.append(1)
+        raise AssertionError("a socket was opened")
+
+    up.HOSTS = (up.Host("fileditch", "FileDitch", "https://x", 10, "raw PUT"),)
+    up.urllib.request.urlopen = _never
+    try:
+        over = up.send(made, "fileditch")
+    finally:
+        up.urllib.request.urlopen = real_open
+        up.HOSTS = guarded
+    record("upload: a file over the host's limit is refused before anything is "
+           "sent, and the message carries both numbers",
+           not over[0].ok and "limit" in over[0].error and not attempted,
+           over[0].error[:120])
+
+    # ---- the proof-of-work, against the rule 0807 documents.
+    nonce = up.solve("abc123", 8)
+    record("upload: the solution is the smallest nonce whose sha256 has the "
+           "leading zero bits the challenge asked for",
+           up.leading_zero_bits(
+               hashlib.sha256(f"abc123.{nonce}".encode()).digest()) >= 8,
+           f"nonce={nonce}")
+    record("upload: leading zeros are counted across byte boundaries, so a "
+           "digest cannot satisfy a challenge on the wrong bytes",
+           up.leading_zero_bits(b"\x00\x0f") == 12
+           and up.leading_zero_bits(b"\xff") == 0)
+    # **The two hosts do not agree on the separator, and that is measured.**
+    # DropDrive answered `403 Proof of work failed` to the dot form 0807
+    # documents, and accepted the plain concatenation; the default is 0807's
+    # because it publishes its rule, and DropDrive's sender passes `""`.
+    plain = up.solve("chal-1", 4, separator="")
+    record("upload: DropDrive's challenge is the prefix concatenated with the "
+           "nonce and no separator -- the dot form it was first written with "
+           "is the one the live endpoint refused",
+           up.leading_zero_bits(
+               hashlib.sha256(f"chal-1{plain}".encode()).digest()) >= 4
+           and up.leading_zero_bits(
+               hashlib.sha256(f"chal-1.{plain}".encode()).digest()) < 4,
+           f"nonce={plain}")
+
+    # ---- 0807: the challenge in the body, and the deletion link kept.
+    opener, seen = _serve([
+        ("/pow", {"id": "5d57", "ts": 1793672080849, "bits": 4,
+                   "sig": "sig-abc", "ttl": 360000}),
+        ("/upload", {"url": "https://0807.st/AbC.zip",
+                      "deletion_url": "https://0807.st/d/tok",
+                      "name": made.name, "size": len(payload)})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(made, "0807")
+    finally:
+        up.urllib.request.urlopen = real_open
+    body = seen[1]["body"] if len(seen) > 1 else b""
+    record("upload: an anonymous 0807 upload attaches every proof-of-work "
+           "field the document names, with the file in the same body",
+           all(f'name="{field}"'.encode() in body for field in
+               ("pow_id", "pow_ts", "pow_bits", "pow_sig", "pow_nonce"))
+           and b"5d57" in body and payload in body
+           and b'filename="Baba Is You [ZAKURO].zip"' in body,
+           f"{len(seen)} requests, body {len(body)} bytes")
+    record("upload: and the deletion link is kept, because an anonymous upload "
+           "cannot be removed any other way",
+           rows[0].deletion == "https://0807.st/d/tok"
+           and rows[0].url == "https://0807.st/AbC.zip",
+           rows[0].to_dict().__repr__()[:140])
+    record("upload: 0807's challenge request carries a user-agent, because its "
+           "Cloudflare front answers one without with `403 error code 1010` "
+           "-- measured: curl and a browser string get 200, Python's own "
+           "`Python-urllib/3.x` does not, and the failure lands before a byte "
+           "of the file is sent",
+           len(seen) > 1
+           and "urllib" not in seen[0]["headers"].get("User-Agent", "")
+           and bool(seen[0]["headers"].get("User-Agent")),
+           f"{seen[0]['headers'] if seen else 'no challenge request'}")
+
+    # ---- DropDrive: declared parts, in order, the last one marked.
+    chunk = 4
+    opener, seen = _serve([
+        ("/api/config", {"chunkSizeBytes": chunk, "maxFileSizeGB": 200,
+                          "powDifficulty": 4, "allowAnonymousUploads": True}),
+        ("/api/upload/pow-challenge", {"success": True,
+                                       "challenge": "chal-1",
+                                       "difficulty": 4}),
+        ("/api/upload/init", {"sessionId": "S-1",
+                              "storageServerUrl": "https://node.example/",
+                              "chunkSize": chunk}),
+        ("/files/S-1/0", {"ok": True}),
+        ("/files/S-1/1", {"ok": True}),
+        ("/files/S-1/2", {"ok": True}),
+        ("/api/upload/complete", {"downloadUrl": "/d/xyz",
+                                  "fileId": "F-1"})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "dropdrive")
+    finally:
+        up.urllib.request.urlopen = real_open
+    init = json.loads(seen[2]["body"]) if len(seen) > 2 else {}
+    parts = seen[3:6]
+    record("upload: DropDrive's session declares the part count from the "
+           "config's own part size, and solves the anonymous challenge when "
+           "there is no token",
+           init.get("totalChunks") == 3 and init.get("fileSize") == 10
+           and init.get("fileName") == "tiny.bin"
+           and init.get("powChallenge") == "chal-1"
+           and isinstance(init.get("powNonce"), int),
+           json.dumps(init)[:160])
+    record("upload: the parts go to the storage node in order, only the last is "
+           "marked `last`, and their bytes are the file",
+           [p["url"].rsplit("/", 1)[-1] for p in parts]
+           == ["0", "1", "2?last=1"]
+           and b"".join(p["body"] for p in parts) == b"0123456789",
+           str([p["url"] for p in parts]))
+    complete = json.loads(seen[-1]["body"]) if seen else {}
+    record("upload: completion names the session and the link comes back from "
+           "it, not from a guess at the URL shape",
+           complete.get("sessionId") == "S-1",
+           f"complete={complete}")
+    # **The real answer is relative.** Measured: a live completion returns
+    # `"downloadUrl": "/d/0RLY7ogl"`, and the first version of this printed it
+    # verbatim -- a link that goes nowhere, which no absolute fixture could have
+    # caught. The fixture is the measured shape now.
+    record("upload: a relative completion link is joined onto the host, because "
+           "DropDrive really answers `/d/0RLY7ogl` and printing that hands out "
+           "an address that goes nowhere",
+           rows[0].url == "https://dropdrive.rip/d/xyz",
+           rows[0].url)
+
+    # ---- a host that has turned anonymous uploads off says so.
+    opener, seen = _serve([("/api/config", {"chunkSizeBytes": 4,
+                                             "allowAnonymousUploads": False})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "dropdrive")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: an anonymous upload to a host that has disabled them is "
+           "refused with that reason, not a 401 in the middle of a session",
+           not rows[0].ok and "anonymous" in rows[0].error,
+           rows[0].error[:120])
+
+    # ---- HTML where JSON was promised. The status is 200, so only the body
+    # can tell -- and the answer has to be the host, not a decoder.
+    opener, seen = _serve([("upload.php", b"<!doctype html><h1>maintenance"
+                                           b"</h1>")])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(made, "fileditch")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: a 200 that is an HTML page is reported as the host's page, "
+           "not as a JSON error inside this tool",
+           not rows[0].ok and "not JSON" in rows[0].error
+           and "maintenance" in rows[0].error, rows[0].error[:140])
+
+    # ---- VikingFile: a plan, one PUT per part, then the completion that
+    # names them. **Measured against the live endpoint**, not read off the
+    # `/api` page: the part size scales with the file, each part goes to its
+    # own presigned URL, the ETag arrives in a response header, and the
+    # completion answers `"size"` as a string.
+    opener, seen = _serve([
+        ("/api/get-upload-url", {"uploadId": "UP-1", "key": "K-1",
+                                 "partSize": 4, "numberParts": 3,
+                                 "urls": ["https://pp1.example/a",
+                                          "https://pp2.example/b",
+                                          "https://pp3.example/c"]}),
+        ("pp1.example", _Reply(b"", 200, {"ETag": '"e1"'})),
+        ("pp2.example", _Reply(b"", 200, {"ETag": '"e2"'})),
+        ("pp3.example", _Reply(b"", 200, {"ETag": '"e3"'})),
+        ("/api/complete-upload", {"name": "tiny.bin", "size": "10",
+                                  "hash": "H-1",
+                                  "url": "https://vikingfile.com/f/H-1"})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "vikingfile", token="user-hash-9")
+    finally:
+        up.urllib.request.urlopen = real_open
+    plan = seen[0] if seen else {"url": "", "method": "", "headers": {},
+                                 "body": b""}
+    puts = [row for row in seen if row["method"] == "PUT"]
+    done = seen[-1]["body"] if seen else b""
+
+    def _field(body: bytes, name: str) -> str:
+        """One text field out of a multipart body, as it went on the wire."""
+        at = body.find(f'name="{name}"'.encode())
+        if at < 0:
+            return ""
+        start = body.find(b"\r\n\r\n", at) + 4
+        return body[start:body.find(b"\r\n", start)].decode("utf-8", "replace")
+
+    record("upload: VikingFile's plan is asked for with the file's size, and "
+           "the part size is read from the answer rather than assumed -- "
+           "measured: 52 bytes planned as one 10 MiB part, a declared 20 GB as "
+           "twenty of 1 GiB",
+           plan["method"] == "POST"
+           and plan["url"].endswith("/api/get-upload-url")
+           and _field(plan["body"], "size") == "10",
+           f"{plan['method']} {plan['url']} {_field(plan['body'], 'size')!r}")
+    record("upload: each part is a PUT to the URL the plan handed back, in "
+           "order, holding only its own bytes and nothing that would run on "
+           "into the next part",
+           [row["url"] for row in puts]
+           == ["https://pp1.example/a", "https://pp2.example/b",
+               "https://pp3.example/c"]
+           and [row["body"] for row in puts]
+           == [b"0123", b"4567", b"89"]
+           and [row["headers"].get("Content-Length") for row in puts]
+           == ["4", "4", "2"],
+           str([(row["url"], row["body"]) for row in puts]))
+    record("upload: a part PUT carries no Authorization, because the presigned "
+           "URL signs the host and nothing else -- and the token travels in "
+           "the completion's `user` field, which is the only place this API "
+           "takes one",
+           all("Authorization" not in row["headers"] for row in puts)
+           and _field(done, "user") == "user-hash-9"
+           and "user-hash-9" not in " ".join(row["url"] for row in seen),
+           f"{_field(done, 'user')!r} on {len(puts)} parts")
+    record("upload: the completion names every part by the ETag the node "
+           "answered, quoted exactly as it arrived -- a stripped quote is a "
+           "part the node does not recognise",
+           _field(done, "key") == "K-1"
+           and _field(done, "uploadId") == "UP-1"
+           and _field(done, "name") == "tiny.bin"
+           and [_field(done, f"parts[{i}][PartNumber]")
+                for i in range(3)] == ["1", "2", "3"]
+           and [_field(done, f"parts[{i}][ETag]")
+                for i in range(3)] == ['"e1"', '"e2"', '"e3"'],
+           done.decode("utf-8", "replace")[:200])
+    record("upload: a size that comes back as a string is still a number in "
+           "the answer -- measured: a live completion says `\"size\":\"52\"`, "
+           "and a byte count reaching a report as text is the only one that "
+           "does",
+           rows[0].ok and rows[0].size == 10
+           and isinstance(rows[0].size, int)
+           and rows[0].url == "https://vikingfile.com/f/H-1",
+           f"size={rows[0].size!r} {rows[0].url}")
+
+    # A plan that does not add up is refused before a byte moves: the part
+    # count cannot be revised once the parts are sent.
+    opener, seen = _serve([("/api/get-upload-url", {
+        "uploadId": "UP-2", "key": "K-2", "partSize": 8,
+        "numberParts": 2, "urls": ["https://pp9.example/a"]})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "vikingfile")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: a plan with fewer URLs than parts, or a part count that "
+           "does not divide the file, is refused by name before any part is "
+           "sent -- completing after the fact is a failure nobody can act on",
+           not rows[0].ok and "URLs" in rows[0].error
+           and not [row for row in seen if row["method"] == "PUT"],
+           rows[0].error[:160])
+
+    # ---- --dry-run resolves and checks, and opens nothing.
+    up.urllib.request.urlopen = _never
+    try:
+        rows = up.send(made, "fileditch,0807", dry_run=True)
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: --dry-run resolves every host and checks the limits without "
+           "opening a socket",
+           [row.host for row in rows] == ["FileDitch", "0807"]
+           and all(row.ok and not row.url for row in rows), str(
+               [row.to_dict() for row in rows])[:140])
+
+    # ---- are they up: an outside watcher's answer, and what it does *not* say
+    #
+    # `urlopen` again, and a feed written the way the real one is -- except in
+    # one detail that is the point: the rows are oldest-first here, while the
+    # live feed happens to publish newest-first. The answer is chosen by the
+    # stamp, so a reader that trusted position would report yesterday's `OFFLINE`
+    # and this block would still be green if it only ever had one row per host.
+    import datetime as _when
+    import contextlib as _capture
+    import io as _buffer
+
+    _now = _when.datetime.now(_when.timezone.utc)
+
+    def _stamp(minutes: int) -> str:
+        return (_now - _when.timedelta(minutes=minutes)).isoformat()
+
+    feed = {
+        "filehosts": [
+            {"id": "fh-1", "slug": "fileditch", "url": "https://new.fileditch.com"},
+            {"id": "fh-2", "slug": "0807st", "url": "https://0807.st"},
+            {"id": "fh-3", "slug": "dropdrive", "url": "https://dropdrive.rip"},
+            # Watched, and with no row in the window below: the difference
+            # between an unchecked host and an unwatched one is one of the
+            # reasons this reports, so both are in the fixture.
+            {"id": "fh-4", "slug": "vikingfile", "url": "https://vikingfile.com"},
+        ],
+        "logs": [
+            {"filehost_id": "fh-1", "status": "OFFLINE", "response_time_ms": 3500,
+             "error_message": "Webserver Timeout (3.5s)",
+             "checked_at": _stamp(90)},
+            {"filehost_id": "fh-2", "status": "ONLINE", "response_time_ms": 814,
+             "error_message": None, "checked_at": _stamp(4)},
+            {"filehost_id": "fh-1", "status": "ONLINE", "response_time_ms": 81,
+             "error_message": None, "checked_at": _stamp(3)},
+            {"filehost_id": "fh-3", "status": "OFFLINE", "response_time_ms": 19669,
+             "error_message": "Webserver Unreachable: Webserver Timeout (3.5s)",
+             "checked_at": _stamp(2)},
+        ],
+    }
+    watcher, asked = _serve([("api/status", feed)])
+    up.urllib.request.urlopen = watcher
+    try:
+        live = {row.key: row for row in up.liveness()}
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload status: the newest check is the answer, not the first row the "
+           "feed happens to list -- a feed read by position reports an outage "
+           "that has since ended",
+           live["fileditch"].state == up.UP
+           and live["fileditch"].response_ms == 81
+           and 0 <= live["fileditch"].age < 900,
+           live["fileditch"].describe())
+    record("upload status: a host is matched by its address, so 0807 is found "
+           "although the feed files it under `0807st` -- keying the table by "
+           "slug would have dropped it",
+           live["0807"].state == up.UP and live["0807"].response_ms == 814,
+           live["0807"].describe())
+    record("upload status: a host the feed saw go offline carries the feed's own "
+           "failure line, because `down` on its own says nothing to act on",
+           live["dropdrive"].state == up.DOWN
+           and "Webserver Timeout" in live["dropdrive"].describe(),
+           live["dropdrive"].describe())
+    record("upload status: a host the feed published no check for is `unknown`, "
+           "not `down` -- a rolling window that has not reached it is not an "
+           "outage",
+           live["vikingfile"].state == up.UNKNOWN
+           and "no check" in live["vikingfile"].describe(),
+           live["vikingfile"].describe())
+    record("upload status: and a host the feed does not watch at all is `unknown` "
+           "too, but says so rather than borrowing the window's excuse",
+           live["mocha"].state == up.UNKNOWN
+           and "does not watch" in live["mocha"].describe(),
+           live["mocha"].describe())
+    record("upload status: one request answers for every host, because the feed "
+           "is a single half-megabyte document rather than a call per host",
+           len(asked) == 1 and "api/status" in asked[0]["url"],
+           str([row["url"] for row in asked]))
+
+    def _down(*_args, **_kwargs):
+        raise up.urllib.error.URLError("timed out")
+
+    up.urllib.request.urlopen = _down
+    try:
+        blind = {row.key: row for row in up.liveness()}
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload status: a feed that cannot be read leaves every host "
+           "`unknown` with the reason, rather than raising or calling them all "
+           "down -- the watcher's outage is not theirs",
+           len(blind) == len(up.HOSTS)
+           and all(row.state == up.UNKNOWN for row in blind.values())
+           and "timed out" in blind["fileditch"].reason,
+           blind["fileditch"].describe())
+
+    # The command's half: no file needed, states in the table, and an exit code
+    # that tells "nobody answered" apart from "all five are down".
+    import zakuro_cli as _status_cli
+
+    up.urllib.request.urlopen = _serve([("api/status", feed)])[0]
+    table = _buffer.StringIO()
+    try:
+        with _capture.redirect_stderr(table):
+            said_code = _status_cli.main(["upload", "--status"])
+    finally:
+        up.urllib.request.urlopen = real_open
+    said = table.getvalue()
+    record("upload status: `zaku upload --status` answers without a file, puts a "
+           "state beside every host, and exits 0 when the feed answered",
+           said_code == 0 and "fileditch" in said and " up " in said
+           and "unknown" in said,
+           f"exit {said_code}: {' '.join(said.split())[:180]}")
+
+    up.urllib.request.urlopen = _down
+    try:
+        with _capture.redirect_stderr(_buffer.StringIO()):
+            blind_code = _status_cli.main(["upload", "--status"])
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload status: and when no feed can be read the exit code is 2, so a "
+           "script cannot mistake `no data` for `all fine`",
+           blind_code == 2, f"exit {blind_code}")
+
+    # ---- and the command that composes it: `archive --upload` sends the file
+    # it just packed, through this same `send`.
+    import zakuro_cli as _cli_mod
+
+    sent_to: list[tuple[str, str]] = []
+    real_build = archive_mod.build
+    real_send = up.send
+
+    def _built(*_args, **_kwargs):
+        return archive_mod.Archive(archive=str(made), tool="7z", files=1,
+                                   bytes_in=len(payload))
+
+    def _sent(path, hosts="", **_kwargs):
+        sent_to.append((str(path), hosts))
+        return [up.Sent(host="FileDitch", name=made.name, size=len(payload),
+                        url="https://itsfileditchfiles.st/aa/bb/game.zip")]
+
+    archive_mod.build = _built
+    up.send = _sent
+    try:
+        _code = _cli_mod.main(["archive", "whatever", "--upload", "fileditch"])
+        after_pack = list(sent_to)
+        sent_to.clear()
+        _cli_mod.main(["archive", "whatever", "--upload", "fileditch",
+                       "--dry-run"])
+        after_dry = list(sent_to)
+    finally:
+        archive_mod.build = real_build
+        up.send = real_send
+    record("upload: `archive --upload` sends the archive it just packed through "
+           "this same uploader, so the limits and refusals are not a second "
+           "implementation",
+           bool(after_pack) and after_pack[0][1] == "fileditch"
+           and after_pack[0][0] == str(made) and _code == 0,
+           f"{after_pack} exit {_code}")
+    record("upload: and a dry run packs a plan without uploading anything -- a "
+           "rehearsal that spends gigabytes of somebody else's bandwidth is "
+           "not a rehearsal",
+           after_dry == [], str(after_dry))
 
 
 def _checkpoint_checks(record) -> None:
@@ -9971,6 +10581,10 @@ def run() -> list[tuple[str, bool]]:
 
     # The completed-depot record, and the skip it authorises, in `_checkpoint_checks`
     # -- which the mutation driver calls directly too.
+    # The uploader, in `_upload_checks`: what goes on the wire for each host,
+    # the proof-of-work, and the refusals that happen before the bytes.
+    _upload_checks(_record)
+
     _checkpoint_checks(_record)
 
     # The stall watch, in `_watchdog_checks`: a child that produces nothing is

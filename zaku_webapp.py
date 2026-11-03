@@ -267,6 +267,32 @@ KINDS = {
     # is applied from an archive the operator has, after `fix` has patched the
     # game. It takes the folder *and* a file, which is why it is the only kind
     # whose target is a folder and whose required value is not `--out`.
+    # Sending the archive. `zaku archive` makes a file whose only use is being
+    # sent, and until this kind existed the page and the terminal could make it
+    # and not send it.
+    #
+    # **The subject is `file`, and it is the only kind that has it.** The target
+    # is an archive rather than the folder it was packed from -- so putting it
+    # under `folder` would hand `zaku upload` a directory and get the refusal it
+    # deserves. A separate subject is what makes both front ends offer it in the
+    # one place a file belongs, without either of them listing it by hand.
+    #
+    # **`--token` is deliberately not here.** A token in this table becomes a
+    # value in the argv of a queued job, and a job's argv is written into the
+    # queue's record and its log -- which is the opposite of the promise
+    # `upload.py` makes about it. The environment variable is the way in from a
+    # browser, and `zaku upload --token` from a terminal.
+    "upload": {
+        "verb": "upload",
+        "about": "send an archive to the public hosts, and print the links",
+        "subject": "file",
+        "flags": {
+            "dry_run": ("--dry-run", False),
+        },
+        "value_flags": {
+            "to": "--to",
+        },
+    },
     "fixapply": {
         "verb": "fixapply",
         "about": "apply a fix archive to a game folder. One-way, and recorded",
@@ -291,6 +317,13 @@ KINDS = {
 # names a title, and its archive is fetched into a folder rather than applied to
 # one. `fixapply` is the one that takes the folder *and* a file.
 FOLDER_KINDS = ("scan", "fix", "crack", "archive", "fixapply")
+
+# The kinds whose target is one file rather than a folder or an app. `upload`
+# takes the archive `archive` produced, which is a file that exists before the
+# run and is unchanged by it -- so it is not a folder kind (the guard on a
+# Steam library has nothing to say about it) and not a download kind (nothing is
+# written where the server's root would point).
+FILE_KINDS = ("upload",)
 
 # The kinds that read or write a download, and so are told where it goes. Named
 # as a constant rather than written inline at the one place it is tested so that

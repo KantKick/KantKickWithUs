@@ -52,6 +52,8 @@ not sketched.
 | **A game and its fix in one command, from a title id** | done | app 2215260. **81 s, 1.73 GiB, anonymous, no ownership**, 5/5 applied files hash-verified, **the game launches** |
 | **Fetch a fix's own lua and zip from lua.tools** | done | `zaku auth luatools --code`, then `--fetch` with no `--for-lua`, `--steam-root` or `--from` |
 | **Pack a patched game to send it on** | done | `zaku archive`. 6418 files, 121 MiB in, 86.5 MB out, 1.47:1. `--add` carries up to five extras in; `--tag` renames the tag |
+| **Send the packed archive to public hosts** | done | `zaku upload`, 2026-11-02, and `archive --upload`. Five entries in the host table and four that take a file: FileDitch one raw `PUT`; 0807 one multipart `POST` plus a proof-of-work; DropDrive a session and one `POST` per part; VikingFile a presigned part plan. Mocha is refused by name |
+| **Ask whether a host is up, from a machine that is not this one** | done | `zaku upload --status`, 2026-11-03. `matchaup.my`'s `/api/status` is one 520 KB document covering 101 hosts: measured 5.9 s, all five of ours `up`, each row carrying its own age |
 | **Filter a lua download by platform** | done | `zaku luatools --os windows`. `fixes --fetch` had **no** filter at all |
 | **A folder the library has never seen** | done | a path box on the page; Add writes a library entry |
 | **The small patcher, and a check that the patch is whole** | done | `zaku autopatch`. 18 checks, 17 mutations; running them found two silent faults in `goldberg.verify` |

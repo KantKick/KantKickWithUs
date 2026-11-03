@@ -3016,6 +3016,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZAKURO_CONFIG` | | one config file by path, beating `ZAKURO_CONFIG_HOME` but losing to an explicit `--config`. Read-only: it never makes a file, so pointing it at something that is not there is a plain "defaults" rather than a surprise |
 | `ZAKURO_LIBRARY_DIR` | `~/.local/share/zaku` | where the append-only build history lives. Same directory as the depot-key pool and the stored LuaTools session, because it is the same kind of thing: machine state rather than something anybody edits |
 | `ZAKU_TOKEN` | | a token `zaku web` requires on every request. Unset means no token and an open API, which is the right default **only** because the server binds loopback; set it for anything else. `--token` on the command line beats it |
+| `ZAKU_UPLOAD_TOKEN` | | the login token `zaku upload` sends to the hosts that take one, in the `Authorization` header. Never written to disk and never put in a URL — a URL ends up in logs, histories and `Referer` headers. `--token` beats it |
 
 The config file is searched for rather than assumed: an explicit `--config`, then
 `ZAKURO_CONFIG`, then the platform home, and only then `./config.json`.
@@ -3388,7 +3389,94 @@ extra that is already in place is left alone rather than copied again.
 Measured on Baba Is You, app 736260: **6418 files, 121 MiB in, 86.5 MB out,
 1.47:1**.
 
+## `zaku upload` — send the archive somewhere
+
+```
+zaku upload "Baba Is You [ZAKURO].7z"
+zaku upload game.zip --to fileditch,dropdrive
+zaku archive "C:\Games\Baba Is You" --upload all
+zaku upload --hosts
+zaku upload --status --json
+```
+
+`zaku archive` makes a file whose only use is being sent, and this is the
+sending. It streams the file — a game archive is tens of gigabytes and the
+machine that just compressed it is the machine running this — to one or more
+public hosts, and prints the links.
+
+| | |
+|---|---|
+| **FileDitch** | a raw `PUT`, the file as the body. Anonymous, no account, 150 GB |
+| **0807** | one multipart `POST` with a proof-of-work attached. Anonymous 2 GB per POST; a partner token skips the proof-of-work |
+| **DropDrive** | a session, one `POST` per part, then a `complete` call. Anonymous uploads need a proof-of-work; an account token skips it |
+| **VikingFile** | a presigned part plan, one `PUT` per part, then a `complete` call. Anonymous, and it publishes no size limit — a declared 20 GB was planned as twenty parts of 1 GiB |
+| **Mocha** | **refused by name.** Its API docs are rendered in the browser rather than served and its upload endpoint answers `401` without an account, so there is no published request body to implement against |
+
+**A failure is one host's, not the run's.** The reason to send to more than one
+host is that one of them may be down; stopping at the first failure would undo
+exactly that. Each is attempted, its answer is a row, and the exit code is `2`
+if any of them failed.
+
+**Two refusals happen before a socket opens**: a file over the host's limit
+(the limit is in the message, rather than discovered after an hour at `413`),
+and a host that is not one of the four — `--to fileditchh` is refused and the
+real keys are named, because uploading to FileDitch anyway is a wrong answer
+that looks like a right one. `--dry-run` resolves the hosts and checks the
+limits without sending anything.
+
+**`--status` asks a watcher that is not this machine.** A host that refuses
+*this* box — a Cloudflare interstitial, a region block, a stale DNS entry — is
+indistinguishable from a host that is down, and the upload's own error cannot
+tell them apart. `zaku upload --status` prints what `matchaup.my` last saw for
+each host:
+
+```
+zaku upload --status
+  .. ok  fileditch  up       https://new.fileditch.com
+  ..     answered in 81 ms, checked 29m ago
+  .. ok  0807       up       https://0807.st
+  ..     answered in 814 ms, checked 29m ago
+```
+
+It is **one request for every host** — the feed is a single half-megabyte JSON
+document — and it is **slow**: measured 5.9 s from here, and its own page warns
+about it, which is why the fetch gets two minutes rather than an upload
+operation's sixty seconds.
+
+**`unknown` is a state of its own.** The feed's `logs` are a rolling thousand
+checks covering about a day, and five of the hundred and one hosts it watches
+had no row in it — so a host it has not reached, and a host it does not watch at
+all, both come back `unknown` with the reason, never `down`. A feed that cannot
+be read at all leaves every row `unknown` and exits `2`, so a script cannot read
+"no data" as "all fine"; a host that is merely down exits `0` and says so,
+because that is the answer to the question asked. `--status --json` is the same
+rows as an object — `state`, `response_ms`, `age` and `reason` per host — for a
+script that should not be parsing a table.
+
+The token these hosts accept is read from `--token` or `$ZAKU_UPLOAD_TOKEN` and
+written only into the `Authorization` header — or, for VikingFile, its `user`
+field, which is the only place its API takes an identity. **Never into a URL**,
+which is FileDitch's own instruction about its login token.
+
+`archive --upload HOSTS` composes the two commands for the common case: pack,
+then send what was packed, through this same uploader.
+
+**Both front ends have a control for it, and it is one `KINDS` entry.**
+`upload` is a kind whose subject is `file` — the target is the archive, not the
+folder it was packed from — so the page draws its *Upload an archive* panel
+(a path box, a hosts box, Rehearse and Upload) and the terminal draws an *upload
+an archive* row from the same table. Neither spells the command out by hand, so
+a kind the server cannot run cannot appear as a control. In the terminal: `e`
+types the path, `enter` opens the flags (`--to`, `--dry-run`), `enter` queues it
+— the same three keys as every other subject.
+
+**`--token` is not one of the flags offered.** In `KINDS` it would become an
+argument of a queued job, and a job's argv is kept in the queue and its log;
+the environment variable is the way in from a browser, and `--token` from a
+terminal.
+
 ## Batch
+
 
 ```
 zaku batch apps.txt --max-running 3

@@ -278,7 +278,7 @@ class Row:
 # silently an app, which is how a folder typed into the wrong box would have been
 # offered `auto`.
 SUBJECT_OF = {"directory": "folder", "app": "app", "package": "package",
-              "pairs": "pairs"}
+              "pairs": "pairs", "file": "file"}
 
 # The views `tab` cycles, in the page's order: what to run, the fix catalogues,
 # the queue, the secrets. `sources` is four of the page's tabs at once because
@@ -331,6 +331,11 @@ def sources_rows(entries: list[dict]) -> list[Row]:
             detail="a .lua whose depots are downloaded"),
         Row(key="directory", label="a folder on disk",
             detail="scan, patch or pack any path"),
+        # The archive a Pack wrote, or one from anywhere else. A row rather than
+        # a stage: it is the same question the rows above ask -- "this path" --
+        # and the actions behind it come from `KINDS` like every other subject.
+        Row(key="file", label="upload an archive",
+            detail="send a file to the public hosts, and get the links back"),
     ]
     rows += [
         Row(key=f"folder:{row['dest']}",

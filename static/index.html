@@ -249,6 +249,11 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       Scan &amp; fix
     </button>
+    <div class="grp">Send it on</div>
+    <button data-view="upload">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/></svg>
+      Upload an archive
+    </button>
     <div class="grp">Fixes</div>
     <button data-view="fixes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
@@ -433,6 +438,30 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
           placeholder="[ZAKURO]">
       </div>
       <div class="hint" id="path-hint"></div>
+    </section>
+  </section>
+
+  <section class="view" id="view-upload">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/></svg>
+        Send an archive
+      </h3>
+      <p class="hint">The file Pack writes, or any file already on disk. It
+        goes to the public hosts and the links come back in the run's log &mdash;
+        one host failing does not stop the others.</p>
+      <label for="upload-file">The file to send</label>
+      <input type="text" id="upload-file" spellcheck="false" class="pathbox"
+        placeholder="C:\Games\Baba Is You [ZAKURO].7z">
+      <label for="upload-to" style="margin-top:10px">Hosts</label>
+      <input type="text" id="upload-to" spellcheck="false" class="pathbox"
+        placeholder="all, or fileditch,0807,dropdrive,vikingfile">
+      <div class="opts">
+        <button class="act" id="upload-dry"
+          title="resolve the hosts and check their limits, and send nothing">Rehearse</button>
+        <button class="act go" id="upload-run">Upload</button>
+      </div>
+      <div class="hint" id="upload-hint"></div>
     </section>
   </section>
 
@@ -876,6 +905,48 @@ function packOptions(kindName) {
     if (tag) { options.tag = tag; break; }
   }
   return options;
+}
+
+
+// ---- sending the archive -------------------------------------------------
+//
+// One kind, `upload`, and this panel is a path box and a hosts box in front of
+// it. Nothing here builds the command: the server's `KINDS` table does, so a
+// panel offering a kind the server does not have is not possible -- which is the
+// same rule the Pack button follows.
+//
+// **`--token` has no box.** It would become an argument of a queued job, and a
+// job's argv is kept in the queue; the environment variable is the way in.
+$("#upload-file").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("#upload-run").click(); }
+});
+$("#upload-run").onclick = () => uploadRun(false);
+$("#upload-dry").onclick = () => uploadRun(true);
+
+async function uploadRun(dry) {
+  const hint = $("#upload-hint");
+  const file = $("#upload-file").value.trim();
+  if (!file) {
+    hint.textContent = "type the file's path first";
+    hint.className = "hint bad";
+    return;
+  }
+  const options = {};
+  const hosts = $("#upload-to").value.trim();
+  if (hosts) options.to = hosts;
+  if (dry) options.dry_run = true;
+  try {
+    await api("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify({ kind: "upload", target: file, options }),
+    });
+    hint.textContent = `${dry ? "rehearsal of " : ""}upload queued for ${file}`;
+    hint.className = "hint good";
+    poll();
+  } catch (e) {
+    hint.textContent = e && e.message ? e.message : String(e);
+    hint.className = "hint bad";
+  }
 }
 
 

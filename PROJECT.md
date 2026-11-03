@@ -22,8 +22,14 @@ from a LuaTools package and makes it run without Steam. Two halves:
    `zaku fixapply` drops one in, *after* the patch. The catalogue half works as a
    guest; only the download needs a token.
 
-All four are driven by the same `Options` → `Outcome` contract, so the pipeline
-is callable as a library — there is a UI planned.
+5. **Upload** — `zaku upload` streams a packed archive to FileDitch, 0807,
+   DropDrive or VikingFile, one host's failure failing only that host; `--status`
+   asks `matchaup.my` what it last saw for each, so a host that refuses *this*
+   machine is not read as a host that is down.
+
+All of them are driven by the same `Options` → `Outcome` contract, so the
+pipeline is callable as a library, and two front ends ship: a browser page and a
+terminal.
 
 Everything works. All three of the first have been run against real games end to
 end, and every change restores byte-identically. The patch side has two
@@ -119,6 +125,9 @@ zaku web --port 0 --token "$ZAKU_TOKEN"      # any free port, with a token
 zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
 zaku archive "<game dir>"                    # the whole patched folder, packed
 zaku archive "<dir>" --add notes.txt --tag "[MINE]"  # carry extras in, rename the tag
+zaku upload "game.7z"                        # send it to the public hosts
+zaku upload --hosts                          # the four that take a file
+zaku upload --status                         # is each one up? matchaup.my says
 
 zaku fixes <appid>                            # what fixes exist. Guest-safe
 zaku fixes "<game dir>" --applied             # what is applied here. No network

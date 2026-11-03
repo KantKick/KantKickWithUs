@@ -4,17 +4,174 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2553** distinct: `zaku_check` 2039, read off the
-2026-10-31 run -- **2039 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2594** distinct: `zaku_check` 2080, read off the
+2026-11-03 run -- **2080 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2596** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2628** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-03, `zaku upload --status`: an outside watcher's answer, and the two
+> states it is not allowed to confuse.**
+> A host refusing *this* machine and a host that is down look identical from
+> here -- an interstitial, a region block, a stale DNS entry -- and the upload's
+> own error cannot tell them apart. `matchaup.my` checks a hundred and one file
+> hosts every three hours from somewhere else and publishes the result at
+> `/api/status`; `--status` prints it beside the host table, and `--status --json`
+> carries the same rows as an object -- `state`, `response_ms`, `age`, `reason`
+> -- for a script that should not be parsing a table.
+>
+> **The feed is one 520 KB document for every host**, so `liveness` asks once and
+> indexes the answer, rather than a request per host against somebody's
+> dashboard. Measured 5.9 s end to end from here -- the slowest socket operation
+> in the module, which is why it gets `STATUS_TIMEOUT = 120` and not an upload's
+> sixty.
+>
+> **`unknown` is a state, not a soft `down`.** `logs` is a rolling thousand rows
+> covering about a day and five of the hundred and one hosts had no row in it;
+> reporting those as down would be a wrong answer wearing a status word. A feed
+> that cannot be read at all is a different wrong answer again, so it exits `2`
+> -- a script must not read "no data" as "all fine" -- while a host that is
+> merely down exits `0` and says so.
+>
+> **Hosts are matched on address because the slugs disagree.** The feed files
+> 0807 as `0807st`, so a table keyed by slug drops the one entry whose key and
+> slug differ, silently.
+>
+> **The newest row is chosen by its stamp, not its position.** The live feed
+> happens to publish newest-first; the fixture is deliberately oldest-first, so
+> a reader that trusted position reports an outage that has since ended and the
+> check goes red.
+>
+> **Nine checks, offline**, in `_upload_checks`: the newest-row rule, the 0807
+> slug, an `OFFLINE` row carrying the feed's own failure line, an unchecked host
+> and an unwatched host as two different `unknown`s, one request for all five, a
+> dead feed leaving every host unknown without raising, and both exit codes
+> driven through `zaku upload --status` itself. Measured: **2080 passed, 0
+> failed**; live against the real feed, all five hosts `up`, exit `0`.
+
+> **2026-11-02, an Upload control in both front ends, and it is one `KINDS` entry.**
+> `KINDS["upload"]` with `subject: "file"` is the whole of it: the page draws the
+> sidebar's *Upload an archive* panel from it, and the terminal's menu is
+> `action_rows`, which is `KINDS` filtered by subject -- so neither lists the
+> command by hand and a kind the server cannot run cannot appear as a control.
+>
+> **The subject is `file` because the target is the archive, not the folder it
+> came from.** Under `folder` the run would hand `zaku upload` a directory and
+> earn the refusal -- and `FOLDER_KINDS` is also what decides whether the
+> Steam-library guard applies, which has nothing to say about one file that
+> already exists. `FILE_KINDS` is a named constant for the same reason
+> `DOWNLOAD_KINDS` is: adding a second file kind should be a visible omission
+> rather than a silent one.
+>
+> **The terminal needed a row and a `SUBJECT_OF` entry, nothing else.** `e` types
+> the path, `enter` opens the flags (`--to`, `--dry-run`), `enter` queues it. The
+> Textual front end gained it with no edit at all: `SUBJECTS` is
+> `sources_rows([])` read at module level and its handlers are `App`'s.
+>
+> **`--token` is deliberately absent from the table.** There it would become an
+> argument of a queued job, and a job's argv is written into the queue and its
+> log -- the opposite of what `upload.py` promises about a token. The environment
+> variable is how a browser supplies one.
+>
+> **Two guards caught the omissions, and both were written before this.**
+> `_POSITIONAL` refused a kind whose verb had no declared positional (`upload`
+> reads one *file*, the same as `batch`), and the source-list check refused a row
+> list it had not been told about. The Textual suite failed on a count of four
+> starters that is now five -- a count, which is the one place a new row is
+> supposed to show up.
+>
+> Measured: `zaku_check` **2071 passed, 0 failed**; `textual_check` **32 passed,
+> 0 failed**. The terminal's own path was driven end to end -- the `file` row,
+> `_chosen`, then `_start` -- and the job it queued logged `would send
+> zaku-send-me.txt (40 B) to VikingFile`, on the argv
+> `upload <path> --to vikingfile --dry-run`. The page's panel posts the same
+> `{kind, target, options}` body its Pack button does, so what was exercised is
+> the call the route makes.
+
+> **2026-11-02, VikingFile joins the uploader: a plan, one `PUT` per part, then a completion.**
+> Its `/api` page publishes the flow its own page runs -- `get-upload-url` plans the
+> file into parts, each part is a `PUT` to a presigned URL, `complete-upload` names
+> every part by the `ETag` the node answered -- and `_vikingfile` is that, over
+> `urllib`, holding one part at a time.
+>
+> **Three things the page states badly, and running it settled.** `partSize` is not
+> the 1 GiB its example shows: a 52-byte file is planned as one 10 MiB part and a
+> declared 20 GB as twenty of 1 GiB, so the size is read out of the answer rather
+> than assumed. The `ETag` arrives in a **response header** on the part `PUT`,
+> which is why `_send` was split into `_send_full` -- the body alone does not
+> identify a part. And the completion answers `"size":"52"` as a **string**, so
+> `Sent.size` is coerced, or a byte count reaches the JSON body and the report as
+> text, the one place in this output where it is not a number.
+>
+> **The token is a `user` field, not a bearer header**, and the part URLs are
+> presigned over the host alone -- a header outside the signature is a part the
+> node refuses, so nothing rides along with the bytes.
+>
+> Measured end to end with a 52-byte file: the returned
+> `https://vikingfile.com/f/4quprhGq0J` serves `200` (redirecting to
+> `vik1ngfile.site`). A plan whose part count does not divide the file, or which
+> lists fewer URLs than parts, is refused before a byte moves.
+>
+> **Six checks, offline**, added to `_upload_checks` beside the other hosts: the
+> plan asked for by size, the three parts in order with their own bytes and
+> lengths, no `Authorization` on a part and the token in `user`, every
+> `parts[i][ETag]` quoted as it arrived, the string size coerced to a number, and
+> the short-URL plan refused with no `PUT` sent.
+
+> **2026-11-02, the uploader: three hosts with a contract, and the fourth refused by name.**
+> `upload.py`, `zaku upload`, and `archive --upload`. FileDitch is a raw `PUT`, 0807 a
+> multipart `POST` behind a proof-of-work, DropDrive a session with one `POST` per
+> part; Mocha is a refusal, because its API docs are rendered in the browser and its
+> upload endpoint answers `401` without an account, so there is no body to implement
+> against -- a guessed endpoint is a request that cannot work.
+>
+> **Measured, not assumed.** `dropdrive.rip/api/config` answers
+> `chunkSizeBytes: 100000000`, `maxFileSizeGB: 200`, `allowAnonymousUploads: true`,
+> `powDifficulty: 16`; its `pow-challenge` is `{challenge, difficulty}`. `0807.st/pow`
+> is `{id, ts, bits, sig, ttl}` with `bits: 20`, and `POST /upload` with no file says
+> `{"error":"File not received."}` -- so the field is the one the docs' obfuscated
+> `-F` line names. FileDitch answers `405` to a `GET`, which is the `PUT`-only
+> endpoint it documents.
+>
+> **Three corrections came from running it against the real services, not from
+> reading the docs.** 0807's Cloudflare front answers a request carrying Python's
+> default user-agent with `403 error code 1010`, so the challenge request now sends
+> one -- `curl` and a browser string both get 200, `Python-urllib/3.14` does not, and
+> the failure landed before a byte of the file moved. DropDrive's proof of work is
+> `sha256(challenge + nonce)` with **no separator**: the dot form that 0807
+> documents (and that this was first written with) was answered `403 Proof of work
+> failed: Invalid proof of work`, so four candidates were tried against a fresh
+> challenge with a one-byte file until one opened a session. And DropDrive's
+> `downloadUrl` is **relative** (`/d/0RLY7ogl`), so it is joined onto the host --
+> printed raw, it was a link that goes nowhere, and an absolute fixture would
+> never have caught it.
+>
+> **Nothing is buffered whole.** Bodies are file objects read a MiB at a time, or
+> exactly one DropDrive part; the only memory held is the multipart envelope and the
+> small JSON answers. `_Stream` exists because `urllib` will send a file-like body if
+> `Content-Length` is set, which is what makes a multipart upload possible without
+> writing the whole thing to a temporary file first.
+>
+> **Twenty-two checks, offline**, in `_upload_checks`, faking `urlopen` and asserting
+> the request that would have gone out: the PUT's method, name in the query and exact
+> body; the token in the header and absent from the URL; all five 0807 proof-of-work
+> fields in the multipart body; DropDrive's declared part count, part order and
+> `?last=1` on the last only; the completion call and the link it returns; a host
+> over-limit refusing before anything is sent; an HTML page where JSON was expected
+> reported as the host's page; Mocha and an unknown key refused by name; `--dry-run`
+> opening nothing; and `archive --upload` sending the file it just packed through the
+> same `send`. **No mutation was added for this seam yet**, so the checks are the
+> coverage and not the whole of it.
+>
+> The two failures the first run found were both the repository's own guards doing
+> their job: an undocumented environment variable, and a new `mkdtemp` prefix the
+> residue sweep was not told about.
 
 > **2026-11-02, the get pane draws cover art, and the decoder is `zlib`.**
 > `cover.py` reads Steam's `/logo.png` and draws it two pixels to a cell with `▀`.

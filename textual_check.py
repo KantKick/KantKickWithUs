@@ -160,10 +160,12 @@ async def _checks() -> None:
         await _settle(pilot, lambda: bool(app.model.creds))
         model = app.model
 
-        # --- the four starters, from the page's own list
+        # --- the five starters, from the page's own list. The fifth is the
+        # archive to send: a file, not a folder, which is why it is its own row
+        # rather than a sixth action behind "a folder on disk".
         subjects = app.query_one("#subjects", OptionList)
-        record("textual: the get pane opens on the page's four ways to start",
-               subjects.option_count == 4,
+        record("textual: the get pane opens on the page's five ways to start",
+               subjects.option_count == 5,
                f"{subjects.option_count} rows")
         record("textual: the first is a download, not the library, which is what "
                "the plain front end had to fix once",

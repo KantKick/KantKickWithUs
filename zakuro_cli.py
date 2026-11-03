@@ -100,9 +100,9 @@ import provider as provider_mod          # noqa: E402
 import ryuufixes                          # noqa: E402
 import steamapi                           # noqa: E402
 import steamcmd                             # noqa: E402
-import steamcmd_pics                        # noqa: E402
-import steamless_unpack                   # noqa: E402
+import steamcmd_pics                        # noqa: E402import steamless_unpack                  # noqa: E402
 import tools as tools_mod                 # noqa: E402
+import upload as upload_mod               # noqa: E402
 
 from luatools import Resolved             # noqa: E402
 
@@ -5158,6 +5158,122 @@ def cmd_archive(ctx: Context) -> int:
         else:
             log.note(f"{made.archive} - {made.files} files, {made.bytes_in:,} "
                      f"bytes in, packed by {made.tool}")
+
+        # **The archive is the thing worth sending, so one flag sends it.**
+        # `--upload` is a convenience over `zaku upload <path>`, not a second
+        # uploader: it calls the same `send`, so the limits, the refusal for an
+        # unknown host and the per-host failure rule are the same ones.
+        if (getattr(args, "upload", "") and not getattr(args, "dry_run", False)
+                and getattr(made, "archive", "")):
+            try:
+                sent = upload_mod.send(
+                    made.archive, hosts=args.upload,
+                    token=(getattr(args, "upload_token", "")
+                           or os.environ.get("ZAKU_UPLOAD_TOKEN", "")))
+            except upload_mod.Refused as exc:
+                log.error(f"packed, but not uploaded: {exc}")
+                code = 2
+            else:
+                for row in sent:
+                    if row.ok:
+                        log.note(f"{row.host}: {row.url}")
+                    else:
+                        log.error(f"{row.host}: {row.error}")
+                        code = 2
+    return code
+
+
+def cmd_upload(ctx: Context) -> int:
+    """Send a file to one or more public hosts and print the links.
+
+    The uploader is a separate command from `archive` for the same reason
+    `archive` is separate from `crack`: packing and sending are two decisions,
+    and the second one is about somebody else's server. `archive --upload`
+    composes them for the common case; this exists for a file that is already
+    on disk.
+
+    **A failure is per host.** The whole point of three hosts is that one may
+    be down, so each is attempted and its answer is a row; the exit code is 2
+    if any of them failed, and 0 only if every link came back.
+
+    `--status` is a different question from `--hosts`: not "where can this go"
+    but "is it up right now", answered by somebody else's watcher, because a
+    host refusing this machine and a host that is down look identical from here.
+    **A feed that could not be read exits 2** -- a script must not be able to
+    read "no data" as "all fine" -- while a host that is merely down exits 0 and
+    says so, since that *is* the answer to the question asked.
+    """
+    args = ctx.args
+    if getattr(args, "hosts_list", False) or getattr(args, "status", False):
+        rows = upload_mod.available()
+        live: dict[str, Any] = {}
+        if getattr(args, "status", False):
+            step("upload hosts")
+            log.say(f"asking {upload_mod.STATUS_SOURCE} whether they are up; "
+                    f"its own page says the feed takes a while")
+            for seen in upload_mod.liveness():
+                live[seen.key] = seen
+            if live and any(seen.feed for seen in live.values()):
+                return 2
+        else:
+            step("upload hosts")
+        if getattr(args, "json", False):
+            payload = []
+            for row in rows:
+                entry = dict(row)
+                if live:
+                    entry["state"] = live[row["key"]].to_dict()
+                payload.append(entry)
+            print(json.dumps(payload, indent=1))
+        for row in rows:
+            mark = "ok" if row["implemented"] else "--"
+            seen = live.get(row["key"])
+            head = f"{mark}  {row['key']:<10}"
+            if seen is not None:
+                head += f" {seen.state:<8}"
+            log.note(f"{head} {row['url']}")
+            if seen is not None:
+                log.note(f"    {seen.describe()}")
+            if row["why"]:
+                log.note(f"    {row['why']}")
+        return 0
+
+    targets = [t for t in (getattr(args, "file", None) or []) if t]
+    if not targets:
+        raise SystemExit(
+            "nothing to upload. `zaku upload <file>`, or `--hosts` to see "
+            "where it can go.")
+
+    token = (getattr(args, "token", "")
+             or os.environ.get("ZAKU_UPLOAD_TOKEN", ""))
+    code = 0
+    rows: list[dict[str, Any]] = []
+    for target in targets:
+        step(f"upload {Path(target).name}")
+        try:
+            sent = upload_mod.send(
+                target, hosts=getattr(args, "to", "") or "",
+                token=token,
+                dry_run=bool(getattr(args, "dry_run", False)),
+                timeout=int(getattr(args, "timeout", upload_mod.TIMEOUT)))
+        except upload_mod.Refused as exc:
+            log.error(str(exc))
+            code = 2
+            continue
+        if getattr(args, "json", False):
+            rows.extend(row.to_dict() for row in sent)
+        for row in sent:
+            if row.ok:
+                if row.url:
+                    log.note(f"{row.host}: {row.url}")
+                if row.deletion:
+                    log.note(f"  delete with: {row.deletion}")
+            else:
+                log.error(f"{row.host}: {row.error}")
+        if any(not row.ok for row in sent):
+            code = 2
+    if getattr(args, "json", False):
+        print(json.dumps(rows[0] if len(rows) == 1 else rows, indent=1))
     return code
 
 
@@ -5915,6 +6031,33 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="machine-readable on stdout; everything else on stderr")
     p.set_defaults(func=cmd_config, auth=False, out="")
 
+    p = sub.add_parser("upload", parents=[out],
+                       help="send a file to one or more public file hosts")
+    p.add_argument("file", nargs="*", metavar="PATH",
+                   help="one or more files, usually what `zaku archive` made")
+    p.add_argument("--to", default="", metavar="HOSTS",
+                   help="comma-separated hosts: fileditch, 0807, dropdrive, "
+                        "vikingfile. Default: every host this can send to, "
+                        "which is the "
+                        "point of having more than one")
+    p.add_argument("--token", default="", metavar="TOKEN",
+                   help="login token for hosts that take one; $ZAKU_UPLOAD_TOKEN "
+                        "otherwise. Sent in the Authorization header only, "
+                        "never written to a URL or to disk")
+    p.add_argument("--timeout", type=int, default=upload_mod.TIMEOUT,
+                   help=f"seconds per socket operation (default: {upload_mod.TIMEOUT})")
+    p.add_argument("--hosts", dest="hosts_list", action="store_true",
+                   help="list the hosts and whether they can be uploaded to")
+    p.add_argument("--status", action="store_true",
+                   help="ask matchaup.my whether each host is up right now, and "
+                        "print it beside the host table. One slow request "
+                        "covers every host; one it published no check for is "
+                        "`unknown`, not `down`, and a feed that cannot be read "
+                        "exits 2")
+    p.add_argument("--dry-run", action="store_true",
+                   help="resolve the hosts and check the limits, and stop")
+    p.set_defaults(func=cmd_upload, auth=False, out="")
+
     p = sub.add_parser("archive", parents=[out],
                        help="pack a patched game folder into an archive")
     p.add_argument("game", nargs="*",
@@ -5939,6 +6082,12 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "Ignored when --zip names the output.")
     p.add_argument("--tools", dest="tools_list", action="store_true",
                    help="list the archivers and whether they are installed")
+    p.add_argument("--upload", default="", metavar="HOSTS",
+                   help="send the archive once it is packed: a comma-separated "
+                        "list, or `all` for every host. Same uploader as "
+                        "`zaku upload`, so the same limits and refusals")
+    p.add_argument("--upload-token", default="", metavar="TOKEN",
+                   help="login token for the upload; $ZAKU_UPLOAD_TOKEN otherwise")
     p.add_argument("--dry-run", action="store_true",
                    help="say what would be packed and where, and stop")
     p.set_defaults(func=cmd_archive, auth=False, out="")
