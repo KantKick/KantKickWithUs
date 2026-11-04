@@ -6261,6 +6261,40 @@ def _guard_refusal_checks(record) -> None:
            and "steam_library_download" not in _printed,
            _printed[:120])
 
+    # **The guard reaches the commands that write, and not the ones that read.**
+    # `load_config` maps the config's `root` onto every `--out`, so on a machine
+    # whose root holds a `steamapps/` the startup guard refused `zaku info`,
+    # `zaku verify` and `zaku plan` before any of them could answer: a metadata
+    # dump, a hash re-check and a preview each told to "point --out somewhere
+    # else" about a destination none of the three uses. Measured 2026-11-03,
+    # where the read-only half of the CLI was dead on the tool's own host.
+    def through_main(argv: list) -> tuple[int, str]:
+        err = io.StringIO()
+        code = 0
+        with contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err):
+            try:
+                code = zakuro_cli.main(argv)
+            except SystemExit as exc:
+                code = int(getattr(exc, "code", 1) or 1)
+        return code, err.getvalue()
+
+    record("fix: a library --out does not refuse `zaku info`, which writes nothing",
+           "Steam library" not in through_main(
+               ["info", "0", "--out", str(lib)])[1],
+           through_main(["info", "0", "--out", str(lib)])[1][:120])
+    record("fix: nor `zaku verify`, which only re-reads what is on disk",
+           "Steam library" not in through_main(
+               ["verify", "--folder", str(game_in_lib),
+                "--out", str(lib)])[1],
+           through_main(["verify", "--folder", str(game_in_lib),
+                         "--out", str(lib)])[1][:120])
+    record("fix: nor `zaku plan`, which rehearses a download and makes none",
+           "Steam library" not in through_main(
+               ["plan", "0", "--out", str(lib), "--provider", str(plain)])[1],
+           through_main(["plan", "0", "--out", str(lib),
+                         "--provider", str(plain)])[1][:120])
+
 
 def _fix_render_checks(record) -> None:
     """What `zaku fix` prints, including the one line it must not print.

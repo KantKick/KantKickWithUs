@@ -4,17 +4,40 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2594** distinct: `zaku_check` 2080, read off the
-2026-11-03 run -- **2080 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2597** distinct: `zaku_check` 2083, read off the
+2026-11-03 run -- **2083 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2628** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2645** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-03, the destination guard stopped refusing the commands that write nothing.**
+> `load_config` maps the config's `root` onto every `--out`, and `_main`'s startup
+> guard refused any command that declared `--out`. `info`, `verify` and `plan` all
+> declare it and none of the three writes a byte, so the guard made the read-only
+> half of the CLI unusable on the machine whose config names the root. Measured with
+> `C:\Games` configured: `zaku info 0` answered "C:\Games is inside the Steam
+> library ... Point --out somewhere else" about a destination `info` never touches,
+> `zaku verify` refused to re-hash a folder for the same reason, and `zaku plan`
+> could not rehearse a download it was never going to make. Pointing `--out` at a
+> plain directory made all three behave, which is what named the guard rather than
+> the commands.
+>
+> **The writer keeps it.** `get`, `getraw`, `auto`, `batch`, `luatools`, `depots`
+> and `app` are still refused at startup, and `getraw --dry-run` against a library
+> out is still refused -- its own check pins that, because for a command that would
+> write, the refusal is the right answer. `web` and `tui` were already exempt for
+> the same class of reason, recorded above their entry in `_main`.
+>
+> **Three checks, in `_guard_refusal_checks`**, each driving `main()` with the
+> library fixture as `--out` and asserting the refusal sentence is absent: `info`,
+> `verify --folder`, and `plan --provider <local dir>` so the third never reaches a
+> store. Measured: **2083 passed, 0 failed**, exit `0`.
 
 > **2026-11-03, `zaku upload --status`: an outside watcher's answer, and the two
 > states it is not allowed to confuse.**

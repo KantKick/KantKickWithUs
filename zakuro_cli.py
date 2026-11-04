@@ -6464,7 +6464,21 @@ def _main(*, parsed_args, parser, args_in) -> int:
     # a startup guard made `zaku tui` exit before it drew anything -- an interface
     # that cannot start on the machine whose root is the reason to point somewhere
     # else. The guard still runs per job, which is where it refuses with its code.
-    if getattr(args, "out", "") and args.func not in (cmd_web, cmd_tui):
+    # **`info`, `verify` and `plan` are exempt for the opposite reason: they
+    # write nothing at all.** They inherit `--out` from `getplan` and from
+    # `common`, and `load_config` maps the config's `root` onto every `--out`. On
+    # a machine whose root holds a `steamapps/` -- this one does, `C:\Games` --
+    # that made the guard refuse a metadata dump, a hash re-check and a preview
+    # before either could speak: `zaku info 0` answered "Point --out somewhere
+    # else" about a destination it never touches, and `zaku plan` could not
+    # rehearse a download it was never going to make. Measured 2026-11-03; the
+    # read-only half of the CLI was dead on the host that configures the root.
+    # The commands that *do* write keep the guard here (`get`, `getraw`, `auto`,
+    # `batch`, `luatools`, `depots`, `app`), and `getraw --dry-run` against a
+    # library out is still refused: a check in `_guard_refusal_checks` pins that,
+    # because for a command that would write, the refusal is the right answer.
+    if getattr(args, "out", "") and args.func not in (
+            cmd_web, cmd_tui, cmd_info, cmd_verify, cmd_plan):
         try:
             guard_destination(args.out,
                               getattr(args, "allow_in_steam_library", False))
