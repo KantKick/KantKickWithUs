@@ -930,6 +930,20 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
   </section>
 </main>
 
+<div class="palette" id="palette" hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input type="text" id="palette-q" class="pathbox" autocomplete="off"
+      spellcheck="false" placeholder="Jump to a tab, or a command&hellip;">
+    <div class="palette-list" id="palette-list" role="listbox"></div>
+    <div class="palette-foot">
+      <kbd>&uarr;</kbd><kbd>&darr;</kbd> move
+      <kbd>&crarr;</kbd> open
+      <kbd>esc</kbd> close
+      <span>every tab and every command</span>
+    </div>
+  </div>
+</div>
+
 <script>
 "use strict";
 
@@ -2655,19 +2669,5 @@ function paintRunFilters(jobs) {
   }));
 }
 </script>
-<div class="palette" id="palette" hidden>
-  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
-    <input type="text" id="palette-q" class="pathbox" autocomplete="off"
-      spellcheck="false" placeholder="Jump to a tab, or a command&hellip;">
-    <div class="palette-list" id="palette-list" role="listbox"></div>
-    <div class="palette-foot">
-      <kbd>&uarr;</kbd><kbd>&darr;</kbd> move
-      <kbd>&crarr;</kbd> open
-      <kbd>esc</kbd> close
-      <span>every tab and every command</span>
-    </div>
-  </div>
-</div>
-
 </body>
 </html>
