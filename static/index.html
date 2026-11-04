@@ -691,6 +691,52 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
 .keycard > .hint { margin: .3rem 0 0; }
 .keycard .pathrow { margin-top: .5rem; }
 .keycard .pathbox { min-width: 12rem; }
+/* ---- the progress strip each panel carries ----------------------------- */
+/* The Runs tab already had a bar per job. What it did not do was answer the
+   question you have while looking at the panel you just clicked in: how far has
+   *this* run got. A strip here, drawn from the one job this panel started, with
+   the phase named -- because the percentage is phase-weighted and most phases
+   report no bytes at all, so "38%" beside "applying gbe_fork" is honest and
+   "38%" on its own reads like a download. */
+.stage { margin-top: 12px; }
+.stage:empty { display: none; }
+.stage-top {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--faint);
+}
+.stage-name { color: var(--primary); font-weight: 700; }
+.stage-phase {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 17rem;
+}
+.stage-pct {
+  margin-left: auto; color: var(--primary);
+  font-variant-numeric: tabular-nums; font-weight: 700;
+}
+.stage .bar { margin: 5px 0 0; }
+.stage-line {
+  margin-top: 4px; font-size: 10.5px; color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stage.bad .stage-name, .stage.bad .stage-pct, .stage.bad .stage-line { color: #ff8fa3; }
+.stage.stopped .stage-name, .stage.stopped .stage-pct { color: var(--faint); }
+
+/* The depot block that used to be a tab of its own. Closed by default: the
+   numbers are for the case where you already have them, and a tab for a rarer
+   case costs a nav click every session. */
+.more {
+  margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+.more > summary {
+  cursor: pointer; font-size: 11px; color: var(--faint);
+  list-style: none;
+}
+.more > summary:hover { color: var(--primary); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: "+ "; color: var(--primary); font-weight: 700; }
+.more[open] > summary::before { content: "\2013 "; }
+.more > summary + * { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -704,50 +750,45 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
       Get a game
       <kbd>1</kbd>
     </button>
-    <button data-view="byDepot">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-      Get by depot
-      <kbd>2</kbd>
-    </button>
     <div class="grp">A folder on disk</div>
     <button data-view="folder">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       Scan &amp; fix
-      <kbd>3</kbd>
+      <kbd>2</kbd>
     </button>
     <div class="grp">Send it on</div>
     <button data-view="upload">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/></svg>
       Upload an archive
-      <kbd>4</kbd>
+      <kbd>3</kbd>
     </button>
     <div class="grp">Fixes</div>
     <button data-view="fixes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
       Fix sources
-      <kbd>5</kbd>
+      <kbd>4</kbd>
     </button>
     <div class="grp">Everything</div>
     <button data-view="all">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       All commands
-      <kbd>6</kbd>
+      <kbd>5</kbd>
     </button>
     <div class="grp">This machine</div>
     <button data-view="library">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
       Library
-      <kbd>7</kbd>
+      <kbd>6</kbd>
     </button>
     <button data-view="runs">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
       Runs
-      <kbd>8</kbd>
+      <kbd>7</kbd>
     </button>
     <button data-view="keys">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16.5 5.5 2.5 2.5"/></svg>
       Keys
-      <kbd>9</kbd>
+      <kbd>8</kbd>
     </button>
   </nav>
   <div class="grp">Queue</div>
@@ -855,20 +896,14 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <button class="act go" id="run-package" disabled>Download its depots</button>
       </div>
       <div class="hint" id="pkg-hint"></div>
-    </section>
-  </section>
-
-  <section class="view" id="view-byDepot">
-    <section class="panel">
-      <h3>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-        Get by depot &mdash; no lua needed
-      </h3>
+      <div class="stage" id="stage-get"></div>
+      <details class="more" id="depot-more">
+        <summary>Or paste depot:manifest pairs &mdash; the two numbers are the whole request, with no lua and no Steam lookup</summary>
       <p class="hint">A depot id and a manifest id are the whole of a fetch. Paste
         pairs and name the app they belong to; no package, no lua, no Steam
         lookup. DepotDownloaderMod gets one process per pair, the same as every
         other route.</p>
-      <label for="raw-app">App id the depots belong to</label>
+      <label for="raw-app">The app they belong to &mdash; an id, or a name that gets looked up</label>
       <input type="text" id="raw-app" spellcheck="false" class="pathbox"
         placeholder="4783782">
       <label for="raw-depots" style="margin-top:10px">Depot:manifest pairs</label>
@@ -888,6 +923,7 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <button class="act go" id="run-raw">Download these depots</button>
       </div>
       <div class="hint" id="raw-hint"></div>
+      </details>
     </section>
   </section>
 
@@ -919,6 +955,7 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
           placeholder="[ZAKURO]">
       </div>
       <div class="hint" id="path-hint"></div>
+      <div class="stage" id="stage-folder"></div>
     </section>
   </section>
 
@@ -943,6 +980,7 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <button class="act go" id="upload-run">Upload</button>
       </div>
       <div class="hint" id="upload-hint"></div>
+      <div class="stage" id="stage-upload"></div>
     </section>
   </section>
 
@@ -1176,10 +1214,11 @@ $("#run-auto").onclick = async () => {
   let started = 0;
   for (const id of ids) {
     try {
-      await api("/api/jobs", {
+      const made = await api("/api/jobs", {
         method: "POST",
         body: JSON.stringify({ kind: "auto", target: id, options }),
       });
+      if (made && made.id) setStage("get", made.id);
       started += 1;
     } catch (e) { /* the loop carries on; one refusal is not fifty */ }
   }
@@ -1209,10 +1248,16 @@ function parsePairs(text) {
 
 $("#run-raw").onclick = async () => {
   const hint = $("#raw-hint");
-  const appid = $("#raw-app").value.trim();
   const pairs = parsePairs($("#raw-depots").value);
-  if (!/^\d+$/.test(appid)) {
-    hint.textContent = "an app id is required — a depot id does not imply its app";
+  if (!pairs) { hint.textContent = "no depot:manifest pairs yet"; hint.className = "hint bad"; return; }
+  // A depot id does not imply its app, so the command needs one -- but nothing
+  // says it has to be typed as digits. A name is resolved the way the fix panel
+  // resolves one, and a number is passed straight through without a request.
+  hint.textContent = "looking the app up…"; hint.className = "hint";
+  const appid = await resolveAppId($("#raw-app").value);
+  if (!appid) {
+    hint.textContent = "no app id for that — paste the number, or a name the "
+      + "catalogue lists";
     hint.className = "hint bad"; return;
   }
   if (!pairs) { hint.textContent = "no depot:manifest pairs yet"; hint.className = "hint bad"; return; }
@@ -1229,6 +1274,7 @@ $("#run-raw").onclick = async () => {
       body: JSON.stringify({ kind: "getraw", target: pairs, options }),
     });
     if (job.error) { hint.textContent = job.error; hint.className = "hint bad"; return; }
+    setStage("get", job.id);
     hint.textContent = `app ${appid} queued`;
     hint.className = "hint good";
   } catch (e) {
@@ -1287,10 +1333,11 @@ $("#run-package").onclick = async () => {
   const options = {};
   if (!$("#opt-validate").checked) options.validate = false;
   try {
-    await api("/api/jobs", {
+    const made = await api("/api/jobs", {
       method: "POST",
       body: JSON.stringify({ kind: "luatools", target: uploadedPath, options }),
     });
+    if (made && made.id) setStage("get", made.id);
     hint.textContent = "queued";
     hint.className = "hint good";
     poll();
@@ -1403,10 +1450,11 @@ async function pathRun(kindName) {
   if (!dir) { hint.textContent = "type a folder first"; hint.className = "hint bad"; return; }
   const options = packOptions(kindName);
   try {
-    await api("/api/jobs", {
+    const made = await api("/api/jobs", {
       method: "POST",
       body: JSON.stringify({ kind: kindName, target: dir, options }),
     });
+    if (kindName === "archive" && made && made.id) setStage("folder", made.id);
     // The queue is the truth about whether it started; this only says it was
     // accepted. A refusal -- no such folder, a library that refuses -- arrives
     // on the card, where the sentence is.
@@ -1467,10 +1515,11 @@ async function uploadRun(dry) {
   if (hosts) options.to = hosts;
   if (dry) options.dry_run = true;
   try {
-    await api("/api/jobs", {
+    const made = await api("/api/jobs", {
       method: "POST",
       body: JSON.stringify({ kind: "upload", target: file, options }),
     });
+    if (made && made.id) setStage("upload", made.id);
     hint.textContent = `${dry ? "rehearsal of " : ""}upload queued for ${file}`;
     hint.className = "hint good";
     poll();
@@ -2267,7 +2316,6 @@ async function updateDials() {
 // shows its own view and hides the rest, so a tab is the whole of what it does.
 const VIEWS = {
   get: { title: "Get a game" },
-  byDepot: { title: "Get by depot" },
   // `upload` was missing from this map, which is why the sidebar button showed
   // the *get* panel: `showView` falls back to `get` for any name it does not
   // know, so the tab looked present and opened somebody else's view.
@@ -2302,13 +2350,13 @@ for (const b of document.querySelectorAll("nav button[data-view]")) {
 // Digits pick a tab, so the window can be driven without aiming at the
 // sidebar. Ignored while a field has focus and under any modifier, so
 // typing an app id stays typing.
-const TAB_KEYS = ["get", "byDepot", "folder", "upload", "fixes", "all",
+const TAB_KEYS = ["get", "folder", "upload", "fixes", "all",
                   "library", "runs", "keys"];
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.target && e.target.matches
       && e.target.matches("input, textarea, select, [contenteditable]")) return;
-  const at = "123456789".indexOf(e.key);
+  const at = "12345678".indexOf(e.key);
   if (at < 0 || !TAB_KEYS[at]) return;
   e.preventDefault();
   showView(TAB_KEYS[at]);
@@ -2989,6 +3037,103 @@ paintCreds = function () {
 };
 
 paintAllCreds();
+// ---- how far the run this panel started has got -------------------------
+//
+// `zaku_webapp`'s `/api/jobs` has no `kind` field, so a panel cannot find "its"
+// job by asking what kind it is. It remembers the id the submit returned
+// instead, which is exact and needs no guessing. Kept in `sessionStorage`
+// because a reload is the moment you most want the bar back, and the queue
+// still has the job -- the first poll repaints from it.
+const stageJob = { get: "", folder: "", upload: "" };
+try {
+  Object.assign(stageJob,
+    JSON.parse(sessionStorage.getItem("zaku.stage") || "{}") || {});
+} catch (e) { /* a broken value is a first run, not something to report */ }
+
+function setStage(where, id) {
+  stageJob[where] = id || "";
+  try { sessionStorage.setItem("zaku.stage", JSON.stringify(stageJob)); } catch (e) { /* private mode */ }
+}
+
+const STAGE_NAME = { get: "Downloading", folder: "Packing", upload: "Uploading" };
+// Every snapshot the page draws passes through `jobCard`, including the ones
+// the event stream pushes for a single job, so this is where each reading is
+// kept for the strip to read.
+const lastJob = new Map();
+
+function paintStage(where) {
+  const box = $("#stage-" + where);
+  if (!box) return;
+  const j = lastJob.get(stageJob[where]);
+  if (!j) {
+    // Nothing started here yet, or the queue forgot it: an empty box, and CSS
+    // hides an empty one. A bar at 0% would be a claim about a run that is not.
+    box.className = "stage";
+    box.replaceChildren();
+    return;
+  }
+  const frac = Math.max(0, Math.min(1, Number(j.fraction) || 0));
+  box.className = "stage"
+    + (j.state === "failed" ? " bad" : j.state === "cancelled" ? " stopped" : "");
+
+  const top = el("div", "stage-top");
+  top.append(el("span", "stage-name", STAGE_NAME[where]));
+  top.append(el("span", "stage-phase", j.phase || j.state));
+  top.append(el("span", "stage-pct", Math.round(frac * 100) + "%"));
+
+  const bar = el("div", "bar");
+  const fill = el("i");
+  fill.style.width = (frac * 100).toFixed(1) + "%";
+  bar.append(fill);
+
+  // Bytes only when there is a denominator. `applying gbe_fork` has none, and
+  // "0 B / 0 B" there is a confident answer to a question nobody asked.
+  const bits = [];
+  if (j.total) {
+    bits.push(`${bytes(j.done)} / ${bytes(j.total)}`);
+    if (j.rate) bits.push(`${bytes(j.rate)}/s`);
+    if (j.eta !== null && j.eta !== undefined && j.cancellable) bits.push(`${when(j.eta)} left`);
+  }
+  bits.push(j.error || j.state);
+  const line = el("div", "stage-line", bits.join("  ·  "));
+  box.replaceChildren(top, bar, line);
+}
+
+// A name where an app id is wanted. The depot route genuinely cannot infer one
+// ("a depot id does not imply its app"), but it does not follow that it has to
+// be typed as digits: `/api/fixes` already turns a title into an id -- that is
+// what the fix panel's lookup is -- and its answer carries the resolved appid.
+async function resolveAppId(text) {
+  const raw = String(text || "").trim();
+  if (/^\d+$/.test(raw)) return raw;
+  if (!raw) return "";
+  try {
+    const answer = await api("/api/fixes?game="
+      + encodeURIComponent(raw) + "&source=lua");
+    // The row table carries `appid` and the resolved `game` at its top level.
+    // `resolved` is the shape of the command's own `--json`, which is not what
+    // this route answers with -- read off the live payload, not the CLI's.
+    const id = String((answer && answer.appid) || "");
+    return /^\d+$/.test(id) ? id : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+const jobCardWithStage = jobCard;
+jobCard = function (j) {
+  if (j && j.id) lastJob.set(j.id, j);
+  return jobCardWithStage(j);
+};
+
+// `updateDials` is the one call every path makes after a change -- the poll,
+// the stream's single-job push, and a full repaint -- so it is the hook that
+// cannot be missed.
+const dialsWithStage = updateDials;
+updateDials = function () {
+  dialsWithStage();
+  for (const where of ["get", "folder", "upload"]) paintStage(where);
+};
 </script>
 </body>
 </html>
