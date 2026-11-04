@@ -381,6 +381,17 @@ CREDENTIALS: dict[str, dict] = {
         "about": "manifest downloads through the hubcap provider",
         "env": fixauth.HUBCAP_KEY_ENV,
     },
+    # The first credential here that is not a download route: `upload` sends an
+    # archive, and FilesYard is the one host in that table with no anonymous
+    # upload. The rest of the upload hosts take the same string as a bearer, so
+    # one stored key serves all of them and each sender decides where it goes.
+    "upload": {
+        "label": "FilesYard API key",
+        "about": "sending an archive to FilesYard, the one upload host with no "
+                 "anonymous upload. The other hosts take the same key where "
+                 "they take one at all",
+        "env": fixauth.UPLOAD_TOKEN_ENV,
+    },
 }
 
 # What `getplan`'s `--os` accepts, in the order the page offers them. Declared
@@ -601,6 +612,8 @@ class Server:
             return bool(fixauth.ryuu_key(self.auth_dir))
         if service == "hubcap":
             return bool(fixauth.hubcap_key(self.auth_dir))
+        if service == "upload":
+            return bool(fixauth.upload_token(self.auth_dir))
         raise KeyError(f"no such credential: {service!r}. It is one of: "
                        f"{', '.join(CREDENTIALS)}.")
 
@@ -631,8 +644,12 @@ class Server:
             fixauth.store(pasted, origin="ryuu", directory=self.auth_dir)
         elif service == "ryuu_key":
             fixauth.store_ryuu_key(pasted, directory=self.auth_dir)
-        else:
+        elif service == "hubcap":
             fixauth.store_hubcap_key(pasted, directory=self.auth_dir)
+        elif service == "upload":
+            fixauth.store_upload_token(pasted, directory=self.auth_dir)
+        else:                              # pragma: no cover -- `CREDENTIALS`
+            raise KeyError(f"no store for {service!r}")
         return {"stored": True, "service": service,
                 "credentials": self.credentials()}
 
@@ -659,9 +676,15 @@ class Server:
             answer = ryuufixes.check(cookie=fixauth.load(self.auth_dir).value)
         elif service == "ryuu_key":
             answer = ryuufixes.check(key=fixauth.ryuu_key(self.auth_dir))
-        else:
+        elif service == "hubcap":
             answer = provider.Hubcap(
                 key=fixauth.hubcap_key(self.auth_dir)).check()
+        elif service == "upload":
+            import upload as upload_mod
+            answer = upload_mod.check_token(
+                fixauth.upload_token(self.auth_dir))
+        else:                              # pragma: no cover -- `CREDENTIALS`
+            raise KeyError(f"no probe for {service!r}")
         return {"service": service, **answer}
 
     def clear_credential(self, service: str) -> dict:
@@ -681,8 +704,12 @@ class Server:
             removed = fixauth.logout(self.auth_dir)
         elif service == "ryuu_key":
             removed = fixauth.drop_ryuu_key(self.auth_dir)
-        else:
+        elif service == "hubcap":
             removed = fixauth.drop_hubcap_key(self.auth_dir)
+        elif service == "upload":
+            removed = fixauth.drop_upload_token(self.auth_dir)
+        else:                              # pragma: no cover -- `CREDENTIALS`
+            raise KeyError(f"nothing to clear for {service!r}")
         return {"removed": removed, "service": service,
                 "credentials": self.credentials()}
 

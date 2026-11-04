@@ -527,6 +527,114 @@ def describe_hubcap_key(directory: Path | str = "") -> dict[str, Any]:
     return out
 
 
+# ------------------------------------------------------------- upload token
+#
+# The fourth string credential, and the same shape as Hubcap's key again: one
+# string, one file. It exists for the reason Hubcap's does -- `zaku upload` read
+# `ZAKU_UPLOAD_TOKEN` and nothing else, so the page's Keys view could offer to
+# store an upload key and write it to a file no reader ever opened.
+#
+# **One token, several hosts.** FileDitch and VikingFile take it as a bearer
+# header, FilesYard as `X-API-KEY`; the store does not care which, because a
+# credential is a string and where it goes is the sender's business -- that split
+# is `upload.Host.auth`.
+
+UPLOAD_TOKEN_FILE = "upload-token"
+
+# Spelled out rather than imported from `upload`, for the reason `RYUU_KEY_ENV`
+# gives: the environment guard in `zaku_check` matches string literals, and this
+# is the variable the FilesYard refusal names.
+UPLOAD_TOKEN_ENV = "ZAKU_UPLOAD_TOKEN"
+
+
+def upload_token_path(directory: Path | str = "") -> Path:
+    """Where a stored upload token lives. Beside the other three."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / UPLOAD_TOKEN_FILE
+
+
+def _read_upload_token(directory: Path | str = "") -> dict[str, Any]:
+    """The token file as a dict, or `{}`. Never raises -- see `load()`."""
+    path = upload_token_path(directory)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        log.warn(f"{path} could not be read ({exc}); continuing with no stored "
+                 f"upload token. Delete it to clear the state.")
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def store_upload_token(value: str, *, directory: Path | str = "") -> Path:
+    """Write an upload token. Returns the path, never the value.
+
+    Refuses an empty one for the reason `store()` refuses an empty cookie:
+    writing `""` over a working credential destroys it and reports success.
+    """
+    token = (value or "").strip()
+    if not token:
+        raise ValueError("refusing to store an empty upload token: that would "
+                         "overwrite a working one and report success")
+    path = upload_token_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"value": token, "stored": time.time()}, indent=1),
+                    encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_upload_token(directory: Path | str = "") -> str:
+    """The stored token, or `""`. The file only -- no environment read."""
+    token = _read_upload_token(directory).get("value", "")
+    return token.strip() if isinstance(token, str) else ""
+
+
+def upload_token(directory: Path | str = "") -> str:
+    """The upload token to send now, or `""`.
+
+    Two sources in the order `hubcap_key()` uses: an exported variable wins over
+    the file, so a machine that sets one is not silently overridden by a paste.
+    """
+    from_env = os.environ.get(UPLOAD_TOKEN_ENV, "").strip()
+    if from_env:
+        return from_env
+    return load_upload_token(directory)
+
+
+def drop_upload_token(directory: Path | str = "") -> bool:
+    """Delete the stored token. False when there was none."""
+    path = upload_token_path(directory)
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{path} could not be removed: {exc}") from exc
+
+
+def describe_upload_token(directory: Path | str = "") -> dict[str, Any]:
+    """What `zaku auth status` prints about the upload token. **No value, ever.**
+
+    `from_env` is reported separately from `present` because the two are not the
+    same claim: a status that says "stored" while an exported variable overrides
+    the file names a token that is not the one an upload would send.
+    """
+    path = upload_token_path(directory)
+    present = bool(load_upload_token(directory))
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    return {"service": "upload", "path": str(path), "present": present,
+            "exists": path.is_file(),
+            "from_env": bool(os.environ.get(UPLOAD_TOKEN_ENV, "").strip()),
+            "mode": oct(mode) if mode else ""}
+
+
 # ---------------------------------------------------------------- lua.tools
 #
 # A session, not a credential string, because unlike Ryuu's cookie this one

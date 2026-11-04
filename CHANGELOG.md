@@ -4,17 +4,78 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2607** distinct: `zaku_check` 2093, read off the
-2026-11-03 run -- **2093 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2621** distinct: `zaku_check` 2107, read off the
+2026-11-04 run -- **2107 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
 and therefore cannot run on a bare machine. **2655** with `manifest_check` 48, the
-one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
+one suite that is genuinely additional. **2669** with `manifest_check` 48. Mutations
+**354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-04, the queue became a screen, and the fifth secret became reportable.**
+> Three commits and two reviews in one day, and the findings are the two the suite
+> would not have caught alone: a fixture that had its own idea of how many
+> credentials exist, and a mutation marker left by a run nobody was watching.
+>
+> **Search and the queue.** The Get panel took app ids or bare names, so choosing a
+> game meant knowing its number and the download started from a button with no
+> account of itself. Search now answers from the library and the fix catalogue,
+> each row labelled with which one knows it, and picking a row shows the header
+> art, the folder, the size and the fixes before Download opens the settings the
+> job will carry. Picking replaced the previous game, so three downloads from one
+> search meant three trips through the box -- rows toggle into a set now, and
+> Download queues one job per game, with the server's queue deciding how many run
+> at once. The answer can be ordered by fixes, size or name and narrowed to what is
+> on disk or what has a fix. **Local and typed rows are drawn before the catalogue
+> is asked**, because leaving the previous query's rows on screen during the
+> request let a click toggle the wrong game. Ten results could still only be queued
+> one row at a time, and the screen forgot them when it closed -- so Pick all
+> toggles what the filters left, and a queued batch is kept in sessionStorage that
+> Runs reopens with its start button withdrawn.
+>
+> **FilesYard, and the script reviewed rather than added.** One token, five hosts:
+> FileDitch and VikingFile take it as a bearer, FilesYard as `X-API-KEY`, which is
+> why the credential is a string and the header is `Host.auth`'s business.
+> FilesYard is the XFileSharing big-file protocol -- a 95 MB single POST is useless
+> for these archives -- so the part size comes out of the service's own reply and
+> is never assumed, the key goes in a header and never in a URL, and the part
+> `PUT`s carry no key and are only allowed to go to `filesyard.com` or its R2
+> storage host. **The upload script in the repo root had three faults**, found by
+> reading it against the docs rather than running it: the docs use `-F`, so step
+> one and the part-link call are form-encoded and the script was sending JSON,
+> which the service refuses; a missing part link raised `KeyError` inside the loop
+> instead of a fatal that quotes the reply; and resume/start answers were indexed
+> rather than read with `.get`, so an empty reply crashed instead of being refused.
+> Fixed, then driven against a fake API that hands out one fresh link per part per
+> attempt and finishes parts out of order.
+>
+> **The key box, and the status that stopped at four.** The upload token was
+> environment-only, so a key pasted into the page's Keys view would have been
+> written to a file nothing opened -- `fixauth.upload_token()` is the reader both
+> upload commands call, and it prefers the variable, then the file, with `--token`
+> above both. `zaku auth status` reported four credentials and said nothing about
+> this one, which reads as "nothing stored" on a machine whose uploads work. It is
+> the fifth row now, with the file and the environment reported separately, and a
+> bare `auth logout` removes it because no service name covers it; a scoped one
+> leaves it, the same rule the Ryuu key follows. **The suite caught the front end
+> next**: the TUI's parity check compares its rows to what the server declares, and
+> the fixture the TUI is drawn from still had four. The fixture was the stale side,
+> not the check. Both behaviours were reverted by hand to prove the point -- 2 of
+> 90 red, each its own record.
+>
+> **And the marker, which did its job.** A `_redability` run killed mid-mutation
+> left `library.py.zaku-red` and one edited line in `library.py`, which is how the
+> last full suite came to report a `library` failure unrelated to the code under
+> test. The marker's stored original was compared byte for byte against `HEAD`
+> before restoring it, so the repair was verified rather than assumed. Two checks
+> were stale the same way: the page's marker looked for `--pink`, a flag that no
+> longer exists, and `upload --to`'s help named four hosts. **Measured after: 2107
+> passed, 0 failed, exit 0.**
 
 > **2026-11-03, the tuning pins reached the two routes that were taken on faith.**
 > `-cellid` and `-use-lancache` were asserted for `depots`, `luatools`, `get`,

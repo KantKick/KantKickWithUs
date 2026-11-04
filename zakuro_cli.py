@@ -3576,6 +3576,12 @@ def cmd_auth(ctx: Context) -> int:
         # not do, which is the rule the two lines below are already written to.
         removed_hubcap = (fixauth.drop_hubcap_key()
                           if wanted in ("", "hubcap") else False)
+        # The upload token joins them for the same reason, with one difference:
+        # no `--service` names it, because it is not a service's credential. A
+        # bare logout is the only thing that can remove it, so it is removed
+        # there and nowhere else rather than being left behind silently.
+        removed_upload = (fixauth.drop_upload_token()
+                          if wanted == "" else False)
         if wanted in ("", "luatools"):
             # The pasted token goes with the session: both are lua.tools
             # credentials, and a logout that left one behind would report a
@@ -3586,10 +3592,13 @@ def cmd_auth(ctx: Context) -> int:
             print(json.dumps({"removed": removed, "key_removed": removed_key,
                               "luatools_removed": removed_lua,
                               "hubcap_removed": removed_hubcap,
+                              "upload_removed": removed_upload,
                               **fixauth.describe(),
                               "key": fixauth.describe_ryuu_key(),
                               "luatools": fixauth.describe_lua(),
-                              "hubcap": fixauth.describe_hubcap_key()}, indent=1))
+                              "hubcap": fixauth.describe_hubcap_key(),
+                              "upload_token":
+                                  fixauth.describe_upload_token()}, indent=1))
         elif removed:
             log.note(f"removed {fixauth.session_path()}")
         if removed_key:
@@ -3599,7 +3608,7 @@ def cmd_auth(ctx: Context) -> int:
         # remove" *after* removing one, because the first two were the only ones
         # this condition knew about.
         if not (removed or removed_key or removed_lua or removed_lua_token
-                or removed_hubcap):
+                or removed_hubcap or removed_upload):
             log.note("no stored credential to remove")
         if removed_lua:
             log.note(f"removed {fixauth.lua_session_path()}")
@@ -3607,6 +3616,8 @@ def cmd_auth(ctx: Context) -> int:
             log.note(f"removed {fixauth.lua_token_path()}")
         if removed_hubcap:
             log.note(f"removed {fixauth.hubcap_key_path()}")
+        if removed_upload:
+            log.note(f"removed {fixauth.upload_token_path()}")
         return 0
 
     info = fixauth.describe()
@@ -3616,7 +3627,9 @@ def cmd_auth(ctx: Context) -> int:
         print(json.dumps({**info, "key": key,
                           "luatools": fixauth.describe_lua(),
                           "luatools_token": fixauth.describe_lua_token(),
-                          "hubcap": hubcap},
+                          "hubcap": hubcap,
+                          "upload_token":
+                              fixauth.describe_upload_token()},
                          indent=1))
     else:
         print(fixauth.describe_text())
@@ -3634,11 +3647,33 @@ def cmd_auth(ctx: Context) -> int:
               f"({hubcap['path']})"
               + (f", and {fixauth.HUBCAP_KEY_ENV} is set" if hubcap["from_env"] else "")
               + ". The value is never printed.")
+        print("")
+        # The fifth credential, and the only one no service owns: the page's
+        # Keys view stores it, `zaku upload` spends it, and a status that stops
+        # at four reads as "nothing stored" while an upload works.
+        upload_token = fixauth.describe_upload_token()
+        if upload_token["from_env"] and upload_token["present"]:
+            print(f"upload token: stored at {upload_token['path']}, but "
+                  f"{fixauth.UPLOAD_TOKEN_ENV} is set and wins. The value is "
+                  f"never printed.")
+        elif upload_token["from_env"]:
+            print(f"upload token: none stored; {fixauth.UPLOAD_TOKEN_ENV} is what "
+                  f"an upload would send. A stored one would live at "
+                  f"{upload_token['path']}.")
+        elif upload_token["present"]:
+            print(f"upload token: stored at {upload_token['path']}. The value is "
+                  f"never printed.")
+        else:
+            print(f"upload token: none stored (expected at "
+                  f"{upload_token['path']}). Paste one in the page's Keys "
+                  f"view, or set {fixauth.UPLOAD_TOKEN_ENV}.")
     return 1 if not (info["present"] or key["present"]
                      or key["from_env"]
                      or fixauth.describe_lua()["present"]
                      or fixauth.describe_lua_token()["present"]
-                     or hubcap["present"] or hubcap["from_env"]) else 0
+                     or hubcap["present"] or hubcap["from_env"]
+                     or upload_token["present"]
+                     or upload_token["from_env"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -5185,7 +5220,7 @@ def cmd_archive(ctx: Context) -> int:
                 sent = upload_mod.send(
                     made.archive, hosts=args.upload,
                     token=(getattr(args, "upload_token", "")
-                           or os.environ.get("ZAKU_UPLOAD_TOKEN", "")))
+                           or fixauth.upload_token()))
             except upload_mod.Refused as exc:
                 log.error(f"packed, but not uploaded: {exc}")
                 code = 2
@@ -5260,8 +5295,10 @@ def cmd_upload(ctx: Context) -> int:
             "nothing to upload. `zaku upload <file>`, or `--hosts` to see "
             "where it can go.")
 
-    token = (getattr(args, "token", "")
-             or os.environ.get("ZAKU_UPLOAD_TOKEN", ""))
+    # `fixauth.upload_token()` is the environment first and the key the page
+    # stored second, which is what makes the Keys view's box mean something for
+    # a command that runs in a job and never sees the page.
+    token = getattr(args, "token", "") or fixauth.upload_token()
     code = 0
     rows: list[dict[str, Any]] = []
     for target in targets:
@@ -5970,7 +6007,8 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p.add_argument("--service", default="", metavar="NAME",
                    choices=["", "luatools", "hubcap"],
                    help="with `logout`, remove only this service's credential. "
-                        "Omitted removes all three")
+                        "Omitted removes every stored credential, including the "
+                        "upload token, which no service name covers")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_auth, auth=False)
 
@@ -6053,13 +6091,13 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="one or more files, usually what `zaku archive` made")
     p.add_argument("--to", default="", metavar="HOSTS",
                    help="comma-separated hosts: fileditch, 0807, dropdrive, "
-                        "vikingfile. Default: every host this can send to, "
-                        "which is the "
-                        "point of having more than one")
+                        "vikingfile, filesyard. Default: every host this can "
+                        "send to, which is the point of having more than one")
     p.add_argument("--token", default="", metavar="TOKEN",
-                   help="login token for hosts that take one; $ZAKU_UPLOAD_TOKEN "
-                        "otherwise. Sent in the Authorization header only, "
-                        "never written to a URL or to disk")
+                   help="login token for hosts that take one; otherwise the key "
+                        "stored in the page's Keys view, or "
+                        "$ZAKU_UPLOAD_TOKEN. Sent in a header only, never in a "
+                        "URL")
     p.add_argument("--timeout", type=int, default=upload_mod.TIMEOUT,
                    help=f"seconds per socket operation (default: {upload_mod.TIMEOUT})")
     p.add_argument("--hosts", dest="hosts_list", action="store_true",

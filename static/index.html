@@ -1149,7 +1149,7 @@ body.dl-open { overflow: hidden; }
         placeholder="C:\Games\Baba Is You [ZAKURO].7z">
       <label for="upload-to" style="margin-top:10px">Hosts</label>
       <input type="text" id="upload-to" spellcheck="false" class="pathbox"
-        placeholder="all, or fileditch,0807,dropdrive,vikingfile">
+        placeholder="all, or fileditch,0807,dropdrive,vikingfile,filesyard">
       <div class="opts">
         <button class="act" id="upload-dry"
           title="resolve the hosts and check their limits, and send nothing">Rehearse</button>
@@ -2869,7 +2869,7 @@ for (const [selector, mode, hint] of PICKERS) {
 //
 // The field is still the truth -- it is what gets sent -- so the chips write
 // into it rather than shadowing it, and typing in the field repaints them.
-const HOSTS = ["all", "fileditch", "0807", "dropdrive", "vikingfile"];
+const HOSTS = ["all", "fileditch", "0807", "dropdrive", "vikingfile", "filesyard"];
 const uploadTo = $("#upload-to");
 if (uploadTo) {
   const chips = el("div", "chips");
@@ -3200,7 +3200,7 @@ if (uploadToField && !$("#upload-to-note")) {
 }
 // ---- every key in one place ---------------------------------------------
 //
-// The four secrets already had rows, but each row lived where its consumer was:
+// The five secrets already had rows, but each row lived where its consumer was:
 // two under the Ryuu fix tab, one under lua.tools, Hubcap's only when Hubcap was
 // the chosen source. That is correct placement for someone already working in
 // that panel and useless for the question "where do the keys go" -- which is the

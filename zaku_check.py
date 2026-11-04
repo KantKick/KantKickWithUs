@@ -2547,6 +2547,10 @@ def _tui_checks(record) -> None:
             self.kept = [job for job in self.kept if job not in gone]
             return len(gone)
 
+    # Five, in `webapp_mod.CREDENTIALS` order: this is the list the TUI is drawn
+    # from, and it is deliberately not generated from the page's dict -- a
+    # fixture that copies the list cannot notice the list changing, and the
+    # parity check below is what caught this one missing the upload token.
     _credentials = [
         {"id": "lua", "label": "lua.tools token", "about": "an archive",
          "env": "", "from_env": False, "ready": False},
@@ -2556,6 +2560,8 @@ def _tui_checks(record) -> None:
          "env": "", "from_env": False, "ready": True},
         {"id": "hubcap", "label": "Hubcap API key", "about": "manifests",
          "env": "HUBCAP_KEY", "from_env": True, "ready": True},
+        {"id": "upload", "label": "FilesYard API key", "about": "an upload",
+         "env": "ZAKU_UPLOAD_TOKEN", "from_env": False, "ready": False},
     ]
 
     class _StubServer:
@@ -2915,7 +2921,8 @@ def _tui_checks(record) -> None:
             str([row.key for row in _cred.rows()]))
     record("tui: and each row says whether a request would carry it",
             [row.note for row in _cred.rows()]
-            == ["not set", "not set", "stored here", "from the environment"],
+            == ["not set", "not set", "stored here", "from the environment",
+                "not set"],
             str([row.note for row in _cred.rows()]))
     _cred.cursor = 0
     _cred.on_key("enter")
@@ -4395,8 +4402,14 @@ def _webapp_checks(record, web_mod, parser) -> None:
     try:
         # --- the page, and the directory it may not leave
         code, body = ask("/")
+        # **A structural marker, not a colour token.** This asked for `--pink`,
+        # which the palette stopped defining when the page was repainted -- so
+        # the check went red on a page that was being served perfectly, and said
+        # `200, 174684 bytes` while doing it. A custom property is renamed by
+        # design; the nav and the title are what a 404 could not answer.
         record("web: the root serves the page, not a 404",
-               code == 200 and b"--pink" in body and b"<title>zaku</title>" in body,
+               code == 200 and b'<nav id="nav">' in body
+               and b"<title>zaku</title>" in body,
                f"{code}, {len(body)} bytes")
         code, _ = ask("/static/../zakuro_cli.py")
         record("web: a name that walks out of the static directory is refused",
@@ -4713,8 +4726,9 @@ def _webapp_checks(record, web_mod, parser) -> None:
         code, body = ask("/api/status")
         _creds = {c["id"]: c for c in _json.loads(body).get("credentials") or []}
         record("web: the status the page draws its credential rows from names all "
-               "four, and says which are available without printing any",
-               set(_creds) == {"lua", "ryuu_cookie", "ryuu_key", "hubcap"}
+               "five, and says which are available without printing any",
+               set(_creds) == {"lua", "ryuu_cookie", "ryuu_key", "hubcap",
+                               "upload"}
                and _creds["lua"]["ready"] is True
                and all(c.get("label") and c.get("about") is not None
                        for c in _creds.values())
@@ -4728,10 +4742,10 @@ def _webapp_checks(record, web_mod, parser) -> None:
         code, body = ask("/api/credential", method="POST",
                          body={"service": "nonsense", "value": _secret})
         _said = _json.loads(body).get("error", "") if code == 400 else ""
-        record("web: and an unknown service is refused by name, listing the four",
+        record("web: and an unknown service is refused by name, listing all five",
                code == 400 and "nonsense" in _said
                and all(s in _said for s in ("lua", "ryuu_cookie", "ryuu_key",
-                                            "hubcap")),
+                                            "hubcap", "upload")),
                f"{code} {_said[:90]}")
 
         # A machine that exports the token has it ready whatever the file says,
@@ -4748,6 +4762,154 @@ def _webapp_checks(record, web_mod, parser) -> None:
                _cleared.get("removed") is True
                and _lua_after.get("ready") == _lua_env,
                f"{code} lua={_lua_after.get('ready')} env={_lua_env}")
+
+        # ---- the upload token: stored by the page, read by the uploader ------
+        #
+        # It was environment-only, so a key pasted into Keys would have been
+        # written to a file nothing opened. `fixauth.upload_token()` is the reader
+        # both upload commands call, and the variable is unset for the length of
+        # this because an exported key wins over the file.
+        import upload as _up_mod
+
+        class _KeyReply:
+            def __init__(self, payload, code=200):
+                self.payload = (payload if isinstance(payload, bytes)
+                                else _json.dumps(payload).encode())
+                self.code = code
+
+            def read(self, *_args):
+                return self.payload
+
+            def getcode(self):
+                return self.code
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+        class _KeyOpener:
+            def __init__(self, reply):
+                self.reply = reply
+                self.seen = []
+
+            def open(self, request, timeout=None):
+                self.seen.append(request)
+                return self.reply
+
+        _upload_env = _os.environ.pop(_fa.UPLOAD_TOKEN_ENV, None)
+        try:
+            code, body = ask("/api/credential", method="POST",
+                             body={"service": "upload", "value": _secret})
+            _up_rows = {c["id"]: c
+                        for c in _json.loads(body).get("credentials") or []}
+            record("web: a FilesYard key pasted into Keys is stored and read back "
+                   "by the uploader, not written to a file nothing opens",
+                   code == 201
+                   and _up_rows.get("upload", {}).get("ready") is True
+                   and _fa.upload_token(Path(app.auth_dir)) == _secret
+                   and _fa.load_upload_token(Path(app.auth_dir)) == _secret
+                   and _secret.encode() not in body,
+                   f"{code} upload={_up_rows.get('upload')}")
+
+            _hit = _KeyOpener(_KeyReply(
+                {"status": 200, "msg": "OK",
+                 "result": {"email": "a@b", "balance": "3.5"}}))
+            _answer = _up_mod.check_token("key-xyz", opener=_hit)
+            _sent = _hit.seen[0] if _hit.seen else None
+            record("upload: the Keys test asks FilesYard's account info with the "
+                   "key in `X-API-KEY` and never in the address, and reports the "
+                   "answer rather than that a key exists",
+                   _answer.get("ok") is True and _sent is not None
+                   and _sent.full_url == _up_mod.FILESYARD_ACCOUNT
+                   and "key-xyz" in (_sent.get_header("X-api-key") or "")
+                   and "key-xyz" not in _sent.full_url,
+                   f"{_answer} {getattr(_sent, 'full_url', '')}")
+            _denied = _up_mod.check_token("bad", opener=_KeyOpener(_KeyReply(
+                {"status": 403, "msg": "Invalid or disabled key"}, code=403)))
+            record("upload: and a refused key is the service's own sentence, "
+                   "because `ready` and `works` are different claims",
+                   _denied.get("ok") is False
+                   and "Invalid or disabled key" in str(_denied.get("detail")),
+                   str(_denied))
+
+            code, body = ask("/api/credential/clear", method="POST",
+                             body={"service": "upload"})
+            _gone = {c["id"]: c
+                     for c in _json.loads(body).get("credentials") or []}
+            record("web: forgetting the FilesYard key removes the file and says "
+                   "so",
+                   code == 200
+                   and _gone.get("upload", {}).get("ready") is False,
+                   f"{code} upload={_gone.get('upload')}")
+        finally:
+            if _upload_env is not None:
+                _os.environ[_fa.UPLOAD_TOKEN_ENV] = _upload_env
+
+        # ---- what `zaku auth status` says about the fifth credential ---------
+        #
+        # The five-credential claim is only true if the command that reports them
+        # names this one: a status that stops at four reads as "nothing stored"
+        # on a machine whose uploads work. Both halves matter, so both are here --
+        # that it is reported, and that the value is never in the output. A
+        # status that prints a secret to a terminal is worse than one that omits
+        # it, and `--json` is the shape a script reads.
+        #
+        # The variable is unset because an exported key wins over the file, and
+        # `DEFAULT_DIR` is the seam `cmd_auth` really reads through, so nothing
+        # lands in the operator's own store.
+        import contextlib as _ctx                                       # noqa: PLC0415
+        import io as _sio                                               # noqa: PLC0415
+        import zakuro_cli as _cli                                       # noqa: PLC0415
+        _cli_dir = _fa.DEFAULT_DIR
+        _cli_env = _os.environ.pop(_fa.UPLOAD_TOKEN_ENV, None)
+        _fa.DEFAULT_DIR = Path(app.auth_dir)
+        try:
+            _fa.store_upload_token(_secret)
+            _out = _sio.StringIO()
+            with _ctx.redirect_stdout(_out), _ctx.redirect_stderr(_sio.StringIO()):
+                _rc = _cli.main(["auth", "status"])
+            _text = _out.getvalue()
+            record("auth status: the fifth credential is named and located, and "
+                   "the token itself is not in the answer",
+                   _rc == 0 and "upload token: stored at" in _text
+                   and _secret not in _text,
+                   _text[-140:].replace("\n", " | "))
+
+            _out = _sio.StringIO()
+            with _ctx.redirect_stdout(_out), _ctx.redirect_stderr(_sio.StringIO()):
+                _rc = _cli.main(["auth", "status", "--json"])
+            _parsed = json.loads(_out.getvalue() or "{}")
+            _seen = _parsed.get("upload_token") or {}
+            # `from_env` is the whole reason this is a record rather than a
+            # boolean: "stored" and "the one an upload would send" differ when
+            # the variable is exported, and the JSON is what tells them apart.
+            record("auth status: and --json carries it as its own record, with "
+                   "the file and the environment reported separately",
+                   _rc == 0 and _seen.get("present") is True
+                   and _seen.get("from_env") is False
+                   and _seen.get("path") and _secret not in _out.getvalue(),
+                   str(_seen)[:110])
+
+            # No service name covers this token, so a scoped logout must leave it
+            # and a bare one must take it: the same rule the Ryuu key follows,
+            # and the difference between "removed" and "left behind".
+            with _ctx.redirect_stdout(_sio.StringIO()), \
+                    _ctx.redirect_stderr(_sio.StringIO()):
+                _cli.main(["auth", "logout", "--service", "hubcap"])
+            _kept = _fa.load_upload_token(Path(app.auth_dir)) == _secret
+            with _ctx.redirect_stdout(_sio.StringIO()), \
+                    _ctx.redirect_stderr(_sio.StringIO()):
+                _cli.main(["auth", "logout"])
+            _dropped = not _fa.load_upload_token(Path(app.auth_dir))
+            record("auth logout: a service-scoped logout leaves the upload token "
+                   "alone, and a bare one removes it",
+                   _kept and _dropped, f"kept={_kept} dropped={_dropped}")
+        finally:
+            _fa.DEFAULT_DIR = _cli_dir
+            if _cli_env is not None:
+                _os.environ[_fa.UPLOAD_TOKEN_ENV] = _cli_env
 
         # ---- the store is read by the thing that sends the key --------------
         #
@@ -8909,12 +9071,13 @@ def _upload_checks(record) -> None:
 
     # ---- the registry. Four were given; three have a published contract.
     listing = up.available()
-    record("upload: the five hosts are listed, and the one with no readable "
+    record("upload: the six hosts are listed, and the one with no readable "
            "contract is not silently dropped",
            [row["key"] for row in listing]
-           == ["fileditch", "0807", "dropdrive", "vikingfile", "mocha"]
+           == ["fileditch", "0807", "dropdrive", "vikingfile", "filesyard",
+               "mocha"]
            and [row["key"] for row in listing if row["implemented"]]
-           == ["fileditch", "0807", "dropdrive", "vikingfile"],
+           == ["fileditch", "0807", "dropdrive", "vikingfile", "filesyard"],
            str([row["key"] for row in listing]))
     mocha = listing[-1]
     record("upload: Mocha's refusal names the endpoint and the status that "
@@ -9226,6 +9389,141 @@ def _upload_checks(record) -> None:
            and not [row for row in seen if row["method"] == "PUT"],
            rows[0].error[:160])
 
+    # ---- FilesYard: the XFileSharing session.
+    #
+    # **The shapes differ between the three calls and that is the API's doing**:
+    # step 1 and the part links are form fields (`-F name=... -F size=...`,
+    # `-F part_numbers=1,2,3`), the completion is a JSON document. A sender that
+    # made all three JSON is a request reaching a handler that reads POST fields
+    # and finds none -- which reads as a broken host rather than a broken sender.
+    import urllib.parse as _parse
+
+    opener, seen = _serve([
+        ("/api/upload/big/start", {"status": 200, "msg": "OK", "result": {
+            "upload_id": 345, "part_size": 4, "parts_total": 3,
+            "expires_at": "2026-10-09 12:00:00"}}),
+        ("/api/upload/big/345/parts", {"status": 200, "msg": "OK", "result": {
+            "urls": {"1": "https://s3.ab.filesyard.com/p1",
+                     "2": "https://s3.ab.filesyard.com/p2",
+                     "3": "https://s3.ab.filesyard.com/p3"},
+            "expires_in": 900}}),
+        ("s3.ab.filesyard.com/p1", _Reply(b"", 200, {"ETag": '"m1"'})),
+        ("s3.ab.filesyard.com/p2", _Reply(b"", 200, {"ETag": '"m2"'})),
+        ("s3.ab.filesyard.com/p3", _Reply(b"", 200, {"ETag": '"m3"'})),
+        ("/api/upload/big/345/complete", {"status": 200, "msg": "OK",
+                                          "result": {
+            "file_code": "aB3dE5gH7j",
+            "url": "https://filesyard.com/f/aB3dE5gH7j"}}),
+    ])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "filesyard", token="fy-key-7")
+    finally:
+        up.urllib.request.urlopen = real_open
+    start = seen[0] if seen else {"url": "", "method": "", "headers": {},
+                                 "body": b""}
+    start_fields = dict(_parse.parse_qsl(
+        start["body"].decode("utf-8", "replace")))
+    links_calls = [row for row in seen if row["url"].endswith("/parts")]
+    link_fields = dict(_parse.parse_qsl(
+        (links_calls[0]["body"] if links_calls else b"")
+        .decode("utf-8", "replace")))
+    puts = [row for row in seen if row["method"] == "PUT"]
+    complete = seen[-1] if seen else {"body": b"", "headers": {}}
+    record("upload: FilesYard's upload is started with a form carrying the "
+           "file's name and size, and the account key rides in `X-API-KEY` -- "
+           "its own documentation says a key in the address ends up in server "
+           "and proxy logs, which is this module's rule about URLs as well",
+           start["method"] == "POST"
+           and start["url"].endswith("/api/upload/big/start")
+           and start_fields == {"name": "tiny.bin", "size": "10"}
+           and start["headers"].get("X-Api-Key") == "fy-key-7"
+           and "fy-key-7" not in start["url"],
+           f"{start['method']} {start['url']} {start_fields} "
+           f"{start['headers'].get('X-Api-Key')!r}")
+    record("upload: every part link is asked for in one call, numbered as the "
+           "API documents them, and each part goes to the URL that call handed "
+           "back holding only its own bytes",
+           len(links_calls) == 1
+           and link_fields == {"part_numbers": "1,2,3"}
+           and [row["url"] for row in puts]
+           == ["https://s3.ab.filesyard.com/p1",
+               "https://s3.ab.filesyard.com/p2",
+               "https://s3.ab.filesyard.com/p3"]
+           and [row["body"] for row in puts] == [b"0123", b"4567", b"89"]
+           and [row["headers"].get("Content-Length") for row in puts]
+           == ["4", "4", "2"],
+           f"{link_fields} {[row['url'] for row in puts]}")
+    record("upload: a FilesYard part carries no key at all -- those URLs are "
+           "answered by storage, not by the API, and the key belongs on the "
+           "calls that spend it",
+           all("X-Api-Key" not in row["headers"]
+               and "Authorization" not in row["headers"] for row in puts)
+           and all("fy-key-7" not in row["url"] for row in seen),
+           str([row["headers"] for row in puts])[:140])
+    record("upload: the completion is the one JSON call, naming every part and "
+           "the ETag the storage node answered, quoted exactly as it arrived",
+           complete["headers"].get("Content-Type", "").startswith(
+               "application/json")
+           and json.loads(complete["body"] or b"{}").get("parts") == [
+               {"part_number": 1, "etag": '"m1"'},
+               {"part_number": 2, "etag": '"m2"'},
+               {"part_number": 3, "etag": '"m3"'}]
+           and rows[0].ok
+           and rows[0].url == "https://filesyard.com/f/aB3dE5gH7j"
+           and rows[0].size == 10,
+           f"{complete['body'][:160]!r} -> {rows[0].url}")
+
+    # No key is a refusal here, not a 401 three calls later: this host has no
+    # anonymous upload at all.
+    up.urllib.request.urlopen = _never
+    try:
+        rows = up.send(tiny, "filesyard")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: FilesYard without a key is refused before a socket opens, "
+           "and the message names the variable to set rather than reporting a "
+           "401 from somebody else's API",
+           not rows[0].ok and "ZAKU_UPLOAD_TOKEN" in rows[0].error
+           and "anonymous" in rows[0].error, rows[0].error[:160])
+
+    # A part link is storage's address. Somewhere else is refused rather than
+    # uploaded to, before the first byte.
+    opener, seen = _serve([
+        ("/api/upload/big/start", {"status": 200, "msg": "OK", "result": {
+            "upload_id": 9, "part_size": 8, "parts_total": 2}}),
+        ("/api/upload/big/9/parts", {"status": 200, "msg": "OK", "result": {
+            "urls": {"1": "https://evil.example/p1",
+                     "2": "https://evil.example/p2"}}}),
+    ])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "filesyard", token="fy-key-7")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: a part link that is not https on FilesYard's own storage is "
+           "refused before any part is sent, rather than posting this file's "
+           "bytes wherever an answer points",
+           not rows[0].ok and "evil.example" in rows[0].error
+           and not [row for row in seen if row["method"] == "PUT"],
+           rows[0].error[:160])
+
+    # The part count is declared up front and cannot be revised.
+    opener, seen = _serve([("/api/upload/big/start", {
+        "status": 200, "msg": "OK", "result": {
+            "upload_id": 10, "part_size": 4, "parts_total": 5}})])
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "filesyard", token="fy-key-7")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: a FilesYard part plan that does not divide the file is "
+           "refused before any part is sent -- the count is declared once and "
+           "completing after the fact is a failure nobody can act on",
+           not rows[0].ok and "5 parts" in rows[0].error
+           and not [row for row in seen if row["method"] == "PUT"],
+           rows[0].error[:160])
+
     # ---- --dry-run resolves and checks, and opens nothing.
     up.urllib.request.urlopen = _never
     try:
@@ -9333,7 +9631,7 @@ def _upload_checks(record) -> None:
            blind["fileditch"].describe())
 
     # The command's half: no file needed, states in the table, and an exit code
-    # that tells "nobody answered" apart from "all five are down".
+    # that tells "nobody answered" apart from "all of them are down".
     import zakuro_cli as _status_cli
 
     up.urllib.request.urlopen = _serve([("api/status", feed)])[0]

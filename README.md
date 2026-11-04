@@ -3016,7 +3016,7 @@ missing from this table — the table used to name `ZC_CONNECTIONS` and
 | `ZAKURO_CONFIG` | | one config file by path, beating `ZAKURO_CONFIG_HOME` but losing to an explicit `--config`. Read-only: it never makes a file, so pointing it at something that is not there is a plain "defaults" rather than a surprise |
 | `ZAKURO_LIBRARY_DIR` | `~/.local/share/zaku` | where the append-only build history lives. Same directory as the depot-key pool and the stored LuaTools session, because it is the same kind of thing: machine state rather than something anybody edits |
 | `ZAKU_TOKEN` | | a token `zaku web` requires on every request. Unset means no token and an open API, which is the right default **only** because the server binds loopback; set it for anything else. `--token` on the command line beats it |
-| `ZAKU_UPLOAD_TOKEN` | | the login token `zaku upload` sends to the hosts that take one, in the `Authorization` header. Never written to disk and never put in a URL — a URL ends up in logs, histories and `Referer` headers. `--token` beats it |
+| `ZAKU_UPLOAD_TOKEN` | | the login token `zaku upload` sends to the hosts that take one: the `Authorization` header, FilesYard's `X-API-KEY`, or VikingFile's `user` field. Wins over the key stored in the page's Keys view, and `--token` wins over both. Never put in a URL — a URL ends up in logs, histories and `Referer` headers |
 
 The config file is searched for rather than assumed: an explicit `--config`, then
 `ZAKURO_CONFIG`, then the platform home, and only then `./config.json`.
@@ -3410,6 +3410,7 @@ public hosts, and prints the links.
 | **0807** | one multipart `POST` with a proof-of-work attached. Anonymous 2 GB per POST; a partner token skips the proof-of-work |
 | **DropDrive** | a session, one `POST` per part, then a `complete` call. Anonymous uploads need a proof-of-work; an account token skips it |
 | **VikingFile** | a presigned part plan, one `PUT` per part, then a `complete` call. Anonymous, and it publishes no size limit — a declared 20 GB was planned as twenty parts of 1 GiB |
+| **FilesYard** | the XFileSharing shape: an upload session, one `PUT` per 64 MB part straight to storage, then a `complete` call. An account key in `X-API-KEY`, and **no anonymous upload**; a single POST carries 95 MB, which is not an archive, so this takes the big-file flow |
 | **Mocha** | **refused by name.** Its API docs are rendered in the browser rather than served and its upload endpoint answers `401` without an account, so there is no published request body to implement against |
 
 **A failure is one host's, not the run's.** The reason to send to more than one
@@ -3419,7 +3420,7 @@ if any of them failed.
 
 **Two refusals happen before a socket opens**: a file over the host's limit
 (the limit is in the message, rather than discovered after an hour at `413`),
-and a host that is not one of the four — `--to fileditchh` is refused and the
+and a host that is not one of them — `--to fileditchh` is refused and the
 real keys are named, because uploading to FileDitch anyway is a wrong answer
 that looks like a right one. `--dry-run` resolves the hosts and checks the
 limits without sending anything.
@@ -3453,10 +3454,20 @@ because that is the answer to the question asked. `--status --json` is the same
 rows as an object — `state`, `response_ms`, `age` and `reason` per host — for a
 script that should not be parsing a table.
 
-The token these hosts accept is read from `--token` or `$ZAKU_UPLOAD_TOKEN` and
-written only into the `Authorization` header — or, for VikingFile, its `user`
-field, which is the only place its API takes an identity. **Never into a URL**,
-which is FileDitch's own instruction about its login token.
+The token these hosts accept is read from `--token`, then
+`$ZAKU_UPLOAD_TOKEN`, then the key the page's **Keys** view stored on this
+machine (`fixauth.upload_token()` is the one reader, so a CLI run, a queued job
+and the packaged app all find the same value), and written only into the
+`Authorization` header — or, for VikingFile, its `user`
+field, which is the only place its API takes an identity, and for FilesYard the
+`X-API-KEY` header, because the XFileSharing family reads no bearer. **Never into
+a URL**, which is FileDitch's own instruction about its login token and
+FilesYard's about `?key=` reaching proxy logs.
+
+**FilesYard has no anonymous upload**: its API is driven by a key from its own
+API keys page, and without one the refusal says so before a socket opens. The
+key needs no account beyond that — the free key is enough for the API calls, and
+the account's own storage limits are whatever the plan says.
 
 `archive --upload HOSTS` composes the two commands for the common case: pack,
 then send what was packed, through this same uploader.

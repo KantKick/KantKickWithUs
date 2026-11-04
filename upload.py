@@ -113,7 +113,10 @@ def _message(body: bytes) -> str:
     except ValueError:
         return " ".join(text.split())[:160]
     if isinstance(data, dict):
-        for key in ("error", "message", "detail", "reason"):
+        # `msg` is the XFileSharing family's word for it, and FilesYard is on
+        # that API: its refusals are `{"status":403,"msg":"Invalid or used
+        # sess_id"}`, so without this the operator is shown the raw JSON.
+        for key in ("error", "message", "msg", "detail", "reason"):
             value = data.get(key)
             if isinstance(value, str) and value.strip():
                 return value.strip()[:160]
@@ -444,6 +447,11 @@ class Host:
     note: str = ""
     # A login token raises some limits. Zero means it does not.
     token_bytes: int = 0
+    # How the token travels. `Authorization: Bearer` is what most of these
+    # take; the XFileSharing family reads no bearer at all and wants the key in
+    # `X-API-KEY`, which is also the header its own documentation recommends
+    # over `?key=` for the reason this module gives about URLs.
+    auth: str = "bearer"
     implemented: bool = True
     why: str = ""
 
@@ -485,6 +493,13 @@ HOSTS: tuple[Host, ...] = (
          "planned a declared 20 GB as twenty parts of 1 GiB. PolyUploader's "
          "table lists 10 GB for an anonymous upload; the endpoint here did "
          "not, so nothing is refused locally"),
+    Host("filesyard", "FilesYard", "https://filesyard.com",
+         0,
+         "an upload session, one PUT per part straight to storage, then a complete call",
+         "an account key in X-API-KEY and no anonymous upload. One POST carries "
+         "95 MB, which is not an archive, so this takes the big-file flow "
+         "instead: 64 MB parts, sent one at a time, straight to storage",
+         auth="x-api-key"),
     Host("mocha", "Mocha", "https://mocha.my",
          0,
          "unknown",
@@ -864,8 +879,167 @@ def _vikingfile(host: Host, path: Path, size: int, token: str, timeout: int,
                 size=landed, url=link)
 
 
+def _filesyard_storage(url: str) -> str:
+    """An upload link, refused unless it is https at FilesYard's own storage.
+
+    The API hands these out and storage answers them: Cloudflare R2, or an
+    `s3.<node>.filesyard.com`. Nothing else is where this file's bytes belong,
+    and a link to somewhere else is a redirect this will not follow -- the same
+    rule `filesyard_upload.py` states about its own PUTs.
+    """
+    parts = urllib.parse.urlsplit(str(url or ""))
+    host = (parts.hostname or "").lower()
+    trusted = host == "filesyard.com" or host.endswith(
+        (".filesyard.com", ".r2.cloudflarestorage.com"))
+    if parts.scheme != "https" or not trusted:
+        raise Refused(f"FilesYard handed out an upload link for {host or str(url)[:60]}, "
+                      f"which is not https on its own storage; refusing to send "
+                      f"a part of this file there")
+    return str(url)
+
+
+def _filesyard(host: Host, path: Path, size: int, token: str, timeout: int,
+               progress) -> Sent:
+    """An upload session, one `PUT` per part straight to storage, then complete.
+
+    **The API answers the XFileSharing shape** -- `{status, msg, result}` with
+    `status` 200 on success and the HTTP status on a refusal -- so every call
+    below is read through `_json` and unwrapped here rather than returning the
+    whole envelope to a caller that would then read `result` out of it.
+
+    **Step 1 and the part links are form fields; the completion is JSON.** That
+    looks inconsistent and it is what the API publishes: `-F name=... -F size=...`
+    and `-F part_numbers=1,2,3` for the first two, `-H Content-Type:
+    application/json -d '{"parts":[...]}'` for the last. A JSON body to a
+    handler that reads POST fields is a request with no fields in it, which is
+    the kind of failure that reads as a broken host.
+
+    **The key never goes to a part.** The part URLs are answered by storage, not
+    by the API, so the `PUT`s carry bytes and nothing else -- and a URL that is
+    not https on FilesYard's own storage is refused instead of uploaded to.
+
+    **The part plan is checked before a byte moves**, for the reason DropDrive and
+    VikingFile state in their own senders: the count is declared up front, so a
+    file that does not divide into the parts the API planned cannot be completed
+    afterwards.
+    """
+    if not token:
+        raise Refused(
+            f"{host.name} has no anonymous uploads: its API is driven by an "
+            f"account key. Paste the key from filesyard.com's API keys page "
+            f"into the Keys view of `zaku web` (it is stored on this machine "
+            f"and never read back), or set $ZAKU_UPLOAD_TOKEN, or pass --token")
+
+    def call(route: str, fields: dict[str, Any] | None = None,
+             payload: dict[str, Any] | None = None) -> Any:
+        """One API call, answering its `result`; a refusal carries the host's `msg`."""
+        data: bytes | None = None
+        headers = {"Accept": "application/json", "User-Agent": USER_AGENT,
+                   "X-API-KEY": token}
+        if fields is not None:
+            data = urllib.parse.urlencode(fields).encode("utf-8")
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        elif payload is not None:
+            data = json.dumps(payload).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+
+        def build() -> urllib.request.Request:
+            return urllib.request.Request(
+                f"{host.url}/api{route}", data=data, headers=headers,
+                method="POST" if data else "GET")
+
+        _, raw = _once(build, host.name, timeout)
+        answer = _json(raw, host.name)
+        try:
+            status = int(answer.get("status") or 0)
+        except (TypeError, ValueError):
+            status = 0
+        if status != 200:
+            said = str(answer.get("msg") or json.dumps(answer)[:160])
+            raise Refused(f"{host.name} answered {status or 'no status'}: {said}")
+        return answer.get("result")
+
+    started = call("/upload/big/start",
+                   fields={"name": path.name, "size": size})
+    if not isinstance(started, dict):
+        raise Refused(f"{host.name} started no upload: {json.dumps(started)[:160]}")
+    upload_id = str(started.get("upload_id") or "")
+    part_size = int(started.get("part_size") or 0)
+    parts = int(started.get("parts_total") or 0)
+    if not upload_id or part_size <= 0 or parts <= 0:
+        raise Refused(f"{host.name} started no upload: {json.dumps(started)[:200]}")
+    expected = max(1, -(-size // part_size))
+    if parts != expected:
+        raise Refused(f"{host.name} planned {parts} parts of {_size(part_size)} "
+                      f"for a {_size(size)} file; that is {expected} parts, "
+                      f"and completing it after sending {parts} would fail")
+
+    # The API hands out links in pages of at most 100, so a 40 GB archive is
+    # asked for in as many calls as it takes rather than in one that is refused.
+    links: dict[str, str] = {}
+    for first in range(1, parts + 1, 100):
+        want = list(range(first, min(parts, first + 99) + 1))
+        plan = call(f"/upload/big/{upload_id}/parts",
+                    fields={"part_numbers": ",".join(str(n) for n in want)})
+        listed = plan.get("urls") if isinstance(plan, dict) else None
+        if not isinstance(listed, dict):
+            raise Refused(f"{host.name} planned {len(want)} parts but listed no "
+                          f"upload links; a part with nowhere to go is an "
+                          f"upload that stops halfway")
+        for number in want:
+            link = str(listed.get(str(number)) or "")
+            if not link:
+                raise Refused(f"{host.name} planned {parts} parts and gave no "
+                              f"link for part {number}; the upload would stop "
+                              f"with {number - 1} of them sent")
+            links[str(number)] = _filesyard_storage(link)
+
+    etags: dict[int, str] = {}
+    sent = 0
+    with open(path, "rb") as handle:
+        for number in range(1, parts + 1):
+            length = min(part_size, size - sent)
+            base = sent
+            handle.seek(base)
+            body = _Meter(handle, length,
+                          (lambda done, _total: progress(base + done, size))
+                          if progress else None,
+                          limit=length)
+            request = urllib.request.Request(
+                links[str(number)], data=body,
+                headers={"Content-Length": str(length),
+                         "User-Agent": USER_AGENT},
+                method="PUT")
+            try:
+                _, _, headers = _send_full(request, timeout)
+            except _Http as exc:
+                raise exc.refused(host.name) from None
+            etag = _header(headers, "ETag")
+            if not etag:
+                raise Refused(f"{host.name}'s storage took part {number} of "
+                              f"{parts} without answering an ETag; the "
+                              f"completion cannot name a part it cannot "
+                              f"identify")
+            etags[number] = etag
+            sent += length
+
+    done = call(f"/upload/big/{upload_id}/complete",
+                payload={"parts": [{"part_number": n, "etag": etags[n]}
+                                    for n in sorted(etags)]})
+    link = str(done.get("url") if isinstance(done, dict) else "")
+    if not link:
+        raise Refused(f"{host.name} completed upload {upload_id} but returned "
+                      f"no link: {json.dumps(done)[:200]}")
+    notes: list[str] = []
+    code = str((done or {}).get("file_code") or "")
+    if code:
+        notes.append(f"file code {code}")
+    return Sent(host=host.name, name=path.name, size=size, url=link,
+                notes=notes)
+
+
 _SENDERS = {"fileditch": _fileditch, "0807": _0807, "dropdrive": _dropdrive,
-            "vikingfile": _vikingfile}
+            "vikingfile": _vikingfile, "filesyard": _filesyard}
 
 
 def send(path: Path | str, hosts: str | Iterable[str] | None = "",
@@ -918,6 +1092,81 @@ def send(path: Path | str, hosts: str | Iterable[str] | None = "",
         sent.notes.append(f"{time.time() - started:.1f}s")
         results.append(sent)
     return results
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is refused rather than followed with the key attached.
+
+    `urllib` resends the request headers on a 3xx, and one of those headers is
+    the credential -- the same reason `filesyard_upload.py` carries its own.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_KEY_OPENER = urllib.request.build_opener(_NoRedirect)
+
+FILESYARD_ACCOUNT = "https://filesyard.com/api/account/info"
+
+
+def check_token(token: str, *, opener=None, timeout: int = 20) -> dict[str, Any]:
+    """Ask FilesYard whether an account key works. **Never raises.**
+
+    The cheapest request that needs the key and changes nothing -- the rule
+    `zaku_webapp.test_credential` applies to every other service -- and the same
+    call its own documentation opens with. The key travels in `X-API-KEY` and
+    nowhere in the address.
+
+    Returns `{"ok": bool, "detail": str}` because that is the shape the other
+    probes return and the page renders their `detail` verbatim: a 403 says what
+    FilesYard said, and a timeout says it timed out rather than calling the key
+    wrong.
+    """
+    if not token:
+        return {"ok": False, "detail": "no FilesYard key is stored or exported"}
+    request = urllib.request.Request(
+        FILESYARD_ACCOUNT,
+        headers={"X-API-KEY": token, "Accept": "application/json",
+                 "User-Agent": USER_AGENT})
+    started = time.time()
+    try:
+        with (opener or _KEY_OPENER).open(request, timeout=timeout) as response:
+            code = int(getattr(response, "getcode", lambda: 200)() or 200)
+            body = response.read()
+    except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            return {"ok": False,
+                    "detail": f"FilesYard answered with a redirect ({exc.code}); "
+                              f"not following it with the key"}
+        code = exc.code
+        try:
+            body = exc.read()
+        except Exception:                  # noqa: BLE001 -- a status, no body
+            body = b""
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"ok": False,
+                "detail": f"could not reach FilesYard: {getattr(exc, 'reason', exc)}"}
+    try:
+        answer = json.loads(body.decode("utf-8", "replace") or "{}")
+    except ValueError:
+        return {"ok": False,
+                "detail": f"FilesYard answered {code} with something that is not "
+                          f"JSON, so the page it serves is probably an error"}
+    if not isinstance(answer, dict):
+        return {"ok": False,
+                "detail": f"FilesYard answered {code} with JSON that is not an "
+                          f"object"}
+    try:
+        status = int(answer.get("status") or code)
+    except (TypeError, ValueError):
+        status = code
+    if status == 200:
+        return {"ok": True,
+                "detail": f"accepted the key in "
+                          f"{int((time.time() - started) * 1000)} ms"}
+    said = str(answer.get("msg") or answer.get("message") or "").strip()
+    return {"ok": False, "detail": f"{status} {said}".strip()}
 
 
 # -------------------------------------------------------------- are they up
