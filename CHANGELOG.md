@@ -4,17 +4,27 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2603** distinct: `zaku_check` 2089, read off the
-2026-11-03 run -- **2089 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2607** distinct: `zaku_check` 2093, read off the
+2026-11-03 run -- **2093 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
+`buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2651** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2655** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-03, the tuning pins reached the two routes that were taken on faith.**
+> `-cellid` and `-use-lancache` were asserted for `depots`, `luatools`, `get`,
+> `plan` and `batch`; for `getraw` and `auto` the reasoning was "both inherit
+> `_fetch_options`, so they are wired by construction" -- which is the same
+> reasoning that was accepted for `batch` before it was found dropping all eleven
+> of its DepotDownloader flags. Both are in the loop now: `getraw` is handed its
+> own `--app-id` and a `depot:manifest` pair, because it refuses to guess an app,
+> and `auto` a bare app id. Two records each, four in all, and `buildinfo_check`
+> is **187**.
 
 > **2026-11-03, the flag-wiring invariant became a check -- and it found no new bugs, which is itself the answer.**
 > A flag that parses and goes nowhere is this file's most repeated fault: `--slot`

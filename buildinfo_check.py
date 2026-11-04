@@ -67,7 +67,7 @@ class _Ctx:
 
 
 def _tuning_flags(record: Callable[[str, bool, str], None]) -> None:
-    """The three flags, and whether each of the four commands can reach them."""
+    """The three flags, and whether each of the six commands can reach them."""
     parser = _parser()
 
     class _Ctx:
@@ -84,11 +84,22 @@ def _tuning_flags(record: Callable[[str, bool, str], None]) -> None:
         def __init__(self, args=None, **kw):
             self.args = args if args is not None else argparse.Namespace(**kw)
 
-    # Each command's own required positional, which is irrelevant here and has to be
-    # present for the parser to get as far as the flags.
+    # Each command's own required argument, which is irrelevant here and has to be
+    # present for the parser to get as far as the flags. `getraw` has no positional
+    # and needs its `--app-id`, because it refuses to guess one.
+    #
+    # **`getraw` and `auto` are here because they were the two routes nobody had
+    # pinned.** Both inherit `tuning` and both reach `fetch.Options.extra` through
+    # `_fetch_options`, so the wiring was right by construction -- which is exactly
+    # the argument that was made for `batch` before it was found dropping all
+    # eleven flags. Six commands now, because "by construction" is the claim the
+    # check exists to stop taking on faith.
     _POSITIONAL = {"luatools": ["pkg.zip"], "batch": ["apps.txt"],
-                   "depots": [], "get": ["658620"], "plan": ["658620"]}
-    for command in ("depots", "luatools", "get", "plan", "batch"):
+                   "depots": [], "get": ["658620"], "plan": ["658620"],
+                   "getraw": ["--app-id", "4783782", "--depot", "4783782:1"],
+                   "auto": ["658620"]}
+    for command in ("depots", "luatools", "get", "plan", "batch",
+                    "getraw", "auto"):
         args = parser.parse_args(
             [command] + _POSITIONAL[command]
             + ["--cellid", "7", "--lancache", "--max-downloads", "12"])
