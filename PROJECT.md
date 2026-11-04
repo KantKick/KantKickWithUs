@@ -144,7 +144,7 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 2085
+python zaku_check.py                         # 2089
 python prep_check.py                         # 58
 python selftest.py                           # 482
 python textual_check.py                      #  32, the terminal front end (needs textual)
@@ -172,7 +172,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py && python zaku_scratch.py
 ```
 
-**2599 distinct checks, 2647 with `manifest_check` added** - no
+**2603 distinct checks, 2651 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 The last command is the residue sweep, and it is a check rather than a tidy-up
@@ -183,10 +183,10 @@ prints any entry in `%TEMP%` whose name starts with one of the prefixes
 behind; it reads nothing of the repository. **`0 leftovers`, exit 0** on this
 checkout after all seven suites.
 
-> Updated 2026-11-03. `zaku_check` **2085** (2085 passed, no environment
+> Updated 2026-11-03. `zaku_check` **2089** (2089 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
 > `textual_check` **32** (needs `textual` installed),
-> `manifest_check` **48** -- **2599**, **2647** with it; mutations **354**, up from
+> `manifest_check` **48** -- **2603**, **2651** with it; mutations **354**, up from
 > 319. The 232 `zaku_check` gained are the terminal front end's and the uploader's;
 > before them the twenty-two were
 > the fix panel's, in `_webapp_checks` -- `/api/fixes` over a socket, the `fixapply`
@@ -645,7 +645,7 @@ big to inline.
 
 ## Finished, and what is blocked
 
-The tool is complete as of 2026-11-03: `zaku_check` **2085**, `textual_check` **32**,
+The tool is complete as of 2026-11-03: `zaku_check` **2089**, `textual_check` **32**,
 `manifest_check` **48** and `selftest` **482**, all green in full runs, and every one of the
 33 subcommands parses. Nothing below is missing code. Each row names the input that would
 move it, so a gap can be told apart from a wait. The arguments are in the *Open items*

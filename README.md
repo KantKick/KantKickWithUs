@@ -3901,7 +3901,7 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 2085 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
+python zaku_check.py     # 2089 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
 python textual_check.py  #  32 checks, the terminal front end; needs `textual` installed
@@ -3911,11 +3911,11 @@ python _redability.py    # 354 mutations, each shown to turn a check red
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2599 distinct checks across the suites above; 2647 with `manifest_check`.**
+**2603 distinct checks across the suites above; 2651 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
 58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the
-2085** — adding them again is what made the previous `1679` wrong. Only
+2089** — adding them again is what made the previous `1679` wrong. Only
 `manifest_check` is
 genuinely additional. (These figures are read off the **2026-11-03** runs; `zaku_check` gained 232
 since 2026-10-25 -- the terminal front end's and the uploader's -- and mutations

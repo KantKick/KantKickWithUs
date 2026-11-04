@@ -4,17 +4,47 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2599** distinct: `zaku_check` 2085, read off the
-2026-11-03 run -- **2085 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2603** distinct: `zaku_check` 2089, read off the
+2026-11-03 run -- **2089 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2647** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2651** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-03, the flag-wiring invariant became a check -- and it found no new bugs, which is itself the answer.**
+> A flag that parses and goes nowhere is this file's most repeated fault: `--slot`
+> and `--login` were both accepted and dropped, `batch.Options.extra` lost eleven
+> tuning flags at once, and `fix --api-emulator` / `--steamless` are ignored on
+> purpose. Nothing in the suite could see any of them, because there is a check
+> for every behaviour a command has and none for the wiring between a declaration
+> and its reader.
+>
+> **Measured over the real parser tree and the real sources: 482 command-flag
+> declarations, none unconsumed.** A flag counts as read on one of three kinds of
+> evidence -- an attribute access, a call keyword, or a string constant handed to
+> a helper (`flag("lancache")`, `getattr(ctx.args, source)`) -- with
+> `add_argument`'s own arguments excluded and this file's own text excluded, so
+> the check cannot satisfy itself.
+>
+> **The text-search version of this audit was wrong in the expensive direction.**
+> It called **21 live flags dead**, because `depots_extra_flags` names the whole
+> tuning set in quotes; a comment mentioning a flag would also have counted as a
+> reader. Reading the AST is not tidiness here, it is the difference between 21
+> false accusations and none.
+>
+> **Four checks, and one is a canary.** A wiring check whose answer is always
+> "wired" is the defect it exists to catch, so a toy parser with one read flag
+> and one forgotten one has to name the forgotten one. The others assert: no
+> declaration lacks a reader; the names read through helpers are present as
+> evidence; and the only exempted flags are `fix --api-emulator` / `--steamless`,
+> which parse and are documented as ignored. A canary flag added to the real
+> parser went red by name -- `(root) audit_canary`, **2087 passed, 1 failed** --
+> and was removed. Measured after: **2089 passed, 0 failed**, exit `0`.
 
 > **2026-11-03, the destination guard stopped refusing the commands that write nothing.**
 > `load_config` maps the config's `root` onto every `--out`, and `_main`'s startup

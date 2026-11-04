@@ -13184,6 +13184,126 @@ def run() -> list[tuple[str, bool]]:
     _record("steam: and 'on' still exists, for an operator who asks for it",
             bool(_found) and _found[0][2] == ["auto", "on", "off"], str(_found))
 
+    # --- every declared flag reaches a reader ----------------------------------
+    #
+    # A flag that parses and goes nowhere is the fault `PLAN.md` records three
+    # times: `--slot` and `--login` were both accepted and dropped, and
+    # `batch.Options.extra` lost eleven tuning flags at once. Nothing in this
+    # suite could see any of them, because there is a check for every behaviour a
+    # command has and none for the wiring between a declaration and the code that
+    # reads it.
+    #
+    # So the wiring is measured, over the real parser tree and the real sources.
+    # Evidence that a `dest` is read is one of three: an attribute access
+    # (`ctx.args.lancache`), a call keyword (`lancache=`), or a string constant
+    # handed to a helper (`flag("lancache")`). Constants that are
+    # `add_argument`'s own arguments are excluded, or every declaration would be
+    # its own consumer. This reads the AST rather than the text because a text
+    # version called **21 live flags dead** -- `depots_extra_flags` names the
+    # whole tuning set in quotes, and a comment mentioning a flag is not a reader
+    # of it.
+    import argparse as _argparse
+    import ast as _ast
+
+    def _flag_dests(_parser) -> list[tuple[str, str]]:
+        """`(command, dest)` for every declaration, nested groups included."""
+        _dests: list[tuple[str, str]] = []
+
+        def _walk(_name: str, _sub, _seen: set) -> None:
+            if id(_sub) in _seen:
+                return
+            _seen.add(id(_sub))
+            for _action in _sub._actions:
+                if isinstance(_action, _argparse._SubParsersAction):
+                    for _choice, _child in _action.choices.items():
+                        _walk(f"{_name} {_choice}".strip(), _child, _seen)
+                elif not isinstance(_action, _argparse._HelpAction):
+                    _dests.append((_name or "(root)", _action.dest))
+
+        _walk("", _parser, set())
+        return _dests
+
+    def _source_names() -> set[str]:
+        """Every name the sources read, as attribute, keyword or bare string."""
+        _names: set[str] = set()
+        for _path in sorted(Path(__file__).resolve().parent.glob("*.py")):
+            # **This file is not evidence.** It names the pass-through flags in
+            # the assertions below, so counting it would let the check satisfy
+            # itself: delete `flag("lancache")` from the helper and the audit
+            # would still find the word here and stay green.
+            if _path.name == Path(__file__).name:
+                continue
+            try:
+                _tree = _ast.parse(_path.read_text(encoding="utf-8",
+                                                  errors="replace"))
+            except (OSError, SyntaxError):
+                continue
+            _blocked: set[int] = set()
+            for _node in _ast.walk(_tree):
+                if (isinstance(_node, _ast.Call)
+                        and isinstance(_node.func, _ast.Attribute)
+                        and _node.func.attr == "add_argument"):
+                    for _arg in (list(_node.args)
+                                 + [k.value for k in _node.keywords]):
+                        _blocked.add(id(_arg))
+            for _node in _ast.walk(_tree):
+                if isinstance(_node, _ast.Attribute):
+                    _names.add(_node.attr)
+                elif isinstance(_node, _ast.Call):
+                    _names.update(k.arg for k in _node.keywords if k.arg)
+                elif (isinstance(_node, _ast.Constant)
+                        and isinstance(_node.value, str)
+                        and id(_node) not in _blocked):
+                    _names.add(_node.value)
+        return _names
+
+    # **Two flags are ignored on purpose, and a reader cannot tell that from a
+    # bug.** `fix --api-emulator` and `fix --steamless` were opt-in before both
+    # engines became opt-out; they still parse so an old command line keeps
+    # meaning what it meant, and `_fix_options` says so in its docstring. The
+    # audit is told, because one that reports a documented decision every run is
+    # an audit somebody deletes.
+    _ignored = {("fix", "legacy_api_emulator"), ("fix", "legacy_steamless")}
+
+    def _dead_flags(_parser, _names: set[str]) -> list[tuple[str, str]]:
+        return [(cmd, dest) for cmd, dest in _flag_dests(_parser)
+                if dest not in ("help", "command")
+                and dest not in _names
+                and (cmd, dest) not in _ignored]
+
+    _wiring = _source_names()
+    _dead = _dead_flags(_cli_mod.build_parser({}), _wiring)
+    _record("cli: every flag the parser declares is read by something",
+            not _dead,
+            "; ".join(f"{_cmd} {_dest}" for _cmd, _dest in _dead[:6]))
+    # **And the audit can see a dead flag at all.** A wiring check whose answer is
+    # always "wired" is the very defect it exists to catch, so the detector is
+    # measured on a toy parser: one dest in the evidence, one not in it.
+    _toy = _argparse.ArgumentParser()
+    _toy.add_argument("--wired", action="store_true")
+    _toy.add_argument("--forgotten", action="store_true")
+    _record("cli: and the audit would name a flag nothing reads",
+            [d for _c, d in _dead_flags(_toy, {"wired"})] == ["forgotten"],
+            str(_dead_flags(_toy, {"wired"})))
+    # The names read through a helper are the ones a text search mistook for
+    # dead, so their presence in the evidence is asserted rather than assumed.
+    _dynamic = {"lancache", "all_archs", "hvauto", "crakfiles",
+                "branch_password", "allow_in_steam_library"}
+    _record("cli: and the flags a helper reads are evidence, not gaps",
+            _dynamic <= _wiring,
+            str(sorted(_dynamic - _wiring)))
+    # The exemption is two names on one command, read back through the parser: a
+    # deleted alias leaves an exemption for a flag that no longer exists, and a
+    # deleted exemption makes the whole alias dead weight.
+    _fix_sub = _cli_mod.build_parser({})._subparsers._group_actions[0].choices["fix"]
+    _legacy = _fix_sub.parse_args(["C:/g", "--api-emulator", "--steamless"])
+    _record("cli: the only exempted flags are the two `fix` aliases, and they parse",
+            _ignored == {("fix", "legacy_api_emulator"),
+                         ("fix", "legacy_steamless")}
+            and _legacy.legacy_api_emulator is True
+            and _legacy.legacy_steamless is True,
+            str(sorted(_ignored)))
+
     # --- declined is not failed ----------------------------------------------------
     #
     # `unpack` used to return `False` for both "this is not packed" and "I tried
