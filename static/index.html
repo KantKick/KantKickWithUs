@@ -15,168 +15,353 @@
   states are -- the port source had `.state-DONE` against a `"done"` field and
   none of its status colouring had ever applied.
 -->
-<style>
-:root {
-  --base: #11111B;
-  --mantle: #181825;
-  --surface: #1E1E2E;
-  --overlay: #313244;
-  --text: #CDD6F4;
-  --muted: #A6ADC8;
+<style>:root {
+  --base: #0B0B12;
+  --mantle: #101017;
+  --surface: #14141D;
+  --panel: #171722;
+  --raise: #1E1E2B;
+  --overlay: #2C2C3E;
+  --line: #232330;
+  --text: #E6E9F6;
+  --muted: #9BA4BF;
+  --faint: #6B7492;
   --pink: #F5C2E7;
+  --violet: #CBA6F7;
   --green: #A6E3A1;
   --red: #F38BA8;
   --yellow: #F9E2AF;
-  --radius: 12px;
-  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --blue: #89B4FA;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow-1: 0 1px 0 rgba(255,255,255,.03) inset, 0 1px 3px rgba(0,0,0,.35);
+  --shadow-2: 0 24px 50px -28px rgba(0,0,0,.85);
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ease: cubic-bezier(.2,.7,.3,1);
 }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
-  margin: 0; background: var(--base); color: var(--text);
-  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-  display: grid; grid-template-columns: 250px 1fr;
-  grid-template-rows: auto auto 1fr;
+  margin: 0; color: var(--text); background: var(--base);
+  font: 14.5px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas: "side head" "side dials" "side main";
+  background-image:
+    radial-gradient(900px 460px at 82% -8%, rgba(203,166,247,.10), transparent 62%),
+    radial-gradient(700px 420px at 12% 0%, rgba(245,194,231,.07), transparent 60%);
+  background-attachment: fixed;
 }
+::selection { background: rgba(245,194,231,.30); }
+* { scrollbar-width: thin; scrollbar-color: var(--overlay) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: var(--overlay); border-radius: 99px;
+  border: 3px solid transparent; background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #3A3A50; background-clip: content-box; }
 
 /* ---- sidebar ---------------------------------------------------- */
 aside {
-  grid-area: side; background: var(--mantle); border-right: 1px solid var(--overlay);
-  padding: 18px 14px; display: flex; flex-direction: column; gap: 4px;
-  overflow: auto;
+  grid-area: side; position: sticky; top: 0; align-self: start;
+  max-height: 100vh; overflow: auto;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 16px 12px 18px;
+  background: linear-gradient(180deg, rgba(20,20,29,.92), rgba(16,16,23,.98));
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(12px);
 }
-aside h1 { font-size: 15px; letter-spacing: .12em; margin: 0 0 18px; text-transform: uppercase; }
+aside h1 {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 13px; font-weight: 800; letter-spacing: .26em;
+  text-transform: uppercase; margin: 4px 6px 16px; color: var(--text);
+}
+aside h1::before {
+  content: ""; width: 9px; height: 9px; border-radius: 3px;
+  background: linear-gradient(140deg, var(--pink), var(--violet));
+  box-shadow: 0 0 14px rgba(245,194,231,.55);
+}
 aside h1 span { color: var(--pink); }
 aside .grp {
-  font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--muted); margin: 14px 0 4px;
+  font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--faint); margin: 16px 8px 6px; font-weight: 700;
 }
+nav { display: flex; flex-direction: column; gap: 2px; }
 nav button {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  background: none; border: 0; border-left: 2px solid transparent;
-  color: var(--muted); font: inherit; text-align: left;
-  padding: 8px 10px; border-radius: 0 8px 8px 0; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 36px; padding: 0 10px;
+  background: none; border: 0; border-radius: var(--radius-sm);
+  color: var(--muted); font: 500 13px/1 var(--sans); text-align: left;
+  cursor: pointer; transition: background .16s var(--ease), color .16s var(--ease);
 }
-nav button:hover { color: var(--text); background: var(--surface); }
+nav button:hover { color: var(--text); background: var(--raise); }
 nav button[aria-current="true"] {
-  color: var(--pink); border-left-color: var(--pink); background: var(--surface);
+  color: var(--text); background: color-mix(in srgb, var(--pink) 11%, var(--raise));
+  box-shadow: inset 2px 0 0 var(--pink);
 }
-nav button svg { width: 17px; height: 17px; flex: none; }
+nav button[aria-current="true"] svg { color: var(--pink); }
+nav button svg {
+  width: 16px; height: 16px; flex: none; color: var(--faint);
+  transition: color .16s var(--ease);
+}
+nav button:hover svg { color: var(--muted); }
+/* The shortcut is shown where it is used rather than in a help panel: eight
+   tabs is few enough to learn, and a hint you cannot see is a shortcut nobody
+   finds. */
+nav button kbd {
+  margin-left: auto; font: 600 10px/16px var(--mono); color: var(--faint);
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+  padding: 0 5px; background: var(--base);
+}
+nav button:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
 nav button:disabled { opacity: .4; cursor: default; }
-aside .foot { margin-top: auto; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+aside .foot {
+  margin-top: auto; padding-top: 14px; font-size: 10.5px; color: var(--faint);
+  font-family: var(--mono); word-break: break-all;
+}
 
 /* ---- header and dials -------------------------------------------- */
 header {
-  grid-area: head; padding: 16px 22px 0;
-  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  grid-area: head; position: sticky; top: 0; z-index: 6;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 14px 24px;
+  background: color-mix(in srgb, var(--base) 84%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(120%);
 }
-header .crumb { color: var(--muted); font-size: 12px; }
-header h2 { margin: 0; font-size: 22px; font-weight: 650; }
-header .spacer { flex: 1; }
-header .conn { font-size: 12px; color: var(--muted); font-family: var(--mono); }
-header .conn.bad { color: var(--red); }
+header .crumb { color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
+header h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; }
+header .spacer { flex: 1 1 auto; }
+/* The status is a pill with a dot, and the dot is the part that is read from
+   across the room: a running job is a colour, not a word to parse. */
+header .conn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 12px 5px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+  font: 600 11px/1 var(--mono); color: var(--muted);
+}
+header .conn::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--faint);
+}
+header .conn.live {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--pink) 40%, var(--line));
+}
+header .conn.live::before {
+  background: var(--pink); animation: pulse 1.7s var(--ease) infinite;
+}
+header .conn.bad {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
+}
+header .conn.bad::before { background: var(--red); }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,194,231,.45); }
+  50% { box-shadow: 0 0 0 6px rgba(245,194,231,0); }
+}
 
-/* The dials get their own row rather than sharing the header's grid area.
-   They did share it at first, and the result was a page whose title was
-   invisible: two elements in one area, the later one painted over the first. */
-.dials { grid-area: dials; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 22px 0; }
-main { grid-area: main; padding: 14px 22px 22px; display: grid; gap: 14px; align-content: start; }
+.dials {
+  grid-area: dials; display: grid; gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 16px 24px 0;
+}
+.dial {
+  background: linear-gradient(180deg, var(--panel), var(--surface));
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 13px 16px; box-shadow: var(--shadow-1);
+  transition: border-color .18s var(--ease), transform .18s var(--ease);
+}
+.dial:hover { border-color: var(--overlay); transform: translateY(-1px); }
+.dial .lbl {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--faint); font-weight: 700;
+}
+.dial .lbl svg { width: 14px; height: 14px; color: var(--pink); }
+.dial .val {
+  font-size: 25px; font-weight: 650; letter-spacing: -.02em;
+  font-family: var(--mono); margin-top: 5px;
+  font-variant-numeric: tabular-nums; line-height: 1.15;
+}
+.dial .sub { font-size: 11px; color: var(--faint); font-family: var(--mono); }
+
+/* SPEED carries a ring: it is a rate, and a rate has a natural full stop. */
+.dial .ring { display: flex; align-items: center; gap: 13px; }
+.dial .ring svg { width: 50px; height: 50px; flex: none; }
+.dial .ring circle { fill: none; stroke-width: 4; }
+.ring .track { stroke: var(--line); }
+.ring .fill {
+  stroke: var(--pink); stroke-linecap: round;
+  transform: rotate(-90deg); transform-origin: 50% 50%;
+  transition: stroke-dashoffset .4s var(--ease);
+}
+
+/* ---- panels ------------------------------------------------------ */
+main {
+  grid-area: main; padding: 16px 24px 30px;
+  display: grid; gap: 16px; align-content: start; min-width: 0;
+}
 /* Each tab is its own view. Only the active one lays out; the rest are out of
    flow. `.view` is a grid with the same gap as `main`, so a view's panels sit
    exactly where they sat when every panel shared one page. */
 .view { display: none; }
-.view.active { display: grid; gap: 14px; align-content: start; }
-.view.active.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
-.dial { background: var(--surface); border: 1px solid var(--overlay); border-radius: var(--radius); padding: 12px 14px; }
-.dial .lbl { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.dial .lbl svg { width: 15px; height: 15px; }
-.dial .val { font-size: 24px; font-weight: 650; font-family: var(--mono); margin-top: 2px; font-variant-numeric: tabular-nums; }
-.dial .sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.view.active { display: grid; gap: 16px; align-content: start; }
+.view.active.two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start;
+}
+.two {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px; align-items: start;
+}
 
-/* ENERGY carries a ring: it is a rate, and a rate has a natural full stop. */
-.dial .ring { display: flex; align-items: center; gap: 12px; }
-.dial .ring svg { width: 46px; height: 46px; flex: none; }
-.dial .ring circle { fill: none; stroke-width: 4; }
-.ring .track { stroke: var(--overlay); }
-.ring .fill { stroke: var(--pink); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .3s ease; }
-
-/* ---- panels ------------------------------------------------------ */
-.panel { background: var(--surface); border: 1px solid var(--overlay); border-radius: var(--radius); overflow: hidden; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow-2);
+  overflow: hidden; padding-bottom: 16px;
+}
 .panel > h3 {
-  margin: 0; padding: 11px 14px; font-size: 11px; letter-spacing: .14em;
+  margin: 0; padding: 0 18px; min-height: 46px;
+  display: flex; align-items: center; gap: 11px;
+  font-size: 11px; font-weight: 700; letter-spacing: .13em;
   text-transform: uppercase; color: var(--muted);
-  border-bottom: 1px solid var(--overlay); display: flex; align-items: center; gap: 8px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255,255,255,.022), transparent);
 }
-.panel > h3 .count { font-family: var(--mono); color: var(--muted); letter-spacing: 0; }
-.panel > h3 svg { width: 15px; height: 15px; }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
-@media (max-width: 1000px) {
-  body { grid-template-columns: 1fr; grid-template-rows: auto auto auto;
-         grid-template-areas: "head" "dials" "main"; }
-  aside { display: none; }
-  .two, .dials { grid-template-columns: 1fr; }
+/* The icon is a chip, not a glyph on the line: at 14px an outline drawing next
+   to 11px capitals reads as noise, and a tinted square gives the header a left
+   edge for the eye to start from. */
+.panel > h3 svg {
+  width: 14px; height: 14px; padding: 6px; box-sizing: content-box;
+  border-radius: 9px; color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 13%, transparent);
 }
+.panel > h3 .count {
+  margin-left: auto; font: 600 10.5px/1 var(--mono); letter-spacing: 0;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--raise); color: var(--muted);
+}
+/* Panel bodies were flush against the edge: every direct child of a panel gets
+   the same inset, and the full-bleed children opt out below. */
+.panel > *:not(h3) { margin-left: 18px; margin-right: 18px; }
+.panel > *:not(h3) + *:not(h3) { margin-top: 12px; }
+.panel > h3 + * { margin-top: 14px; }
+.panel > .rows { margin: 14px 0 0; border-top: 1px solid var(--line); }
 
 /* ---- rows -------------------------------------------------------- */
-.rows { max-height: min(56vh, 620px); overflow: auto; }
+.rows { max-height: min(58vh, 640px); overflow: auto; }
 .row {
-  display: grid; grid-template-columns: 1fr auto; gap: 8px 12px;
-  padding: 10px 14px; border-bottom: 1px solid var(--overlay); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px; padding: 12px 18px;
+  border-bottom: 1px solid var(--line); align-items: center;
+  transition: background .14s var(--ease);
 }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: color-mix(in srgb, var(--pink) 5%, transparent); }
-.row .name { font-weight: 550; }
-.row .meta { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.row .name { font-weight: 600; }
+.row .meta { font-size: 11px; color: var(--faint); font-family: var(--mono); }
 /* An entry the tool cannot use says why, in the panel, before the click. Yellow
    and not red: a rar on a host this tool does not read is not a failure, it is a
    fact about that entry. */
-.row .why { font-size: 11px; color: var(--yellow); font-family: var(--mono); margin-top: 3px; }
+.row .why {
+  font-size: 11px; color: var(--yellow); font-family: var(--mono); margin-top: 3px;
+}
 .row .why .tag { margin-right: 6px; }
-/* The source tabs. `aria-pressed` rather than a class, because it is the same
-   question a screen reader asks and there is no second answer to keep in step. */
-.opts button[aria-pressed="true"] { border-color: var(--pink); color: var(--pink); }
 .row .acts { display: flex; gap: 6px; }
-.row.gone { opacity: .5; }
+.row.gone { opacity: .45; }
 .tag {
   display: inline-block; width: fit-content;
-  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
-  border: 1px solid var(--overlay); border-radius: 999px; padding: 1px 8px;
-  color: var(--muted); font-family: var(--mono);
+  font: 600 9.5px/1.6 var(--mono);
+  letter-spacing: .09em; text-transform: uppercase;
+  border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
+  color: var(--faint); background: var(--base);
 }
-.tag.gone { color: var(--yellow); border-color: var(--yellow); }
-.empty { padding: 22px 14px; color: var(--muted); text-align: center; }
+.tag.gone {
+  color: var(--yellow);
+  border-color: color-mix(in srgb, var(--yellow) 45%, var(--line));
+}
+.empty {
+  padding: 40px 18px; text-align: center; color: var(--faint); font-size: 12.5px;
+}
 
 /* ---- job cards --------------------------------------------------- */
-.job { padding: 12px 14px; border-bottom: 1px solid var(--overlay); }
+.job { position: relative; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .job:last-child { border-bottom: 0; }
-.job .top { display: flex; align-items: baseline; gap: 10px; }
+/* A state stripe down the left edge. The card already says the state twice, in
+   a word and a colour; the stripe is what makes a column of cards sortable at a
+   glance without reading any of them. */
+.job::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: transparent;
+}
+.state-running::before { background: var(--pink); }
+.state-done::before { background: var(--green); }
+.state-failed::before { background: var(--red); }
+.state-cancelled::before { background: var(--yellow); }
+.job .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .job .title { font-weight: 600; }
-.job .phase { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-.job .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.job .secs { color: var(--muted); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.job .phase { color: var(--faint); font-family: var(--mono); font-size: 11.5px; }
+.job .pct {
+  margin-left: auto; font: 600 11px/1 var(--mono); color: var(--muted);
+  padding: 4px 8px; border-radius: 7px; background: var(--raise);
+  font-variant-numeric: tabular-nums;
+}
+.job .right { display: flex; align-items: center; gap: 10px; }
+.job .secs {
+  color: var(--faint); font-family: var(--mono); font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
 
 /* The bar. `fraction` comes from the job model and a bar that fills is a claim
-   the work finished, so it is never rounded to a whole number below done. */
-.bar { height: 6px; background: var(--overlay); border-radius: 999px; overflow: hidden; margin: 9px 0 7px; }
-.bar > i { display: block; height: 100%; background: var(--pink); border-radius: 999px; transition: width .3s ease; }
-.state-done .bar > i { background: var(--green); }
-.state-failed .bar > i { background: var(--red); }
-.state-cancelled .bar > i { background: var(--yellow); }
+   the work finished, so it is never rounded to a whole number below done. The
+   running bar moves, because a stalled and a working download look identical
+   when both are a still picture. */
+.bar {
+  height: 8px; background: var(--base); border: 1px solid var(--line);
+  border-radius: 999px; overflow: hidden; margin: 11px 0 9px;
+}
+.bar > i {
+  display: block; height: 100%; background: var(--pink);
+  border-radius: 999px; transition: width .35s var(--ease);
+}
+.state-running .bar > i {
+  background-image: linear-gradient(90deg, var(--pink), var(--violet), var(--pink));
+  background-size: 200% 100%;
+  animation: flow 2.4s linear infinite;
+}
+@keyframes flow {
+  from { background-position: 0 0; }
+  to { background-position: -200% 0; }
+}
+.state-done .bar > i { background: var(--green); animation: none; }
+.state-failed .bar > i { background: var(--red); animation: none; }
+.state-cancelled .bar > i { background: var(--yellow); animation: none; }
 
-.job .line { font-size: 11px; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.job .err { color: var(--red); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+.job .line {
+  font-size: 11px; color: var(--faint); font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.job .err {
+  color: var(--red); font-size: 12px; margin-top: 7px; white-space: pre-wrap;
+}
 .job pre {
-  margin: 8px 0 0; padding: 8px 10px; max-height: 210px; overflow: auto;
-  background: var(--base); border: 1px solid var(--overlay); border-radius: 8px;
-  font-family: var(--mono); font-size: 11px; color: var(--muted);
+  margin: 10px 0 0; padding: 10px 12px; max-height: 240px; overflow: auto;
+  background: var(--base); border: 1px solid var(--line); border-radius: 10px;
+  font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--muted);
   white-space: pre-wrap; word-break: break-word;
 }
 /* `scrollTop` is set after every redraw, so a long job follows itself instead of
    pinning to the top -- which is what the port source did. */
 .job pre { overflow-anchor: none; }
 
-.state-tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-family: var(--mono); color: var(--muted); }
+.state-tag {
+  font: 700 9.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 999px; background: var(--raise); color: var(--faint);
+}
 .state-done .state-tag { color: var(--green); }
 .state-failed .state-tag { color: var(--red); }
 .state-cancelled .state-tag { color: var(--yellow); }
@@ -184,50 +369,146 @@ main { grid-area: main; padding: 14px 22px 22px; display: grid; gap: 14px; align
 
 /* ---- buttons ----------------------------------------------------- */
 button.act {
-  background: var(--overlay); color: var(--text); border: 1px solid transparent;
-  border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  background: var(--raise); color: var(--text);
+  border: 1px solid var(--line); border-radius: 9px;
+  padding: 7px 13px; font: 600 12.5px/1.2 var(--sans); cursor: pointer;
+  transition: border-color .15s var(--ease), background .15s var(--ease),
+              transform .15s var(--ease);
 }
-button.act:hover:not(:disabled) { border-color: var(--pink); color: var(--pink); }
+button.act:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--pink) 40%, var(--line));
+  background: #242433;
+}
+button.act:active:not(:disabled) { transform: translateY(1px); }
+button.act:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
 button.act:disabled { opacity: .4; cursor: default; }
-button.act.stop:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
-button.act.go:not(:disabled) { background: var(--pink); color: var(--base); border-color: var(--pink); font-weight: 600; }
-button.act.go:hover:not(:disabled) { filter: brightness(1.1); color: var(--base); }
+/* The one filled button per panel: the thing that starts work. */
+button.act.go {
+  background: linear-gradient(180deg, #F9D3F0, #EFB4DC);
+  color: #1A1020; border-color: transparent;
+  box-shadow: 0 8px 20px -10px rgba(245,194,231,.8);
+}
+button.act.go:hover:not(:disabled) { filter: brightness(1.06); color: #1A1020; }
+button.act.stop { color: var(--muted); }
+button.act.stop:hover:not(:disabled) {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
+  background: color-mix(in srgb, var(--red) 10%, var(--raise));
+}
 
-/* ---- the get-a-game panel ----------------------------------------- */
-.panel > label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-.panel > label code { font-family: var(--mono); color: var(--text); }
+/* ---- the fields --------------------------------------------------- */
+.panel > label {
+  display: block; font-size: 12px; color: var(--muted); font-weight: 550;
+  margin-bottom: 7px;
+}
+.panel > label code { font-family: var(--mono); color: var(--pink); }
 /* The folder box. Same field the textarea is, so a path reads the same in
    both, and monospace for the same reason: these are paths, not prose. */
-.pathbox {
-  width: 100%; background: var(--base); color: var(--text); font: inherit;
-  font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
-  border-radius: 8px; padding: 8px 10px;
+.pathbox, textarea, select {
+  width: 100%; background: var(--base); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font: 500 12.5px/1.5 var(--mono);
+  transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
 }
-.pathbox:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
+.pathbox { height: 38px; padding: 0 12px; }
+textarea { padding: 10px 12px; resize: vertical; line-height: 1.65; }
+select {
+  width: auto; height: 36px; padding: 0 9px; font-family: var(--sans); cursor: pointer;
+}
+.pathbox:focus, textarea:focus, select:focus {
+  outline: none; border-color: var(--pink);
+  box-shadow: 0 0 0 3px rgba(245,194,231,.14);
+}
 .pathbox.warn { border-color: var(--red); }
-.pathrow { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
-.pathrow .pathbox { flex: 1 1 auto; min-width: 0; }
+.pathrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pathrow .pathbox { flex: 1 1 220px; min-width: 0; }
 .pathrow button { flex: 0 0 auto; white-space: nowrap; }
-textarea {
-  width: 100%; background: var(--base); color: var(--text); font: inherit;
-  font-family: var(--mono); font-size: 12px; border: 1px solid var(--overlay);
-  border-radius: 8px; padding: 8px 10px; resize: vertical;
+.opts {
+  display: flex; align-items: center; gap: 10px 16px;
+  flex-wrap: wrap; margin-top: 12px;
 }
-textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
-.opts { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
-.opts label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
-.opts label input { accent-color: var(--pink); }
-.hint { margin-top: 7px; font-size: 11px; color: var(--muted); font-family: var(--mono); min-height: 14px; }
+.opts label {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0;
+  color: var(--muted); font-size: 12px; cursor: pointer;
+}
+.opts label input[type="checkbox"] {
+  width: 15px; height: 15px; margin: 0;
+  accent-color: var(--pink); cursor: pointer;
+}
+.opts > input.pathbox { flex: 1 1 220px; }
+/* The source tabs. `aria-pressed` rather than a class, because it is the same
+   question a screen reader asks and there is no second answer to keep in step. */
+.opts button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--pink) 55%, var(--line));
+  color: var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--raise));
+}
+.hint {
+  margin-top: 8px; font-size: 11.5px; color: var(--faint);
+  font-family: var(--mono); min-height: 15px;
+}
 .hint.bad { color: var(--red); }
 .hint.good { color: var(--green); }
 
-.drop {
-  border: 1px dashed var(--overlay); border-radius: 8px; padding: 16px;
-  display: flex; align-items: center; gap: 10px; color: var(--muted);
-  font-family: var(--mono); font-size: 12px;
+/* The optional extras were a bare stack of labels and fields; a frame says they
+   belong to one another and are not part of the main action. */
+.extras {
+  margin-top: 14px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--base) 55%, transparent);
 }
-.drop.over { border-color: var(--pink); color: var(--pink); background: color-mix(in srgb, var(--pink) 6%, transparent); }
+.extras label {
+  display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px;
+}
+.extras label + * { margin-bottom: 12px; }
+.extras > *:last-child { margin-bottom: 0; }
+.pack-extras, .pack-tag { width: 100%; }
+
+.drop {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px dashed var(--overlay); border-radius: var(--radius-sm);
+  padding: 16px; color: var(--faint); font: 500 12px var(--mono);
+  background: color-mix(in srgb, var(--base) 40%, transparent);
+  transition: border-color .15s var(--ease), background .15s var(--ease),
+              color .15s var(--ease);
+}
+.drop.over {
+  border-color: var(--pink); color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 8%, transparent);
+}
 .drop.armed { border-style: solid; }
+
+/* ---- narrow windows ---------------------------------------------- */
+/* The sidebar used to be `display: none` below 1000px, which is not a small
+   layout: it is a layout with no navigation at all, on a window the operator is
+   free to make narrow. It becomes a strip across the top instead. */
+@media (max-width: 1180px) {
+  .dials { grid-template-columns: 1fr 1fr; }
+  .view.active.two, .two { grid-template-columns: 1fr; }
+  .dials .dial:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 1040px) {
+  body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "side" "head" "dials" "main";
+  }
+  aside {
+    position: static; max-height: none; display: block;
+    padding: 8px 10px; overflow-x: auto; white-space: nowrap;
+    border-right: 0; border-bottom: 1px solid var(--line);
+  }
+  aside h1, aside .grp, aside .foot { display: none; }
+  aside nav { display: inline-flex; gap: 6px; vertical-align: middle; }
+  nav button { width: auto; white-space: nowrap; padding: 0 12px; }
+  nav button kbd { display: none; }
+  .dials { padding: 14px 16px 0; grid-template-columns: 1fr; }
+  .dials .dial:last-child { grid-column: auto; }
+  header { padding: 12px 16px; }
+  main { padding: 14px 16px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
@@ -239,39 +520,47 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
     <button data-view="get" aria-current="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
       Get a game
+      <kbd>1</kbd>
     </button>
     <button data-view="byDepot">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       Get by depot
+      <kbd>2</kbd>
     </button>
     <div class="grp">A folder on disk</div>
     <button data-view="folder">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       Scan &amp; fix
+      <kbd>3</kbd>
     </button>
     <div class="grp">Send it on</div>
     <button data-view="upload">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/></svg>
       Upload an archive
+      <kbd>4</kbd>
     </button>
     <div class="grp">Fixes</div>
     <button data-view="fixes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
       Fix sources
+      <kbd>5</kbd>
     </button>
     <div class="grp">Everything</div>
     <button data-view="all">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       All commands
+      <kbd>6</kbd>
     </button>
     <div class="grp">This machine</div>
     <button data-view="library">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
       Library
+      <kbd>7</kbd>
     </button>
     <button data-view="runs">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
       Runs
+      <kbd>8</kbd>
     </button>
   </nav>
   <div class="grp">Queue</div>
@@ -295,7 +584,7 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
   <div class="dial" title="Bytes per second across running jobs. Zero for a job that is not downloading.">
     <div class="lbl">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.1 12.8a1 1 0 0 0 .8 1.6H11l-1 7.6 8.9-10.8a1 1 0 0 0-.8-1.6H12z"/></svg>
-      Energy
+      Speed
     </div>
     <div class="ring">
       <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -304,14 +593,14 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       </svg>
       <div>
         <div class="val" id="energy">--</div>
-        <div class="sub">across running jobs</div>
+        <div class="sub">across every running download</div>
       </div>
     </div>
   </div>
   <div class="dial" title="How many jobs may run at once, and how many are waiting. The cap exists because each run wants room for its own depot contents.">
     <div class="lbl">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
-      Rhythm
+      Queue
     </div>
     <div class="val" id="rhythm">0 / 0</div>
     <div class="sub" id="rhythm-sub">nothing queued</div>
@@ -319,10 +608,10 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
   <div class="dial" title="Where the work is. Phase-weighted: it advances when the phase changes, because most phases report no byte count at all.">
     <div class="lbl">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-      Motion
+      Doing
     </div>
     <div class="val" id="motion" style="font-size:15px">&mdash;</div>
-    <div class="sub" id="motion-sub">no job running</div>
+    <div class="sub" id="motion-sub">nothing running</div>
   </div>
 </div>
 
@@ -541,7 +830,7 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
         Runs <span class="count" id="jobcount"></span>
       </h3>
-      <div class="rows" id="jobs"><div class="empty">nothing running yet</div></div>
+      <div class="rows" id="jobs"><div class="empty">Nothing has started yet &mdash; pick a command on the left.</div></div>
     </section>
   </section>
   <section class="view" id="view-all">
@@ -1475,6 +1764,8 @@ function jobCard(j) {
   const top = el("div", "top");
   top.append(el("span", "title", j.title));
   top.append(el("span", "phase", j.phase || "—"));
+  top.append(el("span", "pct",
+    Math.round(Math.max(0, Math.min(1, j.fraction || 0)) * 100) + "%"));
   const right = el("div", "right");
   right.append(el("span", "secs", when(j.seconds)));
   right.append(el("span", "state-tag", j.state));
@@ -1526,7 +1817,7 @@ function renderJobs(jobs) {
   const running = jobs.filter((j) => j.cancellable).length;
   $("#jobcount").textContent = jobs.length ? String(jobs.length) : "";
   if (!jobs.length) {
-    box.replaceChildren(el("div", "empty", "nothing running yet"));
+    box.replaceChildren(el("div", "empty", "Nothing has started yet."));
     return;
   }
   // Newest first, the way a queue reads.
@@ -1569,7 +1860,7 @@ async function poll() {
   $("#conn").textContent = live
     ? `${live} running${waiting ? `, ${waiting} waiting` : ""}`
     : (waiting ? `${waiting} waiting to start` : "idle");
-  $("#conn").className = "conn";
+  $("#conn").className = live ? "conn live" : "conn";
   renderJobs(jobs);
   updateDials();
 }
@@ -1715,7 +2006,7 @@ async function updateDials() {
   $("#motion").textContent = lead ? (lead.phase || "starting") : "—";
   $("#motion-sub").textContent = lead
     ? `${Math.round(lead.fraction * 100)}%  ·  ${lead.title}`
-    : "no job running";
+    : "nothing running";
 }
 
 // ---- wiring -------------------------------------------------------------
@@ -1755,6 +2046,21 @@ function showView(name) {
 for (const b of document.querySelectorAll("nav button[data-view]")) {
   b.onclick = () => showView(b.dataset.view);
 }
+
+// Digits pick a tab, so the window can be driven without aiming at the
+// sidebar. Ignored while a field has focus and under any modifier, so
+// typing an app id stays typing.
+const TAB_KEYS = ["get", "byDepot", "folder", "upload", "fixes", "all",
+                  "library", "runs"];
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.target && e.target.matches
+      && e.target.matches("input, textarea, select, [contenteditable]")) return;
+  const at = "12345678".indexOf(e.key);
+  if (at < 0 || !TAB_KEYS[at]) return;
+  e.preventDefault();
+  showView(TAB_KEYS[at]);
+});
 
 loadLibrary();
 poll();
