@@ -671,6 +671,26 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
   .chosen { grid-template-columns: 1fr; }
   .chosen .art, .chosen .mono-mark { max-width: 220px; }
 }
+/* ---- the keys view --------------------------------------------------- */
+/* One card per secret. The row inside each card is the same `credRow` the fix
+   tabs use, so Store/Test/Forget behave identically in both places rather than
+   being reimplemented here with its own edge cases. */
+.keycard {
+  padding: .75rem .875rem;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.keycard + .keycard { margin-top: .5rem; }
+.keyhead { display: flex; align-items: center; gap: .5rem; }
+.keyhead h4 { margin: 0; font-size: .8125rem; letter-spacing: -.01em; }
+.keyflag {
+  margin-left: auto; font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.keyflag.ok { color: var(--primary); }
+.keycard > .hint { margin: .3rem 0 0; }
+.keycard .pathrow { margin-top: .5rem; }
+.keycard .pathbox { min-width: 12rem; }
 </style>
 </head>
 <body>
@@ -723,6 +743,11 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
       Runs
       <kbd>8</kbd>
+    </button>
+    <button data-view="keys">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16.5 5.5 2.5 2.5"/></svg>
+      Keys
+      <kbd>9</kbd>
     </button>
   </nav>
   <div class="grp">Queue</div>
@@ -996,6 +1021,25 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
       <div class="rows" id="jobs"><div class="empty">Nothing has started yet &mdash; pick a command on the left.</div></div>
     </section>
   </section>
+  <section class="view" id="view-keys">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 8.2-8.2"/><path d="m16.5 5.5 2.5 2.5"/></svg>
+        Keys <span class="count" id="keys-count"></span>
+      </h3>
+      <p class="hint">The four secrets this tool can hold, in one place. Each one
+        is posted in a request body and written to a 0600 file; nothing on this
+        page can read a value back, and a field empties the moment it is
+        stored. <b>Test</b> asks the service whether what is stored actually
+        works &mdash; &ldquo;stored&rdquo; only means a request would carry
+        it.</p>
+      <p class="hint">A variable named in a card wins over the file, so a paste
+        beside one is not used. <code>zaku auth status</code> prints the same
+        answer without a browser.</p>
+      <div class="rows" id="keys-rows"><div class="empty">reading the keys&hellip;</div></div>
+    </section>
+  </section>
+
   <section class="view" id="view-all">
     <section class="panel">
       <h3>
@@ -2233,6 +2277,7 @@ const VIEWS = {
   library: { title: "Library" },
   runs: { title: "Runs" },
   all: { title: "All commands" },
+  keys: { title: "Keys" },
 };
 
 function showView(name) {
@@ -2258,12 +2303,12 @@ for (const b of document.querySelectorAll("nav button[data-view]")) {
 // sidebar. Ignored while a field has focus and under any modifier, so
 // typing an app id stays typing.
 const TAB_KEYS = ["get", "byDepot", "folder", "upload", "fixes", "all",
-                  "library", "runs"];
+                  "library", "runs", "keys"];
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.target && e.target.matches
       && e.target.matches("input, textarea, select, [contenteditable]")) return;
-  const at = "12345678".indexOf(e.key);
+  const at = "123456789".indexOf(e.key);
   if (at < 0 || !TAB_KEYS[at]) return;
   e.preventDefault();
   showView(TAB_KEYS[at]);
@@ -2891,6 +2936,59 @@ if (uploadToField && !$("#upload-to-note")) {
   note.id = "upload-to-note";
   uploadToField.after(note);
 }
+// ---- every key in one place ---------------------------------------------
+//
+// The four secrets already had rows, but each row lived where its consumer was:
+// two under the Ryuu fix tab, one under lua.tools, Hubcap's only when Hubcap was
+// the chosen source. That is correct placement for someone already working in
+// that panel and useless for the question "where do the keys go" -- which is the
+// question that sends people hunting. This view asks the server for the list it
+// already sends and shows all of it, still with no value ever read back.
+//
+// Nothing is written here that `paintCreds` does not already do: the card wraps
+// `credRow`, so a Store here is the same POST, the same "value never returned"
+// answer, and the same Test that spends one request per service.
+
+function keyCard(entry) {
+  const card = el("div", "keycard");
+  card.dataset.cred = entry.id;
+  const head = el("div", "keyhead");
+  head.append(el("h4", "", entry.label));
+  const flag = el("span", "keyflag" + (entry.ready ? " ok" : ""),
+    entry.from_env ? "from the environment"
+      : entry.ready ? "stored here" : "not set");
+  head.append(flag);
+  card.append(head, el("p", "hint", entry.about || ""));
+  card.append(credRow(entry));
+  return card;
+}
+
+function paintAllCreds() {
+  const box = $("#keys-rows");
+  if (!box) return;
+  box.replaceChildren();
+  if (!creds.length) {
+    box.append(el("div", "empty", "the server did not list any keys"));
+  } else {
+    for (const entry of creds) box.append(keyCard(entry));
+  }
+  const count = $("#keys-count");
+  if (count) {
+    const ready = creds.filter((c) => c.ready).length;
+    count.textContent = creds.length ? `${ready} of ${creds.length} set` : "";
+  }
+}
+
+// The rows the panels paint are the same rows this view paints, so a store or a
+// forget in either place has to repaint both -- otherwise the fix tab would say
+// "stored" beside a Keys card still calling it "not set" until a reload.
+const paintCredsRows = paintCreds;
+paintCreds = function () {
+  paintCredsRows();
+  paintAllCreds();
+};
+
+paintAllCreds();
 </script>
 </body>
 </html>
