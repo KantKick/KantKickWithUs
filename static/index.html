@@ -843,6 +843,44 @@ body.dl-open { overflow: hidden; }
   .dl-art { flex-basis: 78px; width: 78px; }
   .dl-head { gap: .625rem; }
 }
+/* ---- ordering and narrowing the answer ------------------------------- */
+.findctl {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  margin-top: .5rem;
+}
+.findctl label {
+  font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.findctl select { max-width: 11rem; }
+.chiptog { display: inline-flex; gap: .35rem; align-items: center; }
+.chiptog input { accent-color: var(--primary); }
+.fresult[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+.fresult[aria-pressed="true"] .fgo { color: var(--primary); }
+
+/* ---- the pick, and the queue it becomes ------------------------------ */
+.pickbar {
+  display: flex; flex-wrap: wrap; gap: .375rem; align-items: center;
+  margin-top: .625rem;
+}
+.pickcount {
+  font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--primary);
+}
+.pickchip {
+  max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dl-games { display: grid; gap: .375rem; margin-top: .25rem; }
+.dl-grow { display: flex; gap: .625rem; align-items: center; }
+.dl-grow .thumb, .dl-grow .mono-mark {
+  flex: 0 0 64px; width: 64px; aspect-ratio: 460 / 215;
+  object-fit: cover; border-radius: 6px; background: var(--raise);
+}
+.dl-grow .gname { font-size: 11px; font-weight: 700; }
+.dl-grow .gmeta { font-size: 9.5px; color: var(--faint); }
 </style>
 </head>
 <body>
@@ -963,6 +1001,20 @@ body.dl-open { overflow: hidden; }
           <input type="search" id="game-search" class="pathbox" spellcheck="false"
             autocomplete="off" placeholder="Hollow Knight">
           <button class="act" type="button" id="find-clear">Clear</button>
+        </div>
+        <div class="findctl">
+          <label for="find-sort">order</label>
+          <select id="find-sort">
+            <option value="relevance">as found</option>
+            <option value="fixes">most fixes</option>
+            <option value="size">biggest on disk</option>
+            <option value="name">name</option>
+          </select>
+          <label class="chiptog"><input type="checkbox" id="find-on-disk">
+            on disk only</label>
+          <label class="chiptog"><input type="checkbox" id="find-with-fixes">
+            with fixes only</label>
+          <span class="hint" id="find-count"></span>
         </div>
         <div class="hint" id="find-note"></div>
         <div class="results" id="find-results"></div>
@@ -3446,24 +3498,32 @@ function restorePickers() {
       try { localStorage.setItem(key, box.value); } catch (e) { /* private mode */ }
     });
   }
-}
-// ---- finding a game by name --------------------------------------------
+}// ---- finding a game by name --------------------------------------------
 //
 // The box asks two things and says which answered. `/api/fixes` is what can turn
 // a name into an app id -- the catalogue the tool already trusts -- and the
 // library is what this machine has fetched. Neither is a store search: Steam's
 // search endpoint sends no CORS headers, so a page cannot call it at all, and
-// the only thing this page fetches from Steam stays the header art.
+// the only thing fetched from Steam stays the header art.
 //
-// **A catalogue miss is not "no such game".** The rows from the library stand on
-// their own, and the note says what the catalogue said rather than letting an
-// empty list imply the title does not exist.
+// **A catalogue miss is not "no such game".** Rows from the library and a typed
+// id stand on their own, and the note says what the catalogue said rather than
+// letting an empty list imply the title does not exist.
+//
+// **Picking is a set, not a selection.** A download is often several games, and
+// a page that could only carry one forced the operator to open the panel again
+// per title. Clicking a row toggles it; the card shows the one just clicked and
+// the tray shows the rest; Download queues every one of them.
 
-const FIND_LIMIT = 8;
+const FIND_LIMIT = 12;
 let findSeq = 0;
 let findTimer = null;
-let pickedGame = null;
-let dlJobId = "";
+let findRows = [];
+let picked = new Map();      // appid -> row, in the order they were picked
+let pickedGame = null;       // the one whose card is drawn
+let dlJobs = [];             // the ids this screen queued, newest last
+
+function selectedRows() { return [...picked.values()]; }
 
 function findMeta(row) {
   const bits = [`app ${row.appid}`];
@@ -3483,21 +3543,65 @@ function findRowButton(row) {
   const b = el("button", "fresult");
   b.type = "button";
   b.dataset.appid = String(row.appid);
+  const on = picked.has(String(row.appid));
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.title = on ? "click to take it out of the pick" : "click to pick it";
   b.append(art(row, "thumb"));
   const body = el("div", "fbody");
   body.append(el("div", "fname", row.name || `app ${row.appid}`));
   body.append(el("div", "fmeta", findMeta(row)));
-  b.append(body, el("span", "fgo", "\u203a"));
+  b.append(body, el("span", "fgo", on ? "\u2713" : "\u203a"));
   b.onclick = () => pickFound(row);
   return b;
 }
 
+// Sorting is over the rows as they were found; the filter is over what is shown.
+// "as found" keeps the library matches where they are and lets the catalogue's
+// own answer lead, which is the order that has been checked against a real
+// lookup -- the other orders are the operator's.
+function sortRows(rows) {
+  const how = ($("#find-sort") || {}).value || "relevance";
+  const out = rows.slice();
+  if (how === "fixes") {
+    out.sort((a, b) => (b.fixes || []).length - (a.fixes || []).length);
+  } else if (how === "size") {
+    const size = (r) => Number(r.entry && r.entry.size_on_disk) || 0;
+    out.sort((a, b) => size(b) - size(a));
+  } else if (how === "name") {
+    out.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  }
+  return out;
+}
+
+function visibleRows() {
+  const onDisk = $("#find-on-disk") && $("#find-on-disk").checked;
+  const withFixes = $("#find-with-fixes") && $("#find-with-fixes").checked;
+  return sortRows(findRows.filter((r) => {
+    if (onDisk && !(r.entry && r.entry.there)) return false;
+    if (withFixes && !(r.fixes || []).length) return false;
+    return true;
+  }));
+}
+
+function paintFindRows() {
+  const box = $("#find-results");
+  const rows = visibleRows();
+  box.replaceChildren(...rows.slice(0, FIND_LIMIT).map(findRowButton));
+  const count = $("#find-count");
+  if (count) {
+    const n = picked.size;
+    count.textContent = rows.length
+      ? `${rows.length} shown${n ? ` \u00b7 ${n} picked` : ""}`
+      : (findRows.length ? "nothing matches those filters" : "");
+  }
+}
+
 async function findGames(text) {
   const q = String(text || "").trim();
-  const box = $("#find-results");
   const note = $("#find-note");
   if (q.length < 2) {
-    box.replaceChildren();
+    findRows = [];
+    paintFindRows();
     note.textContent = "two characters at least";
     note.className = "hint";
     return;
@@ -3513,23 +3617,29 @@ async function findGames(text) {
     seen.set(row.appid, row);
     rows.push(row);
   }
-  // An id typed in full needs no round trip -- and this is the one path that
-  // works with the catalogue unreachable.
+  // An id typed in full needs no round trip, and is the one path that works with
+  // the catalogue unreachable.
   if (/^\d+$/.test(q) && !seen.has(q)) {
-    const row = {appid: q, name: `app ${q}`, from: "typed as an id", entry: null, fixes: []};
+    const row = {appid: q, name: `app ${q}`, from: "typed as an id",
+                 entry: null, fixes: []};
     seen.set(q, row);
     rows.push(row);
   }
   note.textContent = "asking lua.tools\u2026";
   note.className = "hint";
+  // The library and typed rows are drawn **before** the catalogue is asked:
+  // a typed id must not wait on the network, and leaving the previous
+  // query's rows on screen during the request let a click land on a stale
+  // one and toggle the wrong game.
+  findRows = rows;
+  paintFindRows();
   let answer = null;
   try {
     answer = await api(`/api/fixes?game=${encodeURIComponent(q)}&source=lua`);
   } catch (e) {
     answer = {ok: false, error: e && e.message ? e.message : String(e)};
   }
-  // A newer keystroke owns the box now; this answer would put stale rows under
-  // the current text.
+  // A newer keystroke owns the box now; these rows would sit under other text.
   if (seq !== findSeq) return;
   let why = rows.length ? "from this machine" : "";
   let cls = "hint";
@@ -3551,14 +3661,59 @@ async function findGames(text) {
     why = (answer && answer.error) || "the catalogue named no title";
     if (!rows.length) cls = "hint bad";
   }
-  box.replaceChildren(...rows.slice(0, FIND_LIMIT).map(findRowButton));
+  findRows = rows;
+  paintFindRows();
   note.textContent = why;
   note.className = cls;
 }
 
+function fixLines(fixes) {
+  const list = el("div", "fixlines");
+  for (const f of fixes) {
+    const line = el("div", "fixline" + (f.applicable === false ? " bad" : ""));
+    line.append(el("span", "fl-name", f.name || f.build || "a fix"));
+    line.append(el("span", "fl-host",
+      [f.host, (f.slots || []).join("/"), f.size].filter(Boolean).join(" \u00b7 ")));
+    if (f.obstacle) line.append(el("span", "fl-host", f.obstacle));
+    list.append(line);
+  }
+  return list;
+}
+
 function pickFound(row) {
-  pickedGame = row;
+  const id = String(row.appid);
+  if (picked.has(id)) {
+    picked.delete(id);
+    if (pickedGame && String(pickedGame.appid) === id) {
+      const rest = selectedRows();
+      pickedGame = rest.length ? rest[rest.length - 1] : null;
+    }
+  } else {
+    picked.set(id, row);
+    pickedGame = row;
+  }
+  paintFindRows();
+  paintPicked();
+}
+
+function paintPicked() {
   const slot = $("#find-picked");
+  slot.replaceChildren();
+  if (!picked.size) return;
+  if (picked.size > 1) {
+    const bar = el("div", "pickbar");
+    bar.append(el("span", "pickcount", `${picked.size} picked`));
+    for (const r of picked.values()) {
+      const chip = el("button", "chip pickchip", r.name || `app ${r.appid}`);
+      chip.type = "button";
+      chip.title = "take this one out of the pick";
+      chip.onclick = () => pickFound(r);
+      bar.append(chip);
+    }
+    slot.append(bar);
+  }
+  const row = pickedGame;
+  if (!row) return;
   const card = el("div", "chosen");
   card.append(art(row, "art"));
   const box = el("div");
@@ -3576,34 +3731,24 @@ function pickFound(row) {
   add("on disk", row.entry ? (row.entry.there ? "yes" : "missing")
                            : "not on this machine");
   add("size", row.entry && row.entry.size_on_disk ? bytes(row.entry.size_on_disk) : "");
+  add("in the pick", picked.size > 1 ? `${picked.size} games` : "");
   box.append(meta);
-
   const fixes = row.fixes || [];
-  if (fixes.length) {
-    const list = el("div", "fixlines");
-    for (const f of fixes) {
-      const line = el("div", "fixline" + (f.applicable === false ? " bad" : ""));
-      line.append(el("span", "fl-name", f.name || f.build || "a fix"));
-      line.append(el("span", "fl-host",
-        [f.host, (f.slots || []).join("/"), f.size].filter(Boolean).join(" \u00b7 ")));
-      if (f.obstacle) line.append(el("span", "fl-host", f.obstacle));
-      list.append(line);
-    }
-    box.append(list);
-  } else {
-    box.append(el("div", "hint",
-      "No catalogue fix for this one: it is downloaded and patched without one."));
-  }
-  const go = el("button", "act go dlbtn", "Download\u2026");
+  box.append(fixes.length
+    ? fixLines(fixes)
+    : el("div", "hint",
+        "No catalogue fix for this one: it is downloaded and patched without one."));
+  const go = el("button", "act go dlbtn",
+    picked.size > 1 ? `Download ${picked.size} games\u2026` : "Download\u2026");
   go.type = "button";
-  go.onclick = () => openDownload(row);
+  go.onclick = () => openDownload();
   box.append(go);
   card.append(box);
-  slot.replaceChildren(card);
+  slot.append(card);
 }
 
 // The same options the Run button would send, read from the same controls -- so
-// the screen cannot promise one thing and the job do another.
+// the screen cannot promise one thing and the jobs do another.
 function dlOptions() {
   const options = {};
   const out = $("#out").value.trim();
@@ -3625,30 +3770,43 @@ function dlRow(label, value) {
   return box;
 }
 
-function dlFixList(fixes) {
-  const list = el("div", "fixlines");
-  for (const f of fixes) {
-    const line = el("div", "fixline" + (f.applicable === false ? " bad" : ""));
-    line.append(el("span", "fl-name", f.name || f.build || "a fix"));
-    line.append(el("span", "fl-host",
-      [f.host, (f.slots || []).join("/"), f.size].filter(Boolean).join(" \u00b7 ")));
-    if (f.obstacle) line.append(el("span", "fl-host", f.obstacle));
-    list.append(line);
-  }
-  return list;
+function dlGameRow(row) {
+  const line = el("div", "dl-grow");
+  line.append(art(row, "thumb"));
+  const box = el("div", "fbody");
+  box.append(el("div", "gname", row.name || `app ${row.appid}`));
+  const bits = [`app ${row.appid}`];
+  if ((row.fixes || []).length) bits.push(`${row.fixes.length} fix${row.fixes.length === 1 ? "" : "es"}`);
+  if (row.entry && row.entry.there && row.entry.size_on_disk) bits.push(bytes(row.entry.size_on_disk));
+  if (row.entry && !row.entry.there) bits.push("folder not there");
+  box.append(el("div", "gmeta", bits.join("  \u00b7  ")));
+  line.append(box);
+  return line;
 }
 
-function openDownload(row) {
-  pickedGame = row;
-  dlJobId = "";
+function openDownload() {
+  const rows = picked.size ? selectedRows() : (pickedGame ? [pickedGame] : []);
+  if (!rows.length) return;
   const opts = dlOptions();
-  $("#dl-title").textContent = row.name || `app ${row.appid}`;
-  $("#dl-sub").textContent = `app ${row.appid}`
-    + (row.from ? `  \u00b7  ${row.from}` : "");
-  $("#dl-art").replaceChildren(art(row, "dl-cover"));
+  const first = rows[0];
+  $("#dl-title").textContent = rows.length > 1
+    ? `${rows.length} games`
+    : (first.name || `app ${first.appid}`);
+  $("#dl-sub").textContent = rows.length > 1
+    ? rows.map((r) => r.appid).join("  \u00b7  ")
+    : `app ${first.appid}` + (first.from ? `  \u00b7  ${first.from}` : "");
+  $("#dl-art").replaceChildren(art(first, "dl-cover"));
 
   const body = $("#dl-body");
   body.replaceChildren();
+  if (rows.length > 1) {
+    const list = el("div", "dl-sec");
+    list.append(el("h5", "", `the pick (${rows.length})`));
+    const games = el("div", "dl-games");
+    for (const r of rows) games.append(dlGameRow(r));
+    list.append(games);
+    body.append(list);
+  }
   const grid = el("div", "dl-grid");
   grid.append(
     dlRow("goes to", opts.out || "the configured root (nothing typed in the folder box)"),
@@ -3662,18 +3820,31 @@ function openDownload(row) {
   );
   body.append(grid);
 
-  const fixes = row.fixes || [];
-  const sec = el("div", "dl-sec");
-  sec.append(el("h5", "", fixes.length ? `its fixes (${fixes.length})` : "its fixes"));
-  sec.append(fixes.length
-    ? dlFixList(fixes)
-    : el("div", "hint", "None found: the run downloads and patches, and skips the fix step."));
-  body.append(sec);
+  if (rows.length === 1) {
+    const fixes = first.fixes || [];
+    const sec = el("div", "dl-sec");
+    sec.append(el("h5", "", fixes.length ? `its fixes (${fixes.length})` : "its fixes"));
+    sec.append(fixes.length
+      ? fixLines(fixes)
+      : el("div", "hint", "None found: the run downloads and patches, and skips the fix step."));
+    body.append(sec);
+  } else {
+    // One job per game, and they queue rather than run at once: the queue's own
+    // cap is what decides how many are in flight, not this screen.
+    const note = el("div", "dl-sec");
+    note.append(el("h5", "", "how many run at once"));
+    note.append(el("div", "hint",
+      "One job per game. The server's queue decides how many start together, so "
+      + "these wait their turn instead of all writing to the same disk."));
+    body.append(note);
+  }
 
   const live = el("div");
   live.id = "dl-live";
   body.append(live);
 
+  dlJobs = [];
+  $("#dl-start").textContent = rows.length > 1 ? `Download ${rows.length} games` : "Download";
   $("#dl-start").hidden = false;
   $("#dl-start").disabled = false;
   $("#dl-note").textContent = "";
@@ -3689,48 +3860,71 @@ function closeDownload() {
 }
 
 async function startDownload() {
-  if (!pickedGame) return;
+  const rows = picked.size ? selectedRows() : (pickedGame ? [pickedGame] : []);
+  if (!rows.length) return;
   const note = $("#dl-note");
   const start = $("#dl-start");
   start.disabled = true;
-  note.textContent = "queueing\u2026";
-  note.className = "hint";
-  try {
-    const made = await api("/api/jobs", {
-      method: "POST",
-      body: JSON.stringify({
-        kind: "auto", target: String(pickedGame.appid), options: dlOptions(),
-      }),
-    });
-    if (!made || made.error) throw new Error((made && made.error) || "not queued");
-    dlJobId = made.id;
-    // The Get panel's own strip follows the same job, so leaving the screen does
+  dlJobs = [];
+  let queued = 0;
+  let refused = "";
+  for (const row of rows) {
+    note.textContent = `queueing ${queued + 1} of ${rows.length}\u2026`;
+    note.className = "hint";
+    try {
+      const made = await api("/api/jobs", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "auto", target: String(row.appid), options: dlOptions(),
+        }),
+      });
+      if (!made || made.error) throw new Error((made && made.error) || "not queued");
+      dlJobs.push(made.id);
+      queued += 1;
+    } catch (e) {
+      // One refusal does not cancel the rest; the count at the end says how many
+      // were actually queued, which is the only number that is true.
+      refused = `${row.name || row.appid}: ${e && e.message ? e.message : e}`;
+    }
+  }
+  if (queued) {
+    // The Get panel's own strip follows the last job, so leaving the screen does
     // not lose the run.
-    setStage("get", made.id, "auto");
+    setStage("get", dlJobs[dlJobs.length - 1], "auto");
     start.hidden = true;
-    note.textContent = `queued \u2014 ${made.id}`;
-    note.className = "hint good";
+    note.textContent = queued === rows.length
+      ? `${queued} queued`
+      : `${queued} of ${rows.length} queued \u2014 ${refused}`;
+    note.className = queued === rows.length ? "hint good" : "hint bad";
     paintDownload();
     poll();
-  } catch (e) {
+  } else {
     start.disabled = false;
-    note.textContent = e && e.message ? e.message : String(e);
+    note.textContent = refused || "nothing was queued";
     note.className = "hint bad";
   }
 }
 
 function paintDownload() {
   const screen = $("#dl-screen");
-  if (!screen || screen.hidden || !dlJobId) return;
-  const j = lastJob.get(dlJobId);
+  if (!screen || screen.hidden || !dlJobs.length) return;
   const live = $("#dl-live");
-  if (!j || !live) return;
-  live.replaceChildren(stageNode(j, "Downloading"), jobCard(j));
+  if (!live) return;
+  const shown = dlJobs.map((id) => lastJob.get(id)).filter(Boolean);
+  if (!shown.length) return;
+  live.replaceChildren(...shown.map((j) => jobCard(j)));
+  const running = shown.filter((j) => j.cancellable).length;
+  const done = shown.filter((j) => j.state === "done").length;
+  const stopped = shown.length - running - done;
   const note = $("#dl-note");
-  if (!j.cancellable) {
-    note.textContent = j.error || (j.state === "done" ? "finished" : j.state);
-    note.className = j.state === "done" ? "hint good" : "hint bad";
-    $("#dl-start").hidden = true;
+  if (running) {
+    note.textContent = `${running} running`
+      + (done ? `, ${done} finished` : "") + ` of ${dlJobs.length}`;
+    note.className = "hint";
+  } else {
+    note.textContent = `${done} of ${dlJobs.length} finished`
+      + (stopped ? `, ${stopped} stopped` : "");
+    note.className = stopped ? "hint bad" : "hint good";
   }
 }
 
@@ -3748,12 +3942,20 @@ $("#game-search").addEventListener("keydown", (e) => {
     $("#find-results").replaceChildren();
   }
 });
+for (const id of ["find-sort", "find-on-disk", "find-with-fixes"]) {
+  const box = $("#" + id);
+  if (box) box.addEventListener("change", paintFindRows);
+}
 $("#find-clear").onclick = () => {
   $("#game-search").value = "";
+  findRows = [];
+  findSeq += 1;
+  picked = new Map();
+  pickedGame = null;
   $("#find-results").replaceChildren();
   $("#find-picked").replaceChildren();
   $("#find-note").textContent = "";
-  pickedGame = null;
+  paintFindRows();
   $("#game-search").focus();
 };
 $("#dl-close").onclick = closeDownload;
