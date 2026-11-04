@@ -1036,6 +1036,7 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a9 9 0 0 1 18 0v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M8 21h8"/></svg>
         Games <span class="count" id="libcount"></span>
       </h3>
+      <div class="stage" id="stage-library"></div>
       <div class="rows" id="games"><div class="empty">reading the library&hellip;</div></div>
       <div class="extras">
         <label for="pack-extras-lib">Files or folders to carry in the pack
@@ -1459,7 +1460,7 @@ async function pathRun(kindName) {
       method: "POST",
       body: JSON.stringify({ kind: kindName, target: dir, options }),
     });
-    if (kindName === "archive" && made && made.id) setStage("folder", made.id);
+    if (kindName === "archive" && made && made.id) setStage("folder", made.id, kindName);
     // The queue is the truth about whether it started; this only says it was
     // accepted. A refusal -- no such folder, a library that refuses -- arrives
     // on the card, where the sentence is.
@@ -2003,10 +2004,18 @@ $("#apply-run").onclick = () => applyFix(false);
 
 // ---- starting work ------------------------------------------------------
 async function startOn(kindName, target, options) {
+  let made = null;
   try {
-    await api("/api/jobs", { method: "POST",
+    made = await api("/api/jobs", { method: "POST",
                              body: JSON.stringify({ kind: kindName, target, options }) });
   } catch (e) { return; }
+  // A Scan, Fix or Pack started from a library row has no panel of its own --
+  // the row is in Games -- so that is where its bar belongs. `fixes` and
+  // `fixapply` are deliberately absent: they report in the fix panel's note,
+  // which is the panel the button is on.
+  if (made && made.id && ROW_STAGE[kindName]) {
+    setStage(ROW_STAGE[kindName], made.id, kindName);
+  }
   poll();
 }
 
@@ -2463,6 +2472,7 @@ api("/api/status").then((s) => {
   // shown only when the folder the operator has named would actually be
   // refused. The question is asked of `/api/check-folder` on every change to
   // the box, so it tracks what was typed rather than what was pre-filled.
+  restorePickers();
   let folderRefuses = false;
   const askFolder = async () => {
     const dir = box.value.trim();
@@ -3049,15 +3059,38 @@ paintAllCreds();
 // instead, which is exact and needs no guessing. Kept in `sessionStorage`
 // because a reload is the moment you most want the bar back, and the queue
 // still has the job -- the first poll repaints from it.
-const stageJob = { get: "", folder: "", upload: "" };
+const stageJob = { get: "", folder: "", upload: "", library: "" };
 try {
   Object.assign(stageJob,
     JSON.parse(sessionStorage.getItem("zaku.stage") || "{}") || {});
 } catch (e) { /* a broken value is a first run, not something to report */ }
 
-function setStage(where, id) {
+// The kind is kept beside the id because the payload has none: `to_dict` sends
+// no `kind`, so the strip cannot ask what work it is watching. It labels the
+// Games strip from what the button called itself.
+const stageKind = { get: "", folder: "", upload: "", library: "" };
+try {
+  Object.assign(stageKind,
+    JSON.parse(sessionStorage.getItem("zaku.stagekind") || "{}") || {});
+} catch (e) { /* a broken value is a first run */ }
+
+const ROW_STAGE = { scan: "library", verify: "library", fix: "library",
+                    crack: "library", archive: "library" };
+const ROW_NAME = { scan: "Scanning", verify: "Verifying", fix: "Patching",
+                   crack: "Cracking", archive: "Packing" };
+
+function setStage(where, id, kind) {
   stageJob[where] = id || "";
-  try { sessionStorage.setItem("zaku.stage", JSON.stringify(stageJob)); } catch (e) { /* private mode */ }
+  if (kind !== undefined) stageKind[where] = kind || "";
+  try {
+    sessionStorage.setItem("zaku.stage", JSON.stringify(stageJob));
+    sessionStorage.setItem("zaku.stagekind", JSON.stringify(stageKind));
+  } catch (e) { /* private mode */ }
+}
+
+function stageName(where) {
+  if (where === "library") return ROW_NAME[stageKind.library] || "Working";
+  return STAGE_NAME[where] || "Working";
 }
 
 const STAGE_NAME = { get: "Downloading", folder: "Packing", upload: "Uploading" };
@@ -3082,7 +3115,7 @@ function paintStage(where) {
     + (j.state === "failed" ? " bad" : j.state === "cancelled" ? " stopped" : "");
 
   const top = el("div", "stage-top");
-  top.append(el("span", "stage-name", STAGE_NAME[where]));
+  top.append(el("span", "stage-name", stageName(where)));
   top.append(el("span", "stage-phase", j.phase || j.state));
   top.append(el("span", "stage-pct", Math.round(frac * 100) + "%"));
 
@@ -3137,7 +3170,7 @@ jobCard = function (j) {
 const dialsWithStage = updateDials;
 updateDials = function () {
   dialsWithStage();
-  for (const where of ["get", "folder", "upload"]) paintStage(where);
+  for (const where of ["get", "folder", "upload", "library"]) paintStage(where);
 };
 
 // ---- testing every key at once ------------------------------------------
@@ -3196,6 +3229,80 @@ async function testAllKeys() {
 }
 
 $("#test-all-keys").onclick = testAllKeys;
+
+// ---- the boxes remember what was typed ----------------------------------
+//
+// `#out` has remembered itself under `zaku.out` since the port; nothing else
+// did, so every launch opened with an empty target box and a folder to retype.
+// One key per field rather than one blob: a field that is cleared stays cleared,
+// and a field added later does not inherit a value from a page that never had it.
+//
+// **Password inputs are not here, deliberately.** A remembered secret is the same
+// secret written to a second place on disk -- one this tool cannot rotate and the
+// operator cannot see -- which contradicts the credential design in this file:
+// the value goes in once, is stored 0600, and never comes back.
+const REMEMBERED = {
+  appids: "text", path: "text", "upload-file": "text", "upload-to": "text",
+  "raw-app": "text", "raw-depots": "text", "raw-out": "text",
+  "raw-key": "text", "fix-game": "text", "fix-out": "text",
+  "pack-extras": "text", "pack-tag": "text",
+  "pack-extras-lib": "text", "pack-tag-lib": "text",
+  "opt-emulator": "check", "opt-gamefixes": "check", "opt-dry": "check",
+};
+
+function rememberOne(id, kind) {
+  const box = $("#" + id);
+  if (!box) return;
+  const key = "zaku.box." + id;
+  let saved = null;
+  try { saved = localStorage.getItem(key); } catch (e) { return; }
+  // A checkbox comes back only from an explicit "1"/"0". An empty string means
+  // "never stored", not "unticked", and treating it as unticked would silently
+  // undo a default the markup chose.
+  if (kind === "check") {
+    if (saved === "1" || saved === "0") box.checked = saved === "1";
+  } else if (saved) {
+    box.value = saved;
+  }
+  box.addEventListener(kind === "check" ? "change" : "input", () => {
+    try {
+      localStorage.setItem(key,
+        kind === "check" ? (box.checked ? "1" : "0") : box.value);
+    } catch (e) { /* private mode or a full quota: the box still works now */ }
+  });
+}
+
+for (const [id, kind] of Object.entries(REMEMBERED)) rememberOne(id, kind);
+
+// The two pickers are the server's list, so they cannot be restored until it
+// answers -- a loop that ran now would set a value the next `<option>` append
+// erases. The status block calls this instead.
+let pickersRestored = false;
+function restorePickers() {
+  if (pickersRestored) return;
+  pickersRestored = true;
+  for (const [id, key] of [["opt-os", "zaku.pick.os"],
+                           ["opt-provider", "zaku.pick.provider"]]) {
+    const box = $("#" + id);
+    if (!box) continue;
+    let saved = null;
+    try { saved = localStorage.getItem(key); } catch (e) { continue; }
+    // Only a value the server still offers. One it has dropped would leave the
+    // select showing nothing while the run inherits a default nobody can see.
+    if (!saved || ![...box.options].some((o) => o.value === saved)) continue;
+    box.value = saved;
+  }
+  // The provider picker decides whether Hubcap's key row exists at all, and its
+  // own listener is what puts it there -- so this is a change, not a value.
+  $("#opt-provider").dispatchEvent(new Event("change"));
+  for (const [id, key] of [["opt-os", "zaku.pick.os"],
+                           ["opt-provider", "zaku.pick.provider"]]) {
+    const box = $("#" + id);
+    if (box) box.addEventListener("change", () => {
+      try { localStorage.setItem(key, box.value); } catch (e) { /* private mode */ }
+    });
+  }
+}
 </script>
 </body>
 </html>
