@@ -1,10 +1,20 @@
 """The double-clickable half: one window and no terminal.
 
 `zaku web` stays the supported route. This exists because an exe built with no
-console has nowhere to print a URL: it starts the same server on loopback, opens
-the page, and gives the operator a window that can stop it. `zaku_webapp._main`
-was written for the same reason -- so a launcher does not have to know the CLI's
-parser -- and this is the shape that ships inside the exe.
+console has nowhere to print a URL: it starts the same server on loopback and
+puts the page in a window of its own.
+
+The window is the browser engine this machine already has, started in app mode
+(`--app=`). That is a real window with no tabs, no address bar and no history,
+using a profile of its own, so the exe behaves like an application rather than
+handing the interface to whatever the default browser happens to be. It needs
+no extra package: a bundled engine would add tens of megabytes and a runtime
+that has to be present anyway, and the engines used here are the ones Windows
+and Chrome already install.
+
+Closing that window is how the application quits. The launcher waits on the
+process it started, so the server goes away with the window instead of serving
+a loopback port to nobody.
 
 Nothing here is a second implementation of the interface: the page, the routes
 and the job handling are `zaku_webapp`'s, unchanged.
@@ -12,7 +22,10 @@ and the job handling are `zaku_webapp`'s, unchanged.
 
 from __future__ import annotations
 
+import os
+import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -23,6 +36,16 @@ from pathlib import Path
 import zaku_webapp
 
 TITLE = "zaku"
+
+# Chromium renders the page the same way in app mode as in a tab, so the engine
+# is only a choice of which installed browser to drive. Edge first because it
+# ships with Windows, which is the machine this exe is built for.
+_ENGINES = (
+    (("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"),
+     ("Microsoft", "Edge", "Application", "msedge.exe")),
+    (("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"),
+     ("Google", "Chrome", "Application", "chrome.exe")),
+)
 
 
 def _free_port() -> int:
@@ -38,7 +61,7 @@ def _free_port() -> int:
 
 
 def _wait_until_serving(port: int, timeout: float = 20.0) -> bool:
-    """True once the port answers, so the browser is not opened into nothing."""
+    """True once the port answers, so the window is not opened into nothing."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -49,12 +72,74 @@ def _wait_until_serving(port: int, timeout: float = 20.0) -> bool:
     return False
 
 
-def _shell(url: str) -> int:
-    """The window: the address, a button that opens it, and a way out.
+def _window_engine() -> str | None:
+    """The browser to run in app mode, or None if this machine has neither."""
+    for name in ("msedge.exe", "chrome.exe", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for roots, parts in _ENGINES:
+        for root in roots:
+            base = os.environ.get(root)
+            if not base:
+                continue
+            candidate = Path(base).joinpath(*parts)
+            if candidate.is_file():
+                return str(candidate)
+    return None
 
-    Tkinter rather than a browser tab alone, because a windowed process whose
-    only surface is a tab cannot be stopped -- the operator closes the tab and
-    the exe goes on serving to a loopback port nothing is looking at.
+
+def _profile_dir() -> Path:
+    """A profile of its own, kept between runs.
+
+    Its own, so the app window cannot merge into a browser the operator is
+    using: with a shared profile the launch would land as a tab in the running
+    instance, which is the behaviour this replaces. Kept rather than thrown
+    away, because the page stores which tab you were on.
+    """
+    base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+    for path in (Path(base) / "Zaku" / "window",
+                 Path(tempfile.gettempdir()) / "zaku-window"):
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+        except OSError:
+            continue
+    return Path(tempfile.gettempdir())
+
+
+def _app_window(url: str) -> subprocess.Popen | None:
+    """Start the interface as an application window, or None if impossible."""
+    engine = _window_engine()
+    if not engine:
+        return None
+    command = [
+        engine,
+        f"--app={url}",
+        f"--user-data-dir={_profile_dir()}",
+        "--window-size=1440,940",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        # Quitting is closing the window, and the launcher exits when this
+        # process does -- so the browser must not stay resident afterwards
+        # holding the server open. Unknown switches are ignored, so asking for
+        # both spellings costs nothing on either engine.
+        "--disable-background-mode",
+        "--disable-features=msEdgeStartupBoost",
+    ]
+    try:
+        return subprocess.Popen(command)
+    except OSError:
+        return None
+
+
+def _shell(url: str) -> int:
+    """The fallback window: the address, a button that opens it, and a way out.
+
+    Used only when there is no engine to put the page in. A windowed process
+    whose only surface is a tab cannot be stopped -- the operator closes the tab
+    and the exe goes on serving to a loopback port nothing is looking at.
     """
     import tkinter as tk
 
@@ -75,6 +160,22 @@ def _shell(url: str) -> int:
     return 0
 
 
+def _failed(url: str) -> int:
+    """Say so where a windowless process can still be read."""
+    try:
+        from tkinter import messagebox
+        import tkinter as tk
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror(
+            TITLE, f"The interface did not start on {url}.\n\n"
+                   "Another copy may already be running.")
+        root.destroy()
+    except Exception:                                      # noqa: BLE001
+        print(f"the interface did not start on {url}", file=sys.stderr)
+    return 1
+
+
 def main() -> int:
     port = _free_port()
     url = f"http://127.0.0.1:{port}/"
@@ -84,22 +185,9 @@ def main() -> int:
 
     threading.Thread(target=serve, daemon=True).start()
     if not _wait_until_serving(port):
-        # A windowed process would fail silently otherwise, which is the one
-        # failure mode nobody can read.
-        try:
-            from tkinter import messagebox
-            import tkinter as tk
-            root = tk.Tk()
-            root.withdraw()
-            messagebox.showerror(
-                TITLE, f"The interface did not start on {url}.\n\n"
-                       "Another copy may already be running.")
-            root.destroy()
-        except Exception:                                  # noqa: BLE001
-            print(f"the interface did not start on {url}", file=sys.stderr)
-        return 1
+        return _failed(url)
     # **The URL is written where a person can read it.** A windowed process has
-    # no console, so when the browser does not come to the front there is
+    # no console, so when the window does not come to the front there is
     # otherwise no way to learn the address it is serving -- and no way for a
     # check to ask. Written after the port answers, so the file never names a
     # port that is not listening yet.
@@ -108,8 +196,25 @@ def main() -> int:
                                                                  encoding="utf-8")
     except OSError:
         pass
-    webbrowser.open(url)
-    return _shell(url)
+
+    window = _app_window(url)
+    if window is None:
+        webbrowser.open(url)
+        return _shell(url)
+
+    try:
+        window.wait(timeout=8.0)
+    except subprocess.TimeoutExpired:
+        # Still open after the startup window: this is the ordinary case, and
+        # the operator quits by closing it.
+        window.wait()
+        return 0
+    if window.returncode:
+        # It gave up during startup -- a missing runtime, a policy that blocks
+        # app mode. The tab and the small window are better than nothing.
+        webbrowser.open(url)
+        return _shell(url)
+    return 0
 
 
 if __name__ == "__main__":
