@@ -4,18 +4,45 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2621** distinct: `zaku_check` 2107, read off the
-2026-11-04 run -- **2107 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2622** distinct: `zaku_check` 2108, read off the
+2026-11-04 run -- **2108 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2655** with `manifest_check` 48, the
-one suite that is genuinely additional. **2669** with `manifest_check` 48. Mutations
+and therefore cannot run on a bare machine. **2655** with `manifest_check` 48,the one suite that is genuinely additional. **2670** with `manifest_check` 48. Mutations
 **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-04, the upload warning, and a drift report that was line endings.**
+> Three loose ends, and the middle one had been wrong since it was written down.
+>
+> **A host that cannot take the file, said before the click.** FilesYard is the
+> only upload host with no anonymous upload, so a run sent to four hosts came back
+> with three links and one refusal -- and the operator learned that from the job's
+> log afterwards. `Host.needs_key` is that fact, stated on the host table rather
+> than inferred from `auth`: the other hosts take a bearer where they take one at
+> all and still work without it, so the two are not the same question.
+> `/api/status` carries the table as `upload_hosts`, the panel warns from
+> `needs_key`, and no host name is written into the page. It warns instead of
+> refusing on purpose -- the other hosts still take the file -- so the queued line
+> names the host that will refuse it and points at Keys. One check, and it goes
+> red when the flag is taken off the host: measured 1 of 91.
+>
+> **The 27 stale `zaku-exe` modules were 26 line endings.** "The mirror is behind"
+> had been carried as open work on the strength of a `cmp`, which answers a
+> different question than "is this the same file". Compared with the CRs stripped,
+> 26 of the 27 were identical and only `zaku_check.py` had real content; it was
+> synced and the real count is **zero**. The endings differ because one tree is
+> copied by hand on a machine whose git rewrites them -- nothing had been stale.
+>
+> **The upload script got a home.** `filesyard_upload.py` sat beside the checkout
+> rather than in it, in a directory that is not a repository, so the three fixes
+> made to it the same morning were one stray delete from gone. It is
+> `zaku/filesyard_upload.py` now, and the CHANGELOG's "the script in the repo
+> root" is finally true. Measured after: **2108 passed, 0 failed, exit 0**.
 
 > **2026-11-04, the queue became a screen, and the fifth secret became reportable.**
 > Three commits and two reviews in one day, and the findings are the two the suite

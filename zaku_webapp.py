@@ -509,6 +509,10 @@ class Server:
         that the pickers the page draws are the lists the server sends, rather
         than reading the source and hoping.
         """
+        # Imported here rather than at module scope: this is the only key on the
+        # status that needs the uploader, the same reason `test_credential`
+        # imports it inline.
+        import upload as upload_mod                                    # noqa: PLC0415
         active = self.jobs.active()
         return {
             "tool": "zaku",
@@ -544,6 +548,12 @@ class Server:
             # from it, and a service added here reaches the page without a second
             # list, the same contract as `fix_sources` and `providers`.
             "credentials": self.credentials(),
+            # Which upload hosts cannot take a file without a stored key. The
+            # page warns from this before it queues a job, so the operator hears
+            # it while nothing has been sent rather than reading one host's
+            # refusal after the other three uploads went up. Read from
+            # `upload.HOSTS` -- the host table is the one place that knows.
+            "upload_hosts": upload_mod.available(),
             "kinds": [{"id": k, "verb": KINDS[k]["verb"], "about": KINDS[k]["about"],
                        "options": sorted([*KINDS[k]["flags"],
                                           *KINDS[k]["value_flags"]])}

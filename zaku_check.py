@@ -4847,6 +4847,30 @@ def _webapp_checks(record, web_mod, parser) -> None:
             if _upload_env is not None:
                 _os.environ[_fa.UPLOAD_TOKEN_ENV] = _upload_env
 
+        # ---- what the page is told before it queues an upload ----------------
+        #
+        # A host with no anonymous upload refuses the file after the other hosts
+        # have already taken it, so the warning has to arrive before the click
+        # and not in the job's log afterwards. Which hosts those are is
+        # `upload.HOSTS`'s answer, sent on the status; the panel reads `needs_key`
+        # from it and names no host itself. Both halves are checked, because
+        # either alone is a page that can lie: the server has to send the flag,
+        # and the page has to be reading a flag rather than a host name.
+        import upload as _up_hosts                                     # noqa: PLC0415
+        _page_text = (web_mod.STATIC / "index.html").read_text(encoding="utf-8")
+        _sent_hosts = app.status().get("upload_hosts") or []
+        record("web: the upload panel is told which hosts need a key by the host "
+               "table the senders use, and it warns from `needs_key` rather "
+               "than naming a host itself",
+               [h.get("key") for h in _sent_hosts]
+               == [h.key for h in _up_hosts.HOSTS]
+               and [h.get("key") for h in _sent_hosts if h.get("needs_key")]
+               == ["filesyard"]
+               and all("needs_key" in h for h in _sent_hosts)
+               and "uploadHosts" in _page_text
+               and "uploadKeyNote" in _page_text,
+               str([(h.get("key"), h.get("needs_key")) for h in _sent_hosts])[:120])
+
         # ---- what `zaku auth status` says about the fifth credential ---------
         #
         # The five-credential claim is only true if the command that reports them

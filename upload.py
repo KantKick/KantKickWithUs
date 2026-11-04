@@ -452,6 +452,12 @@ class Host:
     # `X-API-KEY`, which is also the header its own documentation recommends
     # over `?key=` for the reason this module gives about URLs.
     auth: str = "bearer"
+    # A host with no anonymous upload, so a send without a stored key is refused
+    # before a byte moves. Stated per host rather than inferred from `auth`:
+    # every other host takes a bearer token where it takes one at all and an
+    # unkeyed upload to it still works, so `auth != "bearer"` is not the same
+    # question.
+    needs_key: bool = False
     implemented: bool = True
     why: str = ""
 
@@ -461,7 +467,7 @@ class Host:
     def to_dict(self) -> dict[str, Any]:
         return {"key": self.key, "name": self.name, "url": self.url,
                 "max_bytes": self.max_bytes, "max_token_bytes": self.token_bytes,
-                "how": self.how, "note": self.note,
+                "how": self.how, "note": self.note, "needs_key": self.needs_key,
                 "implemented": self.implemented, "why": self.why}
 
 
@@ -499,7 +505,7 @@ HOSTS: tuple[Host, ...] = (
          "an account key in X-API-KEY and no anonymous upload. One POST carries "
          "95 MB, which is not an archive, so this takes the big-file flow "
          "instead: 64 MB parts, sent one at a time, straight to storage",
-         auth="x-api-key"),
+         auth="x-api-key", needs_key=True),
     Host("mocha", "Mocha", "https://mocha.my",
          0,
          "unknown",

@@ -1705,6 +1705,10 @@ $("#upload-file").addEventListener("keydown", (e) => {
 });
 $("#upload-run").onclick = () => uploadRun(false);
 $("#upload-dry").onclick = () => uploadRun(true);
+// The chips write into the box rather than firing `input`, so this covers typing
+// and the repaint that follows a status refresh; the note names whichever hosts
+// the box currently holds.
+$("#upload-to").addEventListener("input", paintUploadNotice);
 
 async function uploadRun(dry) {
   const hint = $("#upload-hint");
@@ -1724,8 +1728,10 @@ async function uploadRun(dry) {
       body: JSON.stringify({ kind: "upload", target: file, options }),
     });
     if (made && made.id) setStage("upload", made.id);
-    hint.textContent = `${dry ? "rehearsal of " : ""}upload queued for ${file}`;
-    hint.className = "hint good";
+    const note = dry ? "" : uploadKeyNote();
+    hint.textContent = `${dry ? "rehearsal of " : ""}upload queued for ${file}`
+      + (note ? ` \u2014 ${note}` : "");
+    hint.className = note ? "hint bad" : "hint good";
     poll();
   } catch (e) {
     hint.textContent = e && e.message ? e.message : String(e);
@@ -1768,6 +1774,11 @@ let fixLastAnswer = null;
 // it cannot be shoulder-read or autofilled from a saved form, and it is cleared
 // by the repaint that follows a successful store.
 let creds = [];
+// The upload host table, from `/api/status`. Which hosts take a file with no key
+// is `upload.HOSTS`'s answer, and the panel warns from this rather than naming
+// FilesYard itself -- a second copy of that rule in the page is how a page comes
+// to promise a host will take an unkeyed upload.
+let uploadHosts = [];
 
 // Which secrets belong to which fix tab. `hvauto` and `crakfiles` take none.
 const CREDS_FOR_FIX = { lua: ["lua"], ryuu: ["ryuu_cookie", "ryuu_key"] };
@@ -1777,6 +1788,50 @@ function credReady(id) { const c = cred(id); return Boolean(c && c.ready); }
 // Either Ryuu credential is enough for an archive: the cookie is the one measured
 // to work there, the key is the one the archive's 401 names.
 function ryuuReady() { return credReady("ryuu_cookie") || credReady("ryuu_key"); }
+
+// The hosts named in the box that cannot take a file without a stored key. An
+// empty box means every implemented host, which is what the server's `wanted()`
+// does with it, so it is read the same way here.
+function missingKeyHosts() {
+  const typed = ($("#upload-to").value || "").toLowerCase()
+    .split(/[,\s]+/).filter(Boolean);
+  const every = !typed.length || typed.includes("all") || typed.includes("*");
+  return (uploadHosts || [])
+    .filter((h) => h.implemented && h.needs_key)
+    .filter((h) => every || typed.includes(h.key));
+}
+
+// What the panel says about that. The run does not stop -- the other hosts still
+// take the file -- so this is a warning and not a refusal, and it is worded as
+// one.
+function uploadKeyNote() {
+  if (credReady("upload")) return "";
+  const missing = missingKeyHosts();
+  if (!missing.length) return "";
+  const names = missing.map((h) => h.name).join(", ");
+  return `${names} ${missing.length === 1 ? "has" : "have"} no anonymous upload `
+    + "and no key is stored, so that one will refuse the file. "
+    + "Paste a key in Keys first if it is meant to go there too.";
+}
+
+function paintUploadNotice() {
+  const hint = $("#upload-hint");
+  if (!hint) return;
+  const note = uploadKeyNote();
+  if (!note) {
+    // Only clear a note this painted: the line also carries "upload queued",
+    // and a repaint that blanked that would look like the job was lost.
+    if (hint.dataset.keynote) {
+      hint.textContent = "";
+      hint.className = "hint";
+      delete hint.dataset.keynote;
+    }
+    return;
+  }
+  hint.textContent = note;
+  hint.className = "hint bad";
+  hint.dataset.keynote = "1";
+}
 
 function credNote(entry) {
   if (entry.from_env && entry.env) {
@@ -2629,7 +2684,9 @@ api("/api/status").then((s) => {
   // values themselves never come back over the wire -- there is nothing here to
   // read, and the rows below are the only place a new one can go.
   creds = s.credentials || [];
+  uploadHosts = s.upload_hosts || [];
   paintCreds();
+  paintUploadNotice();
   // A tab whose archive needs a credential says so on hover, using the same
   // readiness the Fetch buttons use rather than a second opinion about it.
   const ryuuTab = document.querySelector('#fix-sources button[data-source="ryuu"]');
