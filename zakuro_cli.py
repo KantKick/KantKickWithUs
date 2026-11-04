@@ -4184,11 +4184,27 @@ def _ids_from_arg(text: str) -> list[int]:
     return out
 
 
-def _fetch_options(ctx: Context, *, dry_run: bool = False) -> "fetch.Options":
-    """`fetch.Options` from the shared `get`/`plan` flags."""
+def _fetch_options(ctx: Context, *, dry_run: bool = False,
+                   guard: bool = True) -> "fetch.Options":
+    """`fetch.Options` from the shared `get`/`plan` flags.
+
+    **`guard` is the destination check, and it lives here as well as in `_main`
+    so the commands that validate their own arguments can speak first.** `zaku
+    get` with no app id and `zaku getraw` with no `--app-id` were answered with
+    "Point --out somewhere else" about a destination neither had reached,
+    because the startup check runs before a command says a word. Moving the two
+    out of that startup tuple keeps the refusal before any fetch, and puts it
+    after the argument error a typo deserves.
+
+    `plan` passes `guard=False`: it rehearses a download and makes none, so
+    there is no library for a destination to endanger.
+    """
+    out = (guard_destination(ctx.args.out,
+                             getattr(ctx.args, "allow_in_steam_library", False))
+           if guard else ctx.args.out)
     return fetch.Options(
         provider=ctx.args.provider,
-        out=ctx.args.out,
+        out=out,
         os_target=ctx.args.os,
         branch=ctx.args.branch or plan_mod.DEFAULT_BRANCH,
         emit=getattr(ctx.args, "emit", "files"),
@@ -4551,7 +4567,7 @@ def cmd_plan(ctx: Context) -> int:
     if not appids:
         raise SystemExit("no app id given")
 
-    options = _fetch_options(ctx, dry_run=True)
+    options = _fetch_options(ctx, dry_run=True, guard=False)
 
     def emit(payload: Any) -> None:
         ctx.emit(payload)
@@ -6477,8 +6493,14 @@ def _main(*, parsed_args, parser, args_in) -> int:
     # `batch`, `luatools`, `depots`, `app`), and `getraw --dry-run` against a
     # library out is still refused: a check in `_guard_refusal_checks` pins that,
     # because for a command that would write, the refusal is the right answer.
+    # **`get` and `getraw` are exempt too, and still guarded -- one level
+    # down.** Both validate their own arguments first (`no app id given`,
+    # `--app-id is required`) and then build `fetch.Options` through
+    # `_fetch_options`, which is where the guard runs now. A typo gets the
+    # message it earned; a real run is still refused before the first request.
     if getattr(args, "out", "") and args.func not in (
-            cmd_web, cmd_tui, cmd_info, cmd_verify, cmd_plan):
+            cmd_web, cmd_tui, cmd_info, cmd_verify, cmd_plan,
+            cmd_get, cmd_getraw):
         try:
             guard_destination(args.out,
                               getattr(args, "allow_in_steam_library", False))

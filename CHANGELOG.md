@@ -4,13 +4,13 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2597** distinct: `zaku_check` 2083, read off the
-2026-11-03 run -- **2083 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2599** distinct: `zaku_check` 2085, read off the
+2026-11-03 run -- **2085 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 183; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2645** with `manifest_check` 48, the
+and therefore cannot run on a bare machine. **2647** with `manifest_check` 48, the
 one suite that is genuinely additional. Mutations **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
@@ -38,6 +38,17 @@ end, all 7 measured red at `--only tui`, one at the queue stream, measured red a
 > library fixture as `--out` and asserting the refusal sentence is absent: `info`,
 > `verify --folder`, and `plan --provider <local dir>` so the third never reaches a
 > store. Measured: **2083 passed, 0 failed**, exit `0`.
+>
+> **Same finding, second half: the argument errors.** `zaku get` with no app id
+> and `zaku getraw` with no `--app-id` were answered the same wrong way -- both
+> blamed `--out` for a destination neither had reached. Both are out of the
+> startup tuple now and the guard moved into `_fetch_options`, which each of them
+> reaches only after validating: a typo gets "no app id given", and a real run is
+> still refused before its first request. `plan` passes `guard=False` there,
+> because a rehearsal makes no writes for a library to lose. Two more checks drive
+> each command with the library fixture as `--out`, asserting the argument message
+> is present and the refusal sentence absent. Measured: **2085 passed, 0 failed**,
+> exit `0`.
 
 > **2026-11-03, `zaku upload --status`: an outside watcher's answer, and the two
 > states it is not allowed to confuse.**

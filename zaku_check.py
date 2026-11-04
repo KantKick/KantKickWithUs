@@ -6279,6 +6279,21 @@ def _guard_refusal_checks(record) -> None:
                 code = int(getattr(exc, "code", 1) or 1)
         return code, err.getvalue()
 
+    # **A typo earns its own message.** `get` and `getraw` were exempted from the
+    # startup check so their argument errors could speak first, and the guard they
+    # gave up still runs in `_fetch_options` -- the check above pins that a real
+    # `getraw` run against a library out is still refused. These two pin the other
+    # half: a missing app id is answered with what is missing.
+    _get_code, _get_out = through_main(["get", "--out", str(lib)])
+    record("fix: `zaku get` with no app id says so, not `point --out elsewhere`",
+           "no app id given" in _get_out and "Steam library" not in _get_out,
+           _get_out[:140])
+    _raw_code, _raw_out = through_main(["getraw", "--out", str(lib)])
+    record("fix: and `zaku getraw` with no --app-id says that instead",
+           "--app-id is required" in _raw_out
+           and "Steam library" not in _raw_out,
+           _raw_out[:140])
+
     record("fix: a library --out does not refuse `zaku info`, which writes nothing",
            "Steam library" not in through_main(
                ["info", "0", "--out", str(lib)])[1],
