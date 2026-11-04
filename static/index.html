@@ -15,476 +15,503 @@
   states are -- the port source had `.state-DONE` against a `"done"` field and
   none of its status colouring had ever applied.
 -->
-<style>:root {
-  --base: #0B0B12;
-  --mantle: #101017;
-  --surface: #14141D;
-  --panel: #171722;
-  --raise: #1E1E2B;
-  --overlay: #2C2C3E;
-  --line: #232330;
-  --text: #E6E9F6;
-  --muted: #9BA4BF;
-  --faint: #6B7492;
-  --pink: #F5C2E7;
-  --violet: #CBA6F7;
-  --green: #A6E3A1;
-  --red: #F38BA8;
-  --yellow: #F9E2AF;
-  --blue: #89B4FA;
+<style>/* ------------------------------------------------------------------------
+   Teletext, in blossom.
+
+   Built to `spacebunny/design.md`: one monospace face at weight 400 with .1em
+   word-spacing, hairline borders instead of shadow or fill, exactly two radii
+   (16px, 9999px), micro-labels at 9-11px uppercase, and motion no longer than
+   .34s on the entrance ease. The accent is design.md's `blossom` palette --
+   #FFC0E0 on near-black -- and it appears in one place at a time: the current
+   tab, the button that starts work, and the state of the job that is running.
+   Nothing else in the page is coloured.
+------------------------------------------------------------------------- */
+
+:root {
+  /* blossom, dark: the palette design.md records as #ffc0e0 / #12050b */
+  --background: #0A0407;
+  --surface: #10060B;
+  --card: #140A10;
+  --raise: #1C1017;
+  --border: #2A1A23;
+  --border-strong: #3B2531;
+  --foreground: #F6EEF2;
+  --muted: #A28D98;
+  --faint: #6C5760;
+  --primary: #FFC0E0;
+  --primary-ink: #1B0710;
+  --success: #7FD8A0;
+  --warning: #E1A536;
+  --destructive: #FF6E8E;
+
+  /* shape: two values, and nothing in between */
   --radius: 16px;
-  --radius-sm: 10px;
-  --shadow-1: 0 1px 0 rgba(255,255,255,.03) inset, 0 1px 3px rgba(0,0,0,.35);
-  --shadow-2: 0 24px 50px -28px rgba(0,0,0,.85);
-  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --ease: cubic-bezier(.2,.7,.3,1);
+  --radius-pill: 9999px;
+
+  /* motion: design.md's own durations and entrance easing */
+  --dur-fast: .14s;
+  --dur-base: .22s;
+  --dur-slow: .34s;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(.4, 0, .2, 1);
+
+  --mono: "Teletext", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --shadow-float: 0 20px 25px -5px #0006, 0 8px 10px -6px #0006;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+html { background: var(--background); }
+
 body {
-  margin: 0; color: var(--text); background: var(--base);
-  font: 14.5px/1.55 var(--sans);
+  margin: 0; color: var(--foreground);
+  font: 400 13px/1.55 var(--mono);
+  word-spacing: .1em;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas: "side head" "side dials" "side main";
+  /* The only ornament: a pink bloom at the top edge and scanlines you have to
+     look for. Both are background layers, so nothing has to be stacked. */
+  background-color: var(--background);
   background-image:
-    radial-gradient(900px 460px at 82% -8%, rgba(203,166,247,.10), transparent 62%),
-    radial-gradient(700px 420px at 12% 0%, rgba(245,194,231,.07), transparent 60%);
+    radial-gradient(1100px 520px at 82% -12%,
+      color-mix(in oklab, var(--primary) 12%, transparent), transparent 62%),
+    radial-gradient(760px 460px at 4% 112%,
+      color-mix(in oklab, var(--primary) 7%, transparent), transparent 58%),
+    repeating-linear-gradient(to bottom, #fff03 0 1px, transparent 1px 3px);
   background-attachment: fixed;
 }
-::selection { background: rgba(245,194,231,.30); }
-* { scrollbar-width: thin; scrollbar-color: var(--overlay) transparent; }
+
+::selection { background: color-mix(in oklch, var(--primary) 30%, transparent); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb {
-  background: var(--overlay); border-radius: 99px;
+  background: var(--border-strong); border-radius: var(--radius-pill);
   border: 3px solid transparent; background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover { background: #3A3A50; background-clip: content-box; }
 
-/* ---- sidebar ---------------------------------------------------- */
+/* ---- the margin: a terminal index --------------------------------- */
 aside {
   grid-area: side; position: sticky; top: 0; align-self: start;
   max-height: 100vh; overflow: auto;
-  display: flex; flex-direction: column; gap: 3px;
-  padding: 16px 12px 18px;
-  background: linear-gradient(180deg, rgba(20,20,29,.92), rgba(16,16,23,.98));
-  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 1.25rem .75rem 1rem;
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  border-right: 1px solid var(--border);
   backdrop-filter: blur(12px);
 }
 aside h1 {
-  display: flex; align-items: center; gap: 9px;
-  font-size: 13px; font-weight: 800; letter-spacing: .26em;
-  text-transform: uppercase; margin: 4px 6px 16px; color: var(--text);
+  display: flex; align-items: baseline; gap: 6px;
+  margin: .25rem .5rem 1.25rem; font-size: 13px; font-weight: 700;
+  letter-spacing: .22em; text-transform: uppercase; color: var(--foreground);
 }
-aside h1::before {
-  content: ""; width: 9px; height: 9px; border-radius: 3px;
-  background: linear-gradient(140deg, var(--pink), var(--violet));
-  box-shadow: 0 0 14px rgba(245,194,231,.55);
+aside h1 span { color: var(--primary); }
+/* A block cursor, blinking the way a terminal's does. The one piece of the
+   interface that says "this is a prompt" without a word of prose. */
+aside h1::after {
+  content: "_"; color: var(--primary); animation: z-blink 1.2s steps(1) infinite;
 }
-aside h1 span { color: var(--pink); }
 aside .grp {
-  font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase;
-  color: var(--faint); margin: 16px 8px 6px; font-weight: 700;
+  margin: 1rem .5rem .375rem; font-size: 9px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--faint);
 }
 nav { display: flex; flex-direction: column; gap: 2px; }
 nav button {
   position: relative; display: flex; align-items: center; gap: 10px;
-  width: 100%; min-height: 36px; padding: 0 10px;
-  background: none; border: 0; border-radius: var(--radius-sm);
-  color: var(--muted); font: 500 13px/1 var(--sans); text-align: left;
-  cursor: pointer; transition: background .16s var(--ease), color .16s var(--ease);
+  width: 100%; min-height: 32px; padding: 0 .625rem;
+  background: none; border: 1px solid transparent; border-radius: var(--radius-pill);
+  color: var(--muted); font: 700 10.5px/1 var(--mono);
+  letter-spacing: .06em; text-transform: uppercase; text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+              border-color var(--dur-fast) var(--ease-standard),
+              background-color var(--dur-fast) var(--ease-standard);
 }
-nav button:hover { color: var(--text); background: var(--raise); }
+nav button:hover { color: var(--foreground); border-color: var(--border); }
+nav button:active { transform: scale(.98); }
+/* The current tab is the one filled thing in the margin, and the only place in
+   the sidebar the accent is allowed to appear. */
 nav button[aria-current="true"] {
-  color: var(--text); background: color-mix(in srgb, var(--pink) 11%, var(--raise));
-  box-shadow: inset 2px 0 0 var(--pink);
+  background: var(--primary); border-color: var(--primary);
+  color: var(--primary-ink); font-weight: 700;
 }
-nav button[aria-current="true"] svg { color: var(--pink); }
-nav button svg {
-  width: 16px; height: 16px; flex: none; color: var(--faint);
-  transition: color .16s var(--ease);
-}
-nav button:hover svg { color: var(--muted); }
-/* The shortcut is shown where it is used rather than in a help panel: eight
-   tabs is few enough to learn, and a hint you cannot see is a shortcut nobody
-   finds. */
+nav button svg { width: 14px; height: 14px; flex: none; opacity: .8; }
+nav button[aria-current="true"] svg { opacity: 1; }
 nav button kbd {
-  margin-left: auto; font: 600 10px/16px var(--mono); color: var(--faint);
-  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
-  padding: 0 5px; background: var(--base);
+  margin-left: auto; font: 400 9px/14px var(--mono); color: var(--faint);
+  border: 1px solid var(--border); border-radius: 4px; padding: 0 4px;
 }
-nav button:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+nav button[aria-current="true"] kbd {
+  color: var(--primary-ink); border-color: color-mix(in oklab, var(--primary-ink) 40%, transparent);
+}
 nav button:disabled { opacity: .4; cursor: default; }
 aside .foot {
-  margin-top: auto; padding-top: 14px; font-size: 10.5px; color: var(--faint);
-  font-family: var(--mono); word-break: break-all;
+  margin-top: auto; padding: .75rem .5rem 0; font-size: 9.5px; color: var(--faint);
+  word-break: break-all; border-top: 1px solid var(--border);
 }
 
-/* ---- header and dials -------------------------------------------- */
+/* ---- the head: title, state ---------------------------------------- */
 header {
   grid-area: head; position: sticky; top: 0; z-index: 6;
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 14px 24px;
-  background: color-mix(in srgb, var(--base) 84%, transparent);
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(14px) saturate(120%);
+  display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap;
+  padding: .875rem 1.5rem;
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 15px -3px #0000001a;
 }
-header .crumb { color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
-header h2 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; }
+header .crumb { font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+header h2 {
+  margin: 0; font-size: 1.125rem; line-height: 1.25; font-weight: 700;
+  letter-spacing: -.01em;
+}
 header .spacer { flex: 1 1 auto; }
-/* The status is a pill with a dot, and the dot is the part that is read from
-   across the room: a running job is a colour, not a word to parse. */
 header .conn {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 12px 5px 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface);
-  font: 600 11px/1 var(--mono); color: var(--muted);
+  padding: .3rem .625rem; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); background: var(--card);
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--muted);
 }
 header .conn::before {
-  content: ""; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--faint);
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint);
 }
-header .conn.live {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--pink) 40%, var(--line));
-}
-header .conn.live::before {
-  background: var(--pink); animation: pulse 1.7s var(--ease) infinite;
-}
-header .conn.bad {
-  color: var(--red);
-  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
-}
-header .conn.bad::before { background: var(--red); }
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,194,231,.45); }
-  50% { box-shadow: 0 0 0 6px rgba(245,194,231,0); }
-}
+header .conn.live { color: var(--primary); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+header .conn.live::before { background: var(--primary); animation: z-pulse 1.7s var(--ease-out) infinite; }
+header .conn.bad { color: var(--destructive); border-color: color-mix(in oklab, var(--destructive) 45%, var(--border)); }
+header .conn.bad::before { background: var(--destructive); }
 
+/* ---- the dials: three readouts, no containers ---------------------- */
 .dials {
-  grid-area: dials; display: grid; gap: 14px;
+  grid-area: dials; display: grid; gap: 1px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 16px 24px 0;
+  padding: 1rem 1.5rem 0;
+  background: var(--border);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  margin: 1rem 1.5rem 0; padding: 0;
+  overflow: hidden;
 }
 .dial {
-  background: linear-gradient(180deg, var(--panel), var(--surface));
-  border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 13px 16px; box-shadow: var(--shadow-1);
-  transition: border-color .18s var(--ease), transform .18s var(--ease);
+  background: var(--card); padding: .75rem 1rem;
+  transition: background-color var(--dur-base) var(--ease-standard);
 }
-.dial:hover { border-color: var(--overlay); transform: translateY(-1px); }
+.dial:hover { background: var(--raise); }
 .dial .lbl {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--faint); font-weight: 700;
+  display: flex; align-items: center; gap: 7px;
+  font-size: 9px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--faint);
 }
-.dial .lbl svg { width: 14px; height: 14px; color: var(--pink); }
+.dial .lbl svg { width: 12px; height: 12px; color: var(--primary); }
 .dial .val {
-  font-size: 25px; font-weight: 650; letter-spacing: -.02em;
-  font-family: var(--mono); margin-top: 5px;
-  font-variant-numeric: tabular-nums; line-height: 1.15;
+  margin-top: .25rem; font-size: 1.375rem; line-height: 1.15; font-weight: 700;
+  letter-spacing: -.02em; font-variant-numeric: tabular-nums;
 }
-.dial .sub { font-size: 11px; color: var(--faint); font-family: var(--mono); }
-
-/* SPEED carries a ring: it is a rate, and a rate has a natural full stop. */
-.dial .ring { display: flex; align-items: center; gap: 13px; }
-.dial .ring svg { width: 50px; height: 50px; flex: none; }
-.dial .ring circle { fill: none; stroke-width: 4; }
-.ring .track { stroke: var(--line); }
+.dial .sub { font-size: 10px; color: var(--faint); }
+.dial .ring { display: flex; align-items: center; gap: .75rem; }
+.dial .ring svg { width: 44px; height: 44px; flex: none; }
+.dial .ring circle { fill: none; stroke-width: 3; }
+.ring .track { stroke: var(--border); }
 .ring .fill {
-  stroke: var(--pink); stroke-linecap: round;
+  stroke: var(--primary); stroke-linecap: round;
   transform: rotate(-90deg); transform-origin: 50% 50%;
-  transition: stroke-dashoffset .4s var(--ease);
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-out);
 }
 
-/* ---- panels ------------------------------------------------------ */
+/* ---- the page ------------------------------------------------------ */
 main {
-  grid-area: main; padding: 16px 24px 30px;
-  display: grid; gap: 16px; align-content: start; min-width: 0;
+  grid-area: main; padding: 1rem 1.5rem 2rem;
+  display: grid; gap: 1rem; align-content: start; min-width: 0;
 }
-/* Each tab is its own view. Only the active one lays out; the rest are out of
-   flow. `.view` is a grid with the same gap as `main`, so a view's panels sit
-   exactly where they sat when every panel shared one page. */
 .view { display: none; }
-.view.active { display: grid; gap: 16px; align-content: start; }
+/* A tab arrives rather than appears: 6px up, a quarter of a second, and the
+   panels within it staggered by 30ms so a two-panel view reads left to right. */
+.view.active { display: grid; gap: 1rem; align-content: start; }
+.view.active > * { animation: z-fade-up var(--dur-base) var(--ease-out) both; }
+.view.active > *:nth-child(2) { animation-delay: .03s; }
+.view.active > *:nth-child(3) { animation-delay: .06s; }
 .view.active.two {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start;
 }
 .two {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 16px; align-items: start;
+  gap: 1rem; align-items: start;
 }
 
+/* Flat, hairline, unfilled -- the panel is a frame, not a card. */
 .panel {
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--radius); box-shadow: var(--shadow-2);
-  overflow: hidden; padding-bottom: 16px;
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; padding-bottom: 1rem;
+  transition: border-color var(--dur-base) var(--ease-standard);
 }
+.panel:hover { border-color: var(--border-strong); }
 .panel > h3 {
-  margin: 0; padding: 0 18px; min-height: 46px;
-  display: flex; align-items: center; gap: 11px;
-  font-size: 11px; font-weight: 700; letter-spacing: .13em;
+  margin: 0; padding: .75rem 1rem; min-height: 2.75rem;
+  display: flex; align-items: center; gap: .625rem;
+  font-size: 10px; font-weight: 700; letter-spacing: .1em;
   text-transform: uppercase; color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255,255,255,.022), transparent);
+  border-bottom: 1px solid var(--border);
 }
-/* The icon is a chip, not a glyph on the line: at 14px an outline drawing next
-   to 11px capitals reads as noise, and a tinted square gives the header a left
-   edge for the eye to start from. */
-.panel > h3 svg {
-  width: 14px; height: 14px; padding: 6px; box-sizing: content-box;
-  border-radius: 9px; color: var(--pink);
-  background: color-mix(in srgb, var(--pink) 13%, transparent);
-}
+.panel > h3 svg { width: 13px; height: 13px; flex: none; color: var(--primary); }
 .panel > h3 .count {
-  margin-left: auto; font: 600 10.5px/1 var(--mono); letter-spacing: 0;
-  padding: 3px 8px; border-radius: 999px;
-  background: var(--raise); color: var(--muted);
+  margin-left: auto; font-size: 9.5px; font-weight: 700; letter-spacing: .06em;
+  color: var(--faint); border: 1px solid var(--border);
+  border-radius: var(--radius-pill); padding: .1rem .45rem;
 }
-/* Panel bodies were flush against the edge: every direct child of a panel gets
-   the same inset, and the full-bleed children opt out below. */
-.panel > *:not(h3) { margin-left: 18px; margin-right: 18px; }
-.panel > *:not(h3) + *:not(h3) { margin-top: 12px; }
-.panel > h3 + * { margin-top: 14px; }
-.panel > .rows { margin: 14px 0 0; border-top: 1px solid var(--line); }
+.panel > *:not(h3) { margin-left: 1rem; margin-right: 1rem; }
+.panel > *:not(h3) + *:not(h3) { margin-top: .75rem; }
+.panel > h3 + * { margin-top: 1rem; }
+.panel > .rows { margin: 1rem 0 0; border-top: 1px solid var(--border); }
 
-/* ---- rows -------------------------------------------------------- */
+/* ---- rows ---------------------------------------------------------- */
 .rows { max-height: min(58vh, 640px); overflow: auto; }
 .row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 14px; padding: 12px 18px;
-  border-bottom: 1px solid var(--line); align-items: center;
-  transition: background .14s var(--ease);
+  gap: .375rem .875rem; padding: .75rem 1rem;
+  border-bottom: 1px solid var(--border); align-items: center;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 .row:last-child { border-bottom: 0; }
-.row:hover { background: color-mix(in srgb, var(--pink) 5%, transparent); }
-.row .name { font-weight: 600; }
-.row .meta { font-size: 11px; color: var(--faint); font-family: var(--mono); }
-/* An entry the tool cannot use says why, in the panel, before the click. Yellow
-   and not red: a rar on a host this tool does not read is not a failure, it is a
-   fact about that entry. */
-.row .why {
-  font-size: 11px; color: var(--yellow); font-family: var(--mono); margin-top: 3px;
-}
+.row:hover { background: var(--raise); }
+.row .name { font-weight: 700; letter-spacing: -.01em; }
+.row .meta { font-size: 10px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.row .why { margin-top: 3px; font-size: 10px; color: var(--warning); }
 .row .why .tag { margin-right: 6px; }
-.row .acts { display: flex; gap: 6px; }
+.row .acts { display: flex; gap: .375rem; }
 .row.gone { opacity: .45; }
 .tag {
   display: inline-block; width: fit-content;
-  font: 600 9.5px/1.6 var(--mono);
-  letter-spacing: .09em; text-transform: uppercase;
-  border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
-  color: var(--faint); background: var(--base);
+  font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  padding: .1rem .45rem; color: var(--faint);
 }
-.tag.gone {
-  color: var(--yellow);
-  border-color: color-mix(in srgb, var(--yellow) 45%, var(--line));
-}
-.empty {
-  padding: 40px 18px; text-align: center; color: var(--faint); font-size: 12.5px;
-}
+.tag.gone { color: var(--warning); border-color: color-mix(in oklab, var(--warning) 45%, var(--border)); }
+.empty { padding: 2.5rem 1rem; text-align: center; color: var(--faint); font-size: 11px; }
 
-/* ---- job cards --------------------------------------------------- */
-.job { position: relative; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+/* ---- jobs ---------------------------------------------------------- */
+.job { position: relative; padding: .875rem 1rem; border-bottom: 1px solid var(--border); }
 .job:last-child { border-bottom: 0; }
-/* A state stripe down the left edge. The card already says the state twice, in
-   a word and a colour; the stripe is what makes a column of cards sortable at a
-   glance without reading any of them. */
 .job::before {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
   background: transparent;
+  transition: background-color var(--dur-base) var(--ease-standard);
 }
-.state-running::before { background: var(--pink); }
-.state-done::before { background: var(--green); }
-.state-failed::before { background: var(--red); }
-.state-cancelled::before { background: var(--yellow); }
-.job .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.job .title { font-weight: 600; }
-.job .phase { color: var(--faint); font-family: var(--mono); font-size: 11.5px; }
+.state-running::before { background: var(--primary); }
+.state-done::before { background: var(--success); }
+.state-failed::before { background: var(--destructive); }
+.state-cancelled::before { background: var(--warning); }
+.job .top { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; }
+.job .title { font-weight: 700; letter-spacing: -.01em; }
+.job .phase { font-size: 10.5px; color: var(--faint); }
 .job .pct {
-  margin-left: auto; font: 600 11px/1 var(--mono); color: var(--muted);
-  padding: 4px 8px; border-radius: 7px; background: var(--raise);
-  font-variant-numeric: tabular-nums;
+  margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums; padding: .15rem .4rem;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  color: var(--muted);
 }
-.job .right { display: flex; align-items: center; gap: 10px; }
-.job .secs {
-  color: var(--faint); font-family: var(--mono); font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
+.job .right { display: flex; align-items: center; gap: .625rem; }
+.job .secs { font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 
-/* The bar. `fraction` comes from the job model and a bar that fills is a claim
-   the work finished, so it is never rounded to a whole number below done. The
-   running bar moves, because a stalled and a working download look identical
-   when both are a still picture. */
+/* 4px of hairline track. The fill moves while the job runs, because a stalled
+   download and a working one are the same still picture. */
 .bar {
-  height: 8px; background: var(--base); border: 1px solid var(--line);
-  border-radius: 999px; overflow: hidden; margin: 11px 0 9px;
+  height: 4px; margin: .625rem 0;
+  background: var(--border); border-radius: var(--radius-pill); overflow: hidden;
 }
 .bar > i {
-  display: block; height: 100%; background: var(--pink);
-  border-radius: 999px; transition: width .35s var(--ease);
+  display: block; height: 100%; background: var(--primary);
+  border-radius: var(--radius-pill);
+  transition: width var(--dur-slow) var(--ease-out);
 }
 .state-running .bar > i {
-  background-image: linear-gradient(90deg, var(--pink), var(--violet), var(--pink));
+  background-image: linear-gradient(90deg, var(--primary), #FFE3F1, var(--primary));
   background-size: 200% 100%;
-  animation: flow 2.4s linear infinite;
+  animation: z-flow 2.4s linear infinite;
 }
-@keyframes flow {
-  from { background-position: 0 0; }
-  to { background-position: -200% 0; }
-}
-.state-done .bar > i { background: var(--green); animation: none; }
-.state-failed .bar > i { background: var(--red); animation: none; }
-.state-cancelled .bar > i { background: var(--yellow); animation: none; }
+.state-done .bar > i { background: var(--success); animation: none; }
+.state-failed .bar > i { background: var(--destructive); animation: none; }
+.state-cancelled .bar > i { background: var(--warning); animation: none; }
 
-.job .line {
-  font-size: 11px; color: var(--faint); font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.job .err {
-  color: var(--red); font-size: 12px; margin-top: 7px; white-space: pre-wrap;
-}
+.job .line { font-size: 10px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.job .err { margin-top: .375rem; font-size: 11px; color: var(--destructive); white-space: pre-wrap; }
 .job pre {
-  margin: 10px 0 0; padding: 10px 12px; max-height: 240px; overflow: auto;
-  background: var(--base); border: 1px solid var(--line); border-radius: 10px;
-  font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--muted);
+  margin: .625rem 0 0; padding: .625rem .75rem; max-height: 240px; overflow: auto;
+  background: var(--background); border: 1px solid var(--border);
+  border-radius: var(--radius); font-family: var(--mono); font-size: 10.5px;
+  line-height: 1.6; color: var(--muted);
   white-space: pre-wrap; word-break: break-word;
 }
-/* `scrollTop` is set after every redraw, so a long job follows itself instead of
-   pinning to the top -- which is what the port source did. */
 .job pre { overflow-anchor: none; }
 
 .state-tag {
-  font: 700 9.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
-  padding: 4px 8px; border-radius: 999px; background: var(--raise); color: var(--faint);
+  font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  padding: .15rem .45rem; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); color: var(--faint);
 }
-.state-done .state-tag { color: var(--green); }
-.state-failed .state-tag { color: var(--red); }
-.state-cancelled .state-tag { color: var(--yellow); }
-.state-running .state-tag { color: var(--pink); }
+.state-done .state-tag { color: var(--success); border-color: color-mix(in oklab, var(--success) 45%, var(--border)); }
+.state-failed .state-tag { color: var(--destructive); border-color: color-mix(in oklab, var(--destructive) 45%, var(--border)); }
+.state-cancelled .state-tag { color: var(--warning); border-color: color-mix(in oklab, var(--warning) 45%, var(--border)); }
+.state-running .state-tag { color: var(--primary); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
 
-/* ---- buttons ----------------------------------------------------- */
+/* ---- buttons: pills, aged 11px, uppercase --------------------------- */
 button.act {
-  background: var(--raise); color: var(--text);
-  border: 1px solid var(--line); border-radius: 9px;
-  padding: 7px 13px; font: 600 12.5px/1.2 var(--sans); cursor: pointer;
-  transition: border-color .15s var(--ease), background .15s var(--ease),
-              transform .15s var(--ease);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 2rem; padding: .25rem .75rem;
+  background: none; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); color: var(--muted);
+  font: 700 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard),
+              border-color var(--dur-fast) var(--ease-standard),
+              background-color var(--dur-fast) var(--ease-standard),
+              transform var(--dur-fast) var(--ease-standard);
 }
-button.act:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--pink) 40%, var(--line));
-  background: #242433;
-}
-button.act:active:not(:disabled) { transform: translateY(1px); }
-button.act:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
-button.act:disabled { opacity: .4; cursor: default; }
-/* The one filled button per panel: the thing that starts work. */
+button.act:hover:not(:disabled) { color: var(--foreground); border-color: var(--foreground); }
+button.act:active:not(:disabled) { transform: scale(.97); }
+button.act:disabled { opacity: .35; cursor: default; }
+/* One filled control per panel: the one that starts work. */
 button.act.go {
-  background: linear-gradient(180deg, #F9D3F0, #EFB4DC);
-  color: #1A1020; border-color: transparent;
-  box-shadow: 0 8px 20px -10px rgba(245,194,231,.8);
+  background: var(--primary); border-color: var(--primary);
+  color: var(--primary-ink);
 }
-button.act.go:hover:not(:disabled) { filter: brightness(1.06); color: #1A1020; }
-button.act.stop { color: var(--muted); }
-button.act.stop:hover:not(:disabled) {
-  color: var(--red);
-  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
-  background: color-mix(in srgb, var(--red) 10%, var(--raise));
-}
+button.act.go:hover:not(:disabled) { background: color-mix(in oklab, var(--primary) 88%, #fff); color: var(--primary-ink); }
+button.act.stop:hover:not(:disabled) { color: var(--destructive); border-color: var(--destructive); }
 
-/* ---- the fields --------------------------------------------------- */
+/* ---- fields --------------------------------------------------------- */
 .panel > label {
-  display: block; font-size: 12px; color: var(--muted); font-weight: 550;
-  margin-bottom: 7px;
+  display: block; margin-bottom: .375rem;
+  font-size: 10px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted);
 }
-.panel > label code { font-family: var(--mono); color: var(--pink); }
-/* The folder box. Same field the textarea is, so a path reads the same in
-   both, and monospace for the same reason: these are paths, not prose. */
+.panel > label code { color: var(--primary); letter-spacing: 0; text-transform: none; }
 .pathbox, textarea, select {
-  width: 100%; background: var(--base); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
-  font: 500 12.5px/1.5 var(--mono);
-  transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+  width: 100%; background: var(--background); color: var(--foreground);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font: 400 11.5px/1.5 var(--mono); word-spacing: .1em;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard);
 }
-.pathbox { height: 38px; padding: 0 12px; }
-textarea { padding: 10px 12px; resize: vertical; line-height: 1.65; }
-select {
-  width: auto; height: 36px; padding: 0 9px; font-family: var(--sans); cursor: pointer;
-}
+.pathbox { height: 2.25rem; padding: 0 .75rem; }
+textarea { padding: .625rem .75rem; resize: vertical; line-height: 1.65; }
+select { height: 2.25rem; padding: 0 .5rem; width: auto; cursor: pointer; }
+.pathbox::placeholder, textarea::placeholder { color: var(--faint); }
 .pathbox:focus, textarea:focus, select:focus {
-  outline: none; border-color: var(--pink);
-  box-shadow: 0 0 0 3px rgba(245,194,231,.14);
+  outline: none; border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
 }
-.pathbox.warn { border-color: var(--red); }
-.pathrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.pathrow .pathbox { flex: 1 1 220px; min-width: 0; }
+.pathbox.warn { border-color: var(--destructive); }
+.pathrow { display: flex; gap: .375rem; align-items: center; flex-wrap: wrap; }
+.pathrow .pathbox { flex: 1 1 200px; min-width: 0; }
 .pathrow button { flex: 0 0 auto; white-space: nowrap; }
-.opts {
-  display: flex; align-items: center; gap: 10px 16px;
-  flex-wrap: wrap; margin-top: 12px;
-}
+.opts { display: flex; align-items: center; gap: .5rem .875rem; flex-wrap: wrap; margin-top: .75rem; }
 .opts label {
-  display: inline-flex; align-items: center; gap: 7px; margin: 0;
-  color: var(--muted); font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .375rem; margin: 0;
+  font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+  cursor: pointer;
 }
-.opts label input[type="checkbox"] {
-  width: 15px; height: 15px; margin: 0;
-  accent-color: var(--pink); cursor: pointer;
-}
-.opts > input.pathbox { flex: 1 1 220px; }
-/* The source tabs. `aria-pressed` rather than a class, because it is the same
-   question a screen reader asks and there is no second answer to keep in step. */
+.opts label input[type="checkbox"] { width: 13px; height: 13px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.opts > input.pathbox { flex: 1 1 200px; }
 .opts button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--pink) 55%, var(--line));
-  color: var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--raise));
+  border-color: var(--primary); color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
 }
-.hint {
-  margin-top: 8px; font-size: 11.5px; color: var(--faint);
-  font-family: var(--mono); min-height: 15px;
-}
-.hint.bad { color: var(--red); }
-.hint.good { color: var(--green); }
+.hint { margin-top: .5rem; font-size: 10px; color: var(--faint); min-height: 14px; }
+.hint.bad { color: var(--destructive); }
+.hint.good { color: var(--success); }
 
-/* The optional extras were a bare stack of labels and fields; a frame says they
-   belong to one another and are not part of the main action. */
 .extras {
-  margin-top: 14px; padding: 12px 14px;
-  border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--base) 55%, transparent);
+  margin-top: .875rem; padding: .75rem;
+  border: 1px solid var(--border); border-radius: var(--radius);
 }
 .extras label {
-  display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px;
+  display: block; margin-bottom: .375rem; font-size: 10px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
 }
-.extras label + * { margin-bottom: 12px; }
+.extras label + * { margin-bottom: .75rem; }
 .extras > *:last-child { margin-bottom: 0; }
 .pack-extras, .pack-tag { width: 100%; }
 
 .drop {
-  display: flex; align-items: center; gap: 12px;
-  border: 1px dashed var(--overlay); border-radius: var(--radius-sm);
-  padding: 16px; color: var(--faint); font: 500 12px var(--mono);
-  background: color-mix(in srgb, var(--base) 40%, transparent);
-  transition: border-color .15s var(--ease), background .15s var(--ease),
-              color .15s var(--ease);
+  display: flex; align-items: center; gap: .75rem;
+  padding: 1rem; border: 1px dashed var(--border-strong);
+  border-radius: var(--radius); color: var(--faint); font-size: 11px;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard),
+              background-color var(--dur-fast) var(--ease-standard);
 }
 .drop.over {
-  border-color: var(--pink); color: var(--pink);
-  background: color-mix(in srgb, var(--pink) 8%, transparent);
+  border-color: var(--primary); color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
 }
 .drop.armed { border-style: solid; }
 
-/* ---- narrow windows ---------------------------------------------- */
-/* The sidebar used to be `display: none` below 1000px, which is not a small
-   layout: it is a layout with no navigation at all, on a window the operator is
-   free to make narrow. It becomes a strip across the top instead. */
+/* ---- pickers -------------------------------------------------------- */
+.pickrow { position: relative; display: flex; gap: .375rem; align-items: center; flex: 1 1 200px; min-width: 0; }
+.pickrow > .pathbox, .pickrow > textarea { flex: 1 1 auto; min-width: 0; }
+button.pick { flex: 0 0 auto; white-space: nowrap; }
+.menu {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0;
+  min-width: 280px; max-width: 460px; max-height: 340px; overflow: auto;
+  padding: .375rem; background: var(--card);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+  animation: z-in var(--dur-fast) var(--ease-out) both;
+  transform-origin: top;
+}
+.menu .it-head {
+  padding: .5rem .5rem .375rem; font-size: 9px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+}
+.menu .item {
+  display: block; width: 100%; padding: .4rem .5rem; text-align: left;
+  background: none; border: 0; border-radius: 10px; color: var(--foreground);
+  font: 400 11.5px/1.4 var(--mono); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+.menu .item:hover { background: var(--raise); }
+.menu .it-name { font-weight: 700; }
+.menu .it-sub { font-size: 10px; color: var(--faint); word-break: break-all; }
+.menu .it-empty { padding: .5rem; font-size: 11px; color: var(--faint); }
+.chips { display: flex; gap: .375rem; flex-wrap: wrap; margin-top: .5rem; }
+.chip[aria-pressed="true"] {
+  border-color: var(--primary); color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
+/* ---- motion --------------------------------------------------------- */
+@keyframes z-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes z-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes z-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px transparent; }
+}
+@keyframes z-flow {
+  from { background-position: 0 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes z-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: .15; }
+}
+
+/* ---- narrow windows: the margin becomes a strip --------------------- */
 @media (max-width: 1180px) {
   .dials { grid-template-columns: 1fr 1fr; }
-  .view.active.two, .two { grid-template-columns: 1fr; }
   .dials .dial:last-child { grid-column: 1 / -1; }
+  .view.active.two, .two { grid-template-columns: 1fr; }
 }
 @media (max-width: 1040px) {
   body {
@@ -494,53 +521,25 @@ select {
   }
   aside {
     position: static; max-height: none; display: block;
-    padding: 8px 10px; overflow-x: auto; white-space: nowrap;
-    border-right: 0; border-bottom: 1px solid var(--line);
+    padding: .5rem .625rem; overflow-x: auto; white-space: nowrap;
+    border-right: 0; border-bottom: 1px solid var(--border);
   }
   aside h1, aside .grp, aside .foot { display: none; }
-  aside nav { display: inline-flex; gap: 6px; vertical-align: middle; }
-  nav button { width: auto; white-space: nowrap; padding: 0 12px; }
+  aside nav { display: inline-flex; gap: .375rem; vertical-align: middle; }
+  nav button { width: auto; white-space: nowrap; }
   nav button kbd { display: none; }
-  .dials { padding: 14px 16px 0; grid-template-columns: 1fr; }
+  .dials { margin: .75rem 1rem 0; padding: 0; grid-template-columns: 1fr; }
   .dials .dial:last-child { grid-column: auto; }
-  header { padding: 12px 16px; }
-  main { padding: 14px 16px 22px; }
+  header { padding: .75rem 1rem; }
+  main { padding: .75rem 1rem 1.5rem; }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
-/* ---- pickers: a button instead of a typed path --------------------- */
-.pickrow {
-  position: relative; display: flex; gap: 6px; align-items: center;
-  flex: 1 1 220px; min-width: 0;
-}
-.pickrow > .pathbox, .pickrow > textarea { flex: 1 1 auto; min-width: 0; }
-button.pick { flex: 0 0 auto; white-space: nowrap; }
-.menu {
-  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0;
-  min-width: 280px; max-width: 460px; max-height: 340px; overflow: auto;
-  background: var(--panel); border: 1px solid var(--overlay);
-  border-radius: 12px; box-shadow: var(--shadow-2); padding: 6px;
-}
-.menu .it-head {
-  font: 700 9.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase;
-  color: var(--faint); padding: 8px 10px 6px;
-}
-.menu .item {
-  display: block; width: 100%; text-align: left; background: none; border: 0;
-  border-radius: 8px; padding: 8px 10px; color: var(--text); cursor: pointer;
-  font: 500 12.5px/1.35 var(--sans);
-}
-.menu .item:hover { background: var(--raise); }
-.menu .it-name { font-weight: 600; }
-.menu .it-sub {
-  font: 500 10.5px/1.4 var(--mono); color: var(--faint); word-break: break-all;
-}
-.menu .it-empty { padding: 10px; color: var(--faint); font-size: 12px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.chip[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--pink) 55%, var(--line));
-  color: var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--raise));
+  *, *::before, *::after {
+    animation-name: none !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
 }
 </style>
 </head>
@@ -1938,12 +1937,12 @@ function drawSpecs(kinds) {
 
 function specCard(k) {
   const card = el("div", "");
-  card.style.cssText = "border:1px solid var(--overlay);border-radius:8px;"
+  card.style.cssText = "border:1px solid var(--border);border-radius:var(--radius);"
     + "padding:12px 14px;margin:10px 0";
 
   const head = el("div", "");
   const name = el("span", "", k.verb);
-  name.style.cssText = "font-family:var(--mono);font-weight:600;color:var(--pink)";
+  name.style.cssText = "font-family:var(--mono);font-weight:600;color:var(--primary)";
   const about = el("span", "", "  " + (k.about || ""));
   about.style.cssText = "font-size:12px;color:var(--muted)";
   head.append(name, about);
