@@ -737,6 +737,112 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
 .more > summary::before { content: "+ "; color: var(--primary); font-weight: 700; }
 .more[open] > summary::before { content: "\2013 "; }
 .more > summary + * { margin-top: 10px; }
+/* ---- finding a game by name ------------------------------------------ */
+/* Two sources, both labelled where they are shown: the library on this machine,
+   and the fix catalogue that can turn a name into an app id. Neither is a store
+   search -- Steam's own search sends no CORS headers, so a page cannot call it,
+   and the header art below is still the only thing fetched from Steam. */
+.finder { margin-top: 1rem; }
+.findrow { display: flex; gap: .5rem; align-items: center; }
+.findrow input[type="search"] { flex: 1 1 auto; min-width: 8rem; }
+.fresults { margin-top: .5rem; display: grid; gap: .375rem; }
+.fresults:empty { display: none; }
+.fresult {
+  display: flex; gap: .625rem; align-items: center; width: 100%;
+  padding: .375rem .5rem .375rem .375rem; text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--foreground); font: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+              transform var(--dur-fast) var(--ease-standard);
+}
+.fresult:hover { border-color: var(--primary); transform: translateY(-1px); }
+.fresult:active { transform: scale(.99); }
+.fresult .thumb, .fresult .mono-mark {
+  flex: 0 0 72px; width: 72px; aspect-ratio: 460 / 215;
+  object-fit: cover; border-radius: 6px; background: var(--raise);
+}
+.fresult .fbody { min-width: 0; flex: 1 1 auto; }
+.fresult .fname {
+  font-size: 11.5px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fresult .fmeta { font-size: 9.5px; color: var(--faint); }
+.fresult .fgo { color: var(--primary); font-size: 15px; padding-right: .25rem; }
+
+.fixlines { display: grid; gap: .3rem; margin-top: .5rem; }
+.fixline {
+  display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap;
+  font-size: 10px; color: var(--muted);
+  border-left: 2px solid var(--border); padding-left: .5rem;
+}
+.fixline .fl-name { font-weight: 700; color: var(--foreground); }
+.fixline .fl-host { color: var(--faint); }
+.fixline.bad { border-left-color: #ff8fa3; }
+.fixline.bad .fl-name { color: #ff8fa3; }
+.chosen .dlbtn { margin-top: .625rem; }
+
+/* ---- the download screen --------------------------------------------- */
+/* Everything the run will do, in one place, before it starts -- and then the
+   same run's progress in the same place, rather than a card appearing somewhere
+   else while a dialog still says "about to start". */
+.dl-overlay {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  padding: 2.5vw; background: rgba(8, 4, 8, .74);
+  backdrop-filter: blur(6px);
+  animation: z-fade-up var(--dur-fast) var(--ease-out) both;
+}
+.dl-overlay[hidden] { display: none; }
+.dl-panel {
+  width: min(780px, 100%); max-height: 88vh;
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 192, 224, .14);
+  animation: z-fade-up var(--dur-base) var(--ease-out) both;
+}
+.dl-head {
+  display: flex; gap: .875rem; align-items: center;
+  padding: .875rem 1rem; border-bottom: 1px solid var(--border);
+}
+.dl-art { flex: 0 0 132px; width: 132px; }
+.dl-art .dl-cover, .dl-art .mono-mark {
+  width: 100%; aspect-ratio: 460 / 215; border-radius: 8px;
+  object-fit: cover; background: var(--raise);
+}
+.dl-title-wrap { min-width: 0; flex: 1 1 auto; }
+.dl-head h2 {
+  margin: 0; font-size: 1rem; letter-spacing: -.015em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dl-sub { margin-top: .15rem; font-size: 10px; color: var(--faint); }
+.dl-body { padding: 1rem; overflow-y: auto; }
+.dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1rem; }
+.dl-kv { min-width: 0; }
+.dl-kv .k {
+  display: block; font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.dl-kv .v { font-size: 11px; color: var(--foreground); overflow-wrap: anywhere; }
+.dl-sec { margin-top: 1rem; }
+.dl-sec > h5 {
+  margin: 0 0 .375rem; font-size: 9px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--primary);
+}
+.dl-foot {
+  display: flex; gap: .5rem; align-items: center;
+  padding: .75rem 1rem; border-top: 1px solid var(--border);
+  background: rgba(0, 0, 0, .16);
+}
+.dl-foot .hint { margin: 0; }
+#dl-live .job { margin-top: .75rem; }
+body.dl-open { overflow: hidden; }
+
+@media (max-width: 720px) {
+  .dl-grid { grid-template-columns: 1fr; }
+  .dl-art { flex-basis: 78px; width: 78px; }
+  .dl-head { gap: .625rem; }
+}
 </style>
 </head>
 <body>
@@ -850,6 +956,18 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
         Get a game
       </h3>
+      <div class="finder" id="finder">
+        <label for="game-search">Find a game &mdash; type a name or an app id
+          and pick it from the answer</label>
+        <div class="findrow">
+          <input type="search" id="game-search" class="pathbox" spellcheck="false"
+            autocomplete="off" placeholder="Hollow Knight">
+          <button class="act" type="button" id="find-clear">Clear</button>
+        </div>
+        <div class="hint" id="find-note"></div>
+        <div class="results" id="find-results"></div>
+        <div class="chosen-slot" id="find-picked"></div>
+      </div>
       <label for="appids">App ids or game names &mdash; download, patch and fix,
         each one</label>
       <textarea id="appids" rows="3" spellcheck="false"
@@ -1101,6 +1219,24 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
     </section>
   </section>
 </main>
+
+<div class="dl-overlay" id="dl-screen" hidden>
+  <div class="dl-panel" role="dialog" aria-modal="true" aria-labelledby="dl-title">
+    <div class="dl-head">
+      <div class="dl-art" id="dl-art"></div>
+      <div class="dl-title-wrap">
+        <h2 id="dl-title">a game</h2>
+        <div class="dl-sub" id="dl-sub"></div>
+      </div>
+      <button class="act" type="button" id="dl-close">Close</button>
+    </div>
+    <div class="dl-body" id="dl-body"></div>
+    <div class="dl-foot">
+      <button class="act go" type="button" id="dl-start">Download</button>
+      <span class="hint" id="dl-note"></span>
+    </div>
+  </div>
+</div>
 
 <div class="palette" id="palette" hidden>
   <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
@@ -3099,6 +3235,35 @@ const STAGE_NAME = { get: "Downloading", folder: "Packing", upload: "Uploading" 
 // kept for the strip to read.
 const lastJob = new Map();
 
+// One strip, built from one snapshot. The panel strips and the download screen
+// both call this, so the two cannot disagree about how far a run has got.
+function stageNode(j, label) {
+  const frac = Math.max(0, Math.min(1, Number(j.fraction) || 0));
+  const top = el("div", "stage-top");
+  top.append(el("span", "stage-name", label));
+  top.append(el("span", "stage-phase", j.phase || j.state));
+  top.append(el("span", "stage-pct", Math.round(frac * 100) + "%"));
+  const bar = el("div", "bar");
+  const fill = el("i");
+  fill.style.width = (frac * 100).toFixed(1) + "%";
+  bar.append(fill);
+  // Bytes only when there is a denominator. `applying gbe_fork` has none, and
+  // "0 B / 0 B" there is a confident answer to a question nobody asked.
+  const bits = [];
+  if (j.total) {
+    bits.push(`${bytes(j.done)} / ${bytes(j.total)}`);
+    if (j.rate) bits.push(`${bytes(j.rate)}/s`);
+    if (j.eta !== null && j.eta !== undefined && j.cancellable) {
+      bits.push(`${when(j.eta)} left`);
+    }
+  }
+  bits.push(j.error || j.state);
+  const wrap = el("div", "stage"
+    + (j.state === "failed" ? " bad" : j.state === "cancelled" ? " stopped" : ""));
+  wrap.append(top, bar, el("div", "stage-line", bits.join("  \u00b7  ")));
+  return wrap;
+}
+
 function paintStage(where) {
   const box = $("#stage-" + where);
   if (!box) return;
@@ -3110,31 +3275,9 @@ function paintStage(where) {
     box.replaceChildren();
     return;
   }
-  const frac = Math.max(0, Math.min(1, Number(j.fraction) || 0));
-  box.className = "stage"
-    + (j.state === "failed" ? " bad" : j.state === "cancelled" ? " stopped" : "");
-
-  const top = el("div", "stage-top");
-  top.append(el("span", "stage-name", stageName(where)));
-  top.append(el("span", "stage-phase", j.phase || j.state));
-  top.append(el("span", "stage-pct", Math.round(frac * 100) + "%"));
-
-  const bar = el("div", "bar");
-  const fill = el("i");
-  fill.style.width = (frac * 100).toFixed(1) + "%";
-  bar.append(fill);
-
-  // Bytes only when there is a denominator. `applying gbe_fork` has none, and
-  // "0 B / 0 B" there is a confident answer to a question nobody asked.
-  const bits = [];
-  if (j.total) {
-    bits.push(`${bytes(j.done)} / ${bytes(j.total)}`);
-    if (j.rate) bits.push(`${bytes(j.rate)}/s`);
-    if (j.eta !== null && j.eta !== undefined && j.cancellable) bits.push(`${when(j.eta)} left`);
-  }
-  bits.push(j.error || j.state);
-  const line = el("div", "stage-line", bits.join("  ·  "));
-  box.replaceChildren(top, bar, line);
+  const built = stageNode(j, stageName(where));
+  box.className = built.className;
+  box.replaceChildren(...built.childNodes);
 }
 
 // A name where an app id is wanted. The depot route genuinely cannot infer one
@@ -3171,6 +3314,7 @@ const dialsWithStage = updateDials;
 updateDials = function () {
   dialsWithStage();
   for (const where of ["get", "folder", "upload", "library"]) paintStage(where);
+  paintDownload();
 };
 
 // ---- testing every key at once ------------------------------------------
@@ -3303,6 +3447,320 @@ function restorePickers() {
     });
   }
 }
+// ---- finding a game by name --------------------------------------------
+//
+// The box asks two things and says which answered. `/api/fixes` is what can turn
+// a name into an app id -- the catalogue the tool already trusts -- and the
+// library is what this machine has fetched. Neither is a store search: Steam's
+// search endpoint sends no CORS headers, so a page cannot call it at all, and
+// the only thing this page fetches from Steam stays the header art.
+//
+// **A catalogue miss is not "no such game".** The rows from the library stand on
+// their own, and the note says what the catalogue said rather than letting an
+// empty list imply the title does not exist.
+
+const FIND_LIMIT = 8;
+let findSeq = 0;
+let findTimer = null;
+let pickedGame = null;
+let dlJobId = "";
+
+function findMeta(row) {
+  const bits = [`app ${row.appid}`];
+  if (row.from) bits.push(row.from);
+  if (row.fixes && row.fixes.length) {
+    bits.push(`${row.fixes.length} fix${row.fixes.length === 1 ? "" : "es"}`);
+  }
+  if (row.entry && row.entry.there) {
+    bits.push(row.entry.size_on_disk ? bytes(row.entry.size_on_disk) : "on disk");
+  } else if (row.entry) {
+    bits.push("folder not there");
+  }
+  return bits.join("  \u00b7  ");
+}
+
+function findRowButton(row) {
+  const b = el("button", "fresult");
+  b.type = "button";
+  b.dataset.appid = String(row.appid);
+  b.append(art(row, "thumb"));
+  const body = el("div", "fbody");
+  body.append(el("div", "fname", row.name || `app ${row.appid}`));
+  body.append(el("div", "fmeta", findMeta(row)));
+  b.append(body, el("span", "fgo", "\u203a"));
+  b.onclick = () => pickFound(row);
+  return b;
+}
+
+async function findGames(text) {
+  const q = String(text || "").trim();
+  const box = $("#find-results");
+  const note = $("#find-note");
+  if (q.length < 2) {
+    box.replaceChildren();
+    note.textContent = "two characters at least";
+    note.className = "hint";
+    return;
+  }
+  const seq = ++findSeq;
+  const rows = [];
+  const seen = new Map();
+  const needle = q.toLowerCase();
+  for (const g of library) {
+    if (!(`${g.name || ""} ${g.appid}`.toLowerCase().includes(needle))) continue;
+    const row = {appid: String(g.appid), name: g.name || `app ${g.appid}`,
+                 from: "this machine's library", entry: g, fixes: []};
+    seen.set(row.appid, row);
+    rows.push(row);
+  }
+  // An id typed in full needs no round trip -- and this is the one path that
+  // works with the catalogue unreachable.
+  if (/^\d+$/.test(q) && !seen.has(q)) {
+    const row = {appid: q, name: `app ${q}`, from: "typed as an id", entry: null, fixes: []};
+    seen.set(q, row);
+    rows.push(row);
+  }
+  note.textContent = "asking lua.tools\u2026";
+  note.className = "hint";
+  let answer = null;
+  try {
+    answer = await api(`/api/fixes?game=${encodeURIComponent(q)}&source=lua`);
+  } catch (e) {
+    answer = {ok: false, error: e && e.message ? e.message : String(e)};
+  }
+  // A newer keystroke owns the box now; this answer would put stale rows under
+  // the current text.
+  if (seq !== findSeq) return;
+  let why = rows.length ? "from this machine" : "";
+  let cls = "hint";
+  if (answer && answer.ok && answer.appid) {
+    const id = String(answer.appid);
+    const had = seen.get(id);
+    if (had) {
+      had.fixes = answer.fixes || [];
+      had.from = `${answer.label || "lua.tools"} \u00b7 already in the library`;
+      if (!had.name || had.name.startsWith("app ")) had.name = answer.game || had.name;
+    } else {
+      rows.unshift({appid: id, name: answer.game || `app ${id}`,
+                    from: `${answer.label || "lua.tools"} \u00b7 ${answer.count || 0} listed fix`
+                          + `${answer.count === 1 ? "" : "es"}`,
+                    entry: null, fixes: answer.fixes || []});
+    }
+    why = `${rows.length} found`;
+  } else {
+    why = (answer && answer.error) || "the catalogue named no title";
+    if (!rows.length) cls = "hint bad";
+  }
+  box.replaceChildren(...rows.slice(0, FIND_LIMIT).map(findRowButton));
+  note.textContent = why;
+  note.className = cls;
+}
+
+function pickFound(row) {
+  pickedGame = row;
+  const slot = $("#find-picked");
+  const card = el("div", "chosen");
+  card.append(art(row, "art"));
+  const box = el("div");
+  box.append(el("h4", "", row.name || `app ${row.appid}`));
+  const meta = el("div", "rows-meta");
+  const add = (k, v) => {
+    if (!v) return;
+    const line = el("div");
+    line.append(el("span", "k", k), el("span", "path", String(v)));
+    meta.append(line);
+  };
+  add("app id", row.appid);
+  add("found by", row.from);
+  add("folder", row.entry && row.entry.dest);
+  add("on disk", row.entry ? (row.entry.there ? "yes" : "missing")
+                           : "not on this machine");
+  add("size", row.entry && row.entry.size_on_disk ? bytes(row.entry.size_on_disk) : "");
+  box.append(meta);
+
+  const fixes = row.fixes || [];
+  if (fixes.length) {
+    const list = el("div", "fixlines");
+    for (const f of fixes) {
+      const line = el("div", "fixline" + (f.applicable === false ? " bad" : ""));
+      line.append(el("span", "fl-name", f.name || f.build || "a fix"));
+      line.append(el("span", "fl-host",
+        [f.host, (f.slots || []).join("/"), f.size].filter(Boolean).join(" \u00b7 ")));
+      if (f.obstacle) line.append(el("span", "fl-host", f.obstacle));
+      list.append(line);
+    }
+    box.append(list);
+  } else {
+    box.append(el("div", "hint",
+      "No catalogue fix for this one: it is downloaded and patched without one."));
+  }
+  const go = el("button", "act go dlbtn", "Download\u2026");
+  go.type = "button";
+  go.onclick = () => openDownload(row);
+  box.append(go);
+  card.append(box);
+  slot.replaceChildren(card);
+}
+
+// The same options the Run button would send, read from the same controls -- so
+// the screen cannot promise one thing and the job do another.
+function dlOptions() {
+  const options = {};
+  const out = $("#out").value.trim();
+  if (out) options.out = out;
+  if (!$("#opt-emulator").checked) options.api_emulator = false;
+  if ($("#opt-gamefixes").checked) options.game_fixes = true;
+  if ($("#opt-dry").checked) options.dry_run = true;
+  const os = $("#opt-os").value;
+  if (os) options.os = os;
+  const provider = $("#opt-provider").value;
+  if (provider) options.provider = provider;
+  if ($("#opt-allow-lib").checked) options.allow_in_steam_library = true;
+  return options;
+}
+
+function dlRow(label, value) {
+  const box = el("div", "dl-kv");
+  box.append(el("span", "k", label), el("span", "v", String(value)));
+  return box;
+}
+
+function dlFixList(fixes) {
+  const list = el("div", "fixlines");
+  for (const f of fixes) {
+    const line = el("div", "fixline" + (f.applicable === false ? " bad" : ""));
+    line.append(el("span", "fl-name", f.name || f.build || "a fix"));
+    line.append(el("span", "fl-host",
+      [f.host, (f.slots || []).join("/"), f.size].filter(Boolean).join(" \u00b7 ")));
+    if (f.obstacle) line.append(el("span", "fl-host", f.obstacle));
+    list.append(line);
+  }
+  return list;
+}
+
+function openDownload(row) {
+  pickedGame = row;
+  dlJobId = "";
+  const opts = dlOptions();
+  $("#dl-title").textContent = row.name || `app ${row.appid}`;
+  $("#dl-sub").textContent = `app ${row.appid}`
+    + (row.from ? `  \u00b7  ${row.from}` : "");
+  $("#dl-art").replaceChildren(art(row, "dl-cover"));
+
+  const body = $("#dl-body");
+  body.replaceChildren();
+  const grid = el("div", "dl-grid");
+  grid.append(
+    dlRow("goes to", opts.out || "the configured root (nothing typed in the folder box)"),
+    dlRow("source", opts.provider || "the command's own order: ryuu, then hubcap"),
+    dlRow("target", opts.os || "the machine's own"),
+    dlRow("patch it", opts.api_emulator === false ? "no" : "yes"),
+    dlRow("apply its fix", opts.game_fixes ? "yes" : "no"),
+    dlRow("rehearse only", opts.dry_run ? "yes \u2014 nothing is written" : "no"),
+    dlRow("steam library", opts.allow_in_steam_library ? "allowed" : "not allowed"),
+    dlRow("order of work", "resolve, download, patch, then the title's fix"),
+  );
+  body.append(grid);
+
+  const fixes = row.fixes || [];
+  const sec = el("div", "dl-sec");
+  sec.append(el("h5", "", fixes.length ? `its fixes (${fixes.length})` : "its fixes"));
+  sec.append(fixes.length
+    ? dlFixList(fixes)
+    : el("div", "hint", "None found: the run downloads and patches, and skips the fix step."));
+  body.append(sec);
+
+  const live = el("div");
+  live.id = "dl-live";
+  body.append(live);
+
+  $("#dl-start").hidden = false;
+  $("#dl-start").disabled = false;
+  $("#dl-note").textContent = "";
+  $("#dl-note").className = "hint";
+  $("#dl-screen").hidden = false;
+  document.body.classList.add("dl-open");
+  $("#dl-start").focus();
+}
+
+function closeDownload() {
+  $("#dl-screen").hidden = true;
+  document.body.classList.remove("dl-open");
+}
+
+async function startDownload() {
+  if (!pickedGame) return;
+  const note = $("#dl-note");
+  const start = $("#dl-start");
+  start.disabled = true;
+  note.textContent = "queueing\u2026";
+  note.className = "hint";
+  try {
+    const made = await api("/api/jobs", {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "auto", target: String(pickedGame.appid), options: dlOptions(),
+      }),
+    });
+    if (!made || made.error) throw new Error((made && made.error) || "not queued");
+    dlJobId = made.id;
+    // The Get panel's own strip follows the same job, so leaving the screen does
+    // not lose the run.
+    setStage("get", made.id, "auto");
+    start.hidden = true;
+    note.textContent = `queued \u2014 ${made.id}`;
+    note.className = "hint good";
+    paintDownload();
+    poll();
+  } catch (e) {
+    start.disabled = false;
+    note.textContent = e && e.message ? e.message : String(e);
+    note.className = "hint bad";
+  }
+}
+
+function paintDownload() {
+  const screen = $("#dl-screen");
+  if (!screen || screen.hidden || !dlJobId) return;
+  const j = lastJob.get(dlJobId);
+  const live = $("#dl-live");
+  if (!j || !live) return;
+  live.replaceChildren(stageNode(j, "Downloading"), jobCard(j));
+  const note = $("#dl-note");
+  if (!j.cancellable) {
+    note.textContent = j.error || (j.state === "done" ? "finished" : j.state);
+    note.className = j.state === "done" ? "hint good" : "hint bad";
+    $("#dl-start").hidden = true;
+  }
+}
+
+$("#game-search").addEventListener("input", (e) => {
+  clearTimeout(findTimer);
+  const text = e.target.value;
+  findTimer = setTimeout(() => findGames(text), 400);
+});
+$("#game-search").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(findTimer);
+    findGames(e.target.value);
+  } else if (e.key === "Escape") {
+    $("#find-results").replaceChildren();
+  }
+});
+$("#find-clear").onclick = () => {
+  $("#game-search").value = "";
+  $("#find-results").replaceChildren();
+  $("#find-picked").replaceChildren();
+  $("#find-note").textContent = "";
+  pickedGame = null;
+  $("#game-search").focus();
+};
+$("#dl-close").onclick = closeDownload;
+$("#dl-start").onclick = startDownload;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#dl-screen").hidden) closeDownload();
+});
 </script>
 </body>
 </html>
