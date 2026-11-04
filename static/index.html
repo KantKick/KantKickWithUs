@@ -509,6 +509,39 @@ select {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* ---- pickers: a button instead of a typed path --------------------- */
+.pickrow {
+  position: relative; display: flex; gap: 6px; align-items: center;
+  flex: 1 1 220px; min-width: 0;
+}
+.pickrow > .pathbox, .pickrow > textarea { flex: 1 1 auto; min-width: 0; }
+button.pick { flex: 0 0 auto; white-space: nowrap; }
+.menu {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0;
+  min-width: 280px; max-width: 460px; max-height: 340px; overflow: auto;
+  background: var(--panel); border: 1px solid var(--overlay);
+  border-radius: 12px; box-shadow: var(--shadow-2); padding: 6px;
+}
+.menu .it-head {
+  font: 700 9.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--faint); padding: 8px 10px 6px;
+}
+.menu .item {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  border-radius: 8px; padding: 8px 10px; color: var(--text); cursor: pointer;
+  font: 500 12.5px/1.35 var(--sans);
+}
+.menu .item:hover { background: var(--raise); }
+.menu .it-name { font-weight: 600; }
+.menu .it-sub {
+  font: 500 10.5px/1.4 var(--mono); color: var(--faint); word-break: break-all;
+}
+.menu .it-empty { padding: 10px; color: var(--faint); font-size: 12px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--pink) 55%, var(--line));
+  color: var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--raise));
+}
 </style>
 </head>
 <body>
@@ -1921,6 +1954,7 @@ function specCard(k) {
   target.spellcheck = false;
   target.placeholder = WHAT_IT_ACTS_ON[k.id] || "the folder this command acts on";
   target.style.marginTop = "10px";
+  target.dataset.kindTarget = "1";
   card.append(target);
 
   const row = el("div", "opts");
@@ -2184,6 +2218,222 @@ setInterval(poll, 4000);
 let startView = "get";
 try { startView = localStorage.getItem("zaku.view") || "get"; } catch (e) { /* private mode */ }
 showView(startView);
+// ---- pickers: buttons instead of typing ---------------------------------
+//
+// Every field here was a text box, which asks the operator to know -- and spell
+// correctly -- a path or an app id the server already knows. These attach a
+// button to each of those fields and read the answer out of `/api/library`; for
+// a file they hand it to `/api/upload`, which copies it in and answers with the
+// real path. Nothing is guessed: an empty library says so and leaves typing as
+// the way in, because a picker with nothing behind it is worse than a text box.
+
+function closeMenus() {
+  for (const m of document.querySelectorAll(".menu")) m.remove();
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest || !e.target.closest(".menu, .pick")) closeMenus();
+});
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
+
+function menuFor(button, open) {
+  const already = button.parentElement.querySelector(".menu");
+  closeMenus();
+  if (already) return null;                       // second click closes it
+  const menu = el("div", "menu");
+  if (open) open(menu);
+  button.parentElement.append(menu);
+  return menu;
+}
+
+function menuRow(menu, title, sub, onPick, keepOpen) {
+  const b = el("button", "item");
+  b.append(el("div", "it-name", title));
+  if (sub) b.append(el("div", "it-sub", sub));
+  b.onclick = () => {
+    if (!keepOpen) closeMenus();
+    onPick();
+  };
+  menu.append(b);
+  return b;
+}
+
+// The library is the only list of paths this page has. It is read lazily on
+// open rather than at load, so a game downloaded a minute ago is offered.
+async function readyLibrary(menu) {
+  if (library.length) return true;
+  menu.append(el("div", "it-empty", "reading the library\u2026"));
+  await loadLibrary();
+  menu.replaceChildren();
+  if (!library.length) {
+    menu.append(el("div", "it-empty",
+      "Nothing in the library yet \u2014 it fills as downloads land."));
+    return false;
+  }
+  return true;
+}
+
+function fillPicker(menu, mode, input) {
+  if (mode === "add") {
+    menu.append(el("div", "it-head", "Add a game to the list"));
+    for (const g of library) {
+      menuRow(menu, g.name || `app ${g.appid}`, String(g.appid), () => {
+        const now = input.value.trim();
+        input.value = (now ? now + "\n" : "") + g.appid;
+        input.dispatchEvent(new Event("input"));
+      }, true);
+    }
+    return;
+  }
+  if (mode === "app" || mode === "both") {
+    menu.append(el("div", "it-head", "Use its app id"));
+    for (const g of library) {
+      menuRow(menu, g.name || `app ${g.appid}`, String(g.appid), () => {
+        input.value = String(g.appid);
+        input.dispatchEvent(new Event("input"));
+      });
+    }
+  }
+  if (mode === "folder" || mode === "both") {
+    const there = library.filter((g) => g.there);
+    menu.append(el("div", "it-head", "Use its folder"));
+    if (!there.length) {
+      menu.append(el("div", "it-empty", "No downloaded folder is still on disk."));
+    }
+    for (const g of there) {
+      menuRow(menu, g.name || `app ${g.appid}`, g.dest, () => {
+        input.value = g.dest;
+        input.dispatchEvent(new Event("input"));
+      });
+    }
+  }
+}
+
+function pickFile(input, hintEl) {
+  const chooser = document.createElement("input");
+  chooser.type = "file";
+  chooser.onchange = async () => {
+    const file = chooser.files && chooser.files[0];
+    if (!file) return;
+    if (hintEl) { hintEl.textContent = `sending ${file.name}\u2026`; hintEl.className = "hint"; }
+    try {
+      const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers: Object.assign(
+          token() ? { "Authorization": "Bearer " + token() } : {},
+          { "Content-Type": "application/octet-stream" }),
+        body: file,
+      });
+      const data = await r.json();
+      if (data.error) {
+        if (hintEl) { hintEl.textContent = data.error; hintEl.className = "hint bad"; }
+        return;
+      }
+      input.value = data.path;
+      // Said plainly, because the path is not where the file came from: the
+      // server copies it into its own folder, and a field showing a path the
+      // operator never named would otherwise look like a lie.
+      if (hintEl) {
+        hintEl.textContent = `copied in: ${data.path} \u00b7 ${bytes(data.bytes)}`;
+        hintEl.className = "hint good";
+      }
+    } catch (e) {
+      if (hintEl) { hintEl.textContent = String(e && e.message || e); hintEl.className = "hint bad"; }
+    }
+  };
+  chooser.click();
+}
+
+function pickButton(label, input, mode, hintEl) {
+  const button = el("button", "act pick", label);
+  button.type = "button";
+  if (!input.parentElement.classList.contains("pickrow")) {
+    const box = el("div", "pickrow");
+    input.parentElement.insertBefore(box, input);
+    box.append(input);
+  }
+  input.parentElement.append(button);
+  button.onclick = async (e) => {
+    e.stopPropagation();
+    if (mode === "file") { pickFile(input, hintEl); return; }
+    const menu = menuFor(button);
+    if (!menu) return;
+    if (!(await readyLibrary(menu))) return;
+    if (menu.isConnected) fillPicker(menu, mode, input);
+  };
+  return button;
+}
+
+// Each field, what it wants, and where to say what happened.
+const PICKERS = [
+  ["#appids", "add", null],
+  ["#out", "folder", "#out-note"],
+  ["#raw-app", "app", "#raw-hint"],
+  ["#raw-out", "folder", "#raw-hint"],
+  ["#path", "folder", "#path-hint"],
+  ["#upload-file", "file", "#upload-hint"],
+  ["#fix-game", "app", "#fix-note"],
+  ["#fix-out", "folder", "#fix-note"],
+  ["#apply-archive", "file", "#apply-hint"],
+  ["#apply-folder", "folder", "#apply-hint"],
+];
+for (const [selector, mode, hint] of PICKERS) {
+  const input = $(selector);
+  if (!input) continue;
+  const label = mode === "file" ? "Choose a file\u2026"
+              : mode === "add" ? "Add a game\u2026"
+              : "Pick\u2026";
+  pickButton(label, input, mode, hint ? $(hint) : null);
+}
+
+// ---- the hosts, as chips ------------------------------------------------
+//
+// The field is still the truth -- it is what gets sent -- so the chips write
+// into it rather than shadowing it, and typing in the field repaints them.
+const HOSTS = ["all", "fileditch", "0807", "dropdrive", "vikingfile"];
+const uploadTo = $("#upload-to");
+if (uploadTo) {
+  const chips = el("div", "chips");
+  const setOf = () => new Set(uploadTo.value.split(",")
+    .map((s) => s.trim()).filter(Boolean));
+  const paint = () => {
+    const set = setOf();
+    for (const b of chips.children) {
+      b.setAttribute("aria-pressed", String(set.has(b.dataset.host)));
+    }
+  };
+  for (const host of HOSTS) {
+    const b = el("button", "act chip", host);
+    b.type = "button";
+    b.dataset.host = host;
+    b.onclick = () => {
+      const set = setOf();
+      if (host === "all") { set.clear(); set.add("all"); }
+      else {
+        set.delete("all");
+        if (set.has(host)) set.delete(host); else set.add(host);
+        if (!set.size) set.add("all");
+      }
+      uploadTo.value = HOSTS.filter((h) => set.has(h)).join(",");
+      paint();
+    };
+    chips.append(b);
+  }
+  uploadTo.parentElement.insertBefore(chips, uploadTo);
+  uploadTo.addEventListener("input", paint);
+  paint();
+}
+
+// The All-commands cards are built by `drawSpecs`, one per kind, so their target
+// boxes get a picker through that function rather than by chasing new nodes.
+const drawSpecsPlain = drawSpecs;
+drawSpecs = function (kinds) {
+  drawSpecsPlain(kinds);
+  for (const target of document.querySelectorAll("#all-kinds [data-kind-target]")) {
+    if (target.dataset.picked) continue;
+    target.dataset.picked = "1";
+    pickButton("Pick\u2026", target, "both", null);
+  }
+};
 </script>
 </body>
 </html>
