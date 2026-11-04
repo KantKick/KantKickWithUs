@@ -655,7 +655,7 @@ is the one-screen version.
 | item | what it needs |
 |---|---|
 | **Achievements** | a design decision, and a title whose achievement names can be read. On the only candidate here (4019220) they live in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets`, and not one matches `ACH_\d+`, so the design in `PLAN.md` would return zero for it and report success. The 32 names in `SOVEREIGN.ini` are the ground truth to design against. |
-| **`[app::dlcs]` has never executed** | a DLC title. DRAMAtical ships none, so the file is generated from the store's `dlc` field and has never been written by a run. |
+| **`[app::dlcs]` has never been exercised** | a DLC title. The rows are generated from the store's `dlc` field and asserted offline: `goldberg.apply` writes `323180=Portal 2 Soundtrack` into a fixture's `configs.app.ini`. What has never happened is a game loading that section with rows in it, so gbe_fork honouring one at run time is unproven. DRAMAtical ships no DLC. |
 | **A title that imports `steamclient.dll` directly** | that title. The coldloader-proxy path is built and proven on `BGI.exe`; the direct-import case has no specimen on disk. |
 | **Mocha upload** | an account. Its API docs are rendered in the browser and its endpoint answers `401` without one, so there is no published request body to implement against; it is refused by name, which is what `zaku upload --status` reports. |
 | **macOS `zaku fetch`** | a macOS host, or a downloader of this tool's own. `DepotDownloaderMod` needs .NET 9 and the assets fetched are win64/linux64. |
