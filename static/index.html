@@ -544,6 +544,49 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
     transition-duration: .01ms !important;
   }
 }
+/* ---- the palette: one box over everything --------------------------- */
+.palette {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 12vh 1rem 0;
+  background: color-mix(in oklab, #000 55%, transparent);
+  backdrop-filter: blur(6px);
+  animation: z-fade-up var(--dur-fast) var(--ease-out) both;
+}
+.palette[hidden] { display: none; }
+.palette-box {
+  width: min(560px, 100%); overflow: hidden;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-float);
+  animation: z-in var(--dur-base) var(--ease-out) both;
+}
+.palette-box .pathbox {
+  height: 2.75rem; padding: 0 1rem; border: 0;
+  border-bottom: 1px solid var(--border); border-radius: 0;
+  background: var(--background); font-size: 12px;
+}
+.palette-box .pathbox:focus { border-color: var(--border); box-shadow: none; }
+.palette-list { max-height: 46vh; overflow: auto; padding: .25rem; }
+.palette-list .item {
+  display: block; width: 100%; padding: .45rem .625rem; text-align: left;
+  background: none; border: 0; border-radius: 10px; color: var(--foreground);
+  font: 400 11.5px/1.4 var(--mono); cursor: pointer;
+}
+.palette-list .item.on, .palette-list .item:hover { background: var(--raise); }
+.palette-list .item.on .it-name { color: var(--primary); }
+.palette-list .it-name { font-weight: 700; }
+.palette-list .it-sub { font-size: 10px; color: var(--faint); }
+.palette-list .it-empty { padding: 1rem .75rem; color: var(--faint); font-size: 11px; }
+.palette-foot {
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+  padding: .5rem .75rem; border-top: 1px solid var(--border);
+  font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--faint);
+}
+.palette-foot kbd {
+  border: 1px solid var(--border); border-radius: 4px; padding: 0 4px;
+  font: 400 9px/14px var(--mono); color: var(--muted);
+}
 </style>
 </head>
 <body>
@@ -865,6 +908,7 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
         Runs <span class="count" id="jobcount"></span>
       </h3>
+      <div class="chips" id="runs-filter"></div>
       <div class="rows" id="jobs"><div class="empty">Nothing has started yet &mdash; pick a command on the left.</div></div>
     </section>
   </section>
@@ -1804,6 +1848,28 @@ function jobCard(j) {
   const right = el("div", "right");
   right.append(el("span", "secs", when(j.seconds)));
   right.append(el("span", "state-tag", j.state));
+  if (j.log && j.log.length) {
+    const copy = el("button", "act", "Copy log");
+    copy.type = "button";
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(j.log.join("\n"));
+        copy.textContent = "Copied";
+      } catch (e) {
+        // No clipboard access: select the log instead of pretending.
+        const pre = card.querySelector("pre");
+        if (!pre) return;
+        const range = document.createRange();
+        range.selectNodeContents(pre);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copy.textContent = "Selected";
+      }
+      setTimeout(() => { copy.textContent = "Copy log"; }, 1400);
+    };
+    right.append(copy);
+  }
   if (j.cancellable) {
     const b = el("button", "act", "Stop");
     b.onclick = async () => {
@@ -1851,12 +1917,19 @@ function renderJobs(jobs) {
   const box = $("#jobs");
   const running = jobs.filter((j) => j.cancellable).length;
   $("#jobcount").textContent = jobs.length ? String(jobs.length) : "";
-  if (!jobs.length) {
-    box.replaceChildren(el("div", "empty", "Nothing has started yet."));
+  // The chips are drawn from the same list the cards come from, so a filter
+  // can never offer a state with nothing behind it.
+  paintRunFilters(jobs);
+  const shown = runFilter === "all"
+    ? jobs
+    : jobs.filter((j) => j.state === runFilter);
+  if (!shown.length) {
+    box.replaceChildren(el("div", "empty",
+      jobs.length ? `No job is ${runFilter}.` : "Nothing has started yet."));
     return;
   }
   // Newest first, the way a queue reads.
-  box.replaceChildren(...jobs.slice().reverse().map(jobCard));
+  box.replaceChildren(...shown.slice().reverse().map(jobCard));
   for (const j of jobs) if (j.cancellable) watch(j);
 }
 
@@ -2436,6 +2509,165 @@ drawSpecs = function (kinds) {
     pickButton("Pick\u2026", target, "both", null);
   }
 };
+// ---- Ctrl+K: one box over every tab and every command -------------------
+//
+// The sidebar is eight tabs and the All-commands view is eleven cards; that is
+// small enough to browse and just big enough that finding one by eye is slower
+// than typing three letters. This is a jump list, not a second source of truth:
+// the tabs come from `VIEWS` and the commands from the server's own `kinds`, so
+// it can never offer something the app does not have.
+
+let paletteKinds = [];
+const palette = $("#palette");
+const paletteQuery = $("#palette-q");
+const paletteList = $("#palette-list");
+let paletteItems = [];
+let paletteAt = 0;
+let paletteReturn = null;
+
+function paletteBuild(query) {
+  const q = (query || "").trim().toLowerCase();
+  const items = [];
+  for (const [name, view] of Object.entries(VIEWS)) {
+    const hay = `${name} ${view.title}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+    items.push({ label: view.title, sub: "tab", run: () => showView(name) });
+  }
+  for (const k of paletteKinds) {
+    const hay = `${k.verb} ${k.about || ""}`.toLowerCase();
+    if (q && !hay.includes(q)) continue;
+    items.push({
+      label: `zaku ${k.verb}`,
+      sub: k.about || "command",
+      run: () => {
+        showView("all");
+        const cards = [...document.querySelectorAll("#all-kinds > *")];
+        const card = cards.find((c) => (c.textContent || "").trim()
+          .toLowerCase().startsWith(k.verb.toLowerCase()));
+        const target = card && card.querySelector("[data-kind-target]");
+        if (target) {
+          target.focus();
+          target.scrollIntoView({ block: "center" });
+        }
+      },
+    });
+  }
+  return items.slice(0, 40);
+}
+
+function palettePaint() {
+  paletteList.replaceChildren();
+  if (!paletteItems.length) {
+    paletteList.append(el("div", "it-empty", "nothing matches that"));
+    return;
+  }
+  paletteItems.forEach((item, i) => {
+    const b = el("button", "item" + (i === paletteAt ? " on" : ""));
+    b.type = "button";
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", String(i === paletteAt));
+    b.append(el("div", "it-name", item.label), el("div", "it-sub", item.sub));
+    b.onclick = () => paletteRun(i);
+    paletteList.append(b);
+  });
+  const on = paletteList.querySelector(".item.on");
+  if (on) on.scrollIntoView({ block: "nearest" });
+}
+
+function paletteRun(at) {
+  const item = paletteItems[at];
+  paletteClose();
+  if (item) item.run();
+}
+
+function paletteOpen() {
+  paletteReturn = document.activeElement;
+  palette.hidden = false;
+  paletteQuery.value = "";
+  paletteItems = paletteBuild("");
+  paletteAt = 0;
+  palettePaint();
+  paletteQuery.focus();
+  if (!paletteKinds.length) {
+    // Read once, when it is first wanted: the status payload is the same one
+    // the All-commands view draws from, so the two cannot disagree.
+    api("/api/status").then((s) => {
+      paletteKinds = s.kinds || [];
+      if (!palette.hidden) {
+        paletteItems = paletteBuild(paletteQuery.value);
+        paletteAt = 0;
+        palettePaint();
+      }
+    }).catch(() => { /* the tabs are still usable */ });
+  }
+}
+
+function paletteClose() {
+  palette.hidden = true;
+  if (paletteReturn && paletteReturn.focus) paletteReturn.focus();
+}
+
+window.addEventListener("keydown", (e) => {
+  const open = !palette.hidden;
+  if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "k") {
+    e.preventDefault();
+    if (open) paletteClose(); else paletteOpen();
+    return;
+  }
+  if (!open) return;
+  if (e.key === "Escape") { e.preventDefault(); paletteClose(); }
+  else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    paletteAt = Math.min(paletteItems.length - 1, paletteAt + 1);
+    palettePaint();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    paletteAt = Math.max(0, paletteAt - 1);
+    palettePaint();
+  } else if (e.key === "Enter") { e.preventDefault(); paletteRun(paletteAt); }
+}, true);
+
+paletteQuery.addEventListener("input", () => {
+  paletteItems = paletteBuild(paletteQuery.value);
+  paletteAt = 0;
+  palettePaint();
+});
+palette.addEventListener("click", (e) => { if (e.target === palette) paletteClose(); });
+
+// ---- Runs: filter by state, and take the log with you -------------------
+const RUN_STATES = ["all", "running", "queued", "done", "failed", "cancelled"];
+let runFilter = "all";
+
+function paintRunFilters(jobs) {
+  const box = $("#runs-filter");
+  if (!box) return;
+  const counts = {};
+  for (const j of jobs) counts[j.state] = (counts[j.state] || 0) + 1;
+  box.replaceChildren(...RUN_STATES.map((state) => {
+    const n = state === "all" ? jobs.length : (counts[state] || 0);
+    const b = el("button", "act chip", n ? `${state} ${n}` : state);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(runFilter === state));
+    // A state with nothing behind it is still offered: it is how you find out
+    // that nothing failed, which is the question worth answering.
+    b.onclick = () => { runFilter = state; poll(); };
+    return b;
+  }));
+}
 </script>
+<div class="palette" id="palette" hidden>
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+    <input type="text" id="palette-q" class="pathbox" autocomplete="off"
+      spellcheck="false" placeholder="Jump to a tab, or a command&hellip;">
+    <div class="palette-list" id="palette-list" role="listbox"></div>
+    <div class="palette-foot">
+      <kbd>&uarr;</kbd><kbd>&darr;</kbd> move
+      <kbd>&crarr;</kbd> open
+      <kbd>esc</kbd> close
+      <span>every tab and every command</span>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
