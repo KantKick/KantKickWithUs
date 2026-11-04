@@ -1074,6 +1074,11 @@ button.pick { flex: 0 0 auto; white-space: nowrap; }
       <p class="hint">A variable named in a card wins over the file, so a paste
         beside one is not used. <code>zaku auth status</code> prints the same
         answer without a browser.</p>
+      <div class="pathrow">
+        <button class="act go" id="test-all-keys">Test them all</button>
+        <span class="hint" id="keys-test-note">one request per key that is
+          set &mdash; nothing is written</span>
+      </div>
       <div class="rows" id="keys-rows"><div class="empty">reading the keys&hellip;</div></div>
     </section>
   </section>
@@ -3134,6 +3139,63 @@ updateDials = function () {
   dialsWithStage();
   for (const where of ["get", "folder", "upload"]) paintStage(where);
 };
+
+// ---- testing every key at once ------------------------------------------
+//
+// "Stored" is not "works": this machine's own Hubcap key is present, wins over
+// the file, and answers 401. So the only honest summary is one request per key,
+// and the verdict written beside each card is the service's own sentence -- the
+// same field the row's single Test shows, read the same way, so the two cannot
+// disagree about what a probe said.
+async function testAllKeys() {
+  const note = $("#keys-test-note");
+  const button = $("#test-all-keys");
+  const asking = creds.filter((c) => c.ready);
+  if (!asking.length) {
+    note.textContent = "nothing is stored to test yet";
+    note.className = "hint";
+    return;
+  }
+  button.disabled = true;
+  let ok = 0;
+  let asked = 0;
+  for (const entry of asking) {
+    const card = document.querySelector(
+      `#keys-rows .keycard[data-cred="${entry.id}"]`);
+    const where = card && card.lastElementChild
+      ? card.lastElementChild.querySelector(".hint") : null;
+    if (where) { where.textContent = "asking…"; where.className = "hint"; }
+    note.textContent = `asking ${asked + 1} of ${asking.length}…`;
+    note.className = "hint";
+    try {
+      const answer = await api("/api/credential/test", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ service: entry.id }),
+      });
+      if (!answer || answer.error) throw new Error((answer && answer.error) || "no answer");
+      asked += 1;
+      if (answer.ok) ok += 1;
+      if (where) {
+        where.textContent = answer.detail || (answer.ok ? "works" : "no answer");
+        where.className = answer.ok ? "hint good" : "hint bad";
+      }
+    } catch (e) {
+      if (where) {
+        where.textContent = e && e.message ? e.message : String(e);
+        where.className = "hint bad";
+      }
+    }
+  }
+  // A key that is not set was not asked, and a summary that dropped that would
+  // turn an absence into a failure.
+  const skipped = creds.length - asking.length;
+  note.textContent = `${ok} of ${asked} worked`
+    + (skipped ? `, ${skipped} not set so not asked` : "");
+  note.className = ok && ok === asked ? "hint good" : "hint bad";
+  button.disabled = false;
+}
+
+$("#test-all-keys").onclick = testAllKeys;
 </script>
 </body>
 </html>
