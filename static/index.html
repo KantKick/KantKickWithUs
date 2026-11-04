@@ -259,6 +259,11 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 1 0 5.7l-6 6a2 2 0 0 1-2.8 0l-2.9-2.9a2 2 0 0 1 0-2.8l6-6a4 4 0 0 1 5.7 0Z"/><path d="m15 5 4 4"/></svg>
       Fix sources
     </button>
+    <div class="grp">Everything</div>
+    <button data-view="all">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      All commands
+    </button>
     <div class="grp">This machine</div>
     <button data-view="library">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
@@ -537,6 +542,22 @@ textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; }
         Runs <span class="count" id="jobcount"></span>
       </h3>
       <div class="rows" id="jobs"><div class="empty">nothing running yet</div></div>
+    </section>
+  </section>
+  <section class="view" id="view-all">
+    <section class="panel">
+      <h3>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Every command, with every flag
+      </h3>
+      <p class="hint">One card per command this server accepts, built from the
+        server's own table rather than a second list kept here &mdash; so no
+        card can offer a flag the command line would refuse, and none of the
+        command's own flags can go missing from this page. Type what the command
+        acts on, tick or fill what you want, and Run queues it on the same list
+        and the same log as every other tab.</p>
+      <div class="rows" id="all-kinds"><div class="empty">reading the command list&hellip;</div></div>
+      <div class="hint" id="all-hint"></div>
     </section>
   </section>
 </main>
@@ -1541,10 +1562,126 @@ async function poll() {
   let jobs = [];
   try { jobs = await api("/api/jobs"); } catch (e) { $("#conn").textContent = "not connected"; $("#conn").className = "conn bad"; return; }
   jobsCache = jobs;
-  $("#conn").textContent = `${jobs.filter((j) => j.cancellable).length} active`;
+  // A sentence rather than "0 active": the header is the first thing read, and
+  // "idle" says what is happening where a count of nothing says only that.
+  const live = jobs.filter((j) => j.cancellable).length;
+  const waiting = jobs.filter((j) => j.state === "queued").length;
+  $("#conn").textContent = live
+    ? `${live} running${waiting ? `, ${waiting} waiting` : ""}`
+    : (waiting ? `${waiting} waiting to start` : "idle");
   $("#conn").className = "conn";
   renderJobs(jobs);
   updateDials();
+}
+
+// ---- every command the server accepts -----------------------------------
+//
+// Drawn from `/api/status`'s `kinds`, which the server derives from its own
+// `KINDS` table. That is what makes this panel complete rather than another
+// list to drift: a flag the command has and this page does not is exactly the
+// accepted-and-dropped fault this repository records five times, and the only
+// way not to write it a sixth is to stop writing the list twice.
+//
+// A flag is a checkbox when it is one of the boolean spellings `KINDS` uses and
+// a text box otherwise. The set is named here because the server sends flag
+// *names* only -- no types -- so this is the one piece of knowledge the page
+// has to hold; it is a vocabulary list, not a command list.
+const BOOL_FLAGS = new Set([
+  "json", "quiet", "dry_run", "validate", "api_emulator", "steamless",
+  "game_fixes", "include_language", "allow_in_steam_library", "keep_going",
+  "restore", "force", "fetch", "tools_list", "ryuu", "hvauto", "crakfiles",
+]);
+const WHAT_IT_ACTS_ON = {
+  auto: "an app id or a game name",
+  verify: "an app id, or the folder a download landed in",
+  fixes: "an app id or a game name",
+  getraw: "depot:manifest pairs, one per line",
+  upload: "the file to send, e.g. C:\\Games\\Game [ZAKURO].7z",
+};
+
+let specsDrawn = false;
+
+function drawSpecs(kinds) {
+  if (specsDrawn) return;
+  specsDrawn = true;
+  const box = $("#all-kinds");
+  if (!kinds.length) {
+    box.replaceChildren(el("div", "empty", "the server sent no command list"));
+    return;
+  }
+  box.replaceChildren(...kinds.map(specCard));
+}
+
+function specCard(k) {
+  const card = el("div", "");
+  card.style.cssText = "border:1px solid var(--overlay);border-radius:8px;"
+    + "padding:12px 14px;margin:10px 0";
+
+  const head = el("div", "");
+  const name = el("span", "", k.verb);
+  name.style.cssText = "font-family:var(--mono);font-weight:600;color:var(--pink)";
+  const about = el("span", "", "  " + (k.about || ""));
+  about.style.cssText = "font-size:12px;color:var(--muted)";
+  head.append(name, about);
+  card.append(head);
+
+  const target = el("input", "pathbox");
+  target.type = "text";
+  target.spellcheck = false;
+  target.placeholder = WHAT_IT_ACTS_ON[k.id] || "the folder this command acts on";
+  target.style.marginTop = "10px";
+  card.append(target);
+
+  const row = el("div", "opts");
+  const controls = new Map();
+  for (const opt of (k.options || [])) {
+    const wrap = el("label", "");
+    const box = el("input", "");
+    const label = opt.replace(/_/g, " ");
+    if (BOOL_FLAGS.has(opt)) {
+      box.type = "checkbox";
+      wrap.append(box, document.createTextNode(" " + label));
+    } else {
+      box.type = "text";
+      box.className = "pathbox";
+      box.spellcheck = false;
+      box.style.width = "140px";
+      wrap.append(document.createTextNode(label + " "), box);
+    }
+    controls.set(opt, box);
+    row.append(wrap);
+  }
+  card.append(row);
+
+  const foot = el("div", "opts");
+  const go = el("button", "act go", "Run " + k.verb);
+  const say = el("span", "hint", "");
+  go.onclick = async () => {
+    const options = {};
+    for (const [opt, box] of controls) {
+      if (box.type === "checkbox") { if (box.checked) options[opt] = true; }
+      else if (box.value.trim()) options[opt] = box.value.trim();
+    }
+    const text = target.value.trim();
+    if (!text) {
+      say.textContent = "type what this command acts on first";
+      say.className = "hint bad";
+      return;
+    }
+    try {
+      await api("/api/jobs", { method: "POST",
+        body: JSON.stringify({ kind: k.id, target: text, options }) });
+      say.textContent = "queued \u2014 watch it in Runs";
+      say.className = "hint good";
+      poll();
+    } catch (e) {
+      say.textContent = e && e.message ? e.message : String(e);
+      say.className = "hint bad";
+    }
+  };
+  foot.append(go, say);
+  card.append(foot);
+  return card;
 }
 
 // ---- the dials ----------------------------------------------------------
@@ -1589,10 +1726,15 @@ async function updateDials() {
 const VIEWS = {
   get: { title: "Get a game" },
   byDepot: { title: "Get by depot" },
+  // `upload` was missing from this map, which is why the sidebar button showed
+  // the *get* panel: `showView` falls back to `get` for any name it does not
+  // know, so the tab looked present and opened somebody else's view.
+  upload: { title: "Send an archive" },
   folder: { title: "A folder on disk" },
   fixes: { title: "Fix sources" },
   library: { title: "Library" },
   runs: { title: "Runs" },
+  all: { title: "All commands" },
 };
 
 function showView(name) {
@@ -1661,6 +1803,7 @@ api("/api/status").then((s) => {
   // pickers are: a tab naming a source the command has no flag for is a button
   // that dies in `parse_args`.
   drawFixSources(s.fix_sources || []);
+  drawSpecs(s.kinds || []);
   const fixOut = $("#fix-out");
   if (fixOut && !fixOut.value.trim()) fixOut.value = suggested;
   // Which secrets are already available, as booleans the server computed. The
