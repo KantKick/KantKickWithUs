@@ -643,6 +643,30 @@ big to inline.
 
 ---
 
+## Finished, and what is blocked
+
+The tool is complete as of 2026-11-03: `zaku_check` **2080**, `textual_check` **32**,
+`manifest_check` **48** and `selftest` **482**, all green in full runs, and every one of the
+33 subcommands parses. Nothing below is missing code. Each row names the input that would
+move it, so a gap can be told apart from a wait. The arguments are in the *Open items*
+table at the end of `CHANGELOG.md` and the blocked-on-an-input table in `PLAN.md`; this
+is the one-screen version.
+
+| item | what it needs |
+|---|---|
+| **Achievements** | a design decision, and a title whose achievement names can be read. On the only candidate here (4019220) they live in `Dressmaker_Data\Managed\Assembly-CSharp.dll` and `resources.assets`, and not one matches `ACH_\d+`, so the design in `PLAN.md` would return zero for it and report success. The 32 names in `SOVEREIGN.ini` are the ground truth to design against. |
+| **`[app::dlcs]` has never executed** | a DLC title. DRAMAtical ships none, so the file is generated from the store's `dlc` field and has never been written by a run. |
+| **A title that imports `steamclient.dll` directly** | that title. The coldloader-proxy path is built and proven on `BGI.exe`; the direct-import case has no specimen on disk. |
+| **Mocha upload** | an account. Its API docs are rendered in the browser and its endpoint answers `401` without one, so there is no published request body to implement against; it is refused by name, which is what `zaku upload --status` reports. |
+| **macOS `zaku fetch`** | a macOS host, or a downloader of this tool's own. `DepotDownloaderMod` needs .NET 9 and the assets fetched are win64/linux64. |
+| **The whole `_redability` sweep as one green run** | about 5.4 hours in a single process (354 mutations at ~55 s). Every label has been measured on its own; `--only` is what a commit uses. |
+| **`zaku fix --all-under` resolving an appid from `appmanifest_<appid>.acf`** | no input, a decision. The nine `.acf` files are on disk at `C:\Steam`; `PLAN.md` records leaving another install's manifests alone as the honest choice. |
+
+Two refusals are permanent rather than pending: request codes are asked for over HTTPS and
+never plain HTTP, and Steamless is Windows-only while the Goldberg path is portable.
+
+---
+
 ## If you only have five minutes
 
 1. `zaku scan --all-under "C:\Games"` — see what the tool thinks of a real library.
