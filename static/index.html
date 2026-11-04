@@ -873,6 +873,11 @@ body.dl-open { overflow: hidden; }
 .pickchip {
   max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.batchbar {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  margin: .25rem 0 .5rem;
+}
+.batchbar[hidden] { display: none; }
 .dl-games { display: grid; gap: .375rem; margin-top: .25rem; }
 .dl-grow { display: flex; gap: .625rem; align-items: center; }
 .dl-grow .thumb, .dl-grow .mono-mark {
@@ -1014,6 +1019,7 @@ body.dl-open { overflow: hidden; }
             on disk only</label>
           <label class="chiptog"><input type="checkbox" id="find-with-fixes">
             with fixes only</label>
+          <button class="act" type="button" id="find-all" hidden></button>
           <span class="hint" id="find-count"></span>
         </div>
         <div class="hint" id="find-note"></div>
@@ -1226,6 +1232,10 @@ body.dl-open { overflow: hidden; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
         Runs <span class="count" id="jobcount"></span>
       </h3>
+      <div class="batchbar" id="batch-bar" hidden>
+        <button class="act" type="button" id="batch-open">Reopen the batch</button>
+        <span class="hint" id="batch-say"></span>
+      </div>
       <div class="chips" id="runs-filter"></div>
       <div class="rows" id="jobs"><div class="empty">Nothing has started yet &mdash; pick a command on the left.</div></div>
     </section>
@@ -2313,6 +2323,7 @@ function renderJobs(jobs) {
   // The chips are drawn from the same list the cards come from, so a filter
   // can never offer a state with nothing behind it.
   paintRunFilters(jobs);
+  paintBatch(jobs);
   const shown = runFilter === "all"
     ? jobs
     : jobs.filter((j) => j.state === runFilter);
@@ -3594,6 +3605,16 @@ function paintFindRows() {
       ? `${rows.length} shown${n ? ` \u00b7 ${n} picked` : ""}`
       : (findRows.length ? "nothing matches those filters" : "");
   }
+  // One button for the whole answer: ten rows picked by hand is the tedium the
+  // search exists to remove. It reads what is on screen, so the filters and the
+  // order decide what "all" means rather than some hidden full list.
+  const all = $("#find-all");
+  if (all) {
+    const shown = rows.slice(0, FIND_LIMIT);
+    const every = shown.length > 0 && shown.every((r) => picked.has(String(r.appid)));
+    all.hidden = !shown.length;
+    all.textContent = every ? "Unpick all shown" : `Pick all ${shown.length} shown`;
+  }
 }
 
 async function findGames(text) {
@@ -3784,8 +3805,68 @@ function dlGameRow(row) {
   return line;
 }
 
-function openDownload() {
-  const rows = picked.size ? selectedRows() : (pickedGame ? [pickedGame] : []);
+// ---- the batch this tab last queued --------------------------------------
+//
+// The screen empties itself when it opens, so closing it left the queue it had
+// just started as loose cards in Runs. The ids live in sessionStorage -- the
+// tab's own lifetime -- so the batch comes back as a screen instead of being
+// reconstructed by eye.
+const BATCH_KEY = "zaku.batch";
+
+function batchEntries() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(BATCH_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    // A job's own title is "<kind> <appid>", so the game's name is stored beside
+    // the id. Ids alone are what an older page wrote, and both shapes are read.
+    return saved
+      .map((e) => (e && typeof e === "object" ? e : { id: String(e) }))
+      .filter((e) => e && e.id)
+      .map((e) => ({ id: String(e.id), appid: String(e.appid || ""),
+                     name: String(e.name || "") }));
+  } catch (e) { return []; }
+}
+
+function saveBatch(entries) {
+  try { sessionStorage.setItem(BATCH_KEY, JSON.stringify(entries)); }
+  catch (e) { /* storage blocked: the ids are still in this tab's memory */ }
+}
+
+function knownBatch(jobs) {
+  const by = new Map(jobs.map((j) => [String(j.id), j]));
+  return batchEntries()
+    .map((e) => (by.has(e.id) ? Object.assign({}, e, { job: by.get(e.id) }) : null))
+    .filter(Boolean);
+}
+
+function rowsFromBatch(known) {
+  return known.map((k) => ({
+    appid: String(k.appid || k.job.appid || ""),
+    name: k.name || k.job.title || `app ${k.job.appid}`,
+    from: "", entry: null, fixes: [],
+  }));
+}
+
+function paintBatch(jobs) {
+  const bar = $("#batch-bar");
+  if (!bar) return;
+  const known = knownBatch(jobs);
+  if (!known.length) { bar.hidden = true; return; }
+  const running = known.filter((k) => k.job.cancellable).length;
+  bar.hidden = false;
+  $("#batch-say").textContent = `${known.length} game${known.length === 1 ? "" : "s"}`
+    + (running ? `, ${running} running` : "");
+  $("#batch-open").textContent = `Reopen the batch (${known.length})`;
+  $("#batch-open").onclick = () => openDownload({
+    rows: rowsFromBatch(known), jobs: known.map((k) => String(k.id)),
+  });
+}
+
+function openDownload(seed) {
+  // `seed` is a batch that is already queued coming back: its rows are rebuilt
+  // from the jobs, because the pick that made them is gone.
+  const rows = seed ? seed.rows
+    : (picked.size ? selectedRows() : (pickedGame ? [pickedGame] : []));
   if (!rows.length) return;
   const opts = dlOptions();
   const first = rows[0];
@@ -3843,15 +3924,18 @@ function openDownload() {
   live.id = "dl-live";
   body.append(live);
 
-  dlJobs = [];
+  dlJobs = seed ? seed.jobs.slice() : [];
   $("#dl-start").textContent = rows.length > 1 ? `Download ${rows.length} games` : "Download";
-  $("#dl-start").hidden = false;
+  // A reopened batch is already queued; offering this would queue every game a
+  // second time.
+  $("#dl-start").hidden = Boolean(seed);
   $("#dl-start").disabled = false;
   $("#dl-note").textContent = "";
   $("#dl-note").className = "hint";
   $("#dl-screen").hidden = false;
   document.body.classList.add("dl-open");
-  $("#dl-start").focus();
+  if (seed) paintDownload();
+  else $("#dl-start").focus();
 }
 
 function closeDownload() {
@@ -3867,6 +3951,7 @@ async function startDownload() {
   start.disabled = true;
   dlJobs = [];
   let queued = 0;
+  const queuedEntries = [];
   let refused = "";
   for (const row of rows) {
     note.textContent = `queueing ${queued + 1} of ${rows.length}\u2026`;
@@ -3880,6 +3965,8 @@ async function startDownload() {
       });
       if (!made || made.error) throw new Error((made && made.error) || "not queued");
       dlJobs.push(made.id);
+      queuedEntries.push({ id: String(made.id), appid: String(row.appid),
+                           name: row.name || "" });
       queued += 1;
     } catch (e) {
       // One refusal does not cancel the rest; the count at the end says how many
@@ -3890,6 +3977,7 @@ async function startDownload() {
   if (queued) {
     // The Get panel's own strip follows the last job, so leaving the screen does
     // not lose the run.
+    saveBatch(queuedEntries);
     setStage("get", dlJobs[dlJobs.length - 1], "auto");
     start.hidden = true;
     note.textContent = queued === rows.length
@@ -3910,7 +3998,11 @@ function paintDownload() {
   if (!screen || screen.hidden || !dlJobs.length) return;
   const live = $("#dl-live");
   if (!live) return;
-  const shown = dlJobs.map((id) => lastJob.get(id)).filter(Boolean);
+  // `lastJob` holds what a strip has watched; a reopened batch's ids can be
+  // older than any strip, so the poll's own list is the fallback.
+  const shown = dlJobs
+    .map((id) => lastJob.get(id) || jobsCache.find((j) => String(j.id) === String(id)))
+    .filter(Boolean);
   if (!shown.length) return;
   live.replaceChildren(...shown.map((j) => jobCard(j)));
   const running = shown.filter((j) => j.cancellable).length;
@@ -3927,6 +4019,25 @@ function paintDownload() {
     note.className = stopped ? "hint bad" : "hint good";
   }
 }
+
+function pickAllShown() {
+  const shown = visibleRows().slice(0, FIND_LIMIT);
+  if (!shown.length) return;
+  const every = shown.every((r) => picked.has(String(r.appid)));
+  for (const row of shown) {
+    const id = String(row.appid);
+    if (every) picked.delete(id);
+    else { picked.set(id, row); pickedGame = row; }
+  }
+  if (every) {
+    const rest = selectedRows();
+    pickedGame = rest.length ? rest[rest.length - 1] : null;
+  }
+  paintFindRows();
+  paintPicked();
+}
+
+$("#find-all").addEventListener("click", pickAllShown);
 
 $("#game-search").addEventListener("input", (e) => {
   clearTimeout(findTimer);
