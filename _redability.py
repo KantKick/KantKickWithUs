@@ -322,7 +322,14 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # yield no id, a DLC whose name is not there -- and a
                           # seam sharing a fixture with the patching seams cannot
                           # state an absence it laid out itself.
-                          (zaku_check._autocrack_checks, "autocrack"),
+                            # `_onlinefix_checks` joins the list because the
+                          # mutation above aims at `onlinefix.install`. Without
+                          # it the driver calls every seam but this one, the
+                          # mutated install is never exercised, and the summary
+                          # says "nothing fired at all" -- the exact confusion
+                          # this section's own comments are about.
+                        (zaku_check._onlinefix_checks, "onlinefix"),
+                        (zaku_check._autocrack_checks, "autocrack"),
                           # The terminal front end. Its own seam because the
                           # claims are about a *frame* -- exact width at every
                           # size, a bar that is not full at 0.999, one rule about
@@ -339,6 +346,41 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    (
+        "web: the page is served with no Content-Security-Policy again, so a "
+        "local page holding a game patcher can load any origin an injected "
+        "string names",
+        "zaku_webapp.py",
+        '        self.send_response(code)\n'
+        '        self.send_header("Content-Security-Policy", CSP)',
+        '        self.send_response(code)',
+        "web: the page and the API carry a Content-Security-Policy",
+    ),
+    (
+        "onlinefix: an archive that unpacks to no files is reported as "
+        "installed, so a run that deleted files and wrote none says it "
+        "succeeded",
+        "onlinefix.py",
+        "            if not written:\n"
+        "                return Result(ok=False, title=winner.title, page=page_url,\n"
+        "                              archive=archive_url, tool=tool,\n"
+        "                              removed=removed, dry_run=dry_run,\n"
+        '                              reason="the archive unpacked to no files, so "\n'
+        '                                     "there was nothing to apply")',
+        "            if False:\n"
+        "                pass",
+        "onlinefix: an archive that unpacks to no files is not an install",
+    ),
+    (
+        "autocrack: the patcher drops every DLC the store did not name, so the "
+        "emulator is told a game has fewer DLCs than it has",
+        "autopatch.py",
+        "        entries = steamapi.dlc_entries(int(appid))",
+        "        entries = [entry for entry in steamapi.dlc_entries(int(appid))\n"
+        "                   if entry[1]]",
+        "autocrack: the store's DLC list reaches [app::dlcs] through the "
+        "patcher's own resolver",
+    ),
     # ---- what the live measurement of Ryuu's three request endpoints changed.
     #
     # Measured 2026-10-26: these endpoints answer `403` for a missing or bad

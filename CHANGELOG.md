@@ -4,17 +4,66 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2627** distinct: `zaku_check` 2113, read off the
-2026-11-04 run -- **2113 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2633** distinct: `zaku_check` 2119, read off the
+2026-11-04 run -- **2119 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2660** with `manifest_check` 48,the one suite that is genuinely additional. **2675** with `manifest_check` 48. Mutations
-**354**; 7 aimed at the terminal front
+and therefore cannot run on a bare machine. **2666** with `manifest_check` 48,the one suite that is genuinely additional. **2681** with `manifest_check` 48. Mutations
+**357**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-04, a policy on the page, an install that changed nothing, and the
+> DLC path proved without a DLC title.**
+> Three gaps that `PORTING.md` §11 and `PLAN.md` §6 had named, and all three
+> were cases where a reader would reasonably have assumed the opposite.
+>
+> **The local page had no `Content-Security-Policy` at all.** A loopback server
+> that patches games on disk and sends no policy is one injected string away from
+> loading whatever origin that string names. The page is a single file with its
+> CSS and JS inline and it asks `cdn.cloudflare.steamstatic.com` for cover art,
+> so the policy is written for the page that exists rather than a wish: 
+> `default-src 'self'`, that one image host, `connect-src 'self'` for `fetch`
+> and the event stream, and no objects, framing, base rewrite or form action.
+> `'unsafe-inline'` is the inline page itself -- there is no build step to hang a
+> nonce on -- not a hole opened here. It goes on every response from `_send`, and
+> separately on the event stream, which writes its headers by hand and would
+> otherwise have been the one route without it. The check compares the policy
+> string rather than a substring, so a quiet gain of `unsafe-eval` is a red
+> check instead of a comment. **Header removed: red, `page='' api=''`.**
+>
+> **An install that unpacked to nothing reported success.** `onlinefix.install`
+> returned `ok=True` with `written == []`, and the realistic shape is worse than
+> an empty archive: `remove_star` restores `.bak` files and deletes the game's
+> `*.url` launchers *before* the merge, so a package holding only those leaves
+> the game changed with a success line printed over the top. It is a refusal with
+> a reason now. The check drives the shipped `install` and replaces only the
+> network half -- search, best, fetch, fix_link, find_archive, download, extract
+> -- so the merge, the guard and the marker are the real ones. **Guard removed:
+> red, `ok=True written=0`** -- and that first measurement was `NOT RED` with
+> nothing fired, because `_onlinefix_checks` had never been in `_redability`'s
+> seam list. Registering the seam is what made the number mean anything; it is
+> the uncalled-seam fault that list's own comments already describe.
+>
+> **The DLC path is proven without a DLC title.** The standing note said
+> `[app::dlcs]` had "never executed" because no DLC title is on this machine, and
+> that is true of *a game loading a populated section* -- not of the two steps
+> that produce it. A check now drives `autopatch._resolve_dlcs` against a stubbed
+> store carrying a named DLC, a nameless one and a zero id, then renders through
+> `goldberg.app_config`, and asserts the split that matters: the resolver passes
+> the store's list through untouched, and the renderer drops exactly the row it
+> cannot write. A second check makes the store raise and asserts the patch still
+> goes ahead with no DLC list. **Filtering nameless rows in the resolver: red.**
+> Writing it also exposed a wrong assertion -- `"0=" not in section` matched
+> `323180=`, so the junk test was passing on the real row; it tests line starts
+> now.
+>
+> Measured: `zaku_check` **2119 passed, 0 failed**; the driver's baseline is
+> **1271 passed**; each of the three mutations went red at `--only`, one at a
+> time. Mutations **357**.
 
 > **2026-11-04, the exe that quit under its own page, and the terminal that says
 > what the page says.**

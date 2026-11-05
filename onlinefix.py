@@ -492,6 +492,20 @@ def install(game_dir: Path | str, name: str = "", *, dry_run: bool = False,
             emit(f"unpacked with {tool}")
             removed = remove_star(root) if not dry_run else []
             written = merge(unpacked, root, dry_run=dry_run)
+            # **An archive that unpacks to nothing is not an install.**
+            # The package can be a tree of empty directories, or hold only
+            # the `*.url` launchers `remove_star` has already deleted -- and
+            # the second shape is worse than useless, because the game is
+            # now missing files with a success line printed over the top of
+            # it. Aether's changelog records this exact failure on a Tauri
+            # installer, which is where the guard came from; the count is
+            # what makes "nothing" and "installed" different sentences.
+            if not written:
+                return Result(ok=False, title=winner.title, page=page_url,
+                              archive=archive_url, tool=tool,
+                              removed=removed, dry_run=dry_run,
+                              reason="the archive unpacked to no files, so "
+                                     "there was nothing to apply")
             marker = ""
             if not dry_run:
                 marker = str(safepath.write_text(

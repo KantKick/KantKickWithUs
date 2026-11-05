@@ -442,6 +442,33 @@ EXIT_NEEDS_ATTENTION = 1
 # page, not because a real package needs the room.
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
+# The policy the page is served under, and the only place its one external
+# origin is named.
+#
+# **The page is one file with its CSS and JavaScript inline**, and there is no
+# build step to hang a nonce on -- so `'unsafe-inline'` is not a hole opened
+# here, it is the page that already exists. What the policy does buy is real: no
+# `eval`, no plugin or object embedding, no framing, and cover art restricted to
+# the host the page already asks rather than "whatever URL was injected". The
+# one host is `cdn.cloudflare.steamstatic.com`, which `static/index.html` names
+# for the game rail's `header.jpg`.
+#
+# Aether's `tauri.conf.json` is the reminder that this server sent no policy at
+# all, and its shape -- one constant, pinned by a check that fails when it
+# changes -- is the one taken here.
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: https://cdn.cloudflare.steamstatic.com; "
+    "connect-src 'self'; "
+    "font-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
 
 class CommandFailed(Exception):
     """A command line returned non-zero. Raised, not returned.
@@ -1061,6 +1088,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, body: bytes, ctype: str,
               extra: dict | None = None):
         self.send_response(code)
+        self.send_header("Content-Security-Policy", CSP)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         for key, value in (extra or {}).items():
@@ -1463,6 +1491,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "no such job"}, 404)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Content-Security-Policy", CSP)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "keep-alive")
         self.end_headers()

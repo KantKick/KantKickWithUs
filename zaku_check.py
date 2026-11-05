@@ -668,6 +668,44 @@ def _onlinefix_checks(record) -> None:
         _record("onlinefix: a dry run lists the file and writes nothing",
                 len(listed) == 1 and not (dry_target / "sub" / "a.dll").exists())
 
+    # --- **an installer that applies nothing is an error.** The package can be
+    # a tree of empty directories, or hold only the `*.url` launchers
+    # `remove_star` deletes before the merge -- and the second shape leaves the
+    # game with files removed and a success line printed over the top. Aether's
+    # changelog records the identical failure on a Tauri installer; this is the
+    # check that says it cannot happen here. The network half is replaced, not
+    # reached, so the whole path below is the shipped one.
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "game"
+        target.mkdir()
+        _saved = {name: getattr(ofx, name) for name in
+                  ("search", "best", "fetch", "fix_link", "find_archive",
+                   "download", "extract", "remove_star")}
+        try:
+            ofx.search = lambda query: [ofx.Hit("Empty Package", "u1", 1.0)]
+            ofx.best = lambda hits, query: hits[0]
+            ofx.fetch = lambda url, referer="": ("", url)
+            ofx.fix_link = lambda page, page_url: "https://host/listing"
+            ofx.find_archive = lambda link, emit=None: "https://host/empty.zip"
+            ofx.download = lambda url, dest, referer="", emit=None: Path(dest)
+
+            def _unpack_to_nothing(archive, where, *_a, **_k):
+                Path(where).mkdir(parents=True, exist_ok=True)
+                return "7z"
+
+            ofx.extract = _unpack_to_nothing
+            ofx.remove_star = lambda root: []
+            _empty = ofx.install(target)
+        finally:
+            for _name, _fn in _saved.items():
+                setattr(ofx, _name, _fn)
+        _record("onlinefix: an archive that unpacks to no files is not an install",
+                _empty.ok is False and _empty.written == []
+                and "no files" in _empty.reason,
+                f"ok={_empty.ok} written={len(_empty.written)} "
+                f"{_empty.reason[:70]}")
+
+
 
 # App 400 (Portal), trimmed to what `parse_app_info_print` reads: the depot block,
 # each depot's `config` block, and the public gid and size of each. Every value is
@@ -3479,6 +3517,61 @@ def _autocrack_checks(record) -> None:
                 steamapi_mod._details_cache[_key] = _value
         steamapi_mod._details_cache.pop(999999999, None)
 
+    # ---- the store's list, through the patcher's own resolver ----------------
+    #
+    # `_resolve_dlcs` is the only thing that turns a store answer into the rows
+    # `goldberg` writes, and until now every check handed `goldberg` a literal
+    # list -- so the half that decides which entries survive was untested. The
+    # nameless DLC is the real case (the store lists the id and sends no name),
+    # and a zero id is what a catalogue does when it means nothing at all.
+    def _store_says(entries):
+        steamapi_mod.dlc_entries = lambda appid: list(entries)
+
+    _real_entries = steamapi_mod.dlc_entries
+    _dlc_said: list[str] = []
+    try:
+        _store_says([(323180, "Portal 2 Soundtrack"), (620, ""), (0, "no")])
+        _resolved = autopatch_mod._resolve_dlcs(620, _dlc_said.append)
+    finally:
+        steamapi_mod.dlc_entries = _real_entries
+    _rendered = goldberg.app_config(_resolved)
+    _dlc_section = _rendered.split("[app::dlcs]")[1].split("[app::controller]")[0]
+    # **The resolver passes the store's list through untouched; the renderer is
+    # what drops a row it cannot write.** Splitting it that way is deliberate --
+    # `_resolve_dlcs` has no opinion about grammar, and `dlc_lines` owns the
+    # emulator's -- so the check asserts both halves rather than a filtered list
+    # that would move the guard into the wrong module.
+    _record("autocrack: the store's DLC list reaches [app::dlcs] through the "
+            "patcher's own resolver",
+            _resolved == [(323180, "Portal 2 Soundtrack"), (620, ""), (0, "no")]
+            and "323180=Portal 2 Soundtrack\n" in _dlc_section
+            and "620=\n" in _dlc_section
+            # **`startswith`, not `in`.** `323180=` ends with `0=`, so a
+            # substring test for the junk row matched the real one and made the
+            # check red on a section that was exactly right.
+            and not any(line.startswith("0=")
+                        for line in _dlc_section.splitlines()),
+            f"{_resolved} / {_dlc_section.strip()!r}")
+
+    # **A store that will not answer costs the DLC list, never the patch.** The
+    # patcher is the part that makes a game run; refusing it because a list of
+    # extra names was unreachable would make the tool less reliable by being
+    # cleverer.
+    def _store_is_down(appid):
+        raise RuntimeError("the store is down")
+
+    _dlc_said.clear()
+    try:
+        steamapi_mod.dlc_entries = _store_is_down
+        _resolved_down = autopatch_mod._resolve_dlcs(620, _dlc_said.append)
+    finally:
+        steamapi_mod.dlc_entries = _real_entries
+    _record("autocrack: a store that will not answer costs the DLC list and "
+            "not the patch",
+            _resolved_down == [] and any("no DLC list" in line
+                                         for line in _dlc_said),
+            str(_dlc_said[:1]))
+
     # ------------------------------------------------------- the app id chain
     # A folder carrying only a build record -- the contaminated-tree shape from
     # the Ch.3 investigation, which is a game that declares nothing at all.
@@ -4411,6 +4504,33 @@ def _webapp_checks(record, web_mod, parser) -> None:
                code == 200 and b'<nav id="nav">' in body
                and b"<title>zaku</title>" in body,
                f"{code}, {len(body)} bytes")
+        # --- the policy the page is served under ---------------------------
+        #
+        # **This server sent no `Content-Security-Policy` at all**, so a page
+        # holding a tool that patches games on disk was one injected string away
+        # from loading whatever origin that string named. The comparison is
+        # against `web_mod.CSP` rather than a substring, on purpose: a policy
+        # that quietly gains `unsafe-eval` or loses `frame-ancestors` changes
+        # nothing anybody would notice, and a snapshot is what makes that change
+        # a failing check instead of a comment.
+        def _policy(path):
+            _req = _urlrequest.Request(
+                base + path, headers={"Authorization": f"Bearer {token}"})
+            with _urlrequest.urlopen(_req, timeout=20) as _resp:
+                return _resp.headers.get("Content-Security-Policy") or ""
+
+        _page_csp, _api_csp = _policy("/"), _policy("/api/status")
+        record("web: the page and the API carry a Content-Security-Policy",
+               _page_csp == web_mod.CSP and _api_csp == web_mod.CSP,
+               f"page={_page_csp[:40]!r} api={_api_csp[:40]!r}")
+        record("web: and the policy names the art host the page already uses",
+               "img-src 'self' data: https://cdn.cloudflare.steamstatic.com"
+               in _page_csp, _page_csp[:150])
+        record("web: and it refuses framing, plugins and a rewritten base URL",
+               all(rule in _page_csp for rule in
+                   ("frame-ancestors 'none'", "object-src 'none'",
+                    "base-uri 'none'")), _page_csp[-100:])
+
         code, _ = ask("/static/../zakuro_cli.py")
         record("web: a name that walks out of the static directory is refused",
                code == 403, str(code))
