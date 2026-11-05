@@ -344,6 +344,7 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # size, a bar that is not full at 0.999, one rule about
                           # which key opens a field -- and none of them can be
                           # seen from a seam that renders nothing.
+                          (zaku_check._upload_checks, "upload"),
                           (zaku_check._tui_checks, "tui")):
         try:
             with _offline():
@@ -355,6 +356,62 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    (
+        "origrid: the completion names no parts, so the session is finished with "
+        "nothing the storage node can assemble and the file it serves is short",
+        "upload.py",
+        "    done = call(\"complete\", {\"fileId\": file_id, \"uploadId\": upload_id,\n"
+        "                             \"parts\": named})",
+        "    done = call(\"complete\", {\"fileId\": file_id, \"uploadId\": upload_id,\n"
+        "                             \"parts\": []})",
+        "upload: the completion names every part with the ETag its PUT "
+        "answered",
+    ),
+    (
+        "upload: every part is sent one at a time, so several in flight is a "
+        "flag that changes nothing and a 40 GB archive waits on every round "
+        "trip in turn -- which is what the parallelism was added to stop",
+        "upload.py",
+        "    workers = max(1, min(_clamp_parallel(parallel), len(tasks)))\n",
+        "    workers = 1\n",
+        "upload: four parts are in flight at once where the host hands out "
+        "one URL per part",
+    ),
+    (
+        "upload: the completion names parts in the order they finished rather "
+        "than the order they belong in, so a slow part's ETag lands on another "
+        "part and the host stores the file with two parts swapped",
+        "upload.py",
+        "            etags[index] = etag",
+        "            etags[len(etags)] = etag",
+        "upload: the completion still names the parts in file order",
+    ),
+    (
+        "upload: each part is read into memory whole before it goes out, so "
+        "four in flight costs four parts of RAM and a 1 GiB part plan is 4 GiB "
+        "before a byte reaches the network",
+        "upload.py",
+        "        body = _Meter(handle, length,\n"
+        "                      (lambda done, _total: progress(offset + done, size))\n"
+        "                      if progress else None,\n"
+        "                      limit=length)",
+        "        body = handle.read(length)\n"
+        "        if progress:\n"
+        "            progress(offset + length, size)",
+        "upload: nothing is sliced into memory",
+    ),
+    (
+        "upload: DropDrive's `last=1` part is sent beside the others, so the "
+        "node is told the file is finished while parts are still arriving",
+        "upload.py",
+        "    _in_parallel([(index, task(index, offset, length))\n"
+        "                  for index, offset, length in plan[:-1]], parallel, host.name)\n"
+        "    task(*plan[-1])()",
+        "    _in_parallel([(index, task(index, offset, length))\n"
+        "                  for index, offset, length in plan], parallel, host.name)",
+        "upload: DropDrive's parts overlap but the `last=1` part is sent "
+        "alone",
+    ),
     (
         "dlm: `auto` stops preferring the external engines, so an installed "
         "aria2 is never used and the built-in path is taken every time",

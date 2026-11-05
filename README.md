@@ -3475,6 +3475,7 @@ Measured on Baba Is You, app 736260: **6418 files, 121 MiB in, 86.5 MB out,
 ```
 zaku upload "Baba Is You [ZAKURO].7z"
 zaku upload game.zip --to fileditch,dropdrive
+zaku upload game.zip --parallel 8
 zaku archive "C:\Games\Baba Is You" --upload all
 zaku upload --hosts
 zaku upload --status --json
@@ -3485,6 +3486,19 @@ sending. It streams the file — a game archive is tens of gigabytes and the
 machine that just compressed it is the machine running this — to one or more
 public hosts, and prints the links.
 
+**Where a host hands out one URL per part, the parts go out together.**
+DropDrive, VikingFile, FilesYard and Origrid plan the file into parts and answer
+one address per part, so `--parallel` (default 4, ceiling 16) parts are in flight at
+once and a 40 GB archive waits on its parts several at a time rather than one
+after another. The parts are not buffered to get there — each streams from its
+own handle, so four in flight costs four blocks of memory rather than four
+parts — and the completion still names every part in file order, so a part that
+finishes first is not a part the host files first. FileDitch and 0807 take a
+single body and ignore the setting. `--parallel 1` sends the parts one at a
+time, in order, for a host that objects to the concurrency; DropDrive's
+`last=1` part is always sent alone, after the rest, because it is what tells the
+node the file is finished.
+
 | | |
 |---|---|
 | **FileDitch** | a raw `PUT`, the file as the body. Anonymous, no account, 150 GB |
@@ -3492,6 +3506,7 @@ public hosts, and prints the links.
 | **DropDrive** | a session, one `POST` per part, then a `complete` call. Anonymous uploads need a proof-of-work; an account token skips it |
 | **VikingFile** | a presigned part plan, one `PUT` per part, then a `complete` call. Anonymous, and it publishes no size limit — a declared 20 GB was planned as twenty parts of 1 GiB |
 | **FilesYard** | the XFileSharing shape: an upload session, one `PUT` per 64 MB part straight to storage, then a `complete` call. An account key in `X-API-KEY`, and **no anonymous upload**; a single POST carries 95 MB, which is not an archive, so this takes the big-file flow |
+| **Origrid** | a session, one `PUT` per presigned part straight to storage, then a `complete` call. An account key from its console's **API & Webhooks** page, sent as `Authorization: Bearer` or `X-API-Key`, and **no anonymous upload** |
 | **Mocha** | **refused by name.** Its API docs are rendered in the browser rather than served and its upload endpoint answers `401` without an account, so there is no published request body to implement against |
 
 **A failure is one host's, not the run's.** The reason to send to more than one

@@ -4,17 +4,74 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2677** distinct: `zaku_check` 2163, read off the
-2026-11-04 run -- **2163 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2689** distinct: `zaku_check` 2175, read off the
+2026-11-05 run -- **2175 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2710** with `manifest_check` 48,the one suite that is genuinely additional. **2725** with `manifest_check` 48. Mutations
-**361**; 7 aimed at the terminal front
+and therefore cannot run on a bare machine. **2722** with `manifest_check` 48,the one suite that is genuinely additional. **2737** with `manifest_check` 48. Mutations
+**366**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-05, parts in flight, and a sixth host with a presigned plan.**
+> `zaku upload` sent a chunked file one part at a time, which on a 40 GB archive
+> is one round trip per part spent waiting rather than moving bytes. The parts
+> now go several at a time wherever the host answers one URL per part, and
+> Origrid joined the table with the same shape.
+>
+> **Overlap is worth nothing unless the completion still knows which part is
+> which.** The senders that plan a file into parts each built their document in
+> the order the parts came back; under four workers that order is the clock.
+> Every sender now keys its ETags by part number and writes the completion in
+> file order, so the part that finished first is still `parts[0]` when it is the
+> first part of the file. The check makes the first part the slowest, so finish
+> order and file order genuinely differ. **Keyed by completion order instead:
+> red.**
+>
+> **The overlap must not cost memory, and the obvious way to get it does.** Four
+> parts of a 1 GiB plan read whole before sending is 4 GiB of RAM on the machine
+> that just compressed the archive. Every part streams from its own handle
+> through `_Meter`, so a part in flight costs a block -- and its *own* handle,
+> because two threads seeking one handle is two parts' bytes interleaved under
+> one number, which is an upload that completes and lands corrupt. The check
+> asserts the body *type* on the wire rather than the bytes. **Reading a part
+> whole: red.**
+>
+> **DropDrive's `last=1` part is the exception.** It is the node's signal that
+> the file is finished, so it goes alone after the rest instead of beside them;
+> sent early it tells the node the file was short. **Mutated back into the
+> group: red.**
+>
+> **Origrid is the sixth implemented host.** `create` opens a session and
+> answers the part size, `part` answers one presigned URL per part number, and
+> `complete` names them -- so the bytes go straight to storage, which is what
+> makes overlap worth anything at all. The key rides on the three API calls and
+> never on a part, because a presigned URL signs the host alone. Its own console
+> lists `"url": "/d/9f24a"`, so a relative completion is joined onto the host:
+> printed verbatim it is a link that goes nowhere, which is the defect
+> DropDrive's completion had. **One disclosure: the `parts` element's shape is
+> not published.** The page names the field and not its contents, so
+> `{partNumber, etag}` -- the shape every presigned multipart uses -- is what
+> this sends, with the ETag each `PUT` answered. That is the one detail read
+> from convention rather than from the contract, and it is the first thing to
+> check if Origrid refuses a completion.
+>
+> **`_upload_checks` had never been a seam in `_redability`.** The four
+> mutations above were first measured `NOT RED` with "fired instead: nothing to
+> do": the child ran the seam list and the uploader's fifty-six checks were not
+> in it. Registering the seam is what made those numbers mean something, and
+> the baseline moved from 1315 to 1371 in the same step -- which is the size of
+> what had been going unmeasured. One check was also wrong on its own terms: a
+> `500` answered as a normal reply never raises, so the sender read "no ETag"
+> and the check was red for a reason that had nothing to do with the run. It
+> raises an `HTTPError` now, the path a node's refusal actually takes.
+>
+> Measured: `zaku_check` **2175 passed, 0 failed**; the driver's baseline is
+> **1371 passed**; the five new mutations went red at `--only`, one at a time.
+> Mutations **366**.
 
 > **2026-11-04, the board that needs a session, and a download that goes to
 > whatever the machine already has.**

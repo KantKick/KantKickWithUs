@@ -23,9 +23,10 @@ from a LuaTools package and makes it run without Steam. Two halves:
    guest; only the download needs a token.
 
 5. **Upload** — `zaku upload` streams a packed archive to FileDitch, 0807,
-   DropDrive or VikingFile, one host's failure failing only that host; `--status`
-   asks `matchaup.my` what it last saw for each, so a host that refuses *this*
-   machine is not read as a host that is down.
+   DropDrive, VikingFile, FilesYard or Origrid, one host's failure failing only
+   that host; where a host answers one URL per part the parts go several at a
+   time (`--parallel`); `--status` asks `matchaup.my` what it last saw for each,
+   so a host that refuses *this* machine is not read as a host that is down.
 
 All of them are driven by the same `Options` → `Outcome` contract, so the
 pipeline is callable as a library, and two front ends ship: a browser page and a
@@ -126,7 +127,7 @@ zaku crack "<game dir>"                      # the patch as a 1.3 MB zip
 zaku archive "<game dir>"                    # the whole patched folder, packed
 zaku archive "<dir>" --add notes.txt --tag "[MINE]"  # carry extras in, rename the tag
 zaku upload "game.7z"                        # send it to the public hosts
-zaku upload --hosts                          # the four that take a file
+zaku upload --hosts                          # the six that take a file
 zaku upload --status                         # is each one up? matchaup.my says
 
 zaku fixes <appid>                            # what fixes exist. Guest-safe

@@ -5,19 +5,30 @@ it, and until now the only way to send it was to open a browser. This module is
 the other end of that: it takes the file, streams it to one or more hosts, and
 returns the links.
 
-**Four hosts, and the fifth is a refusal.** FileDitch, 0807, DropDrive and
-VikingFile all publish a request contract that can be implemented against;
-Mocha's API docs are rendered in the browser and its upload endpoint
-(`/api/files/transfers`) answers `401` without an account, so there is nothing
-to implement from. A guessed endpoint and a guessed body is a request that
-cannot work, and `HOSTS` says so by name rather than leaving it out and letting
-the operator wonder why five documented services produced four entries.
+**Every host that takes a file publishes a request contract.** FileDitch, 0807,
+DropDrive, VikingFile, FilesYard and Origrid each document an endpoint, a body
+and an answer, which is what makes them implementable. Mocha's API docs are
+rendered in the browser and its upload endpoint (`/api/files/transfers`)
+answers `401` without an account, so there is nothing to implement from. A
+guessed endpoint and a guessed body is a request that cannot work, and `HOSTS`
+says so by name rather than leaving it out and letting the operator wonder why
+the table is short one.
 
 **Nothing is buffered whole.** A game archive is tens of gigabytes and this
 runs on the same machine that just compressed it. Every body is either a file
 object read a block at a time or, for DropDrive's part protocol, exactly one
 part at a time. The only bytes held in memory are the multipart envelope,
 the small JSON answers, and one part.
+
+**Where a host hands out one URL per part, several parts are in flight at
+once** -- `PARALLEL` of them, and `zaku upload --parallel N` says how many. That
+is where the time goes on a 40 GB archive: the parts are independent requests to
+the same storage node, so sending them one after another waits on the round trip
+the same number of times it waits on the bytes. The parts are *not* buffered to
+get there -- each one streams from its own handle through `_Meter`, so four at
+once costs four blocks of memory rather than four parts. FileDitch and 0807 take
+one body and ignore the setting, because a host with no parts has nothing to
+overlap.
 
 **The bytes go over `urllib`.** No `requests`, for the reason every other
 module here gives: a machine that has Python has this. That means the wire
@@ -51,6 +62,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -72,6 +84,14 @@ TIMEOUT = 60
 # The block size for raw bodies and multipart files. One MiB keeps the meter
 # responsive without making a syscall per kilobyte.
 BLOCK = 1 << 20
+
+# How many parts are in flight at once when a host hands out one URL per part.
+# Four is a rate a shared host takes without reading it as abuse, and it is
+# already four times the throughput of waiting on each round trip in turn. The
+# ceiling exists because this is a flag, and a flag is a number somebody will
+# eventually type `999` into.
+PARALLEL = 4
+MAX_PARALLEL = 16
 
 # A proof-of-work challenge above this is refused rather than solved: 2**32
 # hashes is hours in Python and a host that asks for it is either broken or
@@ -353,6 +373,118 @@ def _fields(fields: dict[str, Any]) -> tuple[bytes, str]:
         f"multipart/form-data; boundary={boundary}"
 
 
+def _clamp_parallel(parallel: int) -> int:
+    """A number of parts in flight, held to something a host will accept."""
+    try:
+        value = int(parallel)
+    except (TypeError, ValueError):
+        return PARALLEL
+    return max(1, min(value, MAX_PARALLEL))
+
+
+def _part_plan(parts: int, part_size: int, size: int) -> list[tuple[int, int, int]]:
+    """`(index, offset, length)` for every part, in file order.
+
+    **The last part is short whenever the file does not divide**, and that is
+    the one place a plan can be wrong without anybody noticing until the
+    completion: a length assumed to be `part_size` reads past the end of the
+    file and sends the next part's bytes under this part's number.
+    """
+    return [(index, index * part_size,
+             min(part_size, size - index * part_size))
+            for index in range(parts)]
+
+
+def _send_part(path: Path, offset: int, length: int, url: str, *,
+               method: str, size: int, timeout: int, label: str,
+               progress: Callable[[int, int], None] | None = None,
+               headers: dict[str, str] | None = None) -> dict[str, str]:
+    """Send one part, streamed from its own handle, and answer the headers.
+
+    **Its own handle, not a shared one.** Several parts are in flight at once,
+    and `seek` then `read` on one handle from two threads is two parts' bytes
+    interleaved under one of their numbers -- an upload that completes and lands
+    corrupt, which is the worst shape a failure can take here. Opening per part
+    costs one syscall against a request that moves a gigabyte.
+
+    `_Meter` stops the body at the part's end, so what goes on the wire is
+    exactly this part without slicing the file in memory first.
+    """
+    handle = open(path, "rb")
+    try:
+        handle.seek(offset)
+        body = _Meter(handle, length,
+                      (lambda done, _total: progress(offset + done, size))
+                      if progress else None,
+                      limit=length)
+        sent = {"Content-Length": str(length), "User-Agent": USER_AGENT}
+        sent.update(headers or {})
+        request = urllib.request.Request(url, data=body, headers=sent,
+                                         method=method)
+        try:
+            _, _, answered = _send_full(request, timeout)
+        except _Http as exc:
+            raise exc.refused(label) from None
+    finally:
+        handle.close()
+    return answered
+
+
+def _in_parallel(tasks: list[tuple[int, Callable[[], None]]], parallel: int,
+                 label: str) -> None:
+    """Run every task, at most `parallel` at a time.
+
+    **The first failure is the answer and the rest are dropped.** A part that
+    failed means the completion cannot name every part, so letting the others
+    run spends bandwidth on an upload that is already refused -- but the reason
+    reported is the one the failing part raised, not a count of threads that
+    stopped.
+
+    `parallel` of 1 runs them in order on this thread, so a host that objects to
+    the concurrency can be given one part at a time without a second code path.
+    """
+    if not tasks:
+        return
+    workers = max(1, min(_clamp_parallel(parallel), len(tasks)))
+    if workers == 1:
+        for _index, task in tasks:
+            task()
+        return
+    stop = threading.Event()
+    failures: list[BaseException] = []
+    pending = list(tasks)
+    at = [0]
+    gate = threading.Lock()
+
+    def worker() -> None:
+        while not stop.is_set():
+            with gate:
+                if at[0] >= len(pending):
+                    return
+                task = pending[at[0]][1]
+                at[0] += 1
+            try:
+                task()
+            except BaseException as exc:      # noqa: BLE001 -- re-raised below
+                with gate:
+                    if not failures:
+                        failures.append(exc)
+                stop.set()
+                return
+
+    threads = [threading.Thread(target=worker, daemon=True)
+               for _ in range(workers)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    if failures:
+        first = failures[0]
+        if isinstance(first, Refused):
+            raise first
+        raise Refused(f"{label}: {first}") from None
+
+
 # -------------------------------------------------------------- proof of work
 
 def leading_zero_bits(digest: bytes) -> int:
@@ -412,16 +544,25 @@ class _Progress:
         self.every = every
         self.started = time.time()
         self.last = 0.0
+        # Parts report from several threads at once and each one's count is its
+        # own part's, so the line is printed under a lock and is held to the
+        # furthest byte seen: a rate that fell whenever a slower part reported
+        # would read as an upload going backwards.
+        self.seen = 0
+        self.lock = threading.Lock()
 
     def __call__(self, done: int, total: int) -> None:
-        now = time.time()
-        if done < total and now - self.last < self.every:
-            return
-        self.last = now
-        elapsed = max(now - self.started, 1e-6)
-        rate = done / elapsed
-        log.say(f"{self.label}: {_size(done)} of {_size(total)} "
-                f"({done * 100 // max(total, 1)}%) at {_size(int(rate))}/s")
+        with self.lock:
+            done = max(int(done), self.seen)
+            self.seen = done
+            now = time.time()
+            if done < total and now - self.last < self.every:
+                return
+            self.last = now
+            elapsed = max(now - self.started, 1e-6)
+            rate = done / elapsed
+            log.say(f"{self.label}: {_size(done)} of {_size(total)} "
+                    f"({done * 100 // max(total, 1)}%) at {_size(int(rate))}/s")
 
 
 def _size(count: int) -> str:
@@ -506,6 +647,15 @@ HOSTS: tuple[Host, ...] = (
          "95 MB, which is not an archive, so this takes the big-file flow "
          "instead: 64 MB parts, sent one at a time, straight to storage",
          auth="x-api-key", needs_key=True),
+    Host("origrid", "Origrid", "https://origrid.io",
+         0,
+         "an upload session, one PUT per presigned part straight to storage, "
+         "then a complete call",
+         "an account key from the console's API & Webhooks page, sent as "
+         "`Authorization: Bearer` or `X-API-Key`, and no anonymous upload. "
+         "Its own description is the reason the parts matter: the bytes go "
+         "straight to storage and never through its API",
+         needs_key=True),
     Host("mocha", "Mocha", "https://mocha.my",
          0,
          "unknown",
@@ -588,8 +738,12 @@ class Sent:
 
 
 def _fileditch(host: Host, path: Path, size: int, token: str, timeout: int,
-               progress) -> Sent:
-    """One raw `PUT`. The file *is* the body; there is no envelope to build."""
+               progress, parallel: int = PARALLEL) -> Sent:
+    """One raw `PUT`. The file *is* the body; there is no envelope to build.
+
+    `parallel` is accepted and ignored: this host takes one body, so there are
+    no parts to overlap.
+    """
     url = f"{host.url}/upload.php?filename={urllib.parse.quote(path.name, safe='')}"
 
     # Opened inside `build` so a retry reads the file from the start again, and
@@ -624,8 +778,8 @@ def _fileditch(host: Host, path: Path, size: int, token: str, timeout: int,
 
 
 def _0807(host: Host, path: Path, size: int, token: str, timeout: int,
-          progress) -> Sent:
-    """A proof-of-work, then one multipart POST."""
+          progress, parallel: int = PARALLEL) -> Sent:
+    """A proof-of-work, then one multipart POST. `parallel` is ignored."""
     fields: dict[str, Any] = {}
     if not token:
         # **The challenge needs the same user-agent as the upload.** 0807 sits
@@ -675,7 +829,7 @@ def _0807(host: Host, path: Path, size: int, token: str, timeout: int,
 
 
 def _dropdrive(host: Host, path: Path, size: int, token: str, timeout: int,
-               progress) -> Sent:
+               progress, parallel: int = PARALLEL) -> Sent:
     """Config, maybe a challenge, a session, one POST per part, complete."""
     auth = {"Authorization": f"Bearer {token}"} if token else {}
 
@@ -737,29 +891,25 @@ def _dropdrive(host: Host, path: Path, size: int, token: str, timeout: int,
                       f"session declared as {total} x {_size(chunk)}; sending "
                       f"the wrong number of parts would fail at the end")
 
-    sent = 0
-    with open(path, "rb") as handle:
-        for index in range(total):
-            part = handle.read(chunk)
-            if not part:
-                raise Refused(f"{path.name} ended after {index} of {total} parts")
-            last = index == total - 1
-            url = f"{server.rstrip('/')}/files/{session_id}/{index}"
-            if last:
-                url += "?last=1"
-            request = urllib.request.Request(
-                url, data=part,
-                headers={"Content-Type": "application/octet-stream",
-                         "Content-Length": str(len(part)),
-                         "User-Agent": USER_AGENT},
-                method="POST")
-            try:
-                _send(request, timeout)
-            except _Http as exc:
-                raise exc.refused(host.name) from None
-            sent += len(part)
-            if progress:
-                progress(sent, size)
+    def task(index: int, offset: int, length: int) -> Callable[[], None]:
+        url = f"{server.rstrip('/')}/files/{session_id}/{index}"
+        if index == total - 1:
+            url += "?last=1"
+
+        def send_it() -> None:
+            _send_part(path, offset, length, url, method="POST", size=size,
+                       timeout=timeout, label=host.name, progress=progress,
+                       headers={"Content-Type": "application/octet-stream"})
+        return send_it
+
+    # **The last part is sent after the others, and the rest go together.** The
+    # `?last=1` part is the node's signal that the file is finished, so sending
+    # it while parts are still in flight would tell the node the file was short.
+    # The parts before it carry no order the node depends on.
+    plan = _part_plan(total, chunk, size)
+    _in_parallel([(index, task(index, offset, length))
+                  for index, offset, length in plan[:-1]], parallel, host.name)
+    task(*plan[-1])()
 
     done = post(f"{host.url}/api/upload/complete", {"sessionId": session_id})
     link = str(done.get("downloadUrl") or "")
@@ -777,7 +927,7 @@ def _dropdrive(host: Host, path: Path, size: int, token: str, timeout: int,
 
 
 def _vikingfile(host: Host, path: Path, size: int, token: str, timeout: int,
-                progress) -> Sent:
+                progress, parallel: int = PARALLEL) -> Sent:
     """A part plan, one `PUT` per part, then the completion that names them.
 
     **This is the flow VikingFile publishes at `/api` and the one its own page
@@ -834,39 +984,35 @@ def _vikingfile(host: Host, path: Path, size: int, token: str, timeout: int,
                       f"for a {_size(size)} file; that is {expected} parts, "
                       f"and completing it after sending {parts} would fail")
 
-    etags: list[str] = []
-    sent = 0
-    with open(path, "rb") as handle:
-        for index in range(parts):
-            length = min(part_size, size - sent)
-            base = sent
-            handle.seek(base)
-            body = _Meter(handle, length,
-                          (lambda done, _total: progress(base + done, size))
-                          if progress else None,
-                          limit=length)
-            request = urllib.request.Request(
-                str(urls[index]), data=body,
-                headers={"Content-Length": str(length),
-                         "User-Agent": USER_AGENT},
-                method="PUT")
-            try:
-                _, _, headers = _send_full(request, timeout)
-            except _Http as exc:
-                raise exc.refused(host.name) from None
-            etag = _header(headers, "ETag")
+    etags: dict[int, str] = {}
+
+    def task(index: int, offset: int, length: int) -> Callable[[], None]:
+        def send_it() -> None:
+            answered = _send_part(path, offset, length, str(urls[index]),
+                                  method="PUT", size=size, timeout=timeout,
+                                  label=host.name, progress=progress)
+            etag = _header(answered, "ETag")
             if not etag:
                 raise Refused(f"{host.name} took part {index + 1} of {parts} "
                               f"without answering an ETag; the completion "
                               f"cannot name a part it cannot identify")
-            etags.append(etag)
-            sent += length
+            # Distinct keys, one writer each: the write needs no lock.
+            etags[index] = etag
+        return send_it
+
+    # **The completion is built from the part numbers, not from the order the
+    # parts came back in**, which is what makes overlap safe: the part that
+    # finishes first is still `parts[0]` in the document when it is the first
+    # part of the file.
+    _in_parallel([(index, task(index, offset, length))
+                  for index, offset, length in _part_plan(parts, part_size, size)],
+                 parallel, host.name)
 
     fields: dict[str, Any] = {"key": key, "uploadId": session,
                               "name": path.name, "user": token}
-    for index, etag in enumerate(etags):
+    for index in range(parts):
         fields[f"parts[{index}][PartNumber]"] = index + 1
-        fields[f"parts[{index}][ETag]"] = etag
+        fields[f"parts[{index}][ETag]"] = etags[index]
     done = post(f"{host.url}/api/complete-upload", fields)
 
     link = str(done.get("url") or "")
@@ -905,7 +1051,7 @@ def _filesyard_storage(url: str) -> str:
 
 
 def _filesyard(host: Host, path: Path, size: int, token: str, timeout: int,
-               progress) -> Sent:
+               progress, parallel: int = PARALLEL) -> Sent:
     """An upload session, one `PUT` per part straight to storage, then complete.
 
     **The API answers the XFileSharing shape** -- `{status, msg, result}` with
@@ -1001,33 +1147,26 @@ def _filesyard(host: Host, path: Path, size: int, token: str, timeout: int,
             links[str(number)] = _filesyard_storage(link)
 
     etags: dict[int, str] = {}
-    sent = 0
-    with open(path, "rb") as handle:
-        for number in range(1, parts + 1):
-            length = min(part_size, size - sent)
-            base = sent
-            handle.seek(base)
-            body = _Meter(handle, length,
-                          (lambda done, _total: progress(base + done, size))
-                          if progress else None,
-                          limit=length)
-            request = urllib.request.Request(
-                links[str(number)], data=body,
-                headers={"Content-Length": str(length),
-                         "User-Agent": USER_AGENT},
-                method="PUT")
-            try:
-                _, _, headers = _send_full(request, timeout)
-            except _Http as exc:
-                raise exc.refused(host.name) from None
-            etag = _header(headers, "ETag")
+
+    def task(number: int, offset: int, length: int) -> Callable[[], None]:
+        def send_it() -> None:
+            answered = _send_part(path, offset, length, links[str(number)],
+                                  method="PUT", size=size, timeout=timeout,
+                                  label=host.name, progress=progress)
+            etag = _header(answered, "ETag")
             if not etag:
                 raise Refused(f"{host.name}'s storage took part {number} of "
                               f"{parts} without answering an ETag; the "
                               f"completion cannot name a part it cannot "
                               f"identify")
             etags[number] = etag
-            sent += length
+        return send_it
+
+    # The API numbers parts from 1, so the plan's index is shifted here rather
+    # than the completion being written against 0.
+    _in_parallel([(index + 1, task(index + 1, offset, length))
+                  for index, offset, length in _part_plan(parts, part_size, size)],
+                 parallel, host.name)
 
     done = call(f"/upload/big/{upload_id}/complete",
                 payload={"parts": [{"part_number": n, "etag": etags[n]}
@@ -1044,13 +1183,111 @@ def _filesyard(host: Host, path: Path, size: int, token: str, timeout: int,
                 notes=notes)
 
 
+def _origrid(host: Host, path: Path, size: int, token: str, timeout: int,
+             progress, parallel: int = PARALLEL) -> Sent:
+    """A session, one presigned `PUT` per part, then the completion that names them.
+
+    **This is the flow Origrid publishes for large files:** `create` opens a
+    session and answers the part size, `part` answers a presigned URL for one
+    part, `complete` names what was stored. Its own page is the reason it is
+    here instead of a single POST -- "bytes go straight to storage, never
+    through your server" -- because that is what makes several parts in flight
+    worth anything at all.
+
+    **The key goes on the three API calls and never on a part.** Those URLs are
+    presigned over the host alone, so a header outside the signature is a part
+    the node refuses -- the rule VikingFile and FilesYard state, and the reason
+    the `PUT`s carry no `Authorization`.
+
+    **The `parts` element is the one detail the published contract leaves out.**
+    It names the field and not its contents; `{partNumber, etag}` is the shape
+    every presigned multipart uses, the ETag is taken from the `PUT` that
+    produced it, and it is left out when the node answers none rather than
+    refusing a part the storage already accepted.
+    """
+    if not token:
+        raise Refused(
+            f"{host.name} has no anonymous upload: its API is driven by a key "
+            f"from its console's API & Webhooks page. Paste it into the Keys "
+            f"view of `zaku web` (it is stored on this machine and never read "
+            f"back), or set $ZAKU_UPLOAD_TOKEN, or pass --token")
+
+    def call(route: str, payload: dict[str, Any]) -> dict[str, Any]:
+        body = json.dumps(payload).encode("utf-8")
+
+        def build() -> urllib.request.Request:
+            return urllib.request.Request(
+                f"{host.url}/api/upload/{route}", data=body,
+                headers={"Content-Type": "application/json",
+                         "Accept": "application/json",
+                         "Authorization": f"Bearer {token}",
+                         "User-Agent": USER_AGENT},
+                method="POST")
+
+        _, raw = _once(build, host.name, timeout)
+        return _json(raw, host.name)
+
+    opened = call("create", {"name": path.name, "size": size,
+                             "contentType": "application/octet-stream"})
+    file_id = str(opened.get("fileId") or "")
+    key = str(opened.get("key") or "")
+    upload_id = str(opened.get("uploadId") or "")
+    part_size = int(opened.get("partSize") or 0)
+    if not file_id or not key or not upload_id or part_size <= 0:
+        raise Refused(f"{host.name} opened no upload: {json.dumps(opened)[:200]}")
+
+    parts = max(1, -(-size // part_size))
+    etags: dict[int, str] = {}
+
+    def task(number: int, offset: int, length: int) -> Callable[[], None]:
+        def send_it() -> None:
+            # One part per call, inside the worker: a presigned URL is
+            # short-lived, so asking for all of them up front spends the last
+            # one's life while the first one's bytes are still moving.
+            step = call("part", {"key": key, "uploadId": upload_id,
+                                 "partNumber": number})
+            link = str(step.get("url") or "")
+            if urllib.parse.urlsplit(link).scheme not in ("http", "https"):
+                raise Refused(f"{host.name} presigned no usable URL for part "
+                              f"{number} of {parts}: {link[:60] or 'nothing'}")
+            answered = _send_part(path, offset, length, link, method="PUT",
+                                  size=size, timeout=timeout, label=host.name,
+                                  progress=progress)
+            etags[number] = _header(answered, "ETag")
+        return send_it
+
+    _in_parallel([(index + 1, task(index + 1, offset, length))
+                  for index, offset, length in _part_plan(parts, part_size, size)],
+                 parallel, host.name)
+
+    named: list[dict[str, Any]] = []
+    for number in range(1, parts + 1):
+        entry: dict[str, Any] = {"partNumber": number}
+        if etags.get(number):
+            entry["etag"] = etags[number]
+        named.append(entry)
+    done = call("complete", {"fileId": file_id, "uploadId": upload_id,
+                             "parts": named})
+    link = str(done.get("url") or "")
+    if not link:
+        raise Refused(f"{host.name} completed the upload but returned no link: "
+                      f"{json.dumps(done)[:200]}")
+    # **The console's own list answers `"url": "/d/9f24a"`**, so a relative
+    # answer is joined onto the host: printed verbatim it is a link that goes
+    # nowhere, which is the defect DropDrive's completion had.
+    link = urllib.parse.urljoin(f"{host.url}/", link)
+    return Sent(host=host.name, name=path.name, size=size, url=link)
+
+
 _SENDERS = {"fileditch": _fileditch, "0807": _0807, "dropdrive": _dropdrive,
-            "vikingfile": _vikingfile, "filesyard": _filesyard}
+            "vikingfile": _vikingfile, "filesyard": _filesyard,
+            "origrid": _origrid}
 
 
 def send(path: Path | str, hosts: str | Iterable[str] | None = "",
          *, token: str = "", dry_run: bool = False, timeout: int = TIMEOUT,
-         progress: Callable[[int, int], None] | None = None) -> list[Sent]:
+         progress: Callable[[int, int], None] | None = None,
+         parallel: int = PARALLEL) -> list[Sent]:
     """Upload `path` to each named host, and report every one of them.
 
     **A failure is one host's, not the run's.** The reason to send to three
@@ -1090,7 +1327,8 @@ def send(path: Path | str, hosts: str | Iterable[str] | None = "",
         meter = progress or _Progress(host.name, size)
         started = time.time()
         try:
-            sent = _SENDERS[host.key](host, source, size, token, timeout, meter)
+            sent = _SENDERS[host.key](host, source, size, token, timeout, meter,
+                                      parallel)
         except Refused as exc:
             results.append(Sent(host=host.name, name=source.name, size=size,
                                 ok=False, error=str(exc)))
@@ -1290,7 +1528,7 @@ def _status_feed(timeout: int) -> tuple[dict[str, Any] | None, str]:
 
     Deliberately not `_send_full` and `_json`: both are built for an upload,
     where a refusal is the answer and `_json` treats an `error` key as one.
-    Here the caller asked a question about five hosts and a broken feed is one
+    Here the caller asked a question about the host table and a broken feed is one
     of the answers, so every failure comes back as a sentence.
     """
     request = urllib.request.Request(

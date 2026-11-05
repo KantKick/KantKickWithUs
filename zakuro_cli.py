@@ -5584,7 +5584,8 @@ def cmd_upload(ctx: Context) -> int:
                 target, hosts=getattr(args, "to", "") or "",
                 token=token,
                 dry_run=bool(getattr(args, "dry_run", False)),
-                timeout=int(getattr(args, "timeout", upload_mod.TIMEOUT)))
+                timeout=int(getattr(args, "timeout", upload_mod.TIMEOUT)),
+                parallel=int(getattr(args, "parallel", upload_mod.PARALLEL)))
         except upload_mod.Refused as exc:
             log.error(str(exc))
             code = 2
@@ -6409,7 +6410,8 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="one or more files, usually what `zaku archive` made")
     p.add_argument("--to", default="", metavar="HOSTS",
                    help="comma-separated hosts: fileditch, 0807, dropdrive, "
-                        "vikingfile, filesyard. Default: every host this can "
+                        "vikingfile, filesyard, origrid. Default: every host "
+                        "this can "
                         "send to, which is the point of having more than one")
     p.add_argument("--token", default="", metavar="TOKEN",
                    help="login token for hosts that take one; otherwise the key "
@@ -6418,6 +6420,12 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "URL")
     p.add_argument("--timeout", type=int, default=upload_mod.TIMEOUT,
                    help=f"seconds per socket operation (default: {upload_mod.TIMEOUT})")
+    p.add_argument("--parallel", type=int, default=upload_mod.PARALLEL,
+                   metavar="N",
+                   help=f"parts in flight at once, where a host hands out one "
+                        f"URL per part (default: {upload_mod.PARALLEL}; 1 sends "
+                        f"them one at a time, {upload_mod.MAX_PARALLEL} is the "
+                        f"ceiling)")
     p.add_argument("--hosts", dest="hosts_list", action="store_true",
                    help="list the hosts and whether they can be uploaded to")
     p.add_argument("--status", action="store_true",

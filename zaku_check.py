@@ -5261,7 +5261,7 @@ def _webapp_checks(record, web_mod, parser) -> None:
                [h.get("key") for h in _sent_hosts]
                == [h.key for h in _up_hosts.HOSTS]
                and [h.get("key") for h in _sent_hosts if h.get("needs_key")]
-               == ["filesyard"]
+               == ["filesyard", "origrid"]
                and all("needs_key" in h for h in _sent_hosts)
                and "uploadHosts" in _page_text
                and "uploadKeyNote" in _page_text,
@@ -9605,6 +9605,10 @@ def _upload_checks(record) -> None:
                          "method": request.get_method(),
                          "headers": {k.title(): v
                                      for k, v in request.header_items()},
+                         # What the body *was*, not just what it said: a part
+                         # held in memory and a part streamed from a file send
+                         # the same bytes and differ by several gigabytes.
+                         "data_type": type(data).__name__,
                          "body": body})
             for match, answer in routes:
                 if match in request.full_url:
@@ -9618,13 +9622,14 @@ def _upload_checks(record) -> None:
 
     # ---- the registry. Four were given; three have a published contract.
     listing = up.available()
-    record("upload: the six hosts are listed, and the one with no readable "
+    record("upload: the seven hosts are listed, and the one with no readable "
            "contract is not silently dropped",
            [row["key"] for row in listing]
            == ["fileditch", "0807", "dropdrive", "vikingfile", "filesyard",
-               "mocha"]
+               "origrid", "mocha"]
            and [row["key"] for row in listing if row["implemented"]]
-           == ["fileditch", "0807", "dropdrive", "vikingfile", "filesyard"],
+           == ["fileditch", "0807", "dropdrive", "vikingfile", "filesyard",
+               "origrid"],
            str([row["key"] for row in listing]))
     mocha = listing[-1]
     record("upload: Mocha's refusal names the endpoint and the status that "
@@ -9776,7 +9781,9 @@ def _upload_checks(record) -> None:
                                   "fileId": "F-1"})])
     up.urllib.request.urlopen = opener
     try:
-        rows = up.send(tiny, "dropdrive")
+        # One at a time, so "in order" is a claim this block can make; the
+        # overlap itself is measured further down.
+        rows = up.send(tiny, "dropdrive", parallel=1)
     finally:
         up.urllib.request.urlopen = real_open
     init = json.loads(seen[2]["body"]) if len(seen) > 2 else {}
@@ -9856,7 +9863,10 @@ def _upload_checks(record) -> None:
                                   "url": "https://vikingfile.com/f/H-1"})])
     up.urllib.request.urlopen = opener
     try:
-        rows = up.send(tiny, "vikingfile", token="user-hash-9")
+        # One at a time: this block is about the wire shape of a single part
+        # and the order the plan gives them, and several in flight would make
+        # the order a property of the clock.
+        rows = up.send(tiny, "vikingfile", token="user-hash-9", parallel=1)
     finally:
         up.urllib.request.urlopen = real_open
     plan = seen[0] if seen else {"url": "", "method": "", "headers": {},
@@ -9964,7 +9974,7 @@ def _upload_checks(record) -> None:
     ])
     up.urllib.request.urlopen = opener
     try:
-        rows = up.send(tiny, "filesyard", token="fy-key-7")
+        rows = up.send(tiny, "filesyard", token="fy-key-7", parallel=1)
     finally:
         up.urllib.request.urlopen = real_open
     start = seen[0] if seen else {"url": "", "method": "", "headers": {},
@@ -10070,6 +10080,282 @@ def _upload_checks(record) -> None:
            not rows[0].ok and "5 parts" in rows[0].error
            and not [row for row in seen if row["method"] == "PUT"],
            rows[0].error[:160])
+
+    # ---- Origrid: a session, one presigned PUT per part, then the completion.
+    #
+    # **The part URLs are answered per part number here, as the real API does
+    # it**, so a sender that asked once and reused the URL for the whole file
+    # would be caught by the part numbers in the requests and the bytes on the
+    # wire.
+    origrid_seen: list[dict] = []
+
+    def _origrid_opener(request, timeout=None):
+        data = getattr(request, "data", None)
+        body = data.read() if hasattr(data, "read") else (data or b"")
+        origrid_seen.append({"url": request.full_url,
+                             "method": request.get_method(),
+                             "headers": {k.title(): v
+                                         for k, v in request.header_items()},
+                             "body": body})
+        if request.full_url.endswith("/api/upload/create"):
+            return _Reply({"fileId": "OF-1", "key": "ok-1",
+                           "uploadId": "OU-1", "partSize": 4})
+        if request.full_url.endswith("/api/upload/part"):
+            asked = json.loads(body or b"{}").get("partNumber")
+            return _Reply({"url": f"https://store.origrid.io/p{asked}"})
+        if request.full_url.endswith("/api/upload/complete"):
+            return _Reply({"id": "9f24a", "status": "active",
+                           "url": "/d/9f24a"})
+        if "store.origrid.io" in request.full_url:
+            number = request.full_url.rsplit("p", 1)[-1]
+            return _Reply(b"", 200, {"ETag": f'"o{number}"'})
+        raise AssertionError(f"unexpected request {request.full_url}")
+
+    up.urllib.request.urlopen = _origrid_opener
+    try:
+        rows = up.send(tiny, "origrid", token="ogk-key-1", parallel=1)
+    finally:
+        up.urllib.request.urlopen = real_open
+    create = origrid_seen[0] if origrid_seen else {"headers": {}, "body": b"",
+                                                   "url": ""}
+    create_body = json.loads(create["body"] or b"{}")
+    asked = [json.loads(row["body"]).get("partNumber") for row in origrid_seen
+             if row["url"].endswith("/api/upload/part")]
+    pushes = [row for row in origrid_seen if "store.origrid.io" in row["url"]]
+    finish = origrid_seen[-1] if origrid_seen else {"body": b""}
+    record("upload: Origrid's session is opened with the file's name, size and "
+           "type, with the key in `Authorization: Bearer` and nowhere in the "
+           "URL",
+           create_body == {"name": "tiny.bin", "size": 10,
+                           "contentType": "application/octet-stream"}
+           and create["headers"].get("Authorization") == "Bearer ogk-key-1"
+           and "ogk-key-1" not in create["url"],
+           f"{create_body} {create['headers']}")
+    record("upload: one presigned URL is asked for per part number, and each "
+           "part is a PUT to the URL that call answered -- not one URL reused "
+           "for the whole file",
+           asked == [1, 2, 3]
+           and [row["url"] for row in pushes]
+           == [f"https://store.origrid.io/p{n}" for n in (1, 2, 3)]
+           and [row["body"] for row in pushes] == [b"0123", b"4567", b"89"],
+           f"asked={asked} {[row['url'] for row in pushes]}")
+    record("upload: an Origrid part carries no key -- a presigned URL signs the "
+           "host, so a credential header on the PUT is a part the storage node "
+           "refuses",
+           bool(pushes) and all("Authorization" not in row["headers"]
+                               and "X-Api-Key" not in row["headers"]
+                               for row in pushes)
+           and all("ogk-key-1" not in row["url"] for row in origrid_seen),
+           str([row["headers"] for row in pushes])[:140])
+    record("upload: the completion names every part with the ETag its PUT "
+           "answered, and a relative `url` is joined onto the host -- its own "
+           "console lists `\"/d/9f24a\"`, which printed verbatim goes nowhere",
+           json.loads(finish["body"] or b"{}").get("parts") == [
+               {"partNumber": 1, "etag": '"o1"'},
+               {"partNumber": 2, "etag": '"o2"'},
+               {"partNumber": 3, "etag": '"o3"'}]
+           and rows[0].ok and rows[0].url == "https://origrid.io/d/9f24a",
+           f"{finish['body'][:160]!r} -> {rows[0].url}")
+
+    # No key is a refusal before a socket opens, for the same reason FilesYard's
+    # is: this host has no anonymous upload either.
+    up.urllib.request.urlopen = _never
+    try:
+        rows = up.send(tiny, "origrid")
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: Origrid without a key is refused before a socket opens, and "
+           "the message names the variable to set and the console page the key "
+           "comes from",
+           not rows[0].ok and "ZAKU_UPLOAD_TOKEN" in rows[0].error
+           and "API & Webhooks" in rows[0].error, rows[0].error[:160])
+
+    # ---- parts in flight at once, where the protocol hands out one URL each.
+    #
+    # **The fixture is what makes this a measurement rather than a claim.** Each
+    # part is held open for a moment and the opener counts how many are inside
+    # it at the same time, so "parallel" is a number the fake saw. The first
+    # part sleeps longest, so a completion built in the order the parts
+    # *finished* would put its ETag last and this block would catch it.
+    import threading as _threads
+    import time as _time
+
+    class _Gauge:
+        """How many part uploads are inside the opener at the same time."""
+
+        def __init__(self):
+            self.lock = _threads.Lock()
+            self.now = 0
+            self.peak = 0
+
+        def __enter__(self):
+            with self.lock:
+                self.now += 1
+                self.peak = max(self.peak, self.now)
+            return self
+
+        def __exit__(self, *_exc):
+            with self.lock:
+                self.now -= 1
+            return False
+
+    def _held(routes, gauge, delays):
+        """An opener that holds each request for its own delay, counting overlap."""
+        seen2: list[dict] = []
+        lock = _threads.Lock()
+
+        def opener(request, timeout=None):
+            data = getattr(request, "data", None)
+            with gauge:
+                body = data.read() if hasattr(data, "read") else (data or b"")
+                if isinstance(body, str):
+                    body = body.encode("utf-8")
+                with lock:
+                    seen2.append({"url": request.full_url,
+                                  "method": request.get_method(),
+                                  "data_type": type(data).__name__,
+                                  "body": body})
+                for match, delay, answer in delays:
+                    if match in request.full_url:
+                        if delay:
+                            _time.sleep(delay)
+                        return (answer if isinstance(answer, _Reply)
+                                else _Reply(answer))
+            raise AssertionError(
+                f"unexpected request {request.get_method()} {request.full_url}")
+
+        return opener, seen2
+
+    part_urls = [f"https://part{n}.example/p" for n in range(1, 6)]
+    plan_reply = {"uploadId": "UP-3", "key": "K-3", "partSize": 2,
+                  "numberParts": 5, "urls": part_urls}
+    register = dict(zip(part_urls, [b"01", b"23", b"45", b"67", b"89"]))
+    slow = [("/api/get-upload-url", 0, plan_reply)] + [
+        (f"part{n}.example", 0.30 if n == 1 else 0.05,
+         _Reply(b"", 200, {"ETag": f'"q{n}"'})) for n in range(1, 6)
+    ] + [("/api/complete-upload", 0, {"name": "tiny.bin", "size": "10",
+                                       "url": "https://vikingfile.com/f/H-3"})]
+
+    gauge = _Gauge()
+    opener, seen = _held([], gauge, slow)
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "vikingfile", parallel=4)
+    finally:
+        up.urllib.request.urlopen = real_open
+    puts = [row for row in seen if row["method"] == "PUT"]
+    finish = seen[-1]["body"] if seen else b""
+    record("upload: four parts are in flight at once where the host hands out "
+           "one URL per part -- a 40 GB archive is one round trip per part, "
+           "and sending them in turn waits on every one of them",
+           gauge.peak == 4 and len(puts) == 5 and rows[0].ok,
+           f"peak={gauge.peak} over {len(puts)} parts")
+    record("upload: the completion still names the parts in file order with "
+           "each ETag on its own part -- here the part that finished first was "
+           "the first part of the file, so finish order and file order differ",
+           [_field(finish, f"parts[{i}][ETag]") for i in range(5)]
+           == ['"q1"', '"q2"', '"q3"', '"q4"', '"q5"']
+           and [_field(finish, f"parts[{i}][PartNumber]") for i in range(5)]
+           == ["1", "2", "3", "4", "5"],
+           finish.decode("utf-8", "replace")[:200])
+    record("upload: every part holds its own bytes while the others are moving "
+           "-- each is streamed from its own handle, so no part can read the "
+           "next one's offset and complete as a file with two parts swapped",
+           {row["url"]: row["body"] for row in puts} == register,
+           str({row["url"]: row["body"] for row in puts})[:200])
+    record("upload: nothing is sliced into memory to get the overlap -- every "
+           "part body on the wire is still a stream, because four parts of "
+           "four parts' worth of RAM is not what this module promises",
+           bool(puts) and all(row["data_type"] == "_Meter" for row in puts),
+           str([row["data_type"] for row in puts]))
+
+    # One at a time is a setting, not a second code path.
+    gauge = _Gauge()
+    opener, seen = _held([], gauge, slow)
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "vikingfile", parallel=1)
+    finally:
+        up.urllib.request.urlopen = real_open
+    puts = [row for row in seen if row["method"] == "PUT"]
+    record("upload: `parallel=1` sends the parts one at a time, in plan order, "
+           "so a host that objects to the concurrency can be given that without "
+           "a second sender",
+           gauge.peak == 1 and [row["body"] for row in puts]
+           == [b"01", b"23", b"45", b"67", b"89"] and rows[0].ok,
+           f"peak={gauge.peak} bodies={[row['body'] for row in puts]}")
+
+    # A part that fails is the run's answer, and the completion never goes out:
+    # a file completed with a missing part is one the host stores as short.
+    # **A 500 in this fixture has to be raised, not returned.** `_Reply` with a
+    # code is what the fakes answer *successful* calls with; only a real
+    # `HTTPError` takes the path a node's refusal takes, and the first version
+    # of this check answered 500 as a reply, so the sender read "no ETag" and
+    # the check was red for a reason that had nothing to do with the run.
+    import io as _iobuf
+
+    failing = [("/api/get-upload-url", plan_reply)] + [
+        (f"part{n}.example", _Reply(b"", 200, {"ETag": f'"q{n}"'}))
+        for n in range(1, 6)] + [
+        ("/api/complete-upload", {"url": "https://vikingfile.com/f/H-4"})]
+    refused_seen: list[str] = []
+
+    def _refusing(request, timeout=None):
+        refused_seen.append(request.full_url)
+        body = getattr(request, "data", None)
+        if hasattr(body, "read"):
+            body.read()
+        if "part3.example" in request.full_url:
+            raise up.urllib.error.HTTPError(
+                request.full_url, 500, "Server Error", {},
+                _iobuf.BytesIO(b'{"error":"nope"}'))
+        for match, answer in failing:
+            if match in request.full_url:
+                return answer if isinstance(answer, _Reply) else _Reply(answer)
+        raise AssertionError(f"unexpected request {request.full_url}")
+
+    up.urllib.request.urlopen = _refusing
+    try:
+        rows = up.send(tiny, "vikingfile", parallel=2)
+    finally:
+        up.urllib.request.urlopen = real_open
+    record("upload: a part the host refuses stops the run before the completion "
+           "-- completing a file that is missing a part hands the host an "
+           "archive it will store and serve as short",
+           not rows[0].ok and "500" in rows[0].error
+           and "nope" in rows[0].error
+           and not [url for url in refused_seen
+                    if url.endswith("/api/complete-upload")],
+           rows[0].error[:160])
+
+    # DropDrive's parts overlap, and the `last` part still goes alone.
+    gauge = _Gauge()
+    drop = [("/api/config", 0, {"chunkSizeBytes": 4, "maxFileSizeGB": 200,
+                                 "powDifficulty": 4,
+                                 "allowAnonymousUploads": True}),
+            ("/api/upload/pow-challenge", 0, {"challenge": "chal-2",
+                                              "difficulty": 4}),
+            ("/api/upload/init", 0, {"sessionId": "S-2",
+                                     "storageServerUrl": "https://node.example/",
+                                     "chunkSize": 4}),
+            ("/files/S-2/0", 0.25, {"ok": True}),
+            ("/files/S-2/1", 0.25, {"ok": True}),
+            ("/files/S-2/2", 0, {"ok": True}),
+            ("/api/upload/complete", 0, {"downloadUrl": "/d/p2"})]
+    opener, seen = _held([], gauge, drop)
+    up.urllib.request.urlopen = opener
+    try:
+        rows = up.send(tiny, "dropdrive", parallel=4)
+    finally:
+        up.urllib.request.urlopen = real_open
+    parts = [row for row in seen if "/files/" in row["url"]]
+    record("upload: DropDrive's parts overlap but the `last=1` part is sent "
+           "alone, after them -- it is the node's signal that the file is "
+           "finished, so it cannot travel beside the parts it is finishing",
+           gauge.peak == 2 and len(parts) == 3
+           and parts[-1]["url"].endswith("/files/S-2/2?last=1")
+           and rows[0].ok,
+           f"peak={gauge.peak} {[p['url'].rsplit('/', 1)[-1] for p in parts]}")
 
     # ---- --dry-run resolves and checks, and opens nothing.
     up.urllib.request.urlopen = _never
