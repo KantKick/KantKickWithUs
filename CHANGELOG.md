@@ -4,18 +4,58 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2622** distinct: `zaku_check` 2108, read off the
-2026-11-04 run -- **2108 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2627** distinct: `zaku_check` 2113, read off the
+2026-11-04 run -- **2113 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2655** with `manifest_check` 48,the one suite that is genuinely additional. **2670** with `manifest_check` 48. Mutations
+and therefore cannot run on a bare machine. **2660** with `manifest_check` 48,the one suite that is genuinely additional. **2675** with `manifest_check` 48. Mutations
 **354**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
 
+> **2026-11-04, the exe that quit under its own page, and the terminal that says
+> what the page says.**
+> Three follow-ups, and the first one was a bug found by trying to verify the
+> other two.
+>
+> **The launcher read a handoff as a quit.** App mode pointed at a profile an
+> instance already holds hands the URL over and exits at once -- measured here at
+> **+2.91 s with code 0**, while its port had answered at **+2.35 s**. `main()`
+> then saw a finished browser process and returned, and the server thread was
+> daemon, so it died with it: the window still showed the page and every request
+> to it was refused. That is the dead loopback port this file's own comments are
+> about, one branch over. A zero code inside the startup wait is a handoff, not a
+> close, and now falls through to the small window that keeps the page and a way
+> to quit in the same place.
+>
+> **Four checks hold it, stubbed around `main()`**: the handoff, a browser that
+> gives up during startup, the ordinary close (still no second window), and
+> `--serve`. They go red where it matters -- with the old `return 0` put back,
+> **96 webapp records, 1 red**, the handoff one, `code=0 shell=[] opened=[]` --
+> and the file was restored byte-identically.
+>
+> **`--serve` is the shape a check needs.** A launched exe lives exactly as long
+> as its browser window, which is what made the packaged build unprobeable: the
+> URL file appeared and the port was gone before the next request. `--serve` runs
+> the same server on the same loopback address with no window and does not return
+> while it is up, so the question has an answer.
+>
+> **`exe_smoke.py` asks it.** It launches `Zaku.exe --serve`, waits for the URL,
+> compares the served page **byte for byte** with `static/index.html`, then
+> compares `/api/status`'s upload table with this directory's `upload.HOSTS`. "The
+> exe starts" and "the exe serves the page that was packed into it" are different
+> claims and only the second is worth an exit code.
+>
+> **The terminal warns from the same flag.** `zaku upload` and `archive --upload`
+> now call `_warn_upload_keys`, which asks `upload.wanted()` for the hosts and
+> warns on `needs_key` when no token is stored. It is the page's rule in the other
+> front end rather than a second copy of it, and like the page it warns instead of
+> refusing -- the other hosts still take the file. Measured: `zaku_check`
+> **2113 passed, 0 failed, exit 0**.
+>
 > **2026-11-04, the upload warning, and a drift report that was line endings.**
 > Three loose ends, and the middle one had been wrong since it was written down.
 >

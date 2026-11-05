@@ -16,6 +16,16 @@ Closing that window is how the application quits. The launcher waits on the
 process it started, so the server goes away with the window instead of serving
 a loopback port to nobody.
 
+**A browser that hands off is not a closed window.** App mode started against a
+profile an instance already holds returns at once, and the window showing the
+page belongs to that other process -- so an immediate exit with a zero code is
+read as a handoff and the launcher keeps serving behind the small window rather
+than exiting and leaving an open page pointed at a dead port.
+
+`--serve` starts the server and no window at all, which is what a script or a
+check wants: the same `zaku_webapp` on the same loopback address, with the URL
+still written where it can be read and no browser lifetime to wait on.
+
 Nothing here is a second implementation of the interface: the page, the routes
 and the job handling are `zaku_webapp`'s, unchanged.
 """
@@ -177,6 +187,7 @@ def _failed(url: str) -> int:
 
 
 def main() -> int:
+    serve_only = "--serve" in sys.argv[1:]
     port = _free_port()
     url = f"http://127.0.0.1:{port}/"
 
@@ -197,6 +208,17 @@ def main() -> int:
     except OSError:
         pass
 
+    if serve_only:
+        # **Headless is not quitting.** Returning here would end the process and
+        # take the daemon server thread with it before anything could ask it a
+        # question, so this blocks instead. Stopping it is Ctrl-C's job, or the
+        # operator's.
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            return 0
+        return 0
+
     window = _app_window(url)
     if window is None:
         webbrowser.open(url)
@@ -214,7 +236,15 @@ def main() -> int:
         # app mode. The tab and the small window are better than nothing.
         webbrowser.open(url)
         return _shell(url)
-    return 0
+    # **A zero code here is a handoff, not a close.** The browser exited inside
+    # the startup wait, which is what app mode does when an instance already
+    # holds this profile: the URL is handed over and the window showing the page
+    # is that other process, so this one ending says nothing about whether
+    # anybody is still looking. Exiting would kill the server under a page that
+    # is still open -- the dead loopback port this file exists to avoid. The
+    # small window keeps the page and a way to quit in the same place, and
+    # closing it still ends the application.
+    return _shell(url)
 
 
 if __name__ == "__main__":

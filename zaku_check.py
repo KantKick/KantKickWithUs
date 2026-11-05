@@ -4870,6 +4870,133 @@ def _webapp_checks(record, web_mod, parser) -> None:
                and "uploadHosts" in _page_text
                and "uploadKeyNote" in _page_text,
                str([(h.get("key"), h.get("needs_key")) for h in _sent_hosts])[:120])
+        # ---- the same warning in the terminal -------------------------------
+        #
+        # The page reads `needs_key` off the status; the terminal asks the
+        # uploader directly, through `_warn_upload_keys`. Both are the host
+        # table's rule and neither names a host, so what is checked is the flag:
+        # a host that needs a key warns, one that does not stays quiet, and a
+        # token silences it.
+        import log as _log                                             # noqa: PLC0415
+        import zakuro_cli as _cli                                       # noqa: PLC0415
+        _warned: list[str] = []
+        _real_warn = _log.warn
+        try:
+            _log.warn = lambda message, *a, **k: _warned.append(str(message))
+            _cli._warn_upload_keys("filesyard", "")
+            _keyless = list(_warned)
+            _warned.clear()
+            _cli._warn_upload_keys("fileditch", "")
+            _anon = list(_warned)
+            _warned.clear()
+            _cli._warn_upload_keys("filesyard", "a-key")
+            _keyed = list(_warned)
+        finally:
+            _log.warn = _real_warn
+        record("cli: the terminal warns about the host that needs a key, from "
+               "the uploader's own flag, and stays quiet for a host that does "
+               "not or when a token is there",
+               len(_keyless) == 1 and "filesyard" in _keyless[0]
+               and _anon == [] and _keyed == [],
+               f"keyless={_keyless} anonymous={_anon} keyed={_keyed}")
+
+        # ---- the launcher's exits -------------------------------------------
+        #
+        # `zaku_app` is the window around this page, and one of its branches
+        # cannot be reached by hand: app mode pointed at a profile an instance
+        # already holds hands the URL over and returns at once. `main()` then saw
+        # a finished browser process and returned, which ended the daemon server
+        # thread under a page that was still open -- the dead port this file's own
+        # comments are about. Stubbed rather than launched, because what matters
+        # is the decision and the browser is not it.
+        import subprocess as _subprocess                                # noqa: PLC0415
+        import types as _types                                          # noqa: PLC0415
+        import zaku_app as _app                                         # noqa: PLC0415
+
+        class _Window:
+            # A browser process. `stays` is the ordinary case: open until asked.
+            def __init__(self, code: int = 0, stays: bool = False) -> None:
+                self.returncode = code
+                self.stays = stays
+                self.waits: list = []
+
+            def wait(self, timeout=None):
+                self.waits.append(timeout)
+                if timeout is not None and self.stays:
+                    raise _subprocess.TimeoutExpired("browser", timeout)
+                return self.returncode
+
+        # The suite's own fixture, so the launcher gets the prefix the residue
+        # sweep already knows and nothing has to be registered for it.
+        _scratch = _fixture({})
+
+        def _launch(window, argv=()):
+            # `zaku_app.main()` with the server, the browser and the URL file
+            # faked. Restored in a finally, because a run that left these patched
+            # would break every section after it.
+            shells: list[str] = []
+            opened: list[str] = []
+            built: list[str] = []
+            real = (_app.tempfile, _app.threading, _app._wait_until_serving,
+                    _app._app_window, _app._shell, _app.webbrowser, _app.sys)
+
+            class _Thread:
+                def __init__(self, *_a, **_k) -> None:
+                    pass
+
+                def start(self) -> None:
+                    pass
+
+            class _Event:
+                def wait(self, *_a) -> bool:
+                    return True
+
+            _app.tempfile = _types.SimpleNamespace(gettempdir=lambda: _scratch)
+            _app.threading = _types.SimpleNamespace(Thread=_Thread, Event=_Event)
+            _app._wait_until_serving = lambda port: True
+            _app._app_window = lambda url: (built.append(url), window)[1]
+            _app._shell = lambda url: (shells.append(url), 0)[1]
+            _app.webbrowser = _types.SimpleNamespace(
+                open=lambda url: opened.append(url))
+            _app.sys = _types.SimpleNamespace(argv=["Zaku.exe", *argv])
+            try:
+                code = _app.main()
+            finally:
+                (_app.tempfile, _app.threading, _app._wait_until_serving,
+                 _app._app_window, _app._shell, _app.webbrowser,
+                 _app.sys) = real
+            return code, shells, opened, built
+
+        handed = _Window(0)
+        code, shells, opened, _built = _launch(handed)
+        record("launcher: a browser that hands the URL to an instance already "
+               "running and exits at once is not the operator closing the "
+               "window, so the server keeps running behind a window with a way "
+               "to quit",
+               code == 0 and len(shells) == 1
+               and shells[0].startswith("http://127.0.0.1:")
+               and opened == [] and handed.waits == [8.0],
+               f"code={code} shell={shells} opened={opened} waits={handed.waits}")
+
+        code, shells, opened, _built = _launch(_Window(1))
+        record("launcher: a browser that gives up during startup still gets a "
+               "tab and a window with a way out",
+               code == 0 and len(shells) == 1 and len(opened) == 1,
+               f"code={code} shell={shells} opened={opened}")
+
+        code, shells, opened, _built = _launch(_Window(0, stays=True))
+        record("launcher: closing the window is still how it quits -- no second "
+               "window, and no tab",
+               code == 0 and shells == [] and opened == [],
+               f"code={code} shell={shells} opened={opened}")
+
+        code, shells, opened, built = _launch(_Window(0), ["--serve"])
+        record("launcher: --serve answers with no window at all and does not "
+               "return while the server is up, which is what the exe smoke "
+               "check needs",
+               code == 0 and shells == [] and opened == [] and built == [],
+               f"code={code} shell={shells} built={built}")
+
 
         # ---- what `zaku auth status` says about the fifth credential ---------
         #

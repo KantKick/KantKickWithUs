@@ -5216,11 +5216,12 @@ def cmd_archive(ctx: Context) -> int:
         # unknown host and the per-host failure rule are the same ones.
         if (getattr(args, "upload", "") and not getattr(args, "dry_run", False)
                 and getattr(made, "archive", "")):
+            send_token = (getattr(args, "upload_token", "")
+                          or fixauth.upload_token())
+            _warn_upload_keys(args.upload, send_token)
             try:
                 sent = upload_mod.send(
-                    made.archive, hosts=args.upload,
-                    token=(getattr(args, "upload_token", "")
-                           or fixauth.upload_token()))
+                    made.archive, hosts=args.upload, token=send_token)
             except upload_mod.Refused as exc:
                 log.error(f"packed, but not uploaded: {exc}")
                 code = 2
@@ -5232,6 +5233,33 @@ def cmd_archive(ctx: Context) -> int:
                         log.error(f"{row.host}: {row.error}")
                         code = 2
     return code
+
+
+def _warn_upload_keys(hosts: str, token: str) -> None:
+    '''Say which hosts will refuse for a missing key, before the bytes go.
+
+    **The rule is the uploader's, not a list kept here.** `upload.Host.needs_key`
+    is what the sender enforces, so a host that starts requiring a key is warned
+    about in this front end and in the page without either naming it -- the same
+    reason the page reads the flag off the status rather than spelling FilesYard
+    out. A warning and not a refusal: the other hosts still take the file, and
+    one host's missing key is not a reason to send nothing.
+
+    `Refused` is swallowed here. `send` raises the same refusal with the message
+    that explains it a few lines later, and a host name typed wrongly should not
+    fail twice.
+    '''
+    if token:
+        return
+    try:
+        picked = upload_mod.wanted(hosts)
+    except upload_mod.Refused:
+        return
+    for host in picked:
+        if host.needs_key:
+            log.warn(f"{host.key} needs a key and none is stored, so it will "
+                     f"refuse. Paste one in the page's Keys view, or pass "
+                     f"`--token`.")
 
 
 def cmd_upload(ctx: Context) -> int:
@@ -5299,6 +5327,7 @@ def cmd_upload(ctx: Context) -> int:
     # stored second, which is what makes the Keys view's box mean something for
     # a command that runs in a job and never sees the page.
     token = getattr(args, "token", "") or fixauth.upload_token()
+    _warn_upload_keys(getattr(args, "to", "") or "", token)
     code = 0
     rows: list[dict[str, Any]] = []
     for target in targets:
