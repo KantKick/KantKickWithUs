@@ -77,6 +77,8 @@ import fetch                              # noqa: E402
 import fix as fix_mod                     # noqa: E402
 import fixapply                           # noqa: E402
 import fixauth                            # noqa: E402
+import csrin                              # noqa: E402
+import dlm                                # noqa: E402
 import fixjournal                         # noqa: E402
 import fixrecord                          # noqa: E402
 import gamefixes                          # noqa: E402
@@ -3563,6 +3565,38 @@ def cmd_auth(ctx: Context) -> int:
                      "itself. `zaku auth logout --service luatools` removes it.")
         return 0
 
+    if action == "csrin":
+        value = (getattr(ctx.args, "cookie", "") or "").strip()
+        if not value:
+            # There is no login route here and the refusal says why: the board's
+            # form is a POST with a token and a captcha, so what can be stored is
+            # what a browser already sent, not a password this tool would replay.
+            print("store the Cookie header from a signed-in cs.rin.ru request:",
+                  file=sys.stderr)
+            print(f"  log in at {csrin.BASE}/ once, then F12 -> Network -> any "
+                  f"viewtopic request -> Request Headers -> Cookie",
+                  file=sys.stderr)
+            print("      zaku auth csrin --cookie '<name>=<value>; <name>=<value>'",
+                  file=sys.stderr)
+            print(f"  or export {fixauth.CSRIN_ENV}; the value is never printed",
+                  file=sys.stderr)
+            print("  browsing a member forum needs one: the index is public and "
+                  "f=20/f=22 answer 401 without it", file=sys.stderr)
+            return 2
+        try:
+            where = fixauth.store_csrin(value)
+        except (ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        if as_json:
+            print(json.dumps({"stored": True, **fixauth.describe_csrin()},
+                             indent=1))
+        else:
+            log.note(f"stored at {where}")
+            log.note("  the value is never printed. `zaku auth logout --service "
+                     "csrin` removes it.")
+        return 0
+
     if action == "logout":
         wanted = (getattr(ctx.args, "service", "") or "").strip()
         removed = fixauth.logout()
@@ -3582,6 +3616,11 @@ def cmd_auth(ctx: Context) -> int:
         # there and nowhere else rather than being left behind silently.
         removed_upload = (fixauth.drop_upload_token()
                           if wanted == "" else False)
+        # cs.rin.ru joins the named ones: a bare logout removes it with the rest,
+        # because a removal that leaves a session behind reports a removal it did
+        # not do -- the rule this whole branch is written to.
+        removed_csrin = (fixauth.drop_csrin()
+                         if wanted in ("", "csrin") else False)
         if wanted in ("", "luatools"):
             # The pasted token goes with the session: both are lua.tools
             # credentials, and a logout that left one behind would report a
@@ -3593,12 +3632,14 @@ def cmd_auth(ctx: Context) -> int:
                               "luatools_removed": removed_lua,
                               "hubcap_removed": removed_hubcap,
                               "upload_removed": removed_upload,
+                              "csrin_removed": removed_csrin,
                               **fixauth.describe(),
                               "key": fixauth.describe_ryuu_key(),
                               "luatools": fixauth.describe_lua(),
                               "hubcap": fixauth.describe_hubcap_key(),
                               "upload_token":
-                                  fixauth.describe_upload_token()}, indent=1))
+                                  fixauth.describe_upload_token(),
+                              "csrin": fixauth.describe_csrin()}, indent=1))
         elif removed:
             log.note(f"removed {fixauth.session_path()}")
         if removed_key:
@@ -3608,7 +3649,7 @@ def cmd_auth(ctx: Context) -> int:
         # remove" *after* removing one, because the first two were the only ones
         # this condition knew about.
         if not (removed or removed_key or removed_lua or removed_lua_token
-                or removed_hubcap or removed_upload):
+                or removed_hubcap or removed_upload or removed_csrin):
             log.note("no stored credential to remove")
         if removed_lua:
             log.note(f"removed {fixauth.lua_session_path()}")
@@ -3616,6 +3657,8 @@ def cmd_auth(ctx: Context) -> int:
             log.note(f"removed {fixauth.lua_token_path()}")
         if removed_hubcap:
             log.note(f"removed {fixauth.hubcap_key_path()}")
+        if removed_csrin:
+            log.note(f"removed {fixauth.csrin_cookie_path()}")
         if removed_upload:
             log.note(f"removed {fixauth.upload_token_path()}")
         return 0
@@ -3667,13 +3710,28 @@ def cmd_auth(ctx: Context) -> int:
             print(f"upload token: none stored (expected at "
                   f"{upload_token['path']}). Paste one in the page's Keys "
                   f"view, or set {fixauth.UPLOAD_TOKEN_ENV}.")
+        # cs.rin.ru is reported with the rest: a credential nobody can see the
+        # state of is a credential people re-paste over a working one.
+        csrin = fixauth.describe_csrin()
+        if csrin["from_env"]:
+            print(f"csrin: {fixauth.CSRIN_ENV} is set and wins over anything "
+                  f"stored. The value is never printed.")
+        elif csrin["present"]:
+            print(f"csrin: a session cookie is stored at {csrin['path']}. The "
+                  f"value is never printed.")
+        else:
+            print(f"csrin: no session cookie (expected at {csrin['path']}). "
+                  f"The board's member forums answer 401 without one; "
+                  f"`zaku auth csrin --cookie` stores it.")
     return 1 if not (info["present"] or key["present"]
                      or key["from_env"]
                      or fixauth.describe_lua()["present"]
                      or fixauth.describe_lua_token()["present"]
                      or hubcap["present"] or hubcap["from_env"]
                      or upload_token["present"]
-                     or upload_token["from_env"]) else 0
+                     or upload_token["from_env"]
+                     or fixauth.describe_csrin()["present"]
+                     or fixauth.describe_csrin()["from_env"]) else 0
 
 
 def _ryuu_for_appid(ctx: Context, as_json: bool) -> int:
@@ -4138,6 +4196,195 @@ def cmd_onlinefix(ctx: Context) -> int:
     if not result.ok:
         return 2
     return 0
+
+
+def cmd_csrin(ctx: Context) -> int:
+    """Browse cs.rin.ru, and queue what a thread points at.
+
+    Four actions, and the three read-only ones are the reason this is usable
+    without deciding anything: `search` by thread title, `latest` in a forum,
+    `topic` for one thread's attachments and mirrors, and `get` to fetch one.
+
+    **`get` goes through `dlm`, not through its own loop**, so a board queue and
+    `zaku download` share the engine choice, the resume behaviour and the
+    reporting. A second downloader written for this command is how the two come
+    to disagree about what "already downloaded" means.
+
+    Nothing here logs in. The cookie is the operator's, stored by
+    `zaku auth csrin --cookie`, and a member forum without one is a refusal that
+    names it rather than an empty list.
+    """
+    as_json = bool(getattr(ctx.args, "json", False))
+    action = (getattr(ctx.args, "action", "") or "search").lower()
+    target = (getattr(ctx.args, "target", "") or "").strip()
+    forum_id = str(getattr(ctx.args, "forum", "") or "")
+    limit = max(1, int(getattr(ctx.args, "limit", 20) or 20))
+
+    try:
+        if action == "latest":
+            topics = csrin.forum(forum_id or target)
+            if as_json:
+                print(json.dumps([t.to_dict() for t in topics[:limit]], indent=1))
+            else:
+                for topic in topics[:limit]:
+                    log.say(f"{topic.topic_id:>8}  {topic.replies:>5}  "
+                            f"{topic.title}")
+                if not forum_id and not target:
+                    log.note("that is the board index; `--forum 22` lists "
+                             "Steam Content Sharing, `--forum 20` the Developer "
+                             "Forum")
+            return 0 if topics else 3
+
+        if action == "search":
+            if not target:
+                print("a search term goes after the action: "
+                      'zaku csrin search "hollow knight"', file=sys.stderr)
+                return 2
+            step(f"searching cs.rin.ru for {target!r}")
+            found = csrin.search(target, forum_id=forum_id)
+            if as_json:
+                print(json.dumps(found.to_dict(), indent=1))
+            else:
+                for topic in found.topics[:limit]:
+                    log.say(f"{topic.topic_id:>8}  {topic.replies:>5}  "
+                            f"{topic.title}")
+                if not found.topics:
+                    log.note("no threads matched. The board is searched by title, "
+                             "so the game's name alone is the better query")
+            return 0 if found.topics else 3
+
+        if action == "topic":
+            if not target:
+                print("a topic id goes after `topic`: zaku csrin topic 123456",
+                      file=sys.stderr)
+                return 2
+            found = csrin.thread(target)
+            if as_json:
+                print(json.dumps(found.to_dict(), indent=1))
+            else:
+                log.say(f"{found.title}")
+                log.note(f"  {found.url}  ({found.pages} page(s))")
+                for item in found.downloads:
+                    log.say(f"  attachment {item.attachment_id:>10}  "
+                            f"{item.name}")
+                for mirror in found.links:
+                    log.say(f"  {mirror.host:<28}  {mirror.url}")
+                if not found.downloads and not found.links:
+                    log.note("  nothing on the first page points at a file")
+            return 0
+
+        return _csrin_get(ctx, target, as_json)
+    except csrin.Refused as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+
+def _csrin_get(ctx: Context, target: str, as_json: bool) -> int:
+    """The `get` half: turn a thread into a queue and drain it."""
+    import urllib.parse
+
+    if not target:
+        print("a topic id goes after `get`: zaku csrin get 123456 --out DIR",
+              file=sys.stderr)
+        return 2
+    found = csrin.thread(target)
+    out = ctx.root
+    cookie = csrin.cookie()
+    jobs: list[dlm.Job] = []
+    taken: set[str] = set()
+
+    def _unique(name: str, seed: str) -> str:
+        if name not in taken:
+            taken.add(name)
+            return name
+        stem, suffix = Path(name).stem, Path(name).suffix
+        return _unique(f"{stem}-{seed}{suffix}", seed)
+
+    for item in found.downloads:
+        name = _unique(csrin.safe_name(item.name,
+                                       f"attachment-{item.attachment_id}"),
+                       item.attachment_id)
+        jobs.append(dlm.Job(url=item.url, dest=out / name, referer=found.url,
+                            cookie=cookie, name=name))
+    if getattr(ctx.args, "links", False):
+        for index, mirror in enumerate(found.links, start=1):
+            base = Path(urllib.parse.urlsplit(mirror.url).path).name
+            name = _unique(csrin.safe_name(urllib.parse.unquote(base),
+                                           f"link-{index}"), str(index))
+            jobs.append(dlm.Job(url=mirror.url, dest=out / name,
+                                referer=found.url, cookie=cookie, name=name))
+
+    if not jobs:
+        said = "no attachments" if getattr(ctx.args, "links", False) else \
+               "no attachments (and --links was not given)"
+        print(f"{found.title}: {said}, so there is nothing to fetch",
+              file=sys.stderr)
+        return 3
+
+    step(f"{found.title}: {len(jobs)} file(s) into {out}")
+    results = dlm.run(jobs, engine=getattr(ctx.args, "engine", "auto"),
+                      connections=int(getattr(ctx.args, "connections",
+                                              dlm.DEFAULT_CONNECTIONS) or 1),
+                      emit=log.note, cancel=ctx.stop_requested,
+                      force=bool(getattr(ctx.args, "force", False)))
+    if as_json:
+        print(json.dumps({"thread": found.to_dict(),
+                          "results": [r.to_dict() for r in results]}, indent=1))
+    else:
+        for item in results:
+            where = "skipped" if item.skipped else (
+                item.engine or "engine") + f" {item.size} bytes"
+            log.say(f"  {item.name}: {where}"
+                    + ("" if item.ok else f"  !! {item.reason}"))
+        log.note(dlm.summarise(results))
+    return 0 if all(item.ok for item in results) else 2
+
+
+def cmd_download(ctx: Context) -> int:
+    """Fetch arbitrary URLs with aria2, Surge, or the built-in engine.
+
+    The download manager as its own command, because the manager is not a detail
+    of the cs.rin.ru browser: the manifests, the sidecars and the fix archives
+    this tool already fetches are the same shape of work, and a queue that can be
+    pointed at any URL is the part worth being able to use directly.
+    """
+    import urllib.parse
+
+    as_json = bool(getattr(ctx.args, "json", False))
+    out = ctx.root
+    only_name = (getattr(ctx.args, "name", "") or "").strip()
+    urls = [str(url).strip() for url in getattr(ctx.args, "url", []) or []
+            if str(url).strip()]
+    if only_name and len(urls) != 1:
+        print("--name names one file, so it only makes sense with one URL",
+              file=sys.stderr)
+        return 2
+    jobs: list[dlm.Job] = []
+    for index, url in enumerate(urls, start=1):
+        base = urllib.parse.unquote(
+            Path(urllib.parse.urlsplit(url).path).name)
+        name = csrin.safe_name(only_name or base, f"download-{index}")
+        jobs.append(dlm.Job(url=url, dest=out / name, name=name))
+    if not jobs:
+        print("nothing to download", file=sys.stderr)
+        return 2
+    step(f"{len(jobs)} file(s) into {out} "
+         f"(engine: {dlm.choose(getattr(ctx.args, 'engine', 'auto'))})")
+    results = dlm.run(jobs, engine=getattr(ctx.args, "engine", "auto"),
+                      connections=int(getattr(ctx.args, "connections",
+                                              dlm.DEFAULT_CONNECTIONS) or 1),
+                      emit=log.note, cancel=ctx.stop_requested,
+                      force=bool(getattr(ctx.args, "force", False)))
+    if as_json:
+        print(json.dumps([r.to_dict() for r in results], indent=1))
+    else:
+        for item in results:
+            log.say(f"  {item.name}: "
+                    + ("skipped, already there" if item.skipped
+                       else f"{item.engine} {item.size} bytes")
+                    + ("" if item.ok else f"  !! {item.reason}"))
+        log.note(dlm.summarise(results))
+    return 0 if all(item.ok for item in results) else 2
 
 
 def cmd_tools(ctx: Context) -> int:
@@ -6014,7 +6261,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     p = sub.add_parser("auth", help="the credentials the fix sources need: "
                                     "status, store one, remove one")
     p.add_argument("action", nargs="?", default="status",
-                   choices=["status", "ryuu", "luatools", "logout"])
+                   choices=["status", "ryuu", "luatools", "csrin", "logout"])
     p.add_argument("--cookie", default="", metavar="VALUE",
                    help="the session cookie to store, for `zaku auth ryuu`. "
                         "Never echoed back")
@@ -6034,7 +6281,7 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                         "carries no refresh token, which is the difference "
                         "between this and `--code`. Never echoed back")
     p.add_argument("--service", default="", metavar="NAME",
-                   choices=["", "luatools", "hubcap"],
+                   choices=["", "luatools", "hubcap", "csrin"],
                    help="with `logout`, remove only this service's credential. "
                         "Omitted removes every stored credential, including the "
                         "upload token, which no service name covers")
@@ -6086,6 +6333,48 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
                    help="unpack and list what would be written, then stop")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_onlinefix, auth=False)
+
+    p = sub.add_parser("csrin", parents=[out],
+                       help="browse cs.rin.ru: search threads, read one, and "
+                            "queue its attachments and mirrors")
+    p.add_argument("action", nargs="?", default="search",
+                   choices=["search", "latest", "topic", "get"])
+    p.add_argument("target", nargs="?", default="",
+                   help="a search term (search), a forum id (latest), or a "
+                        "topic id or URL (topic, get)")
+    p.add_argument("--forum", default="", metavar="ID",
+                   help="restrict a search, or list one forum: 22 is Steam "
+                        "Content Sharing, 20 the Developer Forum. Needs a "
+                        "session -- see `zaku auth csrin`")
+    p.add_argument("--links", action="store_true",
+                   help="with `get`, queue the external mirrors in the thread "
+                        "as well as the board's own attachments")
+    p.add_argument("--engine", default="auto", choices=list(dlm.ENGINES) + ["auto"],
+                   help="which downloader drains the queue: aria2 and surge "
+                        "are used if installed, otherwise the built-in one")
+    p.add_argument("--connections", type=int, default=dlm.DEFAULT_CONNECTIONS,
+                   help=f"connections per file (default "
+                        f"{dlm.DEFAULT_CONNECTIONS})")
+    p.add_argument("--force", action="store_true",
+                   help="fetch files that are already on disk")
+    p.add_argument("--limit", type=int, default=20,
+                   help="how many threads to list (default 20)")
+    # `--json` is on the `out` parent this inherits, which is why it is not
+    # declared again here -- argparse refuses a duplicate, and it did.
+    p.set_defaults(func=cmd_csrin, auth=False)
+
+    p = sub.add_parser("download", parents=[out],
+                       help="fetch URLs with aria2, Surge or the built-in "
+                            "engine: a queue, resumed, one failure never "
+                            "stopping the rest")
+    p.add_argument("url", nargs="+", metavar="URL")
+    p.add_argument("--engine", default="auto", choices=list(dlm.ENGINES) + ["auto"])
+    p.add_argument("--connections", type=int, default=dlm.DEFAULT_CONNECTIONS)
+    p.add_argument("--name", default="", metavar="FILE",
+                   help="the output filename, for a single URL")
+    p.add_argument("--force", action="store_true",
+                   help="fetch even when the destination already has bytes")
+    p.set_defaults(func=cmd_download, auth=False)
 
     p = sub.add_parser("tools", parents=[out], help="install or report on tools")
     p.add_argument("action", nargs="?", default="status",

@@ -43,6 +43,12 @@ zaku crack "<game dir>"           # package that patch as a zip
 zaku fixes 2161700                 # what fixes exist for this title. No account needed
 zaku fixapply "<game dir>" --from fix.zip   # drop one in. One-way, and recorded
 zaku onlinefix "<game dir>"                # search online-fix.me, fetch its fix, install it
+zaku csrin search "hollow knight"           # cs.rin.ru threads, by title. Needs a session
+zaku csrin latest --forum 22                # Steam Content Sharing, newest first
+zaku csrin topic 159676                     # one thread: attachments and mirrors
+zaku csrin get 159676 --out DIR             # queue that thread's files
+zaku download <url> --out DIR               # the queue itself: aria2, surge, or built in
+zaku auth csrin --cookie "<value>"          # store the board's Cookie header, once
 zaku auth status                   # is a credential stored? never prints it
 zaku auth ryuu --cookie <value>    # store a Ryuu login cookie, once
 zaku auth luatools --code ABC123   # store a lua.tools session from `/login`; renews itself
@@ -646,6 +652,81 @@ are in the path; it is the one route that is a third-party *host* of the bytes
 rather than a party in the fetch.
 
 
+
+## `zaku csrin` — the board, and `zaku download` — the queue
+
+Steam Underground (`cs.rin.ru`) is where a manifest id or a clean upload is
+usually posted first: per-game `[Info]` threads with depot lists, and a
+content-sharing forum with the files. This reads it.
+
+```
+zaku csrin search "hollow knight"      # by thread title
+zaku csrin latest --forum 22           # Steam Content Sharing
+zaku csrin topic 159676                # attachments and mirrors
+zaku csrin get 159676 --out ./game     # fetch what the thread points at
+zaku csrin get 159676 --links          # ...including the mirrors, not only the board's own files
+```
+
+**It needs a session, and it says so.** The index is public; `f=20` (Developer
+Forum) and `f=22` (Steam Content Sharing) answer **401 to a plain request**
+(measured 2026-10-21, `HANDOVER.md` §2b). There is no guest mode to fall back to,
+so the refusal names the credential instead of reporting no results:
+
+```
+zaku auth csrin --cookie 'phpbb3_x_sid=...; phpbb3_x_u=...'
+```
+
+That is the **Cookie header** from a signed-in `viewtopic` request, not a single
+cookie's value, because the board sets several and which one is load-bearing is
+not something to guess. Nothing logs in for you: the form is a POST with a token
+and a captcha, so a stored password would mean replaying somebody's login rather
+than being handed a session. The cookie is never printed, and
+`zaku auth logout --service csrin` removes it.
+
+**A thread is read as two lists.** `downloads` are the board's own attachments
+(`download/file.php?id=N`) — session-gated, fetched with the same cookie, and
+named from the link's label. `links` are the external mirrors people post
+(1fichier, pixeldrain, Drive, the author's host). `get` queues the first list;
+`--links` adds the second. A thread with nothing on it says so rather than
+producing an empty queue.
+
+**`zaku auth status` reports it** with the rest of the credentials, and never
+prints any of them.
+
+### The download manager
+
+`zaku download` is the same queue the browser uses, on its own:
+
+```
+zaku download https://host/a.zip --out DIR
+zaku download https://host/a.zip https://host/b.zip --engine aria2
+zaku download https://host/a.zip --name a.zip --force
+```
+
+Three engines, tried in this order:
+
+| engine | when | notes |
+|---|---|---|
+| `aria2` | `aria2c` is on `PATH`, or `--engine aria2` | one batch file for the whole queue, `out=` per job, `continue=true`, up to 16 connections per file |
+| `surge` | [Surge](https://github.com/SurgeDM/Surge) is on `PATH`, or `--engine surge` | `surge server --batch … --exit-when-done`; needs a job whose filename its URL already carries |
+| `builtin` | always | `parallel.py`: ranges, resume with a span sidecar, throttling-aware retries, and a single-connection fallback for a host that ignores `Range` |
+
+`--engine auto` (the default) prefers the external engines and uses the built-in
+one when neither is installed. **An explicit engine that is not installed is a
+line saying so and a run on the built-in path**, not a refusal: a machine without
+`aria2c` is the normal case, and "cannot download" would be a lie about it.
+
+A Surge batch cannot rename a file — it derives each name from its URL — so a
+board attachment (`download/file.php?id=9`, whose real name is `GFX.rar`) is not
+handed to it; those jobs go to the built-in engine while the mirrors go to Surge.
+A Surge server that will not start (its daemon already holding the port, most
+likely) hands its jobs to the built-in engine rather than failing the queue.
+
+**One job's failure never stops the rest**, and the summary counts rather than
+reassures: `3 downloaded (512.00 MiB), 1 already there, 1 failed`, with the
+reason printed per file. A file already on disk is **skipped** and reported as a
+skip — "already there" and "just fetched" are different claims, and `--force` is
+how you ask for the second one.
 
 ## `zaku prep` detection - does this game need Steamless?
 

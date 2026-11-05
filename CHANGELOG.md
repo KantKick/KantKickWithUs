@@ -4,17 +4,83 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2633** distinct: `zaku_check` 2119, read off the
-2026-11-04 run -- **2119 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2677** distinct: `zaku_check` 2163, read off the
+2026-11-04 run -- **2163 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2666** with `manifest_check` 48,the one suite that is genuinely additional. **2681** with `manifest_check` 48. Mutations
-**357**; 7 aimed at the terminal front
+and therefore cannot run on a bare machine. **2710** with `manifest_check` 48,the one suite that is genuinely additional. **2725** with `manifest_check` 48. Mutations
+**361**; 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-04, the board that needs a session, and a download that goes to
+> whatever the machine already has.**
+> `zaku csrin` browses cs.rin.ru and `zaku download` drains the queue behind it.
+> The two things worth recording are why the browser has no guest mode and why
+> the manager prefers an external engine at all.
+>
+> **The forum is not readable as a guest, and pretending otherwise would have
+> been the bug. Measured 2026-10-21: the index answers 200 without a cookie, but
+> the two boards that carry the files -- `f=20` and `f=22` -- answer 401.** So
+> there is no guest mode to fall back to: `zaku csrin` without a stored session
+> refuses with the fix in the message, `zaku auth csrin --cookie`, rather than
+> rendering an empty board that reads like "nothing there". The credential is the
+> **whole `Cookie` header**, because phpBB keeps several cookies (`phpbb3_..._sid`,
+> `_k`, `_u`) and one `sid` is not a session. The login form wants a token and a
+> captcha, so the tool never logs in and never stores or replays a password; it
+> takes the header the browser already has. The trap is the 200: a member board
+> answers a login *page* with a success status, so reading any 200 as a result page
+> reports a populated forum as empty. **Reading a 200 login page as a result page:
+> red, the member board reports no topics instead of asking for a session.**
+>
+> **A thread is two lists, not one.** The board's own attachments are
+> `download/file.php?id=N`; every other link in the post is an external mirror
+> (mega, pixeldrain, a drive folder). `get` queues only the attachments, because
+> those are the ones the board will serve to a session, and `--links` adds the
+> mirrors for when the attachment is gone. Duplicates are dropped in insertion
+> order: a post that names the same attachment twice was fetched twice, and the
+> second copy landed under an auto-suffixed name -- two files that look like two
+> releases until somebody opens them. **Duplicate links queued twice: red.**
+>
+> **Three engines, in the order a machine actually has them: `aria2c`, `surge`,
+> then the built-in fetcher.** `auto` takes the first one found. An explicitly
+> named engine that is not installed, or a name nothing matches, does not fail the
+> job -- it says so and falls through to the built-in path, because the download is
+> the point and a missing binary is not a reason to refuse one. aria2 gets a single
+> batch file: a URI line, then indented `dir=`, `out=`, `continue=true`,
+> `allow-overwrite=false`, `auto-file-renaming=false`, and the `Referer:` and
+> `Cookie:` headers -- the board refuses the file without them. Header values that
+> contain a newline or a NUL are refused outright, because a value able to add a
+> line to the batch file is a second job, not a header. **Batch without the cookie:
+> red, every attachment fetched as a guest.**
+>
+> **Surge cannot rename, so it is given only the jobs it can express.** The argv is
+> `surge server --output DIR --batch FILE --exit-when-done`; a job whose URL
+> basename is not the destination name goes to the built-in fetcher instead of
+> being written under the wrong name, and a surge that fails to start (no daemon,
+> port taken) leaves the rest of the queue to the built-in path rather than failing
+> the download. `--max-connections` is deliberately *not* passed: it is not in
+> surge's documented CLI or `server` reference, and a flag guessed from a plausible
+> name is how a downloader starts failing on somebody else's version. Verified
+> against `docs/reference/cli.md` and `docs/reference/commands/server.md` in
+> `SurgeDM/Surge`. **`auto` preferring nothing: red, an installed aria2 never
+> used.**
+>
+> **`safe_name` flattens before it sanitises.** A board title of
+> `../../etc/passwd` becomes `passwd`, not the tail of whatever survives
+> sanitising, so a destination built from forum text cannot walk out of the
+> download directory.
+>
+> Measured: `zaku_check` **2163 passed, 0 failed**; the driver's baseline is
+> **1315 passed**; the four new mutations were measured one at a time at `--only`
+> and all four went red -- `stops preferring`, `drops the cookie`, `queued twice`,
+> `login page answers 200` -- with both new seams registered in `_redability`
+> before the first measurement. The tracked edits were wiped once mid-task by a
+> stray `git checkout -- .` and re-applied; every number above is from the
+> re-applied tree. Mutations **361**.
 
 > **2026-11-04, a policy on the page, an install that changed nothing, and the
 > DLC path proved without a DLC title.**

@@ -328,6 +328,15 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
                           # mutated install is never exercised, and the summary
                           # says "nothing fired at all" -- the exact confusion
                           # this section's own comments are about.
+                          # The cs.rin.ru browser. Its own seam because its
+                          # claims are about phpBB's markup and about a refusal
+                          # that has to name a credential -- neither of which a
+                          # seam holding a fixture for another site can state.
+                          (zaku_check._csrin_checks, "csrin"),
+                          # The download queue. Separate from `csrin` because the
+                          # engine choice and the batch file are claims about
+                          # *this* tool, not about the board it was pointed at.
+                          (zaku_check._dlm_checks, "dlm"),
                         (zaku_check._onlinefix_checks, "onlinefix"),
                         (zaku_check._autocrack_checks, "autocrack"),
                           # The terminal front end. Its own seam because the
@@ -346,6 +355,50 @@ def run_fixes_checks() -> list[tuple[str, bool]]:
 
 # (label, file, old, new, a substring the guard check must contain)
 MUTATIONS = [
+    (
+        "dlm: `auto` stops preferring the external engines, so an installed "
+        "aria2 is never used and the built-in path is taken every time",
+        "dlm.py",
+        '    if wanted in ("", "auto"):\n'
+        '        for candidate in ("aria2", "surge"):\n'
+        '            if locate(candidate):\n'
+        '                return candidate\n'
+        '        return "builtin"',
+        '    if wanted in ("", "auto"):\n'
+        '        return "builtin"',
+        "dlm: auto picks aria2 when it is installed",
+    ),
+    (
+        "dlm: the aria2 batch drops the cookie, so every attachment from a "
+        "session-gated board is fetched as a guest and refused by the board",
+        "dlm.py",
+        '        if job.cookie:\n'
+        '            lines.append(f"  header=Cookie: {_check_header(job.cookie, \'the cookie\')}")',
+        '        if job.cookie:\n'
+        '            pass',
+        "dlm: the cookie and referer travel into the aria2 batch",
+    ),
+    (
+        "csrin: duplicate attachment links are queued twice, so one file is "
+        "fetched twice and the second copy is written under a suffixed name",
+        "csrin.py",
+        '        if not attachment_id or attachment_id in seen:\n'
+        '            continue',
+        '        if not attachment_id:\n'
+        '            continue',
+        "csrin: one attachment, deduplicated by its id",
+    ),
+    (
+        "csrin: a login page answers 200 and is read as a result page, so a "
+        "member forum reports no topics instead of asking for a session",
+        "csrin.py",
+        '    if status in (401, 403):\n'
+        '        return True\n'
+        '    lowered = (html or "").lower()\n'
+        '    return any(phrase in lowered for phrase in LOGIN_PHRASES)',
+        '    return False',
+        "csrin: a 200 page that says you must be logged in is a wall too",
+    ),
     (
         "web: the page is served with no Content-Security-Policy again, so a "
         "local page holding a game patcher can load any origin an injected "

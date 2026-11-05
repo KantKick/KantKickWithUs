@@ -635,6 +635,111 @@ def describe_upload_token(directory: Path | str = "") -> dict[str, Any]:
             "mode": oct(mode) if mode else ""}
 
 
+# ------------------------------------------------------------------ cs.rin.ru
+#
+# The fifth credential, and the same shape as the Hubcap key: one string, one
+# file. It is a **Cookie header**, not a single `name=value` pair, because the
+# board sets several (`phpbb3_*_sid`, `phpbb3_*_u`, a CDN cookie) and which of
+# them is load-bearing is not something to guess: pasting the header the browser
+# sent means the request carries exactly what a working browser did.
+#
+# **No login here, by policy and by practicality.** The form is a POST with a
+# `creation_time`/`form_token` pair and a captcha on a bad password, so a stored
+# password would mean this tool replaying somebody's login -- which is a
+# different thing from being handed a session. `HANDOVER.md` §2b records the
+# measurement behind needing one at all: the index is public, `f=20` is 401.
+
+CSRIN_FILE = "csrin-cookie"
+
+# Spelled out rather than imported from `csrin`, for the reason every other
+# environment name here is: `zaku_check`'s environment guard matches string
+# literals, and a read hidden behind an imported constant is a variable the
+# README table stops having to account for.
+CSRIN_ENV = "ZY_CSRIN_COOKIE"
+
+
+def csrin_cookie_path(directory: Path | str = "") -> Path:
+    """Where the stored cs.rin.ru cookie lives. Beside the others."""
+    where = Path(directory).expanduser() if directory else DEFAULT_DIR
+    return where / CSRIN_FILE
+
+
+def _read_csrin(directory: Path | str = "") -> dict[str, Any]:
+    """The cookie file as a dict, or `{}`. Never raises -- see `load()`."""
+    path = csrin_cookie_path(directory)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        log.warn(f"{path} could not be read ({exc}); continuing with no "
+                 f"cs.rin.ru session. Delete it to clear the state.")
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def store_csrin(value: str, *, directory: Path | str = "") -> Path:
+    """Write a cs.rin.ru cookie. Returns the path, never the value.
+
+    Refuses an empty one for the reason `store()` refuses an empty cookie:
+    writing `""` over a working credential destroys it and reports success.
+    """
+    token = (value or "").strip()
+    if not token:
+        raise ValueError("refusing to store an empty cs.rin.ru cookie: that "
+                         "would overwrite a working one and report success")
+    path = csrin_cookie_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"value": token, "stored": time.time()},
+                               indent=1), encoding="utf-8")
+    _tighten(path)
+    return path
+
+
+def load_csrin(directory: Path | str = "") -> str:
+    """The stored cookie, or `""`. The file only -- no environment read."""
+    token = _read_csrin(directory).get("value", "")
+    return token.strip() if isinstance(token, str) else ""
+
+
+def csrin_cookie(directory: Path | str = "") -> str:
+    """The cs.rin.ru cookie to send now, or `""` for none.
+
+    Two sources in the order `hubcap_key()` uses: an exported variable wins over
+    the file, so a machine that sets one is not silently overridden by a paste.
+    """
+    from_env = os.environ.get(CSRIN_ENV, "").strip()
+    if from_env:
+        return from_env
+    return load_csrin(directory)
+
+
+def drop_csrin(directory: Path | str = "") -> bool:
+    """Delete the stored cookie. False when there was none."""
+    path = csrin_cookie_path(directory)
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise OSError(f"{path} could not be removed: {exc}") from exc
+
+
+def describe_csrin(directory: Path | str = "") -> dict[str, Any]:
+    """What `zaku auth status` prints about cs.rin.ru. **No value, ever.**"""
+    path = csrin_cookie_path(directory)
+    mode = 0
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        pass
+    return {"service": "csrin", "path": str(path),
+            "present": bool(load_csrin(directory)), "exists": path.is_file(),
+            "from_env": bool(os.environ.get(CSRIN_ENV, "").strip()),
+            "mode": oct(mode) if mode else ""}
+
+
 # ---------------------------------------------------------------- lua.tools
 #
 # A session, not a credential string, because unlike Ryuu's cookie this one

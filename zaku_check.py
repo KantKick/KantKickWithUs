@@ -872,6 +872,282 @@ SCOUT_APPINFO = '''AppID 1070560 "Steam Linux Runtime 1.0 (scout)" {
 '''
 
 
+def _csrin_checks(record) -> None:
+    """`csrin`: the board's markup, its refusals, and the filenames it hands out.
+
+    Nothing here talks to cs.rin.ru. What is asserted is the part that can be
+    wrong without the site: how a phpBB topic row is read, which links count as
+    downloads, and the two ways a page can mean "you are not signed in". A check
+    that needs the board would be red whenever somebody else edited a template,
+    which is the reason `_onlinefix_checks` is written the same way.
+    """
+    _record = record
+    import urllib.error
+
+    import csrin as csr
+
+    # --- URL shapes. `sid` is the reader's session, so a link that keeps it is a
+    # link that only works for whoever copied it -- and writing it down is
+    # writing somebody's session id down.
+    _record("csrin: the search URL carries the term and searches titles",
+            "keywords=hollow+knight" in csr.search_url("hollow knight")
+            and "sf=titleonly" in csr.search_url("hollow knight"))
+    _record("csrin: a forum restriction and a page reach the query string",
+            "fid%5B%5D=22" in csr.search_url("x", "22")
+            and "start=50" in csr.search_url("x", "", 2))
+    _record("csrin: a topic URL is `t=` and nothing else",
+            csr.topic_url(123) == csr.BASE + "/viewtopic.php?t=123")
+    _record("csrin: a session id is stripped from a resolved link",
+            "sid" not in csr.absolute("./viewtopic.php?f=22&t=9&sid=deadbeef"))
+    _record("csrin: a topic id is read out of a link, and a bare id passes",
+            csr.topic_id_of("https://cs.rin.ru/forum/viewtopic.php?t=42") == "42"
+            and csr.topic_id_of("42") == "42")
+    _record("csrin: something that is not a topic is refused by name",
+            "not a topic" in _raises_text(lambda: csr.thread("not-a-topic")))
+
+    # --- a forum listing, in phpBB's own row shape
+    listing = (
+        '<dl class="row-item">'
+        '<dt><div class="list-inner">'
+        '<a href="./viewtopic.php?f=22&t=159676&sid=aa" '
+        'class="topictitle">Manifesto -- Steam3 generator</a>'
+        '<span class="posts">17</span><span class="views">4,203</span>'
+        '</div></dt></dl>')
+    rows = csr.topic_rows(listing)
+    _record("csrin: one row is one topic", len(rows) == 1, str(len(rows)))
+    _record("csrin: and its title, id, replies and views are read",
+            rows and rows[0].topic_id == "159676" and rows[0].replies == 17
+            and rows[0].views == 4203
+            and "Manifesto" in rows[0].title)
+    _record("csrin: and the session id does not survive into the topic's URL",
+            rows and "sid" not in rows[0].url)
+
+    # A search results page emits bare `topictitle` anchors with no `row-item`
+    # wrapper. A parser that demanded the wrapper would answer "no topics found"
+    # about a page full of topics.
+    search_page = ('<a href="./viewtopic.php?f=22&t=77&sid=b" '
+                   'class="topictitle">Portal 2 [Info]</a>')
+    found = csr.topic_rows(search_page)
+    _record("csrin: a search result without a row block still yields the topic",
+            len(found) == 1 and found[0].topic_id == "77")
+
+    # --- downloads and mirrors, and the difference between them
+    thread_page = (
+        '<div id="p1234" class="post">'
+        '<a href="./download/file.php?id=913&sid=aa">GFX.rar</a>'
+        '<a href="./download/file.php?id=913">a second label for one file</a>'
+        '<a href="https://pixeldrain.com/u/abc">pixeldrain mirror</a>'
+        '<a href="./viewtopic.php?f=22&t=77">next page</a>'
+        '<a href="https://cs.rin.ru/forum/memberlist.php?mode=viewprofile">x</a>'
+        '</div>')
+    files = csr.downloads_of(thread_page)
+    _record("csrin: one attachment, deduplicated by its id",
+            len(files) == 1 and files[0].attachment_id == "913")
+    _record("csrin: and its name comes from the link's label",
+            files and files[0].name == "GFX.rar", files[0].name if files else "")
+    _record("csrin: and the post that supplied it is recorded",
+            files and files[0].post_id == "1234")
+    mirrors = csr.links_of(thread_page)
+    _record("csrin: only the outside host counts as a mirror",
+            [link.host for link in mirrors] == ["pixeldrain.com"],
+            str([link.host for link in mirrors]))
+    _record("csrin: and an attachment is not also a mirror",
+            all("download/file.php" not in link.url for link in mirrors))
+
+    # --- a login wall is an answer, not an empty result. phpBB answers 200 with
+    # its login page as often as it answers 401, and a parser that trusted the
+    # status code alone would report "0 topics found" for a page it never saw.
+    _record("csrin: a 401 is a wall", csr.is_login_wall("", 401) is True)
+    _record("csrin: a 200 page that says you must be logged in is a wall too",
+            csr.is_login_wall("<p>You must be logged in to view this.</p>") is True)
+    _record("csrin: and a normal page is not",
+            csr.is_login_wall("<a class=\"topictitle\">Portal 2</a>") is False)
+
+    class _Boom:
+        def open(self, request, timeout=0):
+            raise urllib.error.HTTPError(request.full_url, 401,
+                                         "Unauthorized", {}, None)
+
+    _saved_opener = csr.opener
+    try:
+        csr.opener = lambda: _Boom()
+        _text = _raises_text(lambda: csr.fetch(csr.topic_url(1)))
+    finally:
+        csr.opener = _saved_opener
+    _record("csrin: the refusal names the credential that fixes it",
+            "zaku auth csrin" in _text, _text[:80])
+
+    # --- the label comes from somebody else's markup, so it is reduced to one
+    # path component before it is joined to a directory.
+    _record("csrin: a label cannot escape the directory it is written into",
+            csr.safe_name("../../etc/passwd") == "passwd",
+            csr.safe_name("../../etc/passwd"))
+    _record("csrin: and a label with nothing usable in it gets a fallback",
+            csr.safe_name("   ", "attachment-1") == "attachment-1")
+
+    # --- the command exists and argparse routes it, because a subcommand that
+    # argparse rejects is a feature nobody can reach.
+    import zakuro_cli as cli
+    parsed = cli.build_parser({}).parse_args(["csrin", "get", "159676", "--links"])
+    _record("csrin: `zaku csrin get` is a command, with --links",
+            parsed.func.__name__ == "cmd_csrin" and parsed.target == "159676"
+            and parsed.links is True)
+    _record("csrin: and `zaku auth csrin` is an auth action",
+            cli.build_parser({}).parse_args(["auth", "csrin"]).action == "csrin")
+
+
+def _dlm_checks(record) -> None:
+    """`dlm`: engine choice, the aria2 batch body, and a real local download.
+
+    The queue is exercised against `testserver`, which is a loopback socket and
+    not a network dependency. The two external engines are checked at the point
+    where this tool makes a claim about them -- the argument line and the batch
+    file -- rather than by running a binary the machine may not have.
+    """
+    _record = record
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import dlm as manager
+    import testserver
+
+    # --- engine choice. `auto` prefers the external engines, and an explicit
+    # engine that is missing degrades to the built-in one *saying so*.
+    _saved = manager.locate
+    try:
+        manager.locate = lambda engine: {"aria2": "C:/bin/aria2c.exe",
+                                         "surge": "C:/bin/surge.exe"}.get(engine, "")
+        _record("dlm: auto picks aria2 when it is installed",
+                manager.choose("auto") == "aria2")
+        manager.locate = lambda engine: ("C:/bin/surge.exe"
+                                         if engine == "surge" else "")
+        _record("dlm: and surge when only surge is",
+                manager.choose("auto") == "surge")
+        manager.locate = lambda _engine: ""
+        said: list[str] = []
+        _record("dlm: with neither installed the built-in engine is chosen",
+                manager.choose("auto") == "builtin")
+        _picked = manager.choose("aria2", said.append)
+        _record("dlm: an explicit engine that is missing says so and runs anyway",
+                _picked == "builtin" and said and "aria2" in said[0],
+                " | ".join(said)[:90])
+        said.clear()
+        _record("dlm: an unknown engine is named rather than crashing",
+                manager.choose("wget2", said.append) == "builtin"
+                and said and "wget2" in said[0])
+    finally:
+        manager.locate = _saved
+
+    # --- the aria2 batch file. It is a list of lines, so this is the boundary
+    # where a value becomes structure: a cookie with a line break in it would be
+    # a second option in somebody's batch.
+    job = manager.Job(url="https://host/a.zip", dest=Path("out/a.zip"),
+                      referer="https://cs.rin.ru/forum/", cookie="sid=abc")
+    body = manager.aria2_input([job])
+    _record("dlm: the aria2 batch names the file and its directory",
+            "dir=out" in body and "out=a.zip" in body
+            and "https://host/a.zip" in body,
+            body.replace("\n", " | ")[:90])
+    _record("dlm: the cookie and referer travel into the aria2 batch",
+            "header=Cookie: sid=abc" in body
+            and "header=Referer: https://cs.rin.ru/forum/" in body)
+    _record("dlm: a resumed file is asked for, not renamed beside itself",
+            "continue=true" in body and "auto-file-renaming=false" in body)
+    _record("dlm: a cookie with a line break is refused, not written",
+            "line break" in _raises_text(lambda: manager.aria2_input([
+                manager.Job(url="u", dest=Path("d"), cookie="a=1\nB: 2")])))
+    argv = manager.aria2_argv("aria2c", Path("jobs.txt"), connections=8)
+    _record("dlm: the aria2 argument line asks for 8 connections and resumes",
+            "-x8" in argv and "-s8" in argv and "--continue=true" in argv)
+
+    # --- surge's argument line, and the jobs it cannot be given
+    surge = manager.surge_argv("surge", Path("u.txt"), Path("out"))
+    _record("dlm: surge runs headless and exits when the batch is done",
+            "server" in surge and "--exit-when-done" in surge
+            and "--output" in surge)
+    _record("dlm: and is not handed a flag its documented surface lacks",
+            "--max-connections" not in surge, " ".join(surge))
+    attachment = manager.Job(url="https://cs.rin.ru/forum/download/file.php?id=9",
+                             dest=Path("out/GFX.rar"))
+    _record("dlm: a board attachment is not named from its URL",
+            manager.surge_eligible(attachment) is False)
+    _record("dlm: a plain mirror URL is",
+            manager.surge_eligible(manager.Job(
+                url="https://host/mirror.zip", dest=Path("out/mirror.zip"))))
+
+    # --- exit 0 with nothing written is a failure, not a success. This is the
+    # shape the external engines fail in when their daemon is missing or the
+    # port is taken, and reading the exit code alone would call it done.
+    _saved_run = manager.subprocess.run
+    try:
+        manager.subprocess.run = lambda *a, **k: SimpleNamespace(
+            returncode=0, stdout="", stderr="")
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = manager.Job(url="https://host/none.bin",
+                                  dest=Path(tmp) / "none.bin")
+            mapped = manager._aria2([missing], "aria2c", 4, lambda _l: None)
+            got = mapped[missing.url]
+            _record("dlm: aria2 exiting 0 having written nothing is a failure",
+                    got.ok is False and "wrote nothing" in got.reason,
+                    got.reason[:80])
+            mapped = manager._surge([missing], "surge", 4, lambda _l: None)
+            got = mapped[missing.url]
+            _record("dlm: and the same for surge",
+                    got.ok is False and "wrote nothing" in got.reason)
+    finally:
+        manager.subprocess.run = _saved_run
+
+    # --- a job already on disk is skipped, and a skip is not a download
+    with tempfile.TemporaryDirectory() as tmp:
+        there = Path(tmp) / "already.bin"
+        there.write_bytes(b"abc")
+        results = manager.run([manager.Job(url="https://host/already.bin",
+                                          dest=there)])
+        _record("dlm: a file already on disk is skipped, not re-fetched",
+                results and results[0].skipped and results[0].ok
+                and results[0].engine == "")
+
+    # --- a real queue: one good job and one dead one, against loopback. The
+    # second is the point -- a failure has to be reported *and* not stop the
+    # first, which is what "one job's failure never stops the rest" means.
+    payload = bytes(range(256)) * 2048               # 512 KiB, not compressible
+    server = testserver.Server(payload)
+    try:
+        port = server.httpd.server_address[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "good.bin"
+            bad = Path(tmp) / "bad.bin"
+            results = manager.run([
+                manager.Job(url=f"http://127.0.0.1:{port}/good.bin", dest=good),
+                manager.Job(url="http://127.0.0.1:1/bad.bin", dest=bad),
+            ], engine="builtin", connections=4)
+            by_name = {Path(r.dest).name: r for r in results}
+            _record("dlm: the built-in engine downloads the file it was given",
+                    by_name["good.bin"].ok
+                    and good.read_bytes() == payload, str(by_name["good.bin"].size))
+            _record("dlm: and a dead host fails alone, beside a good download",
+                    by_name["bad.bin"].ok is False
+                    and by_name["good.bin"].ok is True
+                    and bool(by_name["bad.bin"].reason),
+                    by_name["bad.bin"].reason[:60])
+            _record("dlm: the summary counts what happened rather than saying ok",
+                    "1 downloaded" in manager.summarise(results)
+                    and "1 failed" in manager.summarise(results),
+                    manager.summarise(results))
+    finally:
+        try:
+            server.httpd.shutdown()
+            server.httpd.server_close()
+        except Exception:                              # noqa: BLE001
+            pass
+
+    _record("dlm: `zaku download` is a command",
+            __import__("zakuro_cli").build_parser({}).parse_args(
+                ["download", "https://host/a.zip"]).func.__name__
+            == "cmd_download")
+
+
 def _scratch_checks(record) -> None:
     """`zaku_scratch`: the runner does not write into `%TEMP%`, and the sweep finds it.
 
@@ -10917,6 +11193,8 @@ def run() -> list[tuple[str, bool]]:
 
     _platform_checks(_record)
     _onlinefix_checks(_record)
+    _csrin_checks(_record)
+    _dlm_checks(_record)
 
     _manifest_source_checks(_record)
 
