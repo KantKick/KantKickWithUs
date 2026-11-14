@@ -346,10 +346,13 @@ code for the same manifest -- so they are not a credential and not a cache key.
 
 **What this changes is that the route is now a choice, and the choice has a
 price.** A request-code service is told which manifest ids are wanted. That is a
-list of the builds being chased, handed to somebody else's infrastructure, and it
-is why `--manifest-source` **defaults to `mirror`** and why `auto` falls back only
-on an absence rather than on a fault. See *Choosing where a manifest comes from* in
-`README.md`, and `gmrc.py` for the long form.
+list of the builds being chased, handed to somebody else's infrastructure. The
+default since 2026-11-05 is `auto`, and the price is bounded by the same rule that
+was already there: it falls back only on an absence, so the code service is asked
+only when the mirror **and** the archive both said they do not have the build. A
+fault is still reported rather than routed around, and `--manifest-source mirror`
+is the way to promise no third party is in the path at all. See *Choosing where a
+manifest comes from* in `README.md`, and `gmrc.py` for the long form.
 
 **One more measurement, for whoever reads this next.** The chunk fetch was tried
 and does not need a token either -- `GET https://steampipe.akamaized.net/depot/472871/chunk/<sha>`

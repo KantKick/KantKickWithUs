@@ -12,7 +12,13 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -1761,7 +1767,7 @@ MUTATIONS = [
         "zakuro_cli.py",
         "        except Refusal as exc:",
         "        except ZeroDivisionError as exc:",
-        "a refused --out is reported, not raised out of main()",
+        "is refused by the startup guard",
     ),
     (
         "refusal: what was refused is not recorded, so 'fix' and 'download' are "
@@ -2188,7 +2194,7 @@ MUTATIONS = [
         "session does not own",
         "zakuro_cli.py",
         "        sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root,\n"
-        "                                    getattr(ctx.args, \"manifest_source\", \"mirror\"),\n"
+        "                                    getattr(ctx.args, \"manifest_source\", \"auto\"),\n"
         "                                    plan.appid)",
         "        sidecar = None",
         "sidecar: a lua with no .manifest beside it fetches one, because asking "
@@ -2830,7 +2836,7 @@ MUTATIONS = [
         "plan.py",
         "    if unread:\n        plan.notes.append(",
         "    if False:\n        plan.notes.append(",
-        "and the plan says the platform rested on the name",
+        "a depot whose name places it says its platform rested on the name",
     ),
     (
         "manifest: the listing hands back the entries rather than their paths, "
@@ -3599,6 +3605,24 @@ MUTATIONS = [
         "does not fall back when the archive could not answer",
     ),
 
+    # ---- The default source, 2026-11-05
+    (
+        "manifest source: the flag's default is the mirror again, so the ladder "
+        "is reachable only when somebody asks for it by name",
+        "zakuro_cli.py",
+        '    manifestsrc.add_argument("--manifest-source", default="auto",',
+        '    manifestsrc.add_argument("--manifest-source", default="mirror",',
+        "and with no flag it is 'auto'",
+    ),
+    (
+        "manifest source: the option's own default is the mirror, so a library "
+        "caller gets one host while the command line gets the ladder",
+        "fetch.py",
+        '    manifest_source: str = "auto"',
+        '    manifest_source: str = "mirror"',
+        "a library caller that names none gets the ladder",
+    ),
+
     # ---- ManifestHub corroboration, 2026-10-22
     (
         "keys: a disagreement is resolved in ManifestHub's favour, so the pool's "
@@ -3694,7 +3718,7 @@ MUTATIONS = [
         "        language = (_first_str(body.get(\"language\"))\n"
         "                    or _first_str(vdf.get(body, \"config\", \"language\")))",
         "        language = _first_str(body.get(\"language\"))",
-        "language pack whose name says nothing",
+        "config/language marks a pack whose name says nothing",
     ),
     (
         "appinfo: `config/osarch` is not read, so the 64-bit depot cannot be told "
@@ -3963,6 +3987,156 @@ def _clear_bytecode() -> None:
             stale.unlink(missing_ok=True)
 
 
+def _build_tree(tree: Path) -> None:
+    """One worker's copy of this directory: sources copied, the bulk linked.
+
+    **The `.py` files are real copies and everything else may be a hard link,
+    because the driver only ever writes sources.** A mutation edits a module and
+    restores it; no fixture is written, so a link to one is safe and a 220 MB
+    zip is not copied eight times for a sweep. `os.link` is not always available
+    across volumes, which is why the copy is still there as the fallback rather
+    than as an assumption.
+    """
+    for src in HERE.iterdir():
+        if src.name in (".git", ".backup", "__pycache__"):
+            continue
+        if src.name.endswith(".zaku-red") or src.suffix == ".pyc":
+            continue
+        dst = tree / src.name
+        if src.is_dir():
+            shutil.copytree(src, dst, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        elif src.suffix == ".py" or src.stat().st_size < (4 << 20):
+            shutil.copyfile(src, dst)
+        else:
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copyfile(src, dst)
+
+
+def _sweep(jobs: int, total: int, only: str | None) -> int:
+    """Measure `total` mutations as `jobs` children, one copy of the tree each.
+
+    **Why copies and not threads in one tree.** A mutation edits a module in
+    place and the measuring child imports it, so two mutations running in the
+    same tree at the same time means one of them is measured against the other's
+    edit -- a verdict about a tree that never existed, which is the same class of
+    wrong answer `_clear_bytecode` exists to prevent and much harder to see.
+    A copy per worker costs about 4 MB of sources and keeps the serial driver's
+    property exactly: the only thing a mutation can affect is the file it
+    edited.
+
+    **The copies also make the real tree read-only for the length of a sweep.**
+    The serial run cannot say that: killed hard, it leaves a `.zaku-red` marker
+    and a mutated module behind, and the next run's repair pass is what rescues
+    it. Here the marker is written inside a throwaway copy, so a kill costs the
+    copies and nothing else.
+
+    **What it costs is said out loud rather than hidden:** every worker runs its
+    own baseline, so eight workers pay the ~55 s gate eight times over (in
+    parallel), and each worker's log carries its own baseline line. The slices
+    are strided (`selected[i::jobs]`) rather than contiguous, so a run killed
+    half-way has spread its coverage across the list instead of finishing one
+    module's mutations and stopping.
+
+    **A clean sweep deletes its own logs**, which reads as a loss until you see
+    what the alternative costs: every run would leave a `zaku-sweep-*` directory
+    in `%TEMP%` for the residue pass to report, and a sweep that reports residue
+    on a good day is a sweep nobody reads on a bad one. The logs are kept when a
+    worker failed or a mutation went unmeasured -- that is when they are the only
+    record of which check did not fire -- and the path is printed.
+    """
+    root = Path(tempfile.mkdtemp(prefix="zaku-sweep-"))
+    trees = [root / f"w{i}" for i in range(jobs)]
+    logs = [root / f"worker-{i}.log" for i in range(jobs)]
+    handles: list[io.TextIOWrapper] = []
+    kids: list[subprocess.Popen] = []
+    # Kept only when something went wrong, because that is when the logs are
+    # evidence rather than litter. A clean sweep must leave `%TEMP%` as it found
+    # it: `zaku-sweep-` is in `zaku_scratch.RESIDUE_PREFIXES`, so anything left
+    # behind is reported by the residue pass and exits 1.
+    keep = True
+    try:
+        for tree in trees:
+            tree.mkdir()
+            _build_tree(tree)
+        print(f"--jobs {jobs}: {total} mutations over {jobs} copies of the "
+              f"tree, under {root}", flush=True)
+        for i, (tree, log_path) in enumerate(zip(trees, logs)):
+            handle = log_path.open("w", encoding="utf-8")
+            handles.append(handle)
+            cmd = [sys.executable, str(tree / "_redability.py"),
+                   "--slice", f"{i}/{jobs}"]
+            if only:
+                cmd += ["--only", only]
+            kids.append(subprocess.Popen(
+                cmd, cwd=str(tree), stdout=handle,
+                stderr=subprocess.STDOUT,
+                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1")))
+        print(f"   one log per worker: {root}*.log", flush=True)
+        began = time.time()
+        codes = [kid.wait() for kid in kids]
+        failed = [code for code in codes if code]
+        for handle in handles:
+            handle.close()
+
+        red = blind = unmeasured = skipped = 0
+        loud: list[str] = []
+        for log_path in logs:
+            try:
+                text = log_path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                print(f"  ** {log_path.name} is unreadable ({exc})")
+                blind += 1
+                continue
+            for line in text.splitlines():
+                if line.startswith("  RED  "):
+                    red += 1
+                elif line.startswith("  SKIP (pattern gone)"):
+                    skipped += 1
+                    loud.append(f"{log_path.name}: {line.strip()}")
+                elif line.startswith("  ** NOT RED **"):
+                    blind += 1
+                    loud.append(f"{log_path.name}: {line.strip()}")
+                elif line.startswith("  !! NOT MEASURED"):
+                    unmeasured += 1
+                    loud.append(f"{log_path.name}: {line.strip()}")
+                elif line.startswith(("  **", "  BASELINE")):
+                    loud.append(f"{log_path.name}: {line.strip()}")
+
+        print(f"   {len(kids)} workers finished in "
+              f"{(time.time() - began) / 60:.0f} min; red {red} from their logs",
+              flush=True)
+        for line in loud:
+            print(f"   {line}")
+        print()
+        # The same two sentences the serial run ends on, and for the same reason:
+        # a mutation nobody measured must not be counted as one that went red.
+        if unmeasured:
+            print(f"** {unmeasured} mutation(s) were never measured: the child "
+                  f"ran none of the checks, so there is no verdict for them **",
+                  flush=True)
+        missing = blind + unmeasured + skipped
+        print(f"{total - missing} of {total} mutations went red", flush=True)
+        if failed:
+            print(f"  ** {len(failed)} worker(s) exited non-zero "
+                  f"({', '.join(str(c) for c in failed)}); their logs are in "
+                  f"{root}")
+        keep = bool(missing or failed)
+        if keep:
+            print(f"   the logs are kept at {root}", flush=True)
+        return 1 if keep else 0
+    finally:
+        for handle in handles:
+            with contextlib.suppress(Exception):
+                handle.close()
+        for tree in trees:
+            shutil.rmtree(tree, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 def main() -> int:
     if "--emit" in sys.argv:
         # The child half: print the names that failed, one per line, on stdout.
@@ -3991,11 +4165,6 @@ def main() -> int:
         return 0
 
     _clear_bytecode()
-
-    import json
-    import os
-    import subprocess
-    import time
 
     # **Repair anything a killed run left behind, before the *baseline*, not just
     # before the mutations.** It used to run after the baseline, and the two
@@ -4058,6 +4227,43 @@ def main() -> int:
                   f"mutation labels")
             return 1
         print(f"--only {_only!r}: {len(selected)} of {len(MUTATIONS)} mutations")
+
+    # **`--slice i/N` takes every Nth mutation from `i`**, and it exists for
+    # `--jobs` to pass to its children: N of them, one copy of the tree each,
+    # each measuring its own share. A slice that lands on nothing is refused here
+    # for the same reason `--only` refuses -- "0 of 0 went red" is a sentence that
+    # reads as a clean run and means the opposite.
+    if "--slice" in sys.argv:
+        try:
+            _i, _n = (int(part) for part in
+                      sys.argv[sys.argv.index("--slice") + 1].split("/"))
+        except (IndexError, ValueError):
+            print("  ** --slice needs I/N, e.g. 0/8")
+            return 1
+        if _n < 1 or not 0 <= _i < _n:
+            print(f"  ** --slice {_i}/{_n} is not a slice of {_n} parts")
+            return 1
+        selected = selected[_i::_n]
+        print(f"--slice {_i}/{_n}: {len(selected)} of the selected mutations")
+        if not selected:
+            print(f"  ** --slice {_i}/{_n} selected no mutation")
+            return 1
+
+    # **`--jobs N` makes this process the parent of N slices and nothing else.**
+    # A parent that also measured would be measuring a tree one of its children
+    # was editing, which is the failure the copies exist to prevent.
+    _jobs = 1
+    if "--jobs" in sys.argv:
+        try:
+            _jobs = int(sys.argv[sys.argv.index("--jobs") + 1])
+        except (IndexError, ValueError):
+            print("  ** --jobs needs a number, e.g. 8")
+            return 1
+        if not 1 <= _jobs <= 32:
+            print(f"  ** --jobs {_jobs} is outside 1..32")
+            return 1
+    if _jobs > 1 and "--slice" not in sys.argv:
+        return _sweep(min(_jobs, len(selected)), len(selected), _only)
 
     # `run_fixes_checks()` was called twice here as well -- once for the failures
     # and again, in the f-string, only to get a count for the denominator. It

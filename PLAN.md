@@ -216,6 +216,12 @@ so an abandoned mutation is found and repaired rather than silently measured; an
 either a longer timeout or a `--only` filter, because the full run now exceeds
 120 s. See PLAN §0.1 and README §Open bugs, 2026-10-12.
 
+**Landed, the last piece on 2026-11-05:** `--jobs N` runs the sweep as N
+children over N throwaway copies of the tree, so the full sweep is about an hour
+rather than six and the real tree is never written while one runs. `--slice i/N`
+is the child half of it. The serial path is untouched, because it is the one
+whose markers the repair pass depends on.
+
 #### New seams — for whatever is built here
 
 A new seam goes in **`run()` in `zaku_check.py` *and* in the seam list in
@@ -827,14 +833,14 @@ entry. One mirror being down took down every `.lua`-package download, and
 `PLAN.md` section 5 has said so since it was written.
 
 There are now **four** routes, and which one runs is the operator's choice
-(`--manifest-source {mirror,archive,cdn,auto}`, default `mirror`):
+(`--manifest-source {mirror,archive,cdn,auto}`, default `auto`):
 
 | | what it is | in the path |
 |---|---|---|
-| `mirror` | `manifest.luastools.xyz` -- unchanged, and the default | the mirror |
+| `mirror` | `manifest.luastools.xyz` -- unchanged, and one host with no fallback | the mirror |
 | `archive` | the Internet Archive's per-file snapshot of ManifestHub, keyed by app | the archive |
 | `cdn` | a request code from a third-party service, then the manifest from Valve's own content host | the request-code service |
-| `auto` | the mirror, then the archive, then the content host | each only if the one before it said it did not have that build |
+| `auto` | **the default** -- the mirror, then the archive, then the content host | each only if the one before it said it did not have that build |
 
 **The correction this rests on is in `HANDOVER.md` section 2b**: a request code
 does **not** have to come from Steam, and `cdn.py`'s own claim that it cannot

@@ -112,10 +112,12 @@ class Options:
     library: str = ""
     connections: int = 0
     # Where a manifest is fetched from when the package does not carry one.
-    # `mirror` is the default and is what this tool has always done; `cdn` and
-    # `auto` are the request-code route, which is a third party in the path and
-    # is therefore the operator's decision rather than the tool's.
-    manifest_source: str = "mirror"
+    # `auto` is the default. It asks the mirror first and leaves it only when the
+    # mirror *answered* that it does not have that build; a mirror that could not
+    # answer is still reported rather than routed around. That is what keeps a
+    # third party out of the path in the ordinary case, and it is the whole of
+    # what the ladder is for -- `fetch_manifest` has the long form.
+    manifest_source: str = "auto"
     # Flags handed straight to DepotDownloaderMod, already resolved by
     # `zakuro_cli.depots_extra_flags`. This is what makes `-cellid` and
     # `-use-lancache` reachable from `zaku get` at all: `_run_depot` builds its
@@ -279,13 +281,15 @@ def build(package: provider_mod.Package, options: Options,
 # ---------------------------------------------------------- where a manifest comes from
 #
 # There is more than one place a manifest can be fetched from, and which one is
-# used is the operator's choice, not this tool's. The default is the one that
-# has always been used and needs nothing but one HTTPS GET.
+# used is the operator's choice. The default is `auto` -- the mirror, then the
+# two routes behind it -- and a later route is reached only where the one before
+# it said it did not have the build, so an ordinary fetch is still one HTTPS GET
+# to a host that needs no key and puts no third party in the path.
 MANIFEST_SOURCES = ("mirror", "archive", "cdn", "auto")
 
 
 def fetch_manifest(depot_id: int, manifest_id: int, out: str = "",
-                   source: str = "mirror",
+                   source: str = "auto",
                    app_id: int = 0) -> tuple[bytes | None, str]:
     """Manifest bytes for one build, from the source the operator chose.
 
@@ -293,10 +297,10 @@ def fetch_manifest(depot_id: int, manifest_id: int, out: str = "",
 
     | source | what it does |
     |---|---|
-    | `mirror` | the mirror, and nothing else. **The default**, and byte-for-byte what this tool has always done |
+    | `mirror` | the mirror, and nothing else. Byte-for-byte what this tool has always done, and one host with no fallback |
     | `archive` | the Internet Archive's snapshot of the ManifestHub repository -- a second host, no key, no account, no token. **It needs the app id**, because a depot id does not imply the app that owns it |
     | `cdn` | the request-code route: a code from a third-party service, then the manifest from Valve's own content host. `gmrc.py` has the long form, and the reasons it is not the default |
-    | `auto` | the mirror, then the archive, then the content host |
+    | `auto` | **The default.** The mirror, then the archive, then the content host, each only when the one before it said it did not have the build |
 
     **`auto` falls back only on an absence, not on a fault.** A mirror that
     answered and did not have the build is an absence, and the next route is
@@ -388,7 +392,7 @@ def _route(source: str, app_id: int = 0
 
 
 def manifest_listing(out: str, sidecars: dict[int, Path] | None = None,
-                     source: str = "mirror", app_id: int = 0,
+                     source: str = "auto", app_id: int = 0,
                      ) -> Callable[[int, int, str], tuple[list[str], str]]:
     """A depot's own file listing, for `plan.build_plan` to weigh.
 
@@ -1173,7 +1177,7 @@ def log_event(path: Path | str | None, event: dict[str, Any]) -> None:
 # --------------------------------------------------------------- one depot
 
 def _manifest_for(row: plan_mod.DepotPlan, out: Path,
-                  source: str = "mirror",
+                  source: str = "auto",
                   app_id: int = 0) -> tuple[Path | None, str]:
     """The manifest file for one depot, from a sidecar or from the mirror.
 

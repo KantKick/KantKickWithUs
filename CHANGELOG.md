@@ -4,18 +4,97 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2689** distinct: `zaku_check` 2175, read off the
-2026-11-05 run -- **2175 passed, no environment failures** -- which already
+Repo: this directory. Tests: **2693** distinct: `zaku_check` 2179, read off the
+2026-11-14 run -- **2179 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
 `buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
 reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2722** with `manifest_check` 48,the one suite that is genuinely additional. **2737** with `manifest_check` 48. Mutations
-**366**; 7 aimed at the terminal front
+and therefore cannot run on a bare machine. **2723** with `manifest_check` 48,the one suite that is genuinely additional. **2738** with `manifest_check` 48. Mutations
+**368**, all red as of 2026-11-14 (`--jobs 8`, 72 min); 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
 
+> **2026-11-14, the sweep runs in parallel, and six mutations that had never
+> been red are red.**
+> 368 mutations took 5.6 h in one pass. `--jobs N` now takes N throwaway copies
+> of the tree under `%TEMP%/zaku-sweep-*`, runs `python <copy>/_redability.py
+> --slice i/N` in each, and merges the N logs into the same two sentences:
+> **368 mutations in 72 minutes at `--jobs 8`**. A clean run deletes its copies;
+> a run with a survivor keeps them and prints the path, because that is the run
+> whose logs are worth reading, and a mutation is measured against a copy so an
+> edit to `zaku_check.py` cannot change the source under a worker. `zaku-sweep-`
+> is in `zaku_scratch.RESIDUE_PREFIXES` for the run that gets killed.
+>
+> **362 of 368 went red in the one full parallel run, and the other six were
+> red one at a time after the fixes below.** Two of the six were the driver's
+> own text and three were real gaps -- which is the ratio to expect, and the
+> reason the tally alone is not the result:
+>
+> - `queue stream: a change is counted but no reader is woken` -- `Job._touch`
+>   dropping `notify_all` left every check green, because the front-end check
+>   follows the *queue* (a job announces itself through `_on_change`) and never
+>   blocks in `Job.wait_for_change`. A reader that follows one job is the only
+>   thing that can see the missing notify, and it now does: woken in under
+>   `STREAM_INTERVAL * 0.75`, or 3 s of nothing.
+> - `refusal: the early --out refusal escapes main()` -- `getraw` is exempt from
+>   the startup guard and refused one level down in `_fetch_options`, so the
+>   check that drove it stayed green while `_main`'s `except Refusal` was
+>   replaced by a handler that never matches. Driven now through `depots --out
+>   <library>`, a command the guard owns; a library `--out` then prints the
+>   sentence and returns 1 instead of the interpreter printing the label.
+> - `ryuufixes: a download with no credential asks the server anyway` -- the
+>   only check was that the refusal is worded well; nothing asserted that the
+>   request was never sent. It patches `urlopen` now and asserts both routes
+>   stayed silent, because a credential check that runs after the request is a
+>   log line, not a guard.
+> - `manifest: the plan stops naming the depots whose manifest it could not
+>   read` and `appinfo: config/language is not read` **were covered** -- the
+>   checks fired. The driver counts a mutation red only when a fired check name
+>   *contains* the mutation's expected sentence, and both expected a label that
+>   had since been reworded, so a covered mutation was reported as an escaped
+>   one. Patterns corrected; "fired instead" in the log is what makes that
+>   visible rather than guessed at.
+> - `sidecar: a lua with no .manifest beside it` was **SKIP (pattern gone)**:
+>   its old text still named `"mirror"` after the default became `"auto"`, so it
+>   measured nothing and said so only in the one word SKIP. Repaired and red. A
+>   sweep's SKIP count is not part of its pass count and has to be read.
+>
+> The three new checks make `zaku_check` 2179 passed, 0 failed.
+>
+> **2026-11-05, the ladder becomes the default, and a mirror outage stops
+> deciding whether a download starts.**
+> `--manifest-source` defaulted to `mirror` -- one host -- so `auto` (the
+> mirror, then the archive, then the content host) was reachable only by asking
+> for it by name. That default was the single point of failure the ladder was
+> built to remove: `manifest.luastools.xyz` answers nothing for one build and
+> every `.lua`-package download that needs it stops, with a second host and a
+> request-code route sitting behind a flag nobody had passed.
+>
+> **What bounds the cost is a rule that was already there.** `auto` leaves the
+> mirror on an *absence* -- the mirror answered that it does not have that build
+> -- and never on a fault, so a mirror that is busy or broken is still reported
+> rather than routed around. The request-code service is therefore told about a
+> build only when the mirror **and** the archive both said they do not have it.
+> `--manifest-source mirror` is still one word away for a session that wants no
+> third party in the path at all.
+>
+> **Three defaults, not one, and only two are visible.** The parser's default
+> (`zakuro_cli.py`) and `fetch.Options`' default are separate lines, and a
+> library caller names neither -- so a revert of either is invisible from the
+> command line. Each has its own check now. **12 of 12 `manifest source`
+> mutations red**, the ten that were there plus the two added here; suite
+> **2176 passed, 0 failed**.
+>
+> **One check had to stop relying on the default, and that is a finding.** The
+> "a mirror with nothing yields None" check stubbed `cdn.http_get` with a
+> signature that predates the `retry_after` argument; under `auto` its second
+> route reached that stub and the suite died with a `TypeError` instead of a red
+> check. The route is now named in the call, because the check is about the
+> mirror's answer and not the ladder's -- and a stub that crashes takes the seam
+> with it, which is the class `_redability.py` already warns about.
+>
 > **2026-11-05, parts in flight, and a sixth host with a presigned plan.**
 > `zaku upload` sent a chunked file one part at a time, which on a 40 GB archive
 > is one round trip per part spent waiting rather than moving bytes. The parts

@@ -611,10 +611,10 @@ zaku get 472870 --provider ./472870.lua --manifest-source cdn
 
 | value | where the manifest comes from | who is in the path |
 |---|---|---|
-| `mirror` | `https://manifest.luastools.xyz/m/{depot}/{manifest}` — **the default**, and byte-for-byte what this tool has always done | the mirror |
+| `mirror` | `https://manifest.luastools.xyz/m/{depot}/{manifest}` — byte-for-byte what this tool has always done, and one host with no fallback | the mirror |
 | `archive` | the Internet Archive's snapshot of ManifestHub: `.../manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest` | the archive |
 | `cdn` | a request code from a third-party service, then the manifest from `steampipe.akamaized.net` | the request-code service, and Valve |
-| `auto` | the mirror, then the archive, then the content host | the mirror, and each later host only if it is needed |
+| `auto` | **the default** — the mirror, then the archive, then the content host | the mirror, and each later host only if it is needed |
 
 **`auto` falls back only on an absence, not on a fault.** A mirror that
 answered and did not have the build is an absence, and the next route is worth
@@ -641,6 +641,12 @@ the mirror's: depot 658621 / manifest 2378265908064537538, 140,655 bytes, sha256
 `zaku plan`, `zaku auto` and `zaku luatools`; `defaults.manifest_source` in
 `config.json` sets it for good; the flag beats the file. `zaku provider` reports
 the source in force and what each one costs, without downloading anything.
+
+**The default is `auto`, and it costs nothing in the ordinary case.** A mirror
+that has the build is the only host asked; the ladder moves only when the mirror
+answers that it does not have that build. A mirror that *could not answer* is
+still a fault and is still reported, so the default does not hand a request-code
+service a list of builds to chase just because a host was busy.
 
 **What it costs, plainly.** The request-code service is told which manifest ids
 are wanted, which is a list of the builds being chased. The codes are
@@ -4014,7 +4020,8 @@ python manifest_check.py #  48 checks against two real manifests
 python textual_check.py  #  32 checks, the terminal front end; needs `textual` installed
 python buildinfo_check.py# 187 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
-python _redability.py    # 354 mutations, each shown to turn a check red
+python _redability.py    # 368 mutations, each shown to turn a check red
+python _redability.py --jobs 8   # the same sweep, eight at a time, about an hour
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
@@ -4068,8 +4075,22 @@ how many it refused: the baseline is **1029 checks, 0 failed, ~55 s, 53 refused
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
-The full sweep is therefore bounded, not hung: **354 mutations × ~55 s ≈ 5.4
-hours**, so it is a background run. `--only` remains the thing a commit needs.
+The full sweep is therefore bounded, not hung: **368 mutations × ~55 s ≈ 5.6
+hours** in one process, so it is a background run. `--only` remains the thing a
+commit needs.
+
+**`--jobs N` measures N of them at once, and the copies are the whole reason it
+is safe.** A mutation edits a module in place and the measuring child imports
+it, so two mutations in one tree at the same time means one of them is measured
+against the other's edit — a verdict about a tree that never existed, and much
+harder to see than a crash. `--jobs` therefore builds N throwaway copies of the
+directory under `%TEMP%` (sources copied, everything else hard-linked where the
+volume allows, so the 220 MB fixture zip is not duplicated) and runs one child
+per copy on a strided share of the list. The copies cost about 4 MB each and buy
+two things: the arithmetic is N times the throughput, and **the real tree is not
+written at all while a parallel sweep runs** — a kill costs the copies and not a
+marker in `zaku/`. `--slice i/N` is the child half of that and is not meant to be
+typed by hand.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
 something. Give it the package, and it checks **every depot in it**:

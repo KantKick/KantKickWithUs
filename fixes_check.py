@@ -1797,6 +1797,46 @@ def _ryuu_checks(_record: Callable[[str, bool, str], None]) -> None:
     _record("ryuufixes: a dry run needs no credential at all",
             planned.name == "x.zip", str(planned))
 
+    # **`request` refuses without a credential too, and without a socket.** That
+    # guard is a second `if not auth:` in `request`, so the download check above
+    # cannot see it: with this one turned off the request went out, and the only
+    # thing left to stop it was the server answering somebody else's 401 -- the
+    # wrong sentence for a credential that was never supplied.
+    _asked: list = []
+
+    class _Queued:
+        status = 200
+
+        def read(self, _n: int = -1) -> bytes:
+            return b"queued for the next run"
+
+        def __enter__(self) -> "_Queued":
+            return self
+
+        def __exit__(self, *_exc) -> bool:
+            return False
+
+    def _send(asked, timeout=60):
+        _asked.append(getattr(asked, "full_url", str(asked)))
+        return _Queued()
+
+    real_request_open = ryuufixes.urllib.request.urlopen
+    ryuufixes.urllib.request.urlopen = _send
+    try:
+        ryuufixes.request("game", 440)
+        request_said = ""
+    except ryuufixes.Unauthenticated as exc:
+        request_said = str(exc)
+    except Exception as exc:  # noqa: BLE001 - the wording is the check
+        request_said = f"wrong type: {exc}"
+    finally:
+        ryuufixes.urllib.request.urlopen = real_request_open
+    _record("ryuufixes: a request with no credential is refused before it is "
+            "sent, and the refusal names both routes",
+            not _asked and "session cookie" in request_said
+            and ryuufixes.KEY_HEADER in request_said,
+            f"sent={_asked} said={request_said[:90]}")
+
     # **A 401 says which credential was spent.** It used to tell everybody to
     # paste a cookie, which is the wrong instruction for somebody holding a key.
     # `urlopen` is patched rather than `_get`, because `_get` is what turns a 401

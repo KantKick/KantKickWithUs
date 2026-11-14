@@ -2559,8 +2559,8 @@ def _manifest_source_checks(record) -> None:
     _record("manifest source: the flag reaches the parser",
             _parser.parse_args(["get", "--manifest-source", "cdn"]
                                 ).manifest_source == "cdn")
-    _record("manifest source: and with no flag it is the mirror",
-            _parser.parse_args(["get"]).manifest_source == "mirror")
+    _record("manifest source: and with no flag it is 'auto'",
+            _parser.parse_args(["get"]).manifest_source == "auto")
 
     _refused = False
     import contextlib                                           # noqa: PLC0415
@@ -2586,12 +2586,21 @@ def _manifest_source_checks(record) -> None:
     _record("manifest source: the option carries the choice to the route",
             _opts.manifest_source == "cdn", _opts.manifest_source)
 
+    # The default is a second place the choice can be wrong: the parser's default
+    # and the option's default are separate lines, and a library caller names
+    # neither, so one of them reverting to a single host would be invisible from
+    # the command line.
+    _default_opts = _fetch_mod.Options()
+    _record("manifest source: a library caller that names none gets the ladder",
+            _default_opts.manifest_source == "auto",
+            _default_opts.manifest_source)
+
     # And the command that reports it.
     _said: list[str] = []
     with log_mod.using_sink(_said.append):
         _cli("provider")
     _record("manifest source: `zaku provider` reports the source in force",
-            any("manifest source: mirror" in line for line in _said),
+            any("manifest source: auto" in line for line in _said),
             "; ".join(_said[-3:])[:96])
 
 
@@ -4943,6 +4952,38 @@ def _webapp_checks(record, web_mod, parser) -> None:
             _gate.set()
             _conn.close()
 
+        # **A job's own readers are woken by a line too, and that is a second
+        # condition.** The stream above watches the *queue* -- a job announces
+        # itself to the queue through `_on_change` -- so `Job._touch` counting a
+        # change and forgetting `notify_all` left every check here green: the
+        # number the page compares moved anyway. A reader that follows one job
+        # blocks in `Job.wait_for_change`, and without the notify it waits out
+        # its whole timeout for a line it already had.
+        _lonely = jobs_mod.Job(id="wake", index=0, title="wake")
+        _seen_revision = _lonely.revision
+        _woke: list = []
+
+        def _follow():
+            _woke.append(_lonely.wait_for_change(_seen_revision, 3.0))
+
+        _watcher = _threading.Thread(target=_follow, daemon=True)
+        _watcher.start()
+        # Long enough that the reader is inside `wait`, not merely started: a
+        # wake that lands before the wait begins is not the notification being
+        # measured here. The clock starts after that pause, because the pause is
+        # the check's own and belongs in neither the pass nor the failure.
+        _time.sleep(0.3)
+        _started = _time.monotonic()
+        _lonely.append("a line nobody polled for")
+        _watcher.join(3.0)
+        _elapsed = _time.monotonic() - _started
+        record("web: a job's own readers are woken by a line, not by their "
+               "timeout",
+               bool(_woke) and _woke[0] > _seen_revision
+               and _elapsed < jobs_mod.STREAM_INTERVAL * 0.75,
+               f"{round(_elapsed, 3)}s, revision {_seen_revision} -> "
+               f"{_woke[0] if _woke else _lonely.revision}")
+
         # --- the fix panel: one catalogue, one title, one row per entry -------
         #
         # The route runs the real command with `--json --dry-run`, so these
@@ -7002,6 +7043,30 @@ def _guard_refusal_checks(record) -> None:
            "--app-id is required" in _raw_out
            and "Steam library" not in _raw_out,
            _raw_out[:140])
+
+    # **The startup guard's own handler is what prints for the commands it
+    # guards.** The check above drives `getraw`, which is exempt from that guard
+    # and refused one level down in `_fetch_options`, so it stayed green while
+    # `_main`'s `except Refusal` was swapped for a handler that never matches: a
+    # `zaku depots --out <library>` then escaped `main()` and the interpreter
+    # printed the label alone. Driven here through a command the guard owns --
+    # `fix` and `owned` take no `--out` at all (`--out` rides on `common`), so
+    # neither can reach that branch; `depots` declares it and is not exempt.
+    _fix_code = 0
+    _fix_err = io.StringIO()
+    _fix_escaped = None
+    with contextlib.redirect_stdout(io.StringIO()), \
+            contextlib.redirect_stderr(_fix_err):
+        try:
+            _fix_code = zakuro_cli.main(["depots", "--out", str(lib)])
+        except SystemExit as exc:
+            _fix_escaped = exc
+    _fix_out = _fix_err.getvalue()
+    record("fix: a library --out on a guarded command is refused by the "
+           "startup guard, so the sentence prints and not the label",
+           _fix_escaped is None and _fix_code == 1
+           and "Point --out somewhere else" in _fix_out,
+           f"escaped={_fix_escaped!r} code={_fix_code} {_fix_out[:120]}")
 
     record("fix: a library --out does not refuse `zaku info`, which writes nothing",
            "Steam library" not in through_main(
@@ -12093,10 +12158,14 @@ def run() -> list[tuple[str, bool]]:
                                            bare_row.manifest_id))
 
     # And a mirror with nothing must not be papered over with a bad path.
+    # The route is named because `auto` is the default and this check is about
+    # the mirror's answer, not the ladder's: left to the default it would test
+    # three stubs and report whichever of them happened to decide.
     cdn.http_get = lambda url, timeout=0, headers=None: b"<html>nope</html>"
     try:
         nothing, where_none = fetch_mod._manifest_for(bare_row,
-                                                      _fixture({"o2/.keep": ""}))
+                                                      _fixture({"o2/.keep": ""}),
+                                                      "mirror")
     finally:
         cdn.http_get = real_get
     _record("get: a mirror with nothing yields None, not a directory",

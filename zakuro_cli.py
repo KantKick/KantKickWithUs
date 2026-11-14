@@ -814,7 +814,7 @@ def _plan_from_lua(ctx: Context, lua: Path, out_root: Path | str = ""):
         # Fetched when absent, not merely reported missing: see the docstring
         # above for what asking Steam by number costs.
         sidecar = _manifest_sidecar(depot_id, manifest, lua, out_root,
-                                    getattr(ctx.args, "manifest_source", "mirror"),
+                                    getattr(ctx.args, "manifest_source", "auto"),
                                     plan.appid)
         if sidecar is not None:
             manifest_files[depot_id] = sidecar
@@ -2099,7 +2099,7 @@ def cmd_luatools(ctx: Context) -> int:
                 fetched = _manifest_sidecar(entry.depot_id, entry.manifest_id,
                                             pkg.lua, ctx.root,
                                             getattr(ctx.args, "manifest_source",
-                                                    "mirror"),
+                                                    "auto"),
                                             (plan.appid if plan else 0)
                                             or asked_appid)
                 if fetched is not None:
@@ -4500,7 +4500,7 @@ def _fetch_options(ctx: Context, *, dry_run: bool = False,
         depotkey=ctx.args.depotkey,
         keys_file=ctx.args.keys_file,
         entitlement_mode=ctx.args.entitlement,
-        manifest_source=getattr(ctx.args, "manifest_source", "mirror") or "mirror",
+        manifest_source=getattr(ctx.args, "manifest_source", "auto") or "auto",
         use_app_info=ctx.args.app_info,
         steam_root=ctx.args.steam_root,
         library=getattr(ctx.args, "library", ""),
@@ -4922,7 +4922,7 @@ def cmd_provider(ctx: Context) -> int:
         # the one place the choice is visible without a download, because the
         # other two sources are not "providers" in this sense -- they are
         # routes to the same bytes.
-        _source = getattr(ctx.args, "manifest_source", "mirror") or "mirror"
+        _source = getattr(ctx.args, "manifest_source", "auto") or "auto"
         log.note("")
         log.note(f"manifest source: {_source}")
         if _source == "mirror":
@@ -4937,7 +4937,8 @@ def cmd_provider(ctx: Context) -> int:
                      "manifest from Valve's own content host. The service "
                      "learns which manifests you ask for")
         else:
-            log.note("  the mirror, then the archive, then the content host -- "
+            log.note("  the default, and the mirror, then the archive, then the "
+                     "content host -- "
                      "each later one only when the one before it said it did "
                      "not have the build. The archive is skipped when the app "
                      "id is not known, and a route that could not answer is "
@@ -5727,16 +5728,18 @@ def build_parser(defaults: dict[str, Any] | None = None) -> argparse.ArgumentPar
     # command that uses those reaches further than a manifest, and a flag
     # accepted and ignored is worse than a flag that is missing.
     manifestsrc = shared(add_help=False)
-    manifestsrc.add_argument("--manifest-source", default="mirror",
+    manifestsrc.add_argument("--manifest-source", default="auto",
                               choices=list(fetch.MANIFEST_SOURCES),
                               help="where to fetch a manifest the package does "
-                                   "not carry: 'mirror' (the default, one HTTPS "
-                                   "GET), 'archive' (the Internet Archive's "
+                                   "not carry: 'mirror' (one HTTPS GET, no "
+                                   "fallback), "
+                                   "'archive' (the Internet Archive's "
                                    "snapshot of ManifestHub -- a second host "
                                    "with no key, keyed by app id), 'cdn' (a "
                                    "request code from a third-party service, "
                                    "then the manifest from Valve's own content "
-                                   "host), or 'auto' (the mirror, then the "
+                                   "host), or 'auto' (the default -- the mirror, "
+                                   "then the "
                                    "archive, then the content host, and each "
                                    "later one only when the one before it said "
                                    "it did not have that build rather than that "

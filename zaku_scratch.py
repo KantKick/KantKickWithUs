@@ -59,6 +59,10 @@ __all__ = ["scratch", "leftovers", "RESIDUE_PREFIXES"]
 # sweep is told what to look for rather than asked to guess a glob.
 RESIDUE_PREFIXES: tuple[str, ...] = (
     "zaku-scratch-",
+    # The sweep's own copies. Registered so that a sweep killed before its
+    # `finally` -- the case the copies exist to make harmless -- is still
+    # something the residue pass can name and delete.
+    "zaku-sweep-",
     "zaku-fixture-",
     "zaku-fix-",
     "zaku-fixes-",
