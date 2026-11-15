@@ -1,10 +1,13 @@
 # PLAN.md — where this is, and what is next
 
 > Companion to `PROJECT.md` (orientation) and `CHANGELOG.md` (history).
-> Status as of 2026-10-26: **2368** distinct checks green (`zaku_check` 1886,
-> which already contains `prep_check` 58, plus `selftest` 482), **2416** with
-> `manifest_check` 48, which is the only one not already inside `zaku_check`. The
-> header carried 2300/2348 by counting `prep_check` twice. Mutations 343: six for Ryuu's three request endpoints as measured live (the 403, the two refusal shapes, the note that stops offering a cookie, the body in a 4xx/5xx report, the CLI's cookie warning), five for `zaku fix`'s rendering (the undo offer's two halves, the warn/note level, the appid label, an appid of 0 printed as one), six for the panel's three Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch in the argv, the branch missing from the request), seven for Ryuu's three request endpoints (`--dry-run`, the
+> Status as of 2026-11-15: **2694** distinct checks green -- `zaku_check` **2179**
+> (read off today's run; it already contains `aes_check` 47, `prep_check` 58,
+> `pics_check` 56, `fixes_check` 206 and `buildinfo_check` 187), `selftest` **482**
+> and `textual_check` **33** -- and **2742** with `manifest_check` **48**, which is
+> the only suite not already inside `zaku_check`. The header carried 2300/2348 by
+> counting `prep_check` twice. Mutations **368**, all red as of 2026-11-14 (`--jobs 8`, 72 min) -- 343 when this
+> list was written, which names what they guard rather than adding up: six for Ryuu's three request endpoints as measured live (the 403, the two refusal shapes, the note that stops offering a cookie, the body in a 4xx/5xx report, the CLI's cookie warning), five for `zaku fix`'s rendering (the undo offer's two halves, the warn/note level, the appid label, an appid of 0 printed as one), six for the panel's three Ryuu asks (the route, the dry run in the argv, the kind validation, the ordering, the branch in the argv, the branch missing from the request), seven for Ryuu's three request endpoints (`--dry-run`, the
 > ordering before the catalogue, the two refusals, the quoting, the 429), seven for the fix panel (the credential route, the hubcap store, the Test verdict), ten for the HVAuto/CrakFiles link catalogues, five for the `osarch`/language/low-id rule, eight for ManifestHub corroboration, six for the
 > Ryuu JSON catalogue, eight for Ryuu's API key (six in `ryuufixes`/`fixauth`,
 > two in the CLI's refusal), four for the completed-depot checkpoint, eight for
@@ -216,9 +219,11 @@ so an abandoned mutation is found and repaired rather than silently measured; an
 either a longer timeout or a `--only` filter, because the full run now exceeds
 120 s. See PLAN §0.1 and README §Open bugs, 2026-10-12.
 
-**Landed, the last piece on 2026-11-05:** `--jobs N` runs the sweep as N
-children over N throwaway copies of the tree, so the full sweep is about an hour
-rather than six and the real tree is never written while one runs. `--slice i/N`
+**Landed, the last piece on 2026-11-14:** `--jobs N` runs the sweep as N
+children over N throwaway copies of the tree, so the full sweep is 72 minutes
+rather than 5.6 hours and the real tree is never written while one runs. The one
+full pass measured 362 of 368 red; the six survivors were red at `--only` after
+the fixes it turned up. `--slice i/N`
 is the child half of it. The serial path is untouched, because it is the one
 whose markers the repair pass depends on.
 
@@ -727,8 +732,7 @@ path. That has not been tested because no such title is on this machine.
 > refresh cannot download (`zaku_webapp.Server.fixes_argv`). And
 > `--allow-in-steam-library` *was* drawn on 2026-10-14 -- `#allow-lib-label`,
 > shown only when `/api/check-folder` says the named folder would be refused --
-> so the bullet calling it "a checkbox nobody has drawn" is kept for its
-> reasoning, not as work left to do.
+> so the bullet below records that rather than the claim it used to make.
 
 The library contract was in place. What a UI needs is thin:
 
@@ -754,9 +758,13 @@ for o in outcomes:
   `POST /api/jobs/<id>/cancel`. `fix.many` still does not take a `cancel`
   callable; the page does not need one to stop a job.
 - `--allow-in-steam-library` -- the guard that refused `--out C:\Games`, and now
-  also refuses to patch a game inside one. **Still a checkbox nobody has
-  drawn.** The refusal carries a `code` (`fdf03e0`), so the page can say which
-  refusal it was rather than showing prose.
+  also refuses to patch a game inside one. **The checkbox was drawn on
+  2026-10-14** -- `#allow-lib-label` in `static/index.html`, hidden until
+  `/api/check-folder` says the named folder would be refused, with the JS line
+  that sends the flag, both held by `_web_page_checks`. This bullet said "still a
+  checkbox nobody has drawn" for a month after it shipped; the claim was stale,
+  not the work. The refusal carries a `code` (`fdf03e0`), so the page can say
+  which refusal it was rather than showing prose.
 - `crackzip.build` is callable the same way, so "patch and share" is one more
   button rather than a subprocess. `crack` is already a kind the page offers;
   where the zip lands is still the CLI's decision.

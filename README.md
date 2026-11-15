@@ -3946,7 +3946,7 @@ fetch.py            the get command: order of operations, and the report
 aes_check.py        47 AES/format known-answer checks
 manifest_check.py   48 checks against two real depot manifests, one with
                     plaintext filenames and one with encrypted
-zaku_check.py       1760 checks over the modules above. It **runs** aes_check,
+zaku_check.py       2179 checks over the modules above. It **runs** aes_check,
                     prep_check, pics_check, fixes_check and buildinfo_check itself --
                     the line here used to say it did not, which was the opposite of
                     the truth and had been for a while.
@@ -4014,10 +4014,10 @@ vendor/loader/      our built coldloader, x86 and x64  (188 KiB)
 
 ```
 python selftest.py       # 482 checks, the original suite
-python zaku_check.py     # 2093 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
+python zaku_check.py     # 2179 checks over provider/plan/keys/cdn/acf/fetch/prep/fix/web
 python aes_check.py      #  47 checks, AES against the FIPS-197 vectors
 python manifest_check.py #  48 checks against two real manifests
-python textual_check.py  #  32 checks, the terminal front end; needs `textual` installed
+python textual_check.py  #  33 checks, the terminal front end; needs `textual` installed
 python buildinfo_check.py# 187 checks over the build record
 python prep_check.py     #  58 checks, mostly synthetic PEs
 python _redability.py    # 368 mutations, each shown to turn a check red
@@ -4025,15 +4025,15 @@ python _redability.py --jobs 8   # the same sweep, eight at a time, about an hou
 python zaku_scratch.py   # the residue sweep: leftover temp entries, exit 1 if any
 ```
 
-**2607 distinct checks across the suites above; 2655 with `manifest_check`.**
+**2694 distinct checks across the suites above; 2742 with `manifest_check`.**
 `zaku_check` calls `aes_check.run()`, `prep_check.run()`, `fixes_check._checks()`
 and `buildinfo_check._checks()` itself from its own `run()`, so those 47 (aes),
-58 (prep), 56 (pics), 206 (fixes) and 183 (buildinfo) are **already inside the
-2093** — adding them again is what made the previous `1679` wrong. Only
+58 (prep), 56 (pics), 206 (fixes) and 187 (buildinfo) are **already inside the
+2179** — adding them again is what made the previous `1679` wrong. Only
 `manifest_check` is
-genuinely additional. (These figures are read off the **2026-11-03** runs; `zaku_check` gained 232
-since 2026-10-25 -- the terminal front end's and the uploader's -- and mutations
-went 319 -> 354. Of the 1848 read on 2026-10-25, the last
+genuinely additional. (These figures are read off the **2026-11-15** runs; `zaku_check` gained 86
+since 2026-11-03, from the six survivor fixes the first full parallel sweep turned
+up, and mutations went 354 -> 368. Of the 1848 read on 2026-10-25, the last
 twenty-two are `_webapp_checks`', for the fix panel, `/api/fixes` and the four
 credentials — six for the four-source panel, sixteen for the credential rows, the
 Test probe and the Fetch that spends them; before them the 41
@@ -4070,8 +4070,8 @@ hubcap endpoints — **67 requests, 17 distinct URLs, all under a 20-second
 timeout**. Where the network answers that is 61 s and green; where it blackholes,
 67 × 20 s is past the driver's own 600 s child timeout and the sweep dies at the
 gate. `_redability._offline()` now refuses every non-loopback request and prints
-how many it refused: the baseline is **1029 checks, 0 failed, ~55 s, 53 refused
-(17 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
+how many it refused: the baseline is **1375 checks, 0 failed, ~55 s, 58 refused
+(18 distinct)**, and stays at 52.5 s with the resolver made slow. Loopback is let
 through, because the web seam serves its own page on 127.0.0.1 and that is the
 thing under test rather than a dependency.
 
@@ -4090,7 +4090,10 @@ per copy on a strided share of the list. The copies cost about 4 MB each and buy
 two things: the arithmetic is N times the throughput, and **the real tree is not
 written at all while a parallel sweep runs** — a kill costs the copies and not a
 marker in `zaku/`. `--slice i/N` is the child half of that and is not meant to be
-typed by hand.
+typed by hand. Measured on 2026-11-14: **368 mutations in 72 minutes at
+`--jobs 8`**, against 5.6 hours serially. **362 of the 368 went red in that one
+run**; the six it turned up were red at `--only` after the fixes, so all 368 are
+red as of that date, but not from a single pass.
 
 `verify_depot.py` is not a test but the audit that makes the others mean
 something. Give it the package, and it checks **every depot in it**:

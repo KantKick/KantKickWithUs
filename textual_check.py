@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import struct
 import tempfile
 import threading
 import zlib
+from pathlib import Path
 
 from textual.widgets import Input, OptionList, RichLog, Static, TabbedContent
 
@@ -99,6 +101,58 @@ def record(name: str, passed: bool, detail: str = "") -> None:
     RESULTS.append((name, bool(passed), detail))
 
 
+# Temp roots this suite opened, so `run()` can remove them. Recorded where they
+# are made rather than cleaned up by hand at the end of `_checks`, because a
+# cleanup written twice is one that gets forgotten once -- which is what
+# happened: both roots were created and neither was ever removed, so every green
+# run left a `zaku-textual-` and a `zaku-tui-lib-` behind for the residue sweep
+# in `zaku_scratch` to find and exit 1 over.
+_ROOTS: list[Path] = []
+_LIB_DIR_BEFORE: list[str | None] = []
+
+
+def _temp_root(prefix: str) -> Path:
+    """A temp root this suite removes when it finishes."""
+    root = Path(tempfile.mkdtemp(prefix=prefix))
+    _ROOTS.append(root)
+    return root
+
+
+def _install_library_dir() -> None:
+    """Point the front end's library at a temp root, remembering what was there.
+
+    `ZAKURO_LIBRARY_DIR` is process-wide and `zaku_check` can drive this suite
+    in-process, so the previous value is put back rather than the variable being
+    unset -- a run that unset somebody else's library would move the next
+    suite's fixtures into the real one.
+    """
+    _LIB_DIR_BEFORE.append(os.environ.get("ZAKURO_LIBRARY_DIR"))
+    os.environ["ZAKURO_LIBRARY_DIR"] = str(_temp_root("zaku-tui-lib-"))
+
+
+def _clean_up() -> None:
+    """Remove what the run opened, and record that as a check.
+
+    The check is what stops the next `mkdtemp` in this file from leaking: the
+    claim is that the roots are gone *after* the removal, not that a `finally`
+    exists somewhere, so a helper that stopped removing them goes red here and
+    nowhere else.
+    """
+    while _LIB_DIR_BEFORE:
+        previous = _LIB_DIR_BEFORE.pop()
+        if previous is None:
+            os.environ.pop("ZAKURO_LIBRARY_DIR", None)
+        else:
+            os.environ["ZAKURO_LIBRARY_DIR"] = previous
+    for root in _ROOTS:
+        shutil.rmtree(root, ignore_errors=True)
+    left = [str(root) for root in _ROOTS if root.exists()]
+    _ROOTS.clear()
+    record("textual: the suite removes the temp roots it opened, so the residue "
+           "sweep after it starts clean",
+           not left, ", ".join(left))
+
+
 async def _settle(pilot, check, tries: int = 60) -> bool:
     """Wait for something a worker thread will do, bounded."""
     for _ in range(tries):
@@ -112,7 +166,7 @@ class Fixture:
     """A server that records what it was asked to run, and a gate to hold it."""
 
     def __init__(self) -> None:
-        self.root = tempfile.mkdtemp(prefix="zaku-textual-")
+        self.root = str(_temp_root("zaku-textual-"))
         self.gate = threading.Event()
         self.started: list[tuple[str, str, dict]] = []
         self.stored: dict[str, str] = {}
@@ -152,7 +206,7 @@ class Fixture:
 
 
 async def _checks() -> None:
-    os.environ["ZAKURO_LIBRARY_DIR"] = tempfile.mkdtemp(prefix="zaku-tui-lib-")
+    _install_library_dir()
     fixture = Fixture()
     app = zaku_textual.Zaku(fixture.server)
     async with app.run_test(size=(140, 40)) as pilot:
@@ -405,7 +459,10 @@ async def _checks() -> None:
 
 
 def run() -> list[tuple[str, bool, str]]:
-    asyncio.run(_checks())
+    try:
+        asyncio.run(_checks())
+    finally:
+        _clean_up()
     return RESULTS
 
 

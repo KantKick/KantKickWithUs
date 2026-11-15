@@ -145,12 +145,13 @@ zaku getraw --app-id <A> --depot <D:M>       # download two numbers, no lua
 zaku auto <appid or name> --api-emulator --game-fixes  # download, patch, fix
 zaku batch <list> --fix --game-fixes         # the manifest path, one queue
 
-python zaku_check.py                         # 2093
+python zaku_check.py                         # 2179
 python prep_check.py                         # 58
 python selftest.py                           # 482
-python textual_check.py                      #  32, the terminal front end (needs textual)
+python textual_check.py                      #  33, the terminal front end (needs textual)
 python manifest_check.py                     # 48
-python _redability.py                        # 354 mutations, a child process each
+python _redability.py                        # 368 mutations, a child process each
+python _redability.py --jobs 8               # ...or eight at once, over copies of the tree
 python _redability.py --only "fetch:"        # ...or one area, which is what a commit needs
 ```
 
@@ -158,8 +159,10 @@ The driver's baseline and every mutation child run with **no network**: a
 non-loopback request is refused immediately and counted in the `offline:` line,
 because the live store and catalogue calls it used to make (67 of them, each with
 a 20-second timeout) are what made a slow network look like a hung sweep.
-Baseline **1029 checks, 0 failed, ~55 s**; a full run is **~5.4 hours** (354 ×
-~55 s), so it is a background job, and `--only` is what a commit needs.
+Baseline **1375 checks, 0 failed, ~55 s** (read off a 2026-11-15 run); a full run
+is **about 5.6 hours serially** (368 × ~55 s) and **72 minutes at `--jobs 8`**
+(measured 2026-11-14), so it is a background job; `--only` is what a commit needs
+and `--jobs` is what a full pass uses.
 
 Exit codes: `0` fine, `1` something needed, `2` a depot/queue failed,
 `4` a depot has a manifest but no usable key, `130` stopped.
@@ -173,7 +176,7 @@ cd zaku
 python zaku_check.py && python prep_check.py && python selftest.py && python zaku_scratch.py
 ```
 
-**2607 distinct checks, 2655 with `manifest_check` added** - no
+**2694 distinct checks, 2742 with `manifest_check` added** - no
 Steam login, no child process against a real download. Run them after every commit.
 
 The last command is the residue sweep, and it is a check rather than a tidy-up
@@ -181,9 +184,20 @@ because a clean `ls` was read as a clean directory: `python zaku_scratch.py`
 prints any entry in `%TEMP%` whose name starts with one of the prefixes
 `zaku_scratch.RESIDUE_PREFIXES` names and which belongs to no open run, then exits
 `1` if there is one. Running it last means it sees what those three suites left
-behind; it reads nothing of the repository. **`0 leftovers`, exit 0** on this
-checkout after all seven suites.
+behind; it reads nothing of the repository. **`0 leftovers`, exit 0** is what a
+clean machine prints, and the suites leave nothing behind as of 2026-11-15: until
+then `textual_check` created a `zaku-textual-` and a `zaku-tui-lib-` on every run
+and removed neither, so the sweep failed after a suite that had passed. A
+`%TEMP%` that predates that still holds what those runs left -- 196 entries on
+the machine this was measured on -- and the sweep will name them without that
+being a fault in this checkout.
 
+> Updated 2026-11-15. All four suites re-run green: `zaku_check` **2179**,
+> `selftest` **482**, `textual_check` **33**, `manifest_check` **48** -- **2694**,
+> **2742** with it; mutations **368**, all red at 2026-11-14 (`--jobs 8`, 72 min).
+> The note below is the 2026-11-03 reading, kept because it says where the growth
+> came from.
+>
 > Updated 2026-11-03. `zaku_check` **2093** (2093 passed, no environment
 > failures, and `prep_check`'s 58 are inside it), `selftest` **482**,
 > `textual_check` **32** (needs `textual` installed),
@@ -646,8 +660,9 @@ big to inline.
 
 ## Finished, and what is blocked
 
-The tool is complete as of 2026-11-03: `zaku_check` **2093**, `textual_check` **32**,
-`manifest_check` **48** and `selftest` **482**, all green in full runs, and every one of the
+The tool is complete as of 2026-11-15: `zaku_check` **2179**, `textual_check` **33**,
+`manifest_check` **48** and `selftest` **482** -- all four re-run green on
+2026-11-15, and every one of the
 33 subcommands parses. Nothing below is missing code. Each row names the input that would
 move it, so a gap can be told apart from a wait. The arguments are in the *Open items*
 table at the end of `CHANGELOG.md` and the blocked-on-an-input table in `PLAN.md`; this
@@ -660,7 +675,7 @@ is the one-screen version.
 | **A title that imports `steamclient.dll` directly** | that title. The coldloader-proxy path is built and proven on `BGI.exe`; the direct-import case has no specimen on disk. |
 | **Mocha upload** | an account. Its API docs are rendered in the browser and its endpoint answers `401` without one, so there is no published request body to implement against; it is refused by name, which is what `zaku upload --status` reports. |
 | **macOS `zaku fetch`** | a macOS host, or a downloader of this tool's own. `DepotDownloaderMod` needs .NET 9 and the assets fetched are win64/linux64. |
-| **The whole `_redability` sweep as one green run** | about 5.4 hours in a single process (354 mutations at ~55 s). Every label has been measured on its own; `--only` is what a commit uses. |
+| ~~**The whole `_redability` sweep as one green run**~~ — **done 2026-11-14** | 368 mutations in 72 minutes at `--jobs 8`: 362 red in that one pass, and the six survivors red at `--only` after the fixes. `--only` is still what a commit uses, because a commit should not wait an hour. |
 | **`zaku fix --all-under` resolving an appid from `appmanifest_<appid>.acf`** | no input, a decision. The nine `.acf` files are on disk at `C:\Steam`; `PLAN.md` records leaving another install's manifests alone as the honest choice. |
 
 Two refusals are permanent rather than pending: request codes are asked for over HTTPS and

@@ -578,8 +578,9 @@ nothing.
 
 ## 4. Tests and counts
 
-Read off the 2026-11-03 run for `zaku_check` and `_redability`, with `selftest` last
-measured 2026-10-26 and `textual_check` 2026-11-02. The 2026-10-25 figures this table
+Read off the 2026-11-15 runs, all four suites green. The figures this table carried
+before them were the 2026-11-03 `zaku_check` and `_redability` runs, with `selftest`
+last measured 2026-10-26 and `textual_check` 2026-11-02; the 2026-10-25 figures it
 used to carry were the 2026-10-24 ones plus `fixes_check`'
 41 `_link_checks` for the HVAuto and CrakFiles catalogues, their ten mutations, and
 the fix panel's twenty-two checks and seven mutations (the figures this file used to carry
@@ -588,17 +589,17 @@ before the link catalogues):
 
 | suite | count | note |
 |---|---|---|
-| `zaku_check` | **2093**, 0 failed | clean-tree run on 2026-11-03, after the terminal front end's and the uploader's checks; before them the four stored credentials, their rows and the Test probe, the fix panel and `/api/fixes`, the HVAuto/CrakFiles catalogues, the checkpoint, the stall watch, `pics_check`, the app-info keys, the real Ryuu catalogue, the fixture-sibling guard and the two residue-sweep checks |
+| `zaku_check` | **2179**, 0 failed | clean-tree run on 2026-11-15, after the terminal front end's and the uploader's checks; before them the four stored credentials, their rows and the Test probe, the fix panel and `/api/fixes`, the HVAuto/CrakFiles catalogues, the checkpoint, the stall watch, `pics_check`, the app-info keys, the real Ryuu catalogue, the fixture-sibling guard and the two residue-sweep checks |
 | `prep_check` | **58** | |
-| `selftest` | **482** | last measured 2026-10-26 |
-| `textual_check` | **32** | the terminal front end; needs the `textual` package installed, so it is the one suite a bare machine cannot run |
+| `selftest` | **482** | measured 2026-11-15 |
+| `textual_check` | **33** | the terminal front end; needs the `textual` package installed, so it is the one suite a bare machine cannot run |
 | `manifest_check` | **48** | |
-| | **2607**, or **2655** with `manifest_check` | distinct: `prep_check`, `aes_check`, `pics_check`, `fixes_check` and `buildinfo_check` are already inside `zaku_check` |
-| `_redability` | **354** mutations | 35 added since 2026-10-25 -- the terminal front end, the queue stream, the actions shortcut and the uploader; 7 for the fix panel, three of them the credential route, the hubcap store and the Test verdict, 10 for the HVAuto/CrakFiles catalogues, 5 for `osarch`/`config.language`/the low-id rule, 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch, 1 for a fixture root that is its own `mkdtemp` directory again, 1 for a residue sweep that drops `prep-check-` and finds nothing; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
+| | **2694**, or **2742** with `manifest_check` | distinct: `prep_check`, `aes_check`, `pics_check`, `fixes_check` and `buildinfo_check` are already inside `zaku_check` |
+| `_redability` | **368** mutations | 14 added since 2026-11-03 -- the parallel sweep's `--jobs`/`--slice` and the six survivor fixes it turned up; before that 35 added since 2026-10-25 -- the terminal front end, the queue stream, the actions shortcut and the uploader; 7 for the fix panel, three of them the credential route, the hubcap store and the Test verdict, 10 for the HVAuto/CrakFiles catalogues, 5 for `osarch`/`config.language`/the low-id rule, 8 for ManifestHub corroboration, 6 for the Ryuu JSON catalogue, 8 for the Ryuu API key, 9 stale patterns repaired, 4 for the completed-depot checkpoint, 8 for the stall watch, 1 for a fixture root that is its own `mkdtemp` directory again, 1 for a residue sweep that drops `prep-check-` and finds nothing; the ten `manifest source` mutations are measured through its `--emit` child and verified-restore loop |
 
 The driver's baseline no longer uses the network at all, which is what the older notes here
 were waiting on. `_redability._offline()` refuses every non-loopback request for the length of
-a run and counts them: the baseline is **1029 checks, 0 failed, ~55 s, 53 requests refused (17
+a run and counts them: the baseline is **1375 checks, 0 failed, ~55 s, 58 requests refused (18
 distinct)** — `store.steampowered.com`, `lua.tools`, `manifest.luastools.xyz`,
 `hubcapmanifest.com`. Loopback is let through because the web seam serves its own page on
 127.0.0.1 and that is the thing under test. `buildinfo_check`'s seven `_fetch_one_fix`
@@ -607,8 +608,9 @@ name; they now take `_resolved_recorded()`, built from `real_fixes_3768760.json`
 
 **The five `osarch`/language mutations can now be measured through the driver**
 (`--only osarch`), and the hand measurement they got was the workaround this removed. Full
-sweep arithmetic, measured rather than guessed: 354 mutations x ~55 s per child plus one
-baseline is **about 5.4 hours**, so it is a background run, not a tool-call one; `--only`
+sweep arithmetic, measured rather than guessed: 368 mutations x ~55 s per child plus one
+baseline is **about 5.6 hours** in one process, or **72 minutes at `--jobs 8`** (measured
+2026-11-14), so it is a background run, not a tool-call one; `--only`
 remains what a commit needs. Its prints are flushed, so the log of such a run shows progress
 instead of nothing until exit.
 
@@ -616,10 +618,14 @@ The scratch checks moved out of `run()` into `_scratch_checks` for the reason th
 repeating: the mutation aimed at them reported NOT RED with nothing fired at all, because the
 driver calls seams and those five checks were inline. Registered in `run()` and in the driver's
 seam list. `zaku_check` was unchanged at **1779** by that move -- the checks moved, they were
-not added -- and the driver's baseline is 960 because it now enters that seam.
+not added -- and the driver's baseline was 960 at the time because it entered that seam (it
+reads **1375** now).
 
-**`_redability`'s baseline gate passes; the full sweep still has not run end to
-end.** On 2026-10-23 the gate twice reported failures a re-run did not
+**`_redability`'s baseline gate passed; the full sweep has since run end to
+end** -- 368 mutations at `--jobs 8` on 2026-11-14, 72 minutes for the full pass,
+362 of them red in it and the six survivors red at `--only` after the fixes. The
+notes below are the state before that run, kept for what they found. On
+2026-10-23 the gate twice reported failures a re-run did not
 reproduce: first `875 passed, 2 failed` (`web: the right token is let in` and
 `web: the page is still serving after every one of those`), then `815 passed, 1
 failed`, `CRASH Unreachable: the fix catalogue answered HTTP 502`. Measured
@@ -660,17 +666,19 @@ Himatsubushi` (app 526490) is patched and verified. **SIGNALIS at
 `C:\Users\Mfree\Downloads\ABDM\SIGNALIS` (app 1262350) was patched by the
 operator after `903b910` landed, and the operator confirmed it works.**
 
-### Open, and not started as of 2026-10-23 (item 2 landed 2026-10-24)
+### Open, and not started as of 2026-10-23 (items 1-3 are now closed: 2026-11-14,
+2026-10-24 and 2026-11-02)
 
 Written down so the findings survive the session. None of these is authorized; do
 not start one without the operator saying so.
 
-1. **The `_redability` full sweep.** The baseline gate is green as of the
-   measurement above (`874 checks, 0 failed`); what remains is the >1h single run
-   and the external service's 502. A 270/270 single-run number has still not been
-   cited. See the note above. The eight corroboration labels, the nine repaired ones and the six
-   `ryuufixes` ones were measured individually; a 270/270 single run has not been
-   cited.
+1. **The `_redability` full sweep** -- **closed 2026-11-14**, see the note above:
+   368 mutations in 72 minutes at `--jobs 8`; 362 went red in that pass and the
+   six it found were red at `--only` after the fixes. When this item was written
+   the baseline gate was green (`874 checks, 0 failed`) and the open part was the
+   >1h single run plus the external service's 502; the eight corroboration
+   labels, the nine repaired ones and the six `ryuufixes` ones had only been
+   measured individually.
 2. **Anonymous PICS appinfo -- landed 2026-10-24, as a fallback.** Section 2b
    established that anonymous PICS replaces hubcap for metadata, but that
    section closed the `.NET`-free *chunk* path, not this. It is built now:
@@ -687,7 +695,10 @@ not start one without the operator saying so.
 3. **Interface.** DepotDL ships a conventional `Console.Clear()` dashboard
    (`DepotDL.CLI/Tui/`, ~3,256 lines); Shino then re-did the same screen as a
    Bubble Tea per-frame renderer. The second attempt is the better source if the
-   interface is ever ported. Scope (TUI vs the existing web UI) undecided.
+   interface is ever ported. **Scope is decided, and the port landed 2026-11-02:**
+   the terminal front end is `zaku_tui.py`/`zaku_textual.py`, its 33 checks are
+   `python textual_check.py`, and it sits beside the web UI rather than replacing
+   it.
 4. **Conflict-group scheduling.** Preventive only: `fetch.py` runs one
    DepotDownloader process per depot sequentially (`:678`, loop `:704`), so two
    writers into the same target do not exist today. Shelve until depot-level

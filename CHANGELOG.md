@@ -4,17 +4,50 @@ Per-commit record. `git log` has the subjects; **this has the findings** â€�
 bugs found, the wrong answers caught, and the decisions that were reversed. Read
 the "what went wrong" lines before changing anything in that area.
 
-Repo: this directory. Tests: **2693** distinct: `zaku_check` 2179, read off the
+Repo: this directory. Tests: **2694** distinct: `zaku_check` 2179, read off the
 2026-11-14 run -- **2179 passed, no environment failures** -- which already
 contains `aes_check` 47, `prep_check` 58, `pics_check` 56, `fixes_check` 206 and
-`buildinfo_check` 187; plus `selftest` 482, last measured 2026-10-26 and not
-reached by the 2026-10-31 edit; plus `textual_check` 32, measured 2026-11-02 and
+`buildinfo_check` 187; plus `selftest` 482, measured 2026-11-15 and not
+reached by the 2026-10-31 edit; plus `textual_check` 33, measured 2026-11-15 and
 **the one suite that needs a package installed** -- it drives the widget front end
-and therefore cannot run on a bare machine. **2723** with `manifest_check` 48,the one suite that is genuinely additional. **2738** with `manifest_check` 48. Mutations
+and therefore cannot run on a bare machine. **2742** with `manifest_check` 48, the
+one suite that is genuinely additional. Mutations
 **368**, all red as of 2026-11-14 (`--jobs 8`, 72 min); 7 aimed at the terminal front
 end, all 7 measured red at `--only tui`, one at the queue stream, measured red at
 `--only "queue stream"`, and one at the actions shortcut, red at
 `--only "starts with no flags"`.
+
+> **2026-11-15, `textual_check` stops leaving its two temp roots in `%TEMP%`.**
+> The suite created `zaku-textual-` (the fixture's server root) and
+> `zaku-tui-lib-` (the `ZAKURO_LIBRARY_DIR` it installs) with `mkdtemp` and
+> removed neither, so every green run left two entries behind and the project's
+> own residue sweep -- the **last** command in "how to test your change" --
+> exited 1 over a suite that had just passed. Measured on this machine:
+> `zaku_scratch.leftovers()` read **198 before** a `textual_check` run and **198
+> after** it, and that 198 includes the two the run made earlier today, before
+> the fix. The 196 entries older than today stay until they are deleted: the
+> sweep is a check on the machine rather than on the tree, and the suite that
+> had been adding to it now adds nothing.
+>
+> The fix is a `_temp_root()` helper that records every root it makes, a
+> `_clean_up()` in `run()`'s `finally`, and one new check -- `textual: the suite
+> removes the temp roots it opened, so the residue sweep after it starts clean`,
+> **33 passed, 0 failed**. It asserts the roots are gone *after* the removal
+> rather than that a `finally` exists, so a helper that stopped removing them
+> goes red here and nowhere else. `ZAKURO_LIBRARY_DIR` is restored rather than
+> unset, because `zaku_check` can drive this suite in-process and a run that
+> unset somebody else's library would move the next suite's fixtures into the
+> real one.
+>
+> The counts in `PLAN.md`, `PROJECT.md`, `README.md` and `HANDOVER.md` were
+> re-read today rather than carried forward: `zaku_check` 2179, `selftest` 482,
+> `textual_check` 33 -- **2694**, **2742** with `manifest_check` 48; mutations
+> **368**; baseline **1375 passed, 0 failed**, **58 remote requests refused (18
+> distinct)**. `README.md`'s "183 (buildinfo)" became 187, the one component
+> figure that had drifted on its own. `PROJECT.md`'s "`0 leftovers`, exit 0" is
+> now stated as what a clean machine prints, because the sweep on a `%TEMP%`
+> that predates this fix names the old entries and that is not a fault in the
+> tree.
 
 > **2026-11-14, the sweep runs in parallel, and six mutations that had never
 > been red are red.**
