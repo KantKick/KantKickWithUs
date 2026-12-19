@@ -9,6 +9,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::data::{CREDENTIAL_NAMES, CREDENTIALS, EXIT_NEEDS_ATTENTION, fix_sources_json, kinds_json, now_rfc3339, py_repr, upload_hosts};
@@ -134,8 +135,12 @@ impl Server {
     }
 
     fn file_value(&self, file: &str) -> String {
+        self.file_key(file, "value")
+    }
+
+    fn file_key(&self, file: &str, key: &str) -> String {
         self.read_auth_json(file)
-            .and_then(|v| v.get("value").and_then(Value::as_str).map(|s| s.trim().to_string()))
+            .and_then(|v| v.get(key).and_then(Value::as_str).map(|s| s.trim().to_string()))
             .unwrap_or_default()
     }
 
@@ -194,7 +199,8 @@ impl Server {
     }
 
     fn lua_pasted(&self) -> String {
-        self.file_value("luatools-token.json")
+        // `fixauth.store_lua_token` stores the pasted token under `token`, not `value`.
+        self.file_key("luatools-token.json", "token")
     }
 
     fn lua_session_access(&self) -> String {
@@ -266,6 +272,7 @@ impl Server {
         }
         let dir = self.auth_dir_path();
         let payload = match service {
+            "lua" => json!({"token": pasted, "stored": unix_now()}),
             "ryuu_cookie" => json!({"value": pasted, "origin": "ryuu", "stored": unix_now(), "expires": 0.0}),
             _ => json!({"value": pasted, "stored": unix_now()}),
         };
@@ -280,7 +287,7 @@ impl Server {
         if let Err(exc) = fs::create_dir_all(&dir) {
             return Err(format!("could not write {}: {exc}", dir.join(file).display()));
         }
-        if let Err(exc) = fs::write(dir.join(file), serde_json::to_string(&payload).unwrap_or_default()) {
+        if let Err(exc) = write_credential(&dir.join(file), &payload) {
             return Err(format!("could not write {}: {exc}", dir.join(file).display()));
         }
         Ok(json!({"stored": true, "service": service, "credentials": self.credentials()}))
@@ -413,6 +420,11 @@ impl Server {
             .map_err(|e| format!("could not write {}: {e}", file.display()))?;
         writeln!(f, "{}", serde_json::to_string(&entry).unwrap_or_default())
             .map_err(|e| format!("could not write {}: {e}", file.display()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&file, fs::Permissions::from_mode(0o600));
+        }
         Ok(json!({"added": name, "dest": expanded}))
     }
 
@@ -454,6 +466,23 @@ impl Server {
         fs::write(&target, raw).map_err(|e| format!("could not write {}: {e}", target.display()))?;
         Ok(json!({"path": target.to_string_lossy(), "name": safe, "bytes": raw.len()}))
     }
+}
+
+/// `fixauth`'s credential files: `json.dumps(payload, indent=1)` and mode 0600.
+fn write_credential(path: &Path, payload: &Value) -> std::io::Result<()> {
+    let mut out = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
+    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
+    payload
+        .serialize(&mut serializer)
+        .map_err(std::io::Error::other)?;
+    fs::write(path, out)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 fn unix_now() -> f64 {
