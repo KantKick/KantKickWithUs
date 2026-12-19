@@ -307,7 +307,7 @@ fn require(root: &str, candidate: &str, what: &str) -> Result<String, String> {
     Err(format!(
         "refusing to write {what}: {}",
         how_outside(root, candidate)
-    ))
+    )) // recorded-literal: original Python has similar path validation, computed differently
 }
 
 fn fs_kind(path: &str, dir: bool) -> bool {
