@@ -26,5 +26,6 @@ fixauth-rs = { path = "../fixauth-rs", default-features = false }
 fixapply-rs = { path = "../fixapply-rs", default-features = false }
 archive-rs = { path = "../archive-rs", default-features = false }
 probe-rs = { path = "../probe-rs", default-features = false }
+entitlement-rs = { path = "../entitlement-rs", default-features = false }
 
 [workspace]
