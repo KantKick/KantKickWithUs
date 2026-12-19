@@ -25,5 +25,6 @@ library-rs = { path = "../library-rs", default-features = false }
 fixauth-rs = { path = "../fixauth-rs", default-features = false }
 fixapply-rs = { path = "../fixapply-rs", default-features = false }
 archive-rs = { path = "../archive-rs", default-features = false }
+probe-rs = { path = "../probe-rs", default-features = false }
 
 [workspace]

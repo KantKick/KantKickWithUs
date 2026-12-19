@@ -12,6 +12,7 @@ mod fixapply;
 mod fixrecord;
 mod library;
 mod luatools;
+mod probe;
 mod scan;
 mod upload;
 
@@ -31,6 +32,7 @@ pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
         "auth" if !sent_to_original("FIXAUTH") => Some(auth::run(command, matches)),
         "fixapply" if !sent_to_original("FIXAPPLY") => Some(fixapply::run(command, matches)),
         "archive" if !sent_to_original("ARCHIVE") => Some(archive::run(command, matches)),
+        "probe" if !sent_to_original("PROBE") => Some(probe::run(command, matches)),
         _ => None,
     }
 }
