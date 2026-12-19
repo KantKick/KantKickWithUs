@@ -1,0 +1,60 @@
+{
+  "unit": "jobs.py",
+  "files": 3,
+  "fingerprint": "a923d28f7928d418",
+  "file_sha256": {
+    "jobs.py": "da93a64072a4af71dddba797e2fab41dc26ff176aad648d558fd7e3501416ae2",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "parallel.py": "b224f0d7f5f38d219bdb8ab626501285f16827e8c5314a3d433e8da29d03bb50"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 11,
+  "cases_hash": "a10cb3348639ddfb",
+  "coverage": {
+    "lines": 341,
+    "reached": 110,
+    "files": [
+      {
+        "file": "jobs.py",
+        "lines": 341,
+        "reached": 110,
+        "missed": "55-57, 194-199, 204-205, 210-211, 220-223, 265-267, 271, 275-280, 314-315, 317, 321-324, 326-328, 332-334, 347-351, 355, 365-368, 377-378, 383, 387, 400, 403-404, 409-412, 414, 417-421, 424-427, 446-453, 456-471, 477-478, 492-497, 506-507, 516-518, 526-529, 533, 536-543, 550-564, 567-574, 579-581, 586-587, 589-591, 593-594, 597-598, 601-602, 605, 608-612, 615-621, 626-627, 636-642, 667-676, 687-694, 712, 725-727, 729, 740-743, 747-748, 757-761, 770, 772, 774, 784-785, 787-789, 791-793, 795-797, 799-800, 802"
+      }
+    ]
+  },
+  "generated": 11,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/jobs-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/jobs-rs/jobs_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

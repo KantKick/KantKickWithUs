@@ -1,0 +1,160 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "steamapi.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "steamapi-rs",
+  "exports": [
+    {
+      "name": "store_app_from",
+      "file": "steamapi.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "StoreApp | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "app_details",
+      "file": "steamapi.py",
+      "line": 168,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "StoreApp | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dlc_ids",
+      "file": "steamapi.py",
+      "line": 182,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dlc_entries",
+      "file": "steamapi.py",
+      "line": 218,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_valid_game_candidate",
+      "file": "steamapi.py",
+      "line": 238,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "search",
+      "file": "steamapi.py",
+      "line": 326,
+      "params": [
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "8"
+        }
+      ],
+      "returns": "StoreApp[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "resolve",
+      "file": "steamapi.py",
+      "line": 338,
+      "params": [
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "StoreApp | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "StoreApp",
+      "file": "steamapi.py",
+      "line": 70,
+      "reason": "class: `@property` method `is_demo`, `@property` method `is_game`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `developers`, public class attribute `extra`, public class attribute `is_free`, public class attribute `name`, public class attribute `type`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

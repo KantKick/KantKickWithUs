@@ -1,0 +1,59 @@
+{
+  "unit": "gamefixes.py",
+  "files": 2,
+  "fingerprint": "1c4d14a87a698887",
+  "file_sha256": {
+    "gamefixes.py": "03be38e0ee4e3bfb823aae912f7cc4df45aef5d820ded95986e6cd9fd16bd509",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 296,
+  "cases_hash": "cb81ac39c03c9298",
+  "coverage": {
+    "lines": 328,
+    "reached": 151,
+    "files": [
+      {
+        "file": "gamefixes.py",
+        "lines": 328,
+        "reached": 151,
+        "missed": "112, 117, 132-133, 150-153, 157, 161-164, 167-168, 204-208, 211-213, 218-225, 237, 242, 245, 248-251, 375-382, 386-391, 409-415, 426-434, 445-448, 451-453, 472-473, 487-500, 519-522, 526-527, 530-535, 537-540, 542-543, 545-550, 554-562, 597, 599-606, 611-620, 625-633, 635-637, 641, 643-651, 653, 655-656, 658-665, 670"
+      }
+    ]
+  },
+  "generated": 296,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/gamefixes-rs",
+      "--count",
+      "80",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/gamefixes-rs/gamefixes_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -1,0 +1,34 @@
+{"fn": "path", "args": []}
+{"fn": "read_all", "args": []}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [440]}
+{"fn": "history", "args": [0]}
+{"fn": "history", "args": [-5]}
+{"fn": "history", "args": [123456]}
+{"fn": "append", "args": [{"$object": "Entry", "attrs": {"appid": 12345, "name": "Café \"Game\" 😀", "dest": "C:/games/cafe", "branch": "beta", "fetched_at": "2025-12-01T12:00:00+00:00", "tool_version": "2.0.0", "size_on_disk": 4096, "transferred": 1024, "key_origins": {"lua": 2, "fallback": 1}, "depots": [{"depot": 900, "manifest": 800, "size_on_disk": 1024, "built": "12/01/2025 12:00:00", "name": "Bin", "source": "manifest"}], "buildid": 555, "build_source": "appinfo", "fix": {"fix_id": "pre", "state": "applied", "detail": "d", "applied_at": "2025-12-01T12:30:00+00:00"}, "status": {"exists": true, "state": "ok", "note": "n", "at": "2025-12-01T12:31:00+00:00"}}}]}
+{"fn": "read_all", "args": []}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [12345]}
+{"fn": "append", "args": [{"$object": "Entry", "attrs": {}}]}
+{"fn": "read_all", "args": []}
+{"fn": "history", "args": [0]}
+{"fn": "note_fix", "args": [12345], "kwargs": {"fix_id": "fix-1", "state": "applied", "detail": "patched \"x\"", "applied_at": "2026-01-02T03:04:05+00:00"}}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [12345]}
+{"fn": "note_fix", "args": [999999], "kwargs": {"fix_id": "x", "state": "applied", "detail": "", "applied_at": "2026-01-02T03:04:05+00:00"}}
+{"fn": "history", "args": [999999]}
+{"fn": "note_fix", "args": [999999]}
+{"fn": "note_fix", "args": [12345], "kwargs": {"applied_at": "2026-01-05T00:00:00.123456+00:00"}}
+{"fn": "note_status", "args": [440], "kwargs": {"exists": false, "state": "gone", "note": "folder missing", "at": "2026-01-03T04:05:06+00:00"}}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [440]}
+{"fn": "note_status", "args": [440], "kwargs": {"exists": null, "state": "not checked", "note": "", "at": "2026-01-04T05:06:07.123456+00:00"}}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [440]}
+{"fn": "note_status", "args": [999999], "kwargs": {"exists": true, "state": "x", "note": "", "at": "2026-01-03T04:05:06+00:00"}}
+{"fn": "history", "args": [999999]}
+{"fn": "note_status", "args": [999999]}
+{"fn": "note_status", "args": [-5], "kwargs": {"exists": true, "state": "", "note": "", "at": "2026-01-06T00:00:00+00:00"}}
+{"fn": "latest", "args": []}
+{"fn": "history", "args": [-5]}
+{"fn": "read_all", "args": []}

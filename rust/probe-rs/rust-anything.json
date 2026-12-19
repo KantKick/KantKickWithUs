@@ -1,0 +1,226 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "probe.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "probe-rs",
+  "exports": [
+    {
+      "name": "find_steamapps",
+      "file": "probe.py",
+      "line": 140,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_installed",
+      "file": "probe.py",
+      "line": 159,
+      "params": [
+        {
+          "name": "steamapps",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "appinfo_mod.InstalledApp[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unreadable",
+      "file": "probe.py",
+      "line": 182,
+      "params": [
+        {
+          "name": "installed",
+          "ts_type": "appinfo_mod.InstalledApp[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "manifest_for_folder",
+      "file": "probe.py",
+      "line": 193,
+      "params": [
+        {
+          "name": "steamapps",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "folder",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "appinfo_mod.InstalledApp | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "probe_folder",
+      "file": "probe.py",
+      "line": 218,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Found",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "steam_root",
+      "file": "probe.py",
+      "line": 312,
+      "params": [
+        {
+          "name": "library",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "find_stplugin",
+      "file": "probe.py",
+      "line": 323,
+      "params": [
+        {
+          "name": "steam_home",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stplugin_plan",
+      "file": "probe.py",
+      "line": 335,
+      "params": [
+        {
+          "name": "steam_home",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cached_manifest_paths",
+      "file": "probe.py",
+      "line": 390,
+      "params": [
+        {
+          "name": "steam_home",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "depotcache_manifests",
+      "file": "probe.py",
+      "line": 412,
+      "params": [
+        {
+          "name": "steam_home",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Found",
+      "file": "probe.py",
+      "line": 75,
+      "reason": "class: `@property` method `confident`, `@property` method `contested`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `candidates`, public class attribute `folder`, public class attribute `name`, public class attribute `sources`, public class attribute `steamapps`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

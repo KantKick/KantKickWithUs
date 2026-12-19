@@ -1,0 +1,33 @@
+usage: zaku upload [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                   [--to HOSTS] [--token TOKEN] [--timeout TIMEOUT]
+                   [--parallel N] [--hosts] [--status] [--dry-run]
+                   [PATH ...]
+
+positional arguments:
+  PATH                  one or more files, usually what `zaku archive` made
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --to HOSTS            comma-separated hosts: fileditch, 0807, dropdrive,
+                        vikingfile, filesyard, origrid. Default: every host
+                        this can send to, which is the point of having more
+                        than one
+  --token TOKEN         login token for hosts that take one; otherwise the key
+                        stored in the page's Keys view, or $ZAKU_UPLOAD_TOKEN.
+                        Sent in a header only, never in a URL
+  --timeout TIMEOUT     seconds per socket operation (default: 60)
+  --parallel N          parts in flight at once, where a host hands out one
+                        URL per part (default: 4; 1 sends them one at a time,
+                        16 is the ceiling)
+  --hosts               list the hosts and whether they can be uploaded to
+  --status              ask matchaup.my whether each host is up right now, and
+                        print it beside the host table. One slow request
+                        covers every host; one it published no check for is
+                        `unknown`, not `down`, and a feed that cannot be read
+                        exits 2
+  --dry-run             resolve the hosts and check the limits, and stop

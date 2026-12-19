@@ -1,0 +1,282 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "onlinefix.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "onlinefix-rs",
+  "exports": [
+    {
+      "name": "decode",
+      "file": "onlinefix.py",
+      "line": 143,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "charset",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "anchors",
+      "file": "onlinefix.py",
+      "line": 186,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ratio",
+      "file": "onlinefix.py",
+      "line": 196,
+      "params": [
+        {
+          "name": "want",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "got",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "search_hits",
+      "file": "onlinefix.py",
+      "line": 205,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Hit[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "best",
+      "file": "onlinefix.py",
+      "line": 243,
+      "params": [
+        {
+          "name": "hits",
+          "ts_type": "Hit[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Hit | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fix_link",
+      "file": "onlinefix.py",
+      "line": 251,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "listing_links",
+      "file": "onlinefix.py",
+      "line": 263,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "applied",
+      "file": "onlinefix.py",
+      "line": 521,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "opener",
+      "file": "onlinefix.py",
+      "line": 116,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "fetch",
+      "file": "onlinefix.py",
+      "line": 160,
+      "reason": "uses the cookie opener, retries and network responses; kept for offline stub handling"
+    },
+    {
+      "name": "search",
+      "file": "onlinefix.py",
+      "line": 225,
+      "reason": "performs a web POST request through the cookie opener"
+    },
+    {
+      "name": "find_archive",
+      "file": "onlinefix.py",
+      "line": 284,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "download",
+      "file": "onlinefix.py",
+      "line": 326,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "unpacker",
+      "file": "onlinefix.py",
+      "line": 361,
+      "reason": "probes machine filesystem and PATH for external extractor tools"
+    },
+    {
+      "name": "extract",
+      "file": "onlinefix.py",
+      "line": 376,
+      "reason": "uses Python zipfile and external 7z/unrar subprocesses"
+    },
+    {
+      "name": "remove_star",
+      "file": "onlinefix.py",
+      "line": 403,
+      "reason": "mutates the game folder through pathlib and shutil"
+    },
+    {
+      "name": "merge",
+      "file": "onlinefix.py",
+      "line": 437,
+      "reason": "writes game files through safepath and pathlib"
+    },
+    {
+      "name": "install",
+      "file": "onlinefix.py",
+      "line": 461,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "main",
+      "file": "onlinefix.py",
+      "line": 525,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Refused",
+      "file": "onlinefix.py",
+      "line": 75,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Hit",
+      "file": "onlinefix.py",
+      "line": 80,
+      "reason": "class: decorated with `@dataclass`, public class attribute `ratio`, public class attribute `title`, public class attribute `url`"
+    },
+    {
+      "name": "Result",
+      "file": "onlinefix.py",
+      "line": 91,
+      "reason": "class: decorated with `@dataclass`, public class attribute `archive`, public class attribute `dry_run`, public class attribute `marker`, public class attribute `ok`, public class attribute `page`, public class attribute `reason`, public class attribute `removed`, public class attribute `title`, public class attribute `tool`, public class attribute `written`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

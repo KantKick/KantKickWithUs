@@ -1,0 +1,135 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "linkfixes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "linkfixes-rs",
+  "exports": [
+    {
+      "name": "parse",
+      "file": "linkfixes.py",
+      "line": 299,
+      "params": [
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Catalogue",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "file_url",
+      "file": "linkfixes.py",
+      "line": 526,
+      "params": [
+        {
+          "name": "fix",
+          "ts_type": "LinkFix",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe",
+      "file": "linkfixes.py",
+      "line": 665,
+      "params": [
+        {
+          "name": "fix",
+          "ts_type": "LinkFix",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "listings",
+      "file": "linkfixes.py",
+      "line": 445,
+      "reason": "performs an HTTP GET through urllib; kept for offline fixture handling"
+    },
+    {
+      "name": "for_name",
+      "file": "linkfixes.py",
+      "line": 468,
+      "reason": "calls listings() over the network and validates the source"
+    },
+    {
+      "name": "for_buildid",
+      "file": "linkfixes.py",
+      "line": 501,
+      "reason": "calls listings() over the network"
+    },
+    {
+      "name": "fetch",
+      "file": "linkfixes.py",
+      "line": 554,
+      "reason": "performs HTTP requests, checksum verification, zipfile reads and filesystem writes"
+    },
+    {
+      "name": "main",
+      "file": "linkfixes.py",
+      "line": 675,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Unreachable",
+      "file": "linkfixes.py",
+      "line": 157,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "NotFetchable",
+      "file": "linkfixes.py",
+      "line": 161,
+      "reason": "class: inherits from Unreachable"
+    },
+    {
+      "name": "LinkFix",
+      "file": "linkfixes.py",
+      "line": 172,
+      "reason": "class: `@property` method `applicable`, `@property` method `extension`, `@property` method `host`, decorated with `@dataclass`, public class attribute `badges`, public class attribute `buildid`, public class attribute `filename`, public class attribute `name`, public class attribute `original_download`, public class attribute `size_text`, public class attribute `source_crack`, public class attribute `source`, public class attribute `url`"
+    },
+    {
+      "name": "Entry",
+      "file": "linkfixes.py",
+      "line": 239,
+      "reason": "class: decorated with `@dataclass`, public class attribute `buildid`, public class attribute `fixes`, public class attribute `name`"
+    },
+    {
+      "name": "Catalogue",
+      "file": "linkfixes.py",
+      "line": 253,
+      "reason": "class: `@property` method `applicable_count`, `@property` method `fixes`, decorated with `@dataclass`, public class attribute `entries`, public class attribute `source`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

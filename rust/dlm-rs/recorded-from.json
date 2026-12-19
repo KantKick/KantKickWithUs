@@ -1,0 +1,58 @@
+{
+  "unit": "dlm.py",
+  "files": 3,
+  "fingerprint": "e2f9ad86ee96ff40",
+  "file_sha256": {
+    "dlm.py": "1070e814a4872422c9195cb5102507b86263bf5e034d30aec83d65b44278b0a6",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "parallel.py": "b224f0d7f5f38d219bdb8ab626501285f16827e8c5314a3d433e8da29d03bb50"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1116,
+  "cases_hash": "e902d44f7f781e11",
+  "coverage": {
+    "lines": 361,
+    "reached": 130,
+    "files": [
+      {
+        "file": "dlm.py",
+        "lines": 361,
+        "reached": 130,
+        "missed": "96-97, 101, 119-122, 135-140, 149-151, 164-179, 181, 265-298, 351-387, 392-394, 409-446, 458-473, 475-498, 502-504, 514, 533-543, 545-547, 549-553, 555-558, 560-562, 568-571, 573-584"
+      }
+    ]
+  },
+  "generated": 1116,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/dlm-rs",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/dlm-rs/dlm_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

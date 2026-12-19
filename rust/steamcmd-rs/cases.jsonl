@@ -1,0 +1,496 @@
+{"fn": "truncate", "args": ["abc", 2], "ok": "a\n... [1 bytes of progress output dropped] ...\nc", "post": true}
+{"fn": "truncate", "args": ["a.b.c", {"$undefined": true}], "ok": "a.b.c", "post": true}
+{"fn": "truncate", "args": ["straße", 42], "ok": "straße", "post": true}
+{"fn": "truncate", "args": [".leading", {"$undefined": true}], "ok": ".leading", "post": true}
+{"fn": "truncate", "args": ["key_name-1", -1], "ok": "key_name-\n... [11 bytes of progress output dropped] ...\ney_name-1", "post": true}
+{"fn": "truncate", "args": [":", 7], "ok": ":", "post": true}
+{"fn": "truncate", "args": ["line1\nline2", {"$undefined": true}], "ok": "line1\nline2", "post": true}
+{"fn": "truncate", "args": ["HELLO", 42], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["./x/**/*.json", 7], "ok": "./x\n... [6 bytes of progress output dropped] ...\nson", "post": true}
+{"fn": "truncate", "args": ["hello{name} has {count} items", 7], "ok": "hel\n... [22 bytes of progress output dropped] ...\nems", "post": true}
+{"fn": "truncate", "args": ["é", 7], "ok": "é", "post": true}
+{"fn": "truncate", "args": ["日本語のテキスト", 2], "ok": "日\n... [6 bytes of progress output dropped] ...\nト", "post": true}
+{"fn": "truncate", "args": ["日本語のテキスト", {"$undefined": true}], "ok": "日本語のテキスト", "post": true}
+{"fn": "truncate", "args": ["a:b:c", -2147483648], "ok": "\n... [2147483653 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["  padded  ", 0], "ok": "\n... [10 bytes of progress output dropped] ...\n  padded  ", "post": true}
+{"fn": "truncate", "args": [":Hello World", -1], "ok": ":Hello Worl\n... [13 bytes of progress output dropped] ...\nHello World", "post": true}
+{"fn": "truncate", "args": ["ab", 1], "ok": "\n... [1 bytes of progress output dropped] ...\nab", "post": true}
+{"fn": "truncate", "args": ["İstanbul", 2], "ok": "İ\n... [6 bytes of progress output dropped] ...\nl", "post": true}
+{"fn": "truncate", "args": ["é", 255], "ok": "é", "post": true}
+{"fn": "truncate", "args": ["é", 1], "ok": "\n... [1 bytes of progress output dropped] ...\né", "post": true}
+{"fn": "truncate", "args": ["  padded  ", 42], "ok": "  padded  ", "post": true}
+{"fn": "truncate", "args": ["", 2147483647], "ok": "", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", 1], "ok": "\n... [12 bytes of progress output dropped] ...\ntab\tseparated", "post": true}
+{"fn": "truncate", "args": ["a.b.c{name} has {count} items", 255], "ok": "a.b.c{name} has {count} items", "post": true}
+{"fn": "truncate", "args": ["astraße", 7], "ok": "astraße", "post": true}
+{"fn": "truncate", "args": ["hello worldhello world", {"$undefined": true}], "ok": "hello worldhello world", "post": true}
+{"fn": "truncate", "args": ["hello world", 255], "ok": "hello world", "post": true}
+{"fn": "truncate", "args": ["é", 2], "ok": "é", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", 2], "ok": "ü\n... [5 bytes of progress output dropped] ...\né", "post": true}
+{"fn": "truncate", "args": ["a😀b😀cünïcödé", {"$undefined": true}], "ok": "a😀b😀cünïcödé", "post": true}
+{"fn": "truncate", "args": ["ab日本語のテキスト", 9223372036854775807], "ok": "ab日本語のテキスト", "post": true}
+{"fn": "truncate", "args": ["😀", 255], "ok": "😀", "post": true}
+{"fn": "truncate", "args": ["./x/**/*.json", -100], "ok": "\n... [113 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": [":", 42], "ok": ":", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", 42], "ok": "ünïcödé", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c", 2147483647], "ok": "a😀b😀c", "post": true}
+{"fn": "truncate", "args": ["src/a/b.ts", 100], "ok": "src/a/b.ts", "post": true}
+{"fn": "truncate", "args": ["Hello World", 100], "ok": "Hello World", "post": true}
+{"fn": "truncate", "args": ["trailing.", 1], "ok": "\n... [8 bytes of progress output dropped] ...\ntrailing.", "post": true}
+{"fn": "truncate", "args": ["a..b", {"$undefined": true}], "ok": "a..b", "post": true}
+{"fn": "truncate", "args": ["hello"], "ok": "hello", "post": true}
+{"fn": "truncate", "args": ["😀a..b", {"$undefined": true}], "ok": "😀a..b", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items", 7], "ok": "{na\n... [17 bytes of progress output dropped] ...\nems", "post": true}
+{"fn": "truncate", "args": [".leadinga😀b😀c", {"$undefined": true}], "ok": ".leadinga😀b😀c", "post": true}
+{"fn": "truncate", "args": [":", 2147483647], "ok": ":", "post": true}
+{"fn": "truncate", "args": ["line1\nline2abc", {"$undefined": true}], "ok": "line1\nline2abc", "post": true}
+{"fn": "truncate", "args": ["a", 100], "ok": "a", "post": true}
+{"fn": "truncate", "args": ["  padded  ", 9223372036854775807], "ok": "  padded  ", "post": true}
+{"fn": "truncate", "args": ["İstanbul", -1], "ok": "İstanbu\n... [9 bytes of progress output dropped] ...\nstanbul", "post": true}
+{"fn": "truncate", "args": ["  padded  ", -1], "ok": "  padded \n... [11 bytes of progress output dropped] ...\n padded  ", "post": true}
+{"fn": "truncate", "args": ["﻿bom😀", -1], "ok": "﻿bom\n... [6 bytes of progress output dropped] ...\nbom😀", "post": true}
+{"fn": "truncate", "args": ["a😀b😀cΣΊΣΥΦΟΣ", 9223372036854775807], "ok": "a😀b😀cΣΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": ["a", 2], "ok": "a", "post": true}
+{"fn": "truncate", "args": ["ns:key.pathtrailing.", -2147483648], "ok": "\n... [2147483668 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", 255], "ok": "tab\tseparated", "post": true}
+{"fn": "truncate", "args": ["😀", -100], "ok": "\n... [101 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["src/a/b.tsns:key.path", 0], "ok": "\n... [21 bytes of progress output dropped] ...\nsrc/a/b.tsns:key.path", "post": true}
+{"fn": "truncate", "args": ["straße", 1], "ok": "\n... [5 bytes of progress output dropped] ...\nstraße", "post": true}
+{"fn": "truncate", "args": ["abc", 0], "ok": "\n... [3 bytes of progress output dropped] ...\nabc", "post": true}
+{"fn": "truncate", "args": ["ns:key.pathHello World", 7], "ok": "ns:\n... [15 bytes of progress output dropped] ...\nrld", "post": true}
+{"fn": "truncate", "args": ["abc", -1], "ok": "ab\n... [4 bytes of progress output dropped] ...\nbc", "post": true}
+{"fn": "truncate", "args": ["key_name-1", {"$undefined": true}], "ok": "key_name-1", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items", 2], "ok": "{\n... [22 bytes of progress output dropped] ...\ns", "post": true}
+{"fn": "truncate", "args": ["  padded  ﻿bom", 1], "ok": "\n... [13 bytes of progress output dropped] ...\n  padded  ﻿bom", "post": true}
+{"fn": "truncate", "args": ["src/a/b.ts", -2147483648], "ok": "\n... [2147483658 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["a..b", 42], "ok": "a..b", "post": true}
+{"fn": "truncate", "args": ["😀", 7], "ok": "😀", "post": true}
+{"fn": "truncate", "args": ["éabc", 0], "ok": "\n... [5 bytes of progress output dropped] ...\néabc", "post": true}
+{"fn": "truncate", "args": ["  padded  ", 1], "ok": "\n... [9 bytes of progress output dropped] ...\n  padded  ", "post": true}
+{"fn": "truncate", "args": ["emoji 👍🏽 mix", 100], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", {"$undefined": true}], "ok": "tab\tseparated", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items", -1], "ok": "{name} has {count} item\n... [25 bytes of progress output dropped] ...\nname} has {count} items", "post": true}
+{"fn": "truncate", "args": ["a..b", -2147483648], "ok": "\n... [2147483652 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["./x/**/*.json", {"$undefined": true}], "ok": "./x/**/*.json", "post": true}
+{"fn": "truncate", "args": ["ünïcödé😀", -1], "ok": "ünïcödé\n... [9 bytes of progress output dropped] ...\nnïcödé😀", "post": true}
+{"fn": "truncate", "args": [".leading", -1], "ok": ".leadin\n... [9 bytes of progress output dropped] ...\nleading", "post": true}
+{"fn": "truncate", "args": ["  padded  ", {"$undefined": true}], "ok": "  padded  ", "post": true}
+{"fn": "truncate", "args": [":", {"$undefined": true}], "ok": ":", "post": true}
+{"fn": "truncate", "args": ["é", -1], "ok": "e\n... [3 bytes of progress output dropped] ...\ń", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c", -1], "ok": "a😀b😀\n... [6 bytes of progress output dropped] ...\n😀b😀c", "post": true}
+{"fn": "truncate", "args": ["İstanbula..b", 9223372036854775807], "ok": "İstanbula..b", "post": true}
+{"fn": "truncate", "args": ["a:b:c", 100], "ok": "a:b:c", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣa", 2147483647], "ok": "ΣΊΣΥΦΟΣa", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", 7], "ok": "ünïcödé", "post": true}
+{"fn": "truncate", "args": ["key_name-1", -2147483648], "ok": "\n... [2147483658 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ", -1], "ok": "ΣΊΣΥΦΟ\n... [8 bytes of progress output dropped] ...\nΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": [".leading", 42], "ok": ".leading", "post": true}
+{"fn": "truncate", "args": ["line1\nline2", 2], "ok": "l\n... [9 bytes of progress output dropped] ...\n2", "post": true}
+{"fn": "truncate", "args": ["ns:key.path", 0], "ok": "\n... [11 bytes of progress output dropped] ...\nns:key.path", "post": true}
+{"fn": "truncate", "args": ["Hello World", 2147483647], "ok": "Hello World", "post": true}
+{"fn": "truncate", "args": ["a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", 2], "ok": "t\n... [11 bytes of progress output dropped] ...\nd", "post": true}
+{"fn": "truncate", "args": ["hello", 100], "ok": "hello", "post": true}
+{"fn": "truncate", "args": ["tab\tseparatedline1\nline2", 7], "ok": "tab\n... [17 bytes of progress output dropped] ...\nne2", "post": true}
+{"fn": "truncate", "args": ["a😀b😀ckey_name-1", {"$undefined": true}], "ok": "a😀b😀ckey_name-1", "post": true}
+{"fn": "truncate", "args": ["line1\nline2hello world", 2147483647], "ok": "line1\nline2hello world", "post": true}
+{"fn": "truncate", "args": ["a:b:c", -1], "ok": "a:b:\n... [6 bytes of progress output dropped] ...\n:b:c", "post": true}
+{"fn": "truncate", "args": ["src/a/b.ts", 1], "ok": "\n... [9 bytes of progress output dropped] ...\nsrc/a/b.ts", "post": true}
+{"fn": "truncate", "args": ["é", -100], "ok": "\n... [102 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": [".leading"], "ok": ".leading", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c", {"$undefined": true}], "ok": "a😀b😀c", "post": true}
+{"fn": "truncate", "args": ["a..b", -1], "ok": "a..\n... [5 bytes of progress output dropped] ...\n..b", "post": true}
+{"fn": "truncate", "args": ["straße", {"$undefined": true}], "ok": "straße", "post": true}
+{"fn": "truncate", "args": ["key_name-1", 0], "ok": "\n... [10 bytes of progress output dropped] ...\nkey_name-1", "post": true}
+{"fn": "truncate", "args": ["ns:key.pathİstanbul", 0], "ok": "\n... [19 bytes of progress output dropped] ...\nns:key.pathİstanbul", "post": true}
+{"fn": "truncate", "args": ["abc", {"$undefined": true}], "ok": "abc", "post": true}
+{"fn": "truncate", "args": ["hello world", -1], "ok": "hello worl\n... [12 bytes of progress output dropped] ...\nello world", "post": true}
+{"fn": "truncate", "args": ["ns:key.path", {"$undefined": true}], "ok": "ns:key.path", "post": true}
+{"fn": "truncate", "args": ["a:b:c", 7], "ok": "a:b:c", "post": true}
+{"fn": "truncate", "args": ["İstanbul", 42], "ok": "İstanbul", "post": true}
+{"fn": "truncate", "args": ["ékey_name-1", 0], "ok": "\n... [12 bytes of progress output dropped] ...\nékey_name-1", "post": true}
+{"fn": "truncate", "args": ["tab\tseparateda", {"$undefined": true}], "ok": "tab\tseparateda", "post": true}
+{"fn": "truncate", "args": ["ab", {"$undefined": true}], "ok": "ab", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", -1], "ok": "tab\tseparate\n... [14 bytes of progress output dropped] ...\nab\tseparated", "post": true}
+{"fn": "truncate", "args": ["", 9223372036854775807], "ok": "", "post": true}
+{"fn": "truncate", "args": [".leading", 1], "ok": "\n... [7 bytes of progress output dropped] ...\n.leading", "post": true}
+{"fn": "truncate", "args": ["HELLO", 100], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["src/a/b.ts", 2147483647], "ok": "src/a/b.ts", "post": true}
+{"fn": "truncate", "args": ["", -2147483648], "ok": "\n... [2147483648 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["ab"], "ok": "ab", "post": true}
+{"fn": "truncate", "args": [":"], "ok": ":", "post": true}
+{"fn": "truncate", "args": ["Hello World", 2], "ok": "H\n... [9 bytes of progress output dropped] ...\nd", "post": true}
+{"fn": "truncate", "args": ["﻿bom", -2147483648], "ok": "\n... [2147483652 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["trailing.", {"$undefined": true}], "ok": "trailing.", "post": true}
+{"fn": "truncate", "args": ["abc"], "ok": "abc", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items😀", 255], "ok": "{name} has {count} items😀", "post": true}
+{"fn": "truncate", "args": ["./x/**/*.json", 2147483647], "ok": "./x/**/*.json", "post": true}
+{"fn": "truncate", "args": ["HELLO", 0], "ok": "\n... [5 bytes of progress output dropped] ...\nHELLO", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", {"$undefined": true}], "ok": "ünïcödé", "post": true}
+{"fn": "truncate", "args": ["key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "truncate", "args": ["ns:key.path", 2147483647], "ok": "ns:key.path", "post": true}
+{"fn": "truncate", "args": ["a..b", -100], "ok": "\n... [104 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["HELLOtab\tseparated"], "ok": "HELLOtab\tseparated", "post": true}
+{"fn": "truncate", "args": ["key_name-1", 2147483647], "ok": "key_name-1", "post": true}
+{"fn": "truncate", "args": ["line1\nline2  padded  ", 100], "ok": "line1\nline2  padded  ", "post": true}
+{"fn": "truncate", "args": ["HELLO", 7], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["trailing.", 2], "ok": "t\n... [7 bytes of progress output dropped] ...\n.", "post": true}
+{"fn": "truncate", "args": ["ab.leading", 2147483647], "ok": "ab.leading", "post": true}
+{"fn": "truncate", "args": ["  padded  hello", 255], "ok": "  padded  hello", "post": true}
+{"fn": "truncate", "args": ["﻿bom.leading", -1], "ok": "﻿bom.leadin\n... [13 bytes of progress output dropped] ...\nbom.leading", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c", 2], "ok": "a\n... [3 bytes of progress output dropped] ...\nc", "post": true}
+{"fn": "truncate", "args": ["a:b:cHello World", -1], "ok": "a:b:cHello Worl\n... [17 bytes of progress output dropped] ...\n:b:cHello World", "post": true}
+{"fn": "truncate", "args": ["日本語のテキスト", -1], "ok": "日本語のテキス\n... [9 bytes of progress output dropped] ...\n本語のテキスト", "post": true}
+{"fn": "truncate", "args": ["ns:key.path", 42], "ok": "ns:key.path", "post": true}
+{"fn": "truncate", "args": ["İstanbul", 7], "ok": "İst\n... [1 bytes of progress output dropped] ...\nbul", "post": true}
+{"fn": "truncate", "args": ["tab\tseparated", -2147483648], "ok": "\n... [2147483661 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", 9223372036854775807], "ok": "ünïcödé", "post": true}
+{"fn": "truncate", "args": ["hello", 9223372036854775807], "ok": "hello", "post": true}
+{"fn": "truncate", "args": ["a:b:ca..b", -100], "ok": "\n... [109 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": ["ab", 2147483647], "ok": "ab", "post": true}
+{"fn": "truncate", "args": ["straße", 2], "ok": "s\n... [4 bytes of progress output dropped] ...\ne", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items", {"$undefined": true}], "ok": "{name} has {count} items", "post": true}
+{"fn": "truncate", "args": [".leading", 100], "ok": ".leading", "post": true}
+{"fn": "truncate", "args": ["hello worldünïcödé", 9223372036854775807], "ok": "hello worldünïcödé", "post": true}
+{"fn": "truncate", "args": ["ab", 0], "ok": "\n... [2 bytes of progress output dropped] ...\nab", "post": true}
+{"fn": "truncate", "args": ["line1\nline2", 9223372036854775807], "ok": "line1\nline2", "post": true}
+{"fn": "truncate", "args": ["a.b.c", 0], "ok": "\n... [5 bytes of progress output dropped] ...\na.b.c", "post": true}
+{"fn": "truncate", "args": ["HELLO"], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["İstanbul", -2147483648], "ok": "\n... [2147483656 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["a.b.c", 255], "ok": "a.b.c", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ", 1], "ok": "\n... [6 bytes of progress output dropped] ...\nΣΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": ["Hello World"], "ok": "Hello World", "post": true}
+{"fn": "truncate", "args": ["HELLO", 9223372036854775807], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c", 255], "ok": "a😀b😀c", "post": true}
+{"fn": "truncate", "args": ["Hello World", {"$undefined": true}], "ok": "Hello World", "post": true}
+{"fn": "truncate", "args": ["", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": ["straße", 7], "ok": "straße", "post": true}
+{"fn": "truncate", "args": ["a", 0], "ok": "\n... [1 bytes of progress output dropped] ...\na", "post": true}
+{"fn": "truncate", "args": ["emoji 👍🏽 mixé", 2], "ok": "e\n... [12 bytes of progress output dropped] ...\ń", "post": true}
+{"fn": "truncate", "args": ["key_name-1İstanbul"], "ok": "key_name-1İstanbul", "post": true}
+{"fn": "truncate", "args": [".leading", 0], "ok": "\n... [8 bytes of progress output dropped] ...\n.leading", "post": true}
+{"fn": "truncate", "args": ["ünïcödé", 255], "ok": "ünïcödé", "post": true}
+{"fn": "truncate", "args": [".leading", -100], "ok": "\n... [108 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["﻿bom", 100], "ok": "﻿bom", "post": true}
+{"fn": "truncate", "args": ["  padded  ", 7], "ok": "  p\n... [3 bytes of progress output dropped] ...\nd  ", "post": true}
+{"fn": "truncate", "args": ["a.b.c", -2147483648], "ok": "\n... [2147483653 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["straße", 255], "ok": "straße", "post": true}
+{"fn": "truncate", "args": ["a..b", 100], "ok": "a..b", "post": true}
+{"fn": "truncate", "args": ["﻿bom", 9223372036854775807], "ok": "﻿bom", "post": true}
+{"fn": "truncate", "args": ["😀", {"$undefined": true}], "ok": "😀", "post": true}
+{"fn": "truncate", "args": ["a", {"$undefined": true}], "ok": "a", "post": true}
+{"fn": "truncate", "args": ["key_name-1", 2], "ok": "k\n... [8 bytes of progress output dropped] ...\n1", "post": true}
+{"fn": "truncate", "args": ["  padded  .leading", 0], "ok": "\n... [18 bytes of progress output dropped] ...\n  padded  .leading", "post": true}
+{"fn": "truncate", "args": ["a:b:c", 1], "ok": "\n... [4 bytes of progress output dropped] ...\na:b:c", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ", 100], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "truncate", "args": ["trailing.HELLO", -100], "ok": "\n... [114 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["Hello Worlda.b.c"], "ok": "Hello Worlda.b.c", "post": true}
+{"fn": "truncate", "args": ["HELLO", 2147483647], "ok": "HELLO", "post": true}
+{"fn": "truncate", "args": ["a.b.c", 1], "ok": "\n... [4 bytes of progress output dropped] ...\na.b.c", "post": true}
+{"fn": "truncate", "args": ["İstanbultab\tseparated", -1], "ok": "İstanbultab\tseparate\n... [22 bytes of progress output dropped] ...\nstanbultab\tseparated", "post": true}
+{"fn": "truncate", "args": ["{name} has {count} items", 1], "ok": "\n... [23 bytes of progress output dropped] ...\n{name} has {count} items", "post": true}
+{"fn": "truncate", "args": ["﻿bom.leading", {"$undefined": true}], "ok": "﻿bom.leading", "post": true}
+{"fn": "truncate", "args": ["a", -1], "ok": "\n... [2 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["a.b.c", 7], "ok": "a.b.c", "post": true}
+{"fn": "truncate", "args": ["﻿bom  padded  "], "ok": "﻿bom  padded  ", "post": true}
+{"fn": "truncate", "args": ["straße"], "ok": "straße", "post": true}
+{"fn": "truncate", "args": ["a😀b😀c:", 7], "ok": "a😀b😀c:", "post": true}
+{"fn": "truncate", "args": ["a:b:c", {"$undefined": true}], "ok": "a:b:c", "post": true}
+{"fn": "truncate", "args": ["héllo wörld", 2], "ok": "h\n... [9 bytes of progress output dropped] ...\nd", "post": true}
+{"fn": "truncate", "args": ["👍🏽 thumbs", 2], "ok": "👍\n... [7 bytes of progress output dropped] ...\ns", "post": true}
+{"fn": "truncate", "args": ["日本語", 2], "ok": "日\n... [1 bytes of progress output dropped] ...\n語", "post": true}
+{"fn": "truncate", "args": ["", 2], "ok": "", "post": true}
+{"fn": "truncate", "args": ["ılık ırmak", 2], "ok": "ı\n... [8 bytes of progress output dropped] ...\nk", "post": true}
+{"fn": "truncate", "args": ["👨‍👩‍👧 family", 2], "ok": "👨\n... [10 bytes of progress output dropped] ...\ny", "post": true}
+{"fn": "truncate", "args": ["a b", 2], "ok": "a\n... [1 bytes of progress output dropped] ...\nb", "post": true}
+{"fn": "truncate", "args": ["ΣΊΣΥΦΟΣ", 2], "ok": "Σ\n... [5 bytes of progress output dropped] ...\nΣ", "post": true}
+{"fn": "truncate", "args": ["a😀b", 2], "ok": "a\n... [1 bytes of progress output dropped] ...\nb", "post": true}
+{"fn": "truncate", "args": ["﻿bom", 2], "ok": "﻿\n... [2 bytes of progress output dropped] ...\nm", "post": true}
+{"fn": "truncate", "args": ["a²b x½ y①", 2], "ok": "a\n... [7 bytes of progress output dropped] ...\n①", "post": true}
+{"fn": "truncate", "args": ["aⅠb Ⅻ", 2], "ok": "a\n... [3 bytes of progress output dropped] ...\nⅫ", "post": true}
+{"fn": "truncate", "args": ["a𐐀b 𝐀bc", 2], "ok": "a\n... [5 bytes of progress output dropped] ...\nc", "post": true}
+{"fn": "truncate", "args": ["कि ٣٤", 2], "ok": "क\n... [3 bytes of progress output dropped] ...\n٤", "post": true}
+{"fn": "truncate", "args": ["Iı İi", 2], "ok": "I\n... [3 bytes of progress output dropped] ...\ni", "post": true}
+{"fn": "truncate", "args": ["K K k", 2], "ok": "K\n... [3 bytes of progress output dropped] ...\nk", "post": true}
+{"fn": "truncate", "args": ["ſ s S", 2], "ok": "ſ\n... [3 bytes of progress output dropped] ...\nS", "post": true}
+{"fn": "truncate", "args": ["x‍y 👨‍👩‍👧", 2], "ok": "x\n... [7 bytes of progress output dropped] ...\n👧", "post": true}
+{"fn": "truncate", "args": ["a b c　d", 2], "ok": "a\n... [5 bytes of progress output dropped] ...\nd", "post": true}
+{"fn": "truncate", "args": ["١٢٣ ٤٥", 2], "ok": "١\n... [4 bytes of progress output dropped] ...\n٥", "post": true}
+{"fn": "truncate", "args": ["𝟘𝟙 ²³", 2], "ok": "𝟘\n... [3 bytes of progress output dropped] ...\n³", "post": true}
+{"fn": "truncate", "args": ["snake_case foo-bar o'neil", 2], "ok": "s\n... [23 bytes of progress output dropped] ...\nl", "post": true}
+{"fn": "truncate", "args": ["ǅungla Ǆ", 2], "ok": "ǅ\n... [6 bytes of progress output dropped] ...\nǄ", "post": true}
+{"fn": "truncate", "args": ["one\r\ntwo threefour", 2], "ok": "o\n... [17 bytes of progress output dropped] ...\nr", "post": true}
+{"fn": "truncate", "args": ["café café", 2], "ok": "c\n... [8 bytes of progress output dropped] ...\né", "post": true}
+{"fn": "truncate", "args": ["ΣΑΣ σας ς", 2], "ok": "Σ\n... [7 bytes of progress output dropped] ...\nς", "post": true}
+{"fn": "truncate", "args": ["abc", -7], "ok": "\n... [10 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["abc", 2147483648], "ok": "abc", "post": true}
+{"fn": "truncate", "args": ["abc", -2147483649], "ok": "\n... [2147483652 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "truncate", "args": ["abc", 9007199254740993], "ok": "abc", "post": true}
+{"fn": "truncate", "args": ["abc", 9223372036854775807], "ok": "abc", "post": true}
+{"fn": "truncate", "args": ["abc", -9223372036854775808], "ok": "\n... [9223372036854775811 bytes of progress output dropped] ...\n", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["HELLO"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["trailing.﻿bom", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbul", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["HELLO", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ab", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["trailing.", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ab", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["src/a/b.tskey_name-1"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abcstraße", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbul", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a.b.c", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1.leading", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキストé"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀c"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello world", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキストa:b:c", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ns:key.path", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abc", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abc"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀c", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a.b.c", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [".leading", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello world", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["éns:key.path", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a..b", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abc", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀c", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  a.b.c", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbul"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straße", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a..b", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ns:key.path", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿boma😀b😀c", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿bom", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbulİstanbul"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [".leadingns:key.path"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["é", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["é"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀ctab\tseparated", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["trailing.", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [".leading"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.jsona:b:c"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hellokey_name-1", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello World", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a.b.ca"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["{name} has {count} items", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["{name} has {count} items", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello world", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ab", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abcemoji 👍🏽 mix", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello world", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a..b", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparatedé"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["HELLOhello", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ab", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abc", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  ", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  ", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  "], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello Worlda:b:c", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straße", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["trailing.", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":src/a/b.ts", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abc", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparateda:b:c", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a..b", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a.b.c", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello Worldab", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀c", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.jsona😀b😀c", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["src/a/b.ts:", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿bom", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello World", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  ", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2hello world", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀ca..b", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  İstanbul", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["{name} has {count} itemsabc", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straße", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  hello", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["src/a/b.ts", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abctab\tseparated", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣé", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ns:key.path", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["{name} has {count} items", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["é", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["  padded  emoji 👍🏽 mix", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a..b", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["hello:", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["é", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbultab\tseparated"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿bom", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [".leading", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello Worlda.b.c"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["HELLO", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["trailing.", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straßens:key.path", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["😀  padded  ", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b😀c", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json", 100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a.b.c", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["HELLO", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["{name} has {count} items", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["abcİstanbul", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["emoji 👍🏽 mix", 9223372036854775807], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["src/a/b.ts", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [":a:b:c", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ{name} has {count} items", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": [".leading", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ab日本語のテキスト"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["key_name-1", -100], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödéHello World", 7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["./x/**/*.json"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", -2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello World:", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語のテキスト", 0], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Hello World", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿bom.leading"], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a:b:c", 2], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straße", 255], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", 42], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ünïcödé日本語のテキスト", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["tab\tseparated", 1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["héllo wörld", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["👍🏽 thumbs", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["日本語", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["é", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["İstanbul", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["straße", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ılık ırmak", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["👨‍👩‍👧 family", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a b", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΊΣΥΦΟΣ", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a😀b", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["﻿bom", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a²b x½ y①", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["aⅠb Ⅻ", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a𐐀b 𝐀bc", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["कि ٣٤", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["Iı İi", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["K K k", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ſ s S", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["x‍y 👨‍👩‍👧", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["a b c　d", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["١٢٣ ٤٥", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["𝟘𝟙 ²³", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["snake_case foo-bar o'neil", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ǅungla Ǆ", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["one\r\ntwo threefour", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["café café", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["ΣΑΣ σας ς", 2147483647], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -7], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -1], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 2147483648], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -2147483649], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", 9007199254740993], "ok": "", "post": true}
+{"fn": "extract_blocks", "args": ["line1\nline2", -9223372036854775808], "ok": "", "post": true}
+{"fn": "dir_size", "args": [{"$path": "notes.txt"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": ".hidden"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "dir/"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "src/main.py"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "a/../b/./c.txt"}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": ""}], "ok": 0, "post": true}
+{"fn": "dir_size", "args": [{"$path": "."}], "ok": 0, "post": true}
+{"fn": "truncate", "args": ["abcdefghij", 4], "ok": "ab\n... [6 bytes of progress output dropped] ...\nij", "post": true,"from":{"source":"inputs","line":1,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["abcdefghij", 5], "ok": "ab\n... [5 bytes of progress output dropped] ...\nij", "post": true,"from":{"source":"inputs","line":2,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["abcdefghij", 0], "ok": "\n... [10 bytes of progress output dropped] ...\nabcdefghij", "post": true,"from":{"source":"inputs","line":3,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["abcdefghij", 1], "ok": "\n... [9 bytes of progress output dropped] ...\nabcdefghij", "post": true,"from":{"source":"inputs","line":4,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["abcde", 5], "ok": "abcde", "post": true,"from":{"source":"inputs","line":5,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["ééééé", 3], "ok": "é\n... [2 bytes of progress output dropped] ...\né", "post": true,"from":{"source":"inputs","line":6,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "truncate", "args": ["abc", -3], "ok": "a\n... [6 bytes of progress output dropped] ...\nc", "post": true,"from":{"source":"inputs","line":7,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 0], "ok": "AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}", "post": true,"from":{"source":"inputs","line":8,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 480], "ok": "AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}", "post": true,"from":{"source":"inputs","line":9,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 10], "ok": "", "post": true,"from":{"source":"inputs","line":10,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["before\nAppID 10 \"One\"\n{\n  \"x\" { \"y\" \"z\" }\n}\nAppID 20 \"Two\"\n{\n  \"a\" { }\n}\nafter\n", 0], "ok": "AppID 10 \"One\"\n{\n  \"x\" { \"y\" \"z\" }\n}\nAppID 20 \"Two\"\n{\n  \"a\" { }\n}", "post": true,"from":{"source":"inputs","line":11,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["  AppID 42\n{\n  \"a\" { }\n}\n", 42], "ok": "  AppID 42\n{\n  \"a\" { }\n}", "post": true,"from":{"source":"inputs","line":12,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["AppID 7 \"Unclosed\"\n{\n  \"x\" { \"y\" \"z\" }\n", 0], "ok": "AppID 7 \"Unclosed\"\n{\n  \"x\" { \"y\" \"z\" }\n", "post": true,"from":{"source":"inputs","line":13,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "extract_blocks", "args": ["AppID 5\n{\n  \"name\" \"quoted } brace\"\n  \"nested\" { \"a\" \"b\" }\n}\n", 0], "ok": "AppID 5\n{\n  \"name\" \"quoted }", "post": true,"from":{"source":"inputs","line":14,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree"}], "ok": 20, "post": true,"from":{"source":"inputs","line":15,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/sub"}], "ok": 13, "post": true,"from":{"source":"inputs","line":16,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/sub/deep"}], "ok": 3, "post": true,"from":{"source":"inputs","line":17,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/root.txt"}], "ok": 0, "post": true,"from":{"source":"inputs","line":18,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/empty.txt"}], "ok": 0, "post": true,"from":{"source":"inputs","line":19,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/does-not-exist"}], "ok": 0, "post": true,"from":{"source":"inputs","line":20,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"}}

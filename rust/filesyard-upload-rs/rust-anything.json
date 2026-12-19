@@ -1,0 +1,206 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "filesyard_upload.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "filesyard-upload-rs",
+  "exports": [
+    {
+      "name": "api",
+      "file": "filesyard_upload.py",
+      "line": 68,
+      "params": [
+        {
+          "name": "method",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "60"
+        },
+        {
+          "name": "json_body",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "checked_url",
+      "file": "filesyard_upload.py",
+      "line": 115,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "put_part",
+      "file": "filesyard_upload.py",
+      "line": 124,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "600"
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "md5_hex",
+      "file": "filesyard_upload.py",
+      "line": 139,
+      "params": [
+        {
+          "name": "etag",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "human",
+      "file": "filesyard_upload.py",
+      "line": 145,
+      "params": [
+        {
+          "name": "n",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_stored_parts",
+      "file": "filesyard_upload.py",
+      "line": 152,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "done",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "part_size",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "size",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "prints": true
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "filesyard_upload.py",
+      "line": 169,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "ApiError",
+      "file": "filesyard_upload.py",
+      "line": 49,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Fatal",
+      "file": "filesyard_upload.py",
+      "line": 53,
+      "reason": "class: inherits from Exception"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

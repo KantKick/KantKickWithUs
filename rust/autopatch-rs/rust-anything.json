@@ -1,0 +1,116 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "autopatch.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "autopatch-rs",
+  "exports": [
+    {
+      "name": "summarise",
+      "file": "autopatch.py",
+      "line": 699,
+      "params": [
+        {
+          "name": "outcomes",
+          "ts_type": "Outcome[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "many",
+      "file": "autopatch.py",
+      "line": 732,
+      "params": [
+        {
+          "name": "directories",
+          "ts_type": "(pypath | string)[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "ts_type": "Options | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "emit",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "log.note",
+          "keyword_only": true
+        },
+        {
+          "name": "max_running",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_PARALLEL",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Outcome[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "emit_to_say",
+      "file": "autopatch.py",
+      "line": 227,
+      "reason": "calls its parameter `say`: a callable"
+    },
+    {
+      "name": "game",
+      "file": "autopatch.py",
+      "line": 308,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "crack_zip",
+      "file": "autopatch.py",
+      "line": 567,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "emit_outcome",
+      "file": "autopatch.py",
+      "line": 728,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "main",
+      "file": "autopatch.py",
+      "line": 780,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Options",
+      "file": "autopatch.py",
+      "line": 89,
+      "reason": "class: public attribute `appid`, public attribute `backend`, public attribute `dry_run`, public attribute `force_interfaces`, public attribute `force`, public attribute `gbe_dir`, public attribute `patcher`, public attribute `restore`, public attribute `rune_drm`, public attribute `rune_mode`, public attribute `rune_profile`, public attribute `zakuro_dir`"
+    },
+    {
+      "name": "Outcome",
+      "file": "autopatch.py",
+      "line": 129,
+      "reason": "class: public attribute `appid`, public attribute `detail`, public attribute `detected`, public attribute `emulated`, public attribute `game`, public attribute `log`, public attribute `ok`, public attribute `reason`, public attribute `seconds`, public attribute `state`, public attribute `unpacked`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,330 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "safepath.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "safepath-rs",
+  "exports": [
+    {
+      "name": "inside",
+      "file": "safepath.py",
+      "line": 81,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "why_outside",
+      "file": "safepath.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "require",
+      "file": "safepath.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "what",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "relative",
+      "file": "safepath.py",
+      "line": 121,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "copy",
+      "file": "safepath.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "src",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "makedirs",
+      "file": "safepath.py",
+      "line": 147,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write_text",
+      "file": "safepath.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "encoding",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"utf-8\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write_bytes",
+      "file": "safepath.py",
+      "line": 163,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "remove",
+      "file": "safepath.py",
+      "line": 177,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "move",
+      "file": "safepath.py",
+      "line": 193,
+      "params": [
+        {
+          "name": "src",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tree",
+      "file": "safepath.py",
+      "line": 215,
+      "params": [
+        {
+          "name": "src",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Outside",
+      "file": "safepath.py",
+      "line": 37,
+      "reason": "class: inherits from Exception"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

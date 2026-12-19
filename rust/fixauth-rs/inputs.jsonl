@@ -1,0 +1,253 @@
+{"fn": "session_path", "args": [""]}
+{"fn": "session_path", "args": ["~"]}
+{"fn": "session_path", "args": ["~/sub"]}
+{"fn": "session_path", "args": ["a/b/"]}
+{"fn": "session_path", "args": ["C:/x/y"]}
+{"fn": "session_path", "args": ["C:\\x\\y"]}
+{"fn": "session_path", "args": ["/tmp/x"]}
+{"fn": "session_path", "args": ["a//b"]}
+{"fn": "session_path", "args": ["./a"]}
+{"fn": "session_path", "args": ["  "]}
+{"fn": "session_path", "args": ["C:/"]}
+{"fn": "session_path", "args": ["c:/A/B/."]}
+{"fn": "session_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "session_path", "args": [{"$path": ""}]}
+{"fn": "ryuu_key_path", "args": [""]}
+{"fn": "ryuu_key_path", "args": ["~"]}
+{"fn": "ryuu_key_path", "args": ["~/sub"]}
+{"fn": "ryuu_key_path", "args": ["a/b/"]}
+{"fn": "ryuu_key_path", "args": ["C:/x/y"]}
+{"fn": "ryuu_key_path", "args": ["C:\\x\\y"]}
+{"fn": "ryuu_key_path", "args": ["/tmp/x"]}
+{"fn": "ryuu_key_path", "args": ["a//b"]}
+{"fn": "ryuu_key_path", "args": ["./a"]}
+{"fn": "ryuu_key_path", "args": ["  "]}
+{"fn": "ryuu_key_path", "args": ["C:/"]}
+{"fn": "ryuu_key_path", "args": ["c:/A/B/."]}
+{"fn": "ryuu_key_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "ryuu_key_path", "args": [{"$path": ""}]}
+{"fn": "hubcap_key_path", "args": [""]}
+{"fn": "hubcap_key_path", "args": ["~"]}
+{"fn": "hubcap_key_path", "args": ["~/sub"]}
+{"fn": "hubcap_key_path", "args": ["a/b/"]}
+{"fn": "hubcap_key_path", "args": ["C:/x/y"]}
+{"fn": "hubcap_key_path", "args": ["C:\\x\\y"]}
+{"fn": "hubcap_key_path", "args": ["/tmp/x"]}
+{"fn": "hubcap_key_path", "args": ["a//b"]}
+{"fn": "hubcap_key_path", "args": ["./a"]}
+{"fn": "hubcap_key_path", "args": ["  "]}
+{"fn": "hubcap_key_path", "args": ["C:/"]}
+{"fn": "hubcap_key_path", "args": ["c:/A/B/."]}
+{"fn": "hubcap_key_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "hubcap_key_path", "args": [{"$path": ""}]}
+{"fn": "upload_token_path", "args": [""]}
+{"fn": "upload_token_path", "args": ["~"]}
+{"fn": "upload_token_path", "args": ["~/sub"]}
+{"fn": "upload_token_path", "args": ["a/b/"]}
+{"fn": "upload_token_path", "args": ["C:/x/y"]}
+{"fn": "upload_token_path", "args": ["C:\\x\\y"]}
+{"fn": "upload_token_path", "args": ["/tmp/x"]}
+{"fn": "upload_token_path", "args": ["a//b"]}
+{"fn": "upload_token_path", "args": ["./a"]}
+{"fn": "upload_token_path", "args": ["  "]}
+{"fn": "upload_token_path", "args": ["C:/"]}
+{"fn": "upload_token_path", "args": ["c:/A/B/."]}
+{"fn": "upload_token_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "upload_token_path", "args": [{"$path": ""}]}
+{"fn": "csrin_cookie_path", "args": [""]}
+{"fn": "csrin_cookie_path", "args": ["~"]}
+{"fn": "csrin_cookie_path", "args": ["~/sub"]}
+{"fn": "csrin_cookie_path", "args": ["a/b/"]}
+{"fn": "csrin_cookie_path", "args": ["C:/x/y"]}
+{"fn": "csrin_cookie_path", "args": ["C:\\x\\y"]}
+{"fn": "csrin_cookie_path", "args": ["/tmp/x"]}
+{"fn": "csrin_cookie_path", "args": ["a//b"]}
+{"fn": "csrin_cookie_path", "args": ["./a"]}
+{"fn": "csrin_cookie_path", "args": ["  "]}
+{"fn": "csrin_cookie_path", "args": ["C:/"]}
+{"fn": "csrin_cookie_path", "args": ["c:/A/B/."]}
+{"fn": "csrin_cookie_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "csrin_cookie_path", "args": [{"$path": ""}]}
+{"fn": "lua_session_path", "args": [""]}
+{"fn": "lua_session_path", "args": ["~"]}
+{"fn": "lua_session_path", "args": ["~/sub"]}
+{"fn": "lua_session_path", "args": ["a/b/"]}
+{"fn": "lua_session_path", "args": ["C:/x/y"]}
+{"fn": "lua_session_path", "args": ["C:\\x\\y"]}
+{"fn": "lua_session_path", "args": ["/tmp/x"]}
+{"fn": "lua_session_path", "args": ["a//b"]}
+{"fn": "lua_session_path", "args": ["./a"]}
+{"fn": "lua_session_path", "args": ["  "]}
+{"fn": "lua_session_path", "args": ["C:/"]}
+{"fn": "lua_session_path", "args": ["c:/A/B/."]}
+{"fn": "lua_session_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "lua_session_path", "args": [{"$path": ""}]}
+{"fn": "lua_token_path", "args": [""]}
+{"fn": "lua_token_path", "args": ["~"]}
+{"fn": "lua_token_path", "args": ["~/sub"]}
+{"fn": "lua_token_path", "args": ["a/b/"]}
+{"fn": "lua_token_path", "args": ["C:/x/y"]}
+{"fn": "lua_token_path", "args": ["C:\\x\\y"]}
+{"fn": "lua_token_path", "args": ["/tmp/x"]}
+{"fn": "lua_token_path", "args": ["a//b"]}
+{"fn": "lua_token_path", "args": ["./a"]}
+{"fn": "lua_token_path", "args": ["  "]}
+{"fn": "lua_token_path", "args": ["C:/"]}
+{"fn": "lua_token_path", "args": ["c:/A/B/."]}
+{"fn": "lua_token_path", "args": [{"$path": "C:/p/q"}]}
+{"fn": "lua_token_path", "args": [{"$path": ""}]}
+{"fn": "store", "args": ["   "], "kwargs": {"origin": "custom", "directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main", "expires": 1.0}}
+{"fn": "store", "args": [""], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"}}
+{"fn": "store", "args": ["fix-tok-1"], "kwargs": {"origin": "custom", "directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main", "expires": 123.5}}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "describe_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_empty"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_empty"]}
+{"fn": "describe_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_empty"]}
+{"fn": "logout", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_empty"]}
+{"fn": "logout", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "logout", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_main"]}
+{"fn": "store", "args": ["  padded  "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_padded"}}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_padded"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_padded"]}
+{"fn": "store", "args": ["ю-ток"], "kwargs": {"origin": "источник", "directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_unicode", "expires": -5.5}}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_unicode"]}
+{"fn": "describe_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_unicode"]}
+{"fn": "store", "args": ["via-path-obj"], "kwargs": {"directory": {"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_padded"}, "expires": 0.0}}
+{"fn": "load", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_padded"}]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_bad_json"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_bad_json"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_not_dict"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_wrong"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_wrong"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_bad_float"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_bad_float"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_list_stored"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_readonly"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_readonly"]}
+{"fn": "describe_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_readonly"]}
+{"fn": "load", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_dir"]}
+{"fn": "describe", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_dir"]}
+{"fn": "describe_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_dir"]}
+{"fn": "logout", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_dir"]}
+{"fn": "load", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_empty"}]}
+{"fn": "describe", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_unicode"}]}
+{"fn": "describe_text", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/sess_unicode"}]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_empty"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_bad_json"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_wrong"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_list"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_stored_bad"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_unicode"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_empty"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_unicode"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_stored_bad"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_nonint_stored"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_bad_json"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_wrong"]}
+{"fn": "store_ryuu_key", "args": ["   "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"}}
+{"fn": "store_ryuu_key", "args": [" rkey-1 "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"}}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "describe_ryuu_key_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "drop_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "drop_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"]}
+{"fn": "store_ryuu_key", "args": ["k2"], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_unicode"}}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_unicode"]}
+{"fn": "store_ryuu_key", "args": ["k3"], "kwargs": {"directory": {"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"}}}
+{"fn": "load_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_dir"]}
+{"fn": "drop_ryuu_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_dir"]}
+{"fn": "store_ryuu_key", "args": ["k4"], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/key_main"}}
+{"fn": "load_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_empty"]}
+{"fn": "load_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_bad_json"]}
+{"fn": "load_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_wrong"]}
+{"fn": "store_hubcap_key", "args": ["  "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"}}
+{"fn": "store_hubcap_key", "args": [" hkey "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"}}
+{"fn": "load_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"]}
+{"fn": "drop_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"]}
+{"fn": "drop_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"]}
+{"fn": "load_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_dir"]}
+{"fn": "drop_hubcap_key", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_dir"]}
+{"fn": "store_hubcap_key", "args": ["h2"], "kwargs": {"directory": {"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/hubcap_main"}}}
+{"fn": "store_upload_token", "args": ["   "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_main"}}
+{"fn": "load_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_empty"]}
+{"fn": "load_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_bad_json"]}
+{"fn": "load_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_wrong"]}
+{"fn": "store_upload_token", "args": [" utok "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_main"}}
+{"fn": "load_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_main"]}
+{"fn": "drop_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_main"]}
+{"fn": "drop_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_main"]}
+{"fn": "load_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_dir"]}
+{"fn": "drop_upload_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/upload_dir"]}
+{"fn": "store_csrin", "args": ["   "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_main"}}
+{"fn": "load_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_empty"]}
+{"fn": "load_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_bad_json"]}
+{"fn": "load_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_wrong"]}
+{"fn": "store_csrin", "args": [" ck=1; x=2 "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_main"}}
+{"fn": "load_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_main"]}
+{"fn": "drop_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_main"]}
+{"fn": "drop_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_main"]}
+{"fn": "load_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_dir"]}
+{"fn": "drop_csrin", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/csrin_dir"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_empty"]}
+{"fn": "describe_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_empty"]}
+{"fn": "drop_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_empty"]}
+{"fn": "store_lua_token", "args": ["   "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"}}
+{"fn": "store_lua_token", "args": [" lt-1 "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"}}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"]}
+{"fn": "describe_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"]}
+{"fn": "drop_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"]}
+{"fn": "drop_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_bad_json"]}
+{"fn": "describe_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_bad_json"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_not_dict"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_wrong"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_blank"]}
+{"fn": "describe_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_blank"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_unicode"]}
+{"fn": "store_lua_token", "args": [" pad "], "kwargs": {"directory": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_padded"}}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_padded"]}
+{"fn": "load_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_dir"]}
+{"fn": "describe_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_dir"]}
+{"fn": "drop_lua_token", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_dir"]}
+{"fn": "store_lua_token", "args": [" lt-2 "], "kwargs": {"directory": {"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_token_main"}}}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_empty"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_empty"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_empty"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_pasted_only"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_bad_json"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_not_dict"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_bad_expiry"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_bad_expiry"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_bad_expiry"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_old_shape"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_old_shape"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_past"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_past"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_past"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_falsy_access"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_falsy_access"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_unicode"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_unicode"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_unicode"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_dir"]}
+{"fn": "describe_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_dir"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_dir"]}
+{"fn": "drop_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_empty"]}
+{"fn": "drop_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_dir"]}
+{"fn": "describe_lua_text", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_pasted"]}
+{"fn": "load_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_pasted"]}
+{"fn": "store_lua", "args": [{}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [[], "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": ["x", "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [null, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [true, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [5, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [1.5, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "store_lua", "args": [{"access": "x"}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_refuse"]}
+{"fn": "drop_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_main"]}
+{"fn": "drop_lua", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/fixtures/work/lua_main"]}

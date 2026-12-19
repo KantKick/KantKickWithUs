@@ -1,0 +1,16 @@
+this folder -- fetched by zakuro-cli (unknown version)
+
+  Fetched       (not recorded)
+  App id        (none)
+  Branch        (not recorded)
+  Steam build   (not fetched; app info is not read on this route)
+
+  Build identity -- depot and manifest ids. These are what this
+  folder holds, and they are stable: asking for the same manifest
+  id again is how you get the same bytes. A Steam buildid is not,
+  because it moves whenever a new build ships.
+
+    (no depots recorded)
+
+  On disk       0 B
+

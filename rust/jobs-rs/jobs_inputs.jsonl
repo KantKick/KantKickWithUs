@@ -1,0 +1,11 @@
+{"fn": "current", "args": []}
+{"fn": "bind", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "One", "appid": 620, "state": "queued", "phase": "", "done": 0, "total": 0, "started": 0.0, "finished": 0.0, "error": "", "result": "", "log": [], "payload": {}}}]}
+{"fn": "current", "args": []}
+{"fn": "bind", "args": [{"$object": "Job", "attrs": {"id": "b", "index": 2, "title": "Two", "appid": 730}}]}
+{"fn": "bind", "args": [{"$object": "Job", "attrs": {"id": "c", "index": 3, "title": "Three"}}]}
+{"fn": "bind", "args": [null]}
+{"fn": "current", "args": []}
+{"fn": "bind", "args": [{"id": "d", "index": 4, "title": "Dict"}]}
+{"fn": "current", "args": []}
+{"fn": "bind", "args": [5]}
+{"fn": "current", "args": []}

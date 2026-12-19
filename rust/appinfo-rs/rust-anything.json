@@ -1,0 +1,335 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "appinfo.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "appinfo-rs",
+  "exports": [
+    {
+      "name": "normalize_oslist",
+      "file": "appinfo.py",
+      "line": 86,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_app_info_print",
+      "file": "appinfo.py",
+      "line": 350,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "AppInfo | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "discover_branches",
+      "file": "appinfo.py",
+      "line": 451,
+      "params": [
+        {
+          "name": "depots",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_depots",
+      "file": "appinfo.py",
+      "line": 508,
+      "params": [
+        {
+          "name": "depots",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "Depot[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_branch",
+      "file": "appinfo.py",
+      "line": 614,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_installed_depots",
+      "file": "appinfo.py",
+      "line": 780,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_shared_depots",
+      "file": "appinfo.py",
+      "line": 836,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_appmanifest",
+      "file": "appinfo.py",
+      "line": 852,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "InstalledApp",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_appmanifest",
+      "file": "appinfo.py",
+      "line": 912,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "InstalledApp",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "safe_segment",
+      "file": "appinfo.py",
+      "line": 940,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "destination",
+      "file": "appinfo.py",
+      "line": 970,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "installdir",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latest_per_depot",
+      "file": "appinfo.py",
+      "line": 994,
+      "params": [
+        {
+          "name": "depots",
+          "ts_type": "Depot[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "branch",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Depot[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plan_lines",
+      "file": "appinfo.py",
+      "line": 1020,
+      "params": [
+        {
+          "name": "app",
+          "ts_type": "AppInfo",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "depots",
+          "ts_type": "Depot[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "branch",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_BRANCH"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Depot",
+      "file": "appinfo.py",
+      "line": 116,
+      "reason": "class: `@property` method `is_content`, `@property` method `is_language`, `@property` method `is_linux`, `@property` method `oslist_unknown`, `@property` method `role`, decorated with `@dataclass`, public class attribute `branch`, public class attribute `content_below_threshold`, public class attribute `depot_id`, public class attribute `encrypted`, public class attribute `index`, public class attribute `language_source`, public class attribute `language`, public class attribute `manifest_id`, public class attribute `maxsize`, public class attribute `name`, public class attribute `osarch`, public class attribute `oslist`"
+    },
+    {
+      "name": "AppInfo",
+      "file": "appinfo.py",
+      "line": 254,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `branches`, public class attribute `buildid`, public class attribute `depots`, public class attribute `installdir`, public class attribute `name`, public class attribute `source`, public class attribute `type`"
+    },
+    {
+      "name": "DepotEntry",
+      "file": "appinfo.py",
+      "line": 657,
+      "reason": "class: `@property` method `is_dlc`, decorated with `@dataclass`, public class attribute `depot_id`, public class attribute `dlcappid`, public class attribute `manifest_id`, public class attribute `size`"
+    },
+    {
+      "name": "InstalledApp",
+      "file": "appinfo.py",
+      "line": 698,
+      "reason": "class: `@property` method `base_depots`, `@property` method `dlc_depots`, `@property` method `fully_installed`, decorated with `@dataclass`, public class attribute `INSTALLED`, public class attribute `UPDATE_RUNNING`, public class attribute `appid`, public class attribute `body_read`, public class attribute `buildid`, public class attribute `depot_details`, public class attribute `depots`, public class attribute `installdir`, public class attribute `last_played`, public class attribute `last_updated`, public class attribute `name`, public class attribute `shared_depots`, public class attribute `size_on_disk`, public class attribute `source`, public class attribute `state_flags`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

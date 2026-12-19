@@ -1,0 +1,52 @@
+{"fn": "join_and", "args": [[]]}
+{"fn": "join_and", "args": [["a"]]}
+{"fn": "join_and", "args": [["a", "b"]]}
+{"fn": "join_and", "args": [["a", "b", "c"]]}
+{"fn": "join_and", "args": [["packed executable", "Steam API"]]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}}}, {"$object": "Options", "attrs": {}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}, "api_files": [{"$path": "steam_api64.dll"}]}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}, "exes": [{"$object": "ExeReport", "attrs": {"path": {"$path": "game/game.exe"}, "api_dlls": [], "client_dlls": []}}], "api_files": [{"$path": "steam_api64.dll"}]}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}}}, {"$object": "Options", "attrs": {"steamless": false, "api_emulator": false}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}}}, {"$object": "Options", "attrs": {"drm": "steamstub", "engine_dir": "engines", "gbe_dir": "gbe"}}]}
+{"fn": "plan_for", "args": [{"$object": "Scan", "attrs": {"folder": {"$path": "."}, "client_files": [{"$path": "steamclient64.dll"}]}}]}
+{"fn": "plan_for", "args": [[]]}
+{"fn": "suggested_command", "args": [{"$path": "game"}, {"$object": "Scan", "attrs": {"folder": {"$path": "."}}}]}
+{"fn": "suggested_command", "args": ["game dir", {"$object": "Scan", "attrs": {"folder": {"$path": "."}, "api_files": [{"$path": "steam_api64.dll"}]}}]}
+{"fn": "suggested_command", "args": [{"$path": "game/ünï"}, {"$object": "Scan", "attrs": {"folder": {"$path": "."}, "client_files": [{"$path": "steamclient64.dll"}]}}]}
+{"fn": "suggested_command", "args": [{"$path": "game"}, {"$object": "Scan", "attrs": {"folder": {"$path": "."}, "exes": [{"$object": "ExeReport", "attrs": {"path": {"$path": "game/game.exe"}, "api_dlls": [], "client_dlls": []}}]}}]}
+{"fn": "suggested_command", "args": ["a", {}]}
+{"fn": "summarise", "args": [[]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": true, "state": "inspect"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": false, "state": "inspect"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": false, "state": "inspect"}}, {"$object": "Outcome", "attrs": {"ok": true, "state": "inspect"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": false, "state": "cancelled"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": false, "state": "cancelled"}}, {"$object": "Outcome", "attrs": {"ok": true, "state": "inspect"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"ok": false, "state": "cancelled"}}, {"$object": "Outcome", "attrs": {"ok": false, "state": "inspect"}}]]}
+{"fn": "summarise", "args": [0]}
+{"fn": "summarise", "args": [null]}
+{"fn": "summarise", "args": [true]}
+{"fn": "summarise", "args": [["a"]]}
+{"fn": "summarise", "args": [{"a": "b"}]}
+{"fn": "submit_many", "args": [[]]}
+{"fn": "submit_many", "args": [[], null], "kwargs": {"emit": null, "max_running": 7}}
+{"fn": "submit_many", "args": [[], null], "kwargs": {"manager": 0}}
+{"fn": "submit_many", "args": [[], null], "kwargs": {"manager": "one"}}
+{"fn": "submit_many", "args": [[], null], "kwargs": {"manager": true}}
+{"fn": "submit_many", "args": [["no/such/dir"]], "kwargs": {"manager": false}}
+{"fn": "submit_many", "args": [["no/such/dir"]], "kwargs": {"manager": true}}
+{"fn": "submit_many", "args": [["no/such/dir"]], "kwargs": {"manager": "m"}}
+{"fn": "submit_many", "args": [[1]]}
+{"fn": "submit_many", "args": [true]}
+{"fn": "submit_many", "args": [null]}
+{"fn": "many", "args": [[]]}
+{"fn": "many", "args": [[], null], "kwargs": {"max_running": 1, "emit": null}}
+{"fn": "many", "args": [["no/such/a"]]}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 1}}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 2}}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 2, "stream": null}}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 2, "stream": 0}}
+{"fn": "many", "args": [["no/such/a"], {"$object": "Options", "attrs": {"dry_run": true, "appid": 100}}]}
+{"fn": "many", "args": [[true]]}
+{"fn": "many", "args": [true]}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 1, "emit": "x"}}

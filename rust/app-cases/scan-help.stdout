@@ -1,0 +1,13 @@
+usage: zaku scan [-h] [--list LIST] [--all-under DIR] [--json] [--quiet]
+                 [game ...]
+
+positional arguments:
+  game             one or more game directories
+
+options:
+  -h, --help       show this help message and exit
+  --list LIST      a file of game directories, one per line, or - for standard
+                   input
+  --all-under DIR  every directory under DIR that holds an executable directly
+  --json           machine-readable on stdout; everything else on stderr
+  --quiet          less output

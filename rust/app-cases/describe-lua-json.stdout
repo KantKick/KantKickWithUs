@@ -1,0 +1,96 @@
+{
+  "appid": 2130460,
+  "depots": {},
+  "unpinned": [
+    228988,
+    228990,
+    2130461,
+    2257210,
+    2257211,
+    2257211,
+    2257212,
+    2257212,
+    2257213,
+    2257213,
+    2257214,
+    2257214
+  ],
+  "keys": {
+    "228988": {
+      "depot": 228988,
+      "encrypted": true,
+      "flag": 1,
+      "key": "1845444d5e2cfd0ae65ae4a8fedb6e2fbf776fcc5b913ab4ac461bc9a74f8358"
+    },
+    "228990": {
+      "depot": 228990,
+      "encrypted": true,
+      "flag": 1,
+      "key": "44d8c45ce229a11c4f231a3d2a350eaf80b0d69a8af938ec7ccca720f694b0e8"
+    },
+    "2130461": {
+      "depot": 2130461,
+      "encrypted": true,
+      "flag": 1,
+      "key": "ebca96a0f4137d2bb98654148efb453f475b6f091226288bdf31d232a41b7c01"
+    },
+    "2257211": {
+      "depot": 2257211,
+      "encrypted": true,
+      "flag": 1,
+      "key": "2b8fa2b81702ac842fbabc262af0a425b1cbd3d4cc2517b33217d654b3a2e19f"
+    },
+    "2257212": {
+      "depot": 2257212,
+      "encrypted": true,
+      "flag": 1,
+      "key": "6a3c1c642b13e73002c765f0411d7162b6684697950c82f12b0364706ba6deab"
+    },
+    "2257213": {
+      "depot": 2257213,
+      "encrypted": true,
+      "flag": 1,
+      "key": "08baa8a0787b02119e8c8723cb9696d781d91c742f1f0bb8b425a41567aee835"
+    },
+    "2257214": {
+      "depot": 2257214,
+      "encrypted": true,
+      "flag": 1,
+      "key": "1cf2f80cdfae6511f1e0b872b9c1b16349c20f4cb9ee6c846a70cefdc520b723"
+    }
+  },
+  "encrypted_depots": [
+    228988,
+    228990,
+    2130461,
+    2257211,
+    2257212,
+    2257213,
+    2257214
+  ],
+  "hashes": {},
+  "tokens": {},
+  "names": {
+    "228988": "VC 2019 Redist (Shared from App 228980)",
+    "228990": "DirectX Jun 2010 Redist (Shared from App 228980)",
+    "2130460": "FATAL FRAME [..] PROJECT ZERO: Mask of the Lunar Eclipse",
+    "2130461": "Depot 2130461",
+    "2257210": "FATAL FRAME  PROJECT ZERO Mask of the Lunar Eclipse Digital Deluxe Upgrade Pack",
+    "2257211": "FATAL FRAME  PROJECT ZERO Mask of the Lunar Eclipse Digital Artbook - Depot 2257211",
+    "2257212": "FATAL FRAME  PROJECT ZERO Mask of the Lunar Eclipse Rogetsu Isle Dinner Party Costume Set - Depot 2257212",
+    "2257213": "FATAL FRAME  PROJECT ZERO Mask of the Lunar Eclipse Ruka Exclusive Costume Marie Rose Outfit - Depot 2257213",
+    "2257214": "FATAL FRAME  PROJECT ZERO Mask of the Lunar Eclipse RukaMisakiChoshiro-Exclusive Accessory (Spirit Stone Flashlight Hat  Fox Mask) - Depot 2257214"
+  },
+  "sizes": {},
+  "disabled_depots": {
+    "228988": 6645201662696499616,
+    "228990": 1829726630299308803,
+    "2130461": 3008367655729204016,
+    "2257211": 10251861383826610,
+    "2257212": 207626751715885023,
+    "2257213": 421178101224505117,
+    "2257214": 740608742303706834
+  },
+  "unknown": [],
+  "source": "fixture.lua"
+}

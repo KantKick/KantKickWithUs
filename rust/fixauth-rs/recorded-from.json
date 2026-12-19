@@ -1,0 +1,62 @@
+{
+  "unit": "fixauth.py",
+  "files": 3,
+  "fingerprint": "8cb811a40a95b603",
+  "file_sha256": {
+    "fixauth.py": "f84236236c999c1d46fdf44ab420713d01d3859385d704d9aa21ee0340277600",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "luatoolsauth.py": "f133f45e86cd7ef7d7873fc0090e7c16eba438a193ce8968da45660e51dc7b9c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "UTC",
+    "pinned": true
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 253,
+  "cases_hash": "60ba5e4974421e63",
+  "coverage": {
+    "lines": 528,
+    "reached": 419,
+    "files": [
+      {
+        "file": "fixauth.py",
+        "lines": 528,
+        "reached": 419,
+        "missed": "137, 141-142, 161-162, 251, 271, 355-358, 391, 400-401, 416, 489-492, 509-525, 527, 600-603, 625-635, 711-714, 731-740, 768-769, 771-782, 893, 923, 958, 966, 998, 1000-1002, 1004-1006, 1008-1012, 1014-1015, 1019, 1021-1024, 1027-1030, 1034, 1036"
+      }
+    ]
+  },
+  "generated": 253,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/fixauth-rs/inputs.jsonl",
+      "--pin-clock"
+    ],
+    "cwd": "../.."
+  }
+}

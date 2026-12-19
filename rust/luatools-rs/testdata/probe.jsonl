@@ -1,0 +1,3 @@
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"from_manifest_name","args":["658621_2378265908064537538.manifest"]}
+{"fn":"read_lua","args":["C:\\definitely_missing_zzz\\nope.lua"]}

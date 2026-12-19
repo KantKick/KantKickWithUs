@@ -1,0 +1,224 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "fixrecord.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "fixrecord-rs",
+  "exports": [
+    {
+      "name": "safe_key",
+      "file": "fixrecord.py",
+      "line": 89,
+      "params": [
+        {
+          "name": "fix_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dir_for",
+      "file": "fixrecord.py",
+      "line": 166,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "path_for",
+      "file": "fixrecord.py",
+      "line": 176,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fix_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read",
+      "file": "fixrecord.py",
+      "line": 181,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fix_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "list_all",
+      "file": "fixrecord.py",
+      "line": 207,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "state",
+      "file": "fixrecord.py",
+      "line": 306,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "record",
+          "ts_type": "Record",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Applied",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "applied",
+      "file": "fixrecord.py",
+      "line": 357,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Applied[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe_one",
+      "file": "fixrecord.py",
+      "line": 362,
+      "params": [
+        {
+          "name": "item",
+          "ts_type": "Applied",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write",
+      "file": "fixrecord.py",
+      "line": 390,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "record",
+          "ts_type": "Record",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "now",
+      "file": "fixrecord.py",
+      "line": 155,
+      "reason": "takes nothing and reads the clock or randomness (`datetime.now`): one recorded case is one moment"
+    },
+    {
+      "name": "Entry",
+      "file": "fixrecord.py",
+      "line": 110,
+      "reason": "class: decorated with `@dataclass`, public class attribute `action`, public class attribute `hash_after`, public class attribute `relative_path`"
+    },
+    {
+      "name": "Record",
+      "file": "fixrecord.py",
+      "line": 124,
+      "reason": "class: decorated with `@dataclass`, method `to_dict` returns an instance, public class attribute `appid`, public class attribute `applied_at`, public class attribute `files`, public class attribute `fix_id`, public class attribute `manifests`, public class attribute `source`, public class attribute `title`"
+    },
+    {
+      "name": "Applied",
+      "file": "fixrecord.py",
+      "line": 263,
+      "reason": "class: `@property` method `ok`, decorated with `@dataclass`, public class attribute `drifted`, public class attribute `missing`, public class attribute `present`, public class attribute `record`, public class attribute `state`"
+    }
+  ],
+  "allocator": "rusty_alloc"
+}

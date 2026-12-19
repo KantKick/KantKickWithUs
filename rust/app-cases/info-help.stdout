@@ -1,0 +1,36 @@
+usage: zaku info [-h] [--folder FOLDER] [--branch BRANCH] [--out OUT]
+                 [--include-shared] [--validate] [--dry-run]
+                 [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                 [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                 [--steam-home STEAM_HOME] [--json] [--quiet]
+                 [--max-running MAX_RUNNING] [--all]
+                 [app]
+
+positional arguments:
+  app                   an app id, or a game name to look up
+
+options:
+  -h, --help            show this help message and exit
+  --folder FOLDER       a directory the game is installed in; proved from
+                        rather than searched for
+  --branch BRANCH       branch to fetch (default: public)
+  --out OUT             where downloads go (default: rec-home[..]zakuro-depots)
+  --include-shared      also fetch shared config depots (ids under 1000),
+                        which are not needed to run the game
+  --validate            re-check every file against its manifest (slow)
+  --dry-run             work out the plan and stop
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --all                 include shared config depots in the table

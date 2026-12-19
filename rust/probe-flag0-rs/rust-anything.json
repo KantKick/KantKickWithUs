@@ -1,0 +1,57 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "probe_flag0.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "probe-flag0-rs",
+  "exports": [
+    {
+      "name": "try_key",
+      "file": "probe_flag0.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "label",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "encrypted",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "probe_flag0.py",
+      "line": 54,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

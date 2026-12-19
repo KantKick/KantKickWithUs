@@ -1,0 +1,120 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "log.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "log-rs",
+  "exports": [
+    {
+      "name": "quiet",
+      "file": "log.py",
+      "line": 62,
+      "params": [],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "get_sink",
+      "file": "log.py",
+      "line": 144,
+      "params": [],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "capture_sink",
+      "file": "log.py",
+      "line": 148,
+      "params": [],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "set_quiet",
+      "file": "log.py",
+      "line": 56,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "say",
+      "file": "log.py",
+      "line": 77,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "rule",
+      "file": "log.py",
+      "line": 89,
+      "reason": "prints (`sys.stderr.write`): the recording only compares return values, not output"
+    },
+    {
+      "name": "elapsed",
+      "file": "log.py",
+      "line": 106,
+      "reason": "takes nothing and reads the clock or randomness (`time.time`): one recorded case is one moment"
+    },
+    {
+      "name": "set_sink",
+      "file": "log.py",
+      "line": 135,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "using_sink",
+      "file": "log.py",
+      "line": 164,
+      "reason": "decorated with `@contextlib.contextmanager`"
+    },
+    {
+      "name": "note",
+      "file": "log.py",
+      "line": 191,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "warn",
+      "file": "log.py",
+      "line": 196,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "error",
+      "file": "log.py",
+      "line": 201,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "env_int",
+      "file": "log.py",
+      "line": 208,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "env_flag",
+      "file": "log.py",
+      "line": 219,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "env_path",
+      "file": "log.py",
+      "line": 227,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,61 @@
+{
+  "unit": "upload.py",
+  "files": 2,
+  "fingerprint": "0dffb104f531d667",
+  "file_sha256": {
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "upload.py": "ef6f76dd1fce615bf9ef7b2fb33df7256c6db02e0de2dabf6ca7a33325dd3e7e"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "UTC",
+    "pinned": true
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 96,
+  "cases_hash": "61c48e7e302a602c",
+  "coverage": {
+    "lines": 983,
+    "reached": 347,
+    "files": [
+      {
+        "file": "upload.py",
+        "lines": 983,
+        "reached": 347,
+        "missed": "114-117, 120-123, 128-135, 139-143, 154-165, 179-203, 208-209, 220-231, 235-242, 252-255, 271-275, 278-288, 303-306, 309-328, 330-331, 337-343, 345-348, 350-355, 366-373, 378-382, 393-395, 413-427, 429-430, 446-457, 459-473, 475-485, 532, 542-546, 551-552, 555-565, 569-574, 606, 735-737, 747, 753, 755-764, 766-767, 769-777, 783-784, 789-801, 803, 805-815, 817-818, 820-828, 834, 836-841, 843-851, 853-857, 859-862, 864-868, 870-873, 879-891, 894-897, 899-903, 909-912, 914-918, 924-926, 950-951, 953-958, 960-961, 963-973, 981-985, 987, 989-996, 1000-1001, 1007-1009, 1011-1016, 1018-1021, 1026-1031, 1042-1047, 1050, 1078-1080, 1085, 1088-1096, 1098-1101, 1103-1112, 1114-1127, 1131-1138, 1141-1147, 1149, 1151-1159, 1162-1163, 1167-1169, 1171-1183, 1208-1210, 1215-1216, 1218-1225, 1227-1228, 1230-1237, 1239-1240, 1242-1243, 1247-1257, 1259-1261, 1263-1274, 1278-1279, 1300-1306, 1308-1316, 1318-1324, 1326-1338, 1349, 1389-1390, 1459-1460, 1481-1489, 1509-1511, 1515-1523"
+      }
+    ]
+  },
+  "generated": 96,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/upload-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/upload-rs/inputs.jsonl",
+      "--pin-clock"
+    ],
+    "cwd": "../.."
+  }
+}

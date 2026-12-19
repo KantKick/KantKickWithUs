@@ -1,0 +1,29 @@
+{
+  "filehosts": [
+    {"id": "fh-ditch", "url": "https://www.fileditch.com/upload", "slug": "FileDitch"},
+    {"id": "fh-0807", "url": "https://other.example/", "slug": "0807"},
+    {"id": "fh-drop", "url": "https://dropdrive.rip", "slug": ""},
+    {"id": "fh-viking", "url": "https://vikingfile.com", "slug": "viking"},
+    {"id": "fh-yard", "url": "https://filesyard.com", "slug": "filesyard"},
+    {"id": "fh-origrid", "url": "https://origrid.io", "slug": "origrid"},
+    {"id": "fh-mocha", "url": "https://mocha.my", "slug": "mocha"},
+    123,
+    "row",
+    {"id": "", "url": "https://filesyard.com", "slug": "x"},
+    {"url": "https://filesyard.com", "slug": "y"}
+  ],
+  "logs": [
+    {"filehost_id": "fh-ditch", "checked_at": "2020-01-01T00:00:00Z", "status": "ONLINE", "response_time_ms": 50},
+    {"filehost_id": "fh-ditch", "checked_at": "2021-06-15T12:30:45Z", "status": "online", "response_time_ms": 123},
+    {"filehost_id": "fh-0807", "checked_at": "2020-05-05T05:05:05+00:00", "status": "ONLINE", "response_time_ms": "456"},
+    {"filehost_id": "fh-drop", "checked_at": "2020-05-05T05:05:05Z", "status": "OFFLINE", "error_message": "  connection reset  "},
+    {"filehost_id": "fh-viking", "checked_at": "2020-05-05 05:05:05", "status": "  weird ", "response_time_ms": "abc"},
+    {"filehost_id": "fh-yard", "checked_at": "2020-05-05", "status": "online"},
+    {"filehost_id": "fh-origrid", "checked_at": "2020-05-05T05:05:05.500000+02:00", "status": "Online", "response_time_ms": -5},
+    {"filehost_id": "fh-mocha", "checked_at": "not-a-date", "status": "OFFLINE", "error_message": ""},
+    {"filehost_id": "nonexistent-id", "checked_at": "2020-05-05T05:05:05Z", "status": "ONLINE"},
+    {"filehost_id": "", "checked_at": "2020-05-05T05:05:05Z", "status": "ONLINE"},
+    "log",
+    {"filehost_id": "fh-yard", "checked_at": "2019-01-01T00:00:00Z", "status": "OFFLINE", "error_message": "older ignored"}
+  ]
+}

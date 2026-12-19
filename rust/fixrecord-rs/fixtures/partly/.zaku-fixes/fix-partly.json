@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "appid": 400,
+  "fix_id": "fix-partly",
+  "title": "Partly",
+  "applied_at": "2026-04-01T00:00:00+00:00",
+  "source": "p.zip",
+  "manifests": [
+    7,
+    7,
+    3
+  ],
+  "files": [
+    {
+      "relative_path": "keep.txt",
+      "action": "added",
+      "hash_after": "sha256:6ca7ea2feefc88ecb5ed6356ed963f47dc9137f82526fdd25d618ea626d0803f"
+    },
+    {
+      "relative_path": "missing.txt",
+      "action": "added",
+      "hash_after": "sha256:ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d"
+    },
+    {
+      "relative_path": "changed.txt",
+      "action": "modified",
+      "hash_after": "sha256:34a780ad578b997db55b260beb60b501f3e04d30ba1a51fcf43cd8dd1241780d"
+    }
+  ]
+}

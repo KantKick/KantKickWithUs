@@ -1,0 +1,11 @@
+usage: zaku owned [-h] [--library LIBRARY] [--json] [--quiet]
+                  [--max-running MAX_RUNNING]
+
+options:
+  -h, --help            show this help message and exit
+  --library LIBRARY     a Steam library root, or its steamapps folder
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)

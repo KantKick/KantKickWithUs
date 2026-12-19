@@ -1,0 +1,10 @@
+{"fn": "bitness", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "notes.txt"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "dir/"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": ".hidden"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "/"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "."}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "src/main.py"}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": ""}], "ok": null, "post": true}
+{"fn": "bitness", "args": [{"$path": "a/../b/./c.txt"}], "ok": null, "post": true}

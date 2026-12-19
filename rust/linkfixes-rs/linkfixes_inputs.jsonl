@@ -1,0 +1,44 @@
+{"fn": "parse", "args": ["hvauto", [{"name": "  Far Cry 5  ", "buildid": " 10359962 ", "fixes": [{"href": " https://pixeldrain.com/u/abc123 ", "filename": " fix.zip ", "size": " 1.2 GB ", "badges": [" Online ", "", 5, null, " Fix "]}], "source_crack": [" post1 ", "", 7, null, " post2 "], "original_download": ["https://example/a", "  ", 3]}]]}
+{"fn": "parse", "args": ["crakfiles", [{"name": "  Far Cry 5  ", "buildid": " 10359962 ", "fixes": [{"href": " https://pixeldrain.com/u/abc123 ", "filename": " fix.zip ", "size": " 1.2 GB ", "badges": [" Online ", "", 5, null, " Fix "]}], "source_crack": [" post1 ", "", 7, null, " post2 "], "original_download": ["https://example/a", "  ", 3]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Empty Fixes", "buildid": "", "fixes": []}]]}
+{"fn": "parse", "args": ["crakfiles", [{"name": "No Build", "fixes": [{"href": "https://x", "name": "fallback name"}]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Badges Not List", "buildid": "1", "fixes": [{"href": "h", "filename": "", "badges": "nope"}]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "No Filename Name", "buildid": "1", "fixes": [{"href": "h", "name": "Named", "filename": ""}]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "No Filename No Name", "buildid": "1", "fixes": [{"href": "h"}]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Missing Href", "buildid": "1", "fixes": [{"filename": "x.zip"}]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Fix Not Object", "buildid": "1", "fixes": ["bad"]}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "No Fixes List", "buildid": "1", "fixes": {}}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "", "fixes": []}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Bad Build", "buildid": "12x", "fixes": []}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Long Build", "buildid": "1234567890123", "fixes": []}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Neg Build", "buildid": "-5", "fixes": []}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Spaces Build", "buildid": "  ", "fixes": []}]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Entry Not Object", "buildid": "1", "fixes": []}, 5]]}
+{"fn": "parse", "args": ["hvauto", [{"name": "Fixes Entries", "buildid": "", "fixes": [{"href": "a", "filename": "f.zip", "badges": [1, 2]}]}]]}
+{"fn": "parse", "args": ["hvauto", []]}
+{"fn": "parse", "args": ["hvauto", {}]}
+{"fn": "parse", "args": ["hvauto", "str"]}
+{"fn": "parse", "args": ["hvauto", null]}
+{"fn": "parse", "args": ["hvauto", 5]}
+{"fn": "parse", "args": ["bogus", []]}
+{"fn": "parse", "args": ["", []]}
+{"fn": "parse", "args": ["CRAK", [{"name": "  Far Cry 5  ", "buildid": " 10359962 ", "fixes": [{"href": " https://pixeldrain.com/u/abc123 ", "filename": " fix.zip ", "size": " 1.2 GB ", "badges": [" Online ", "", 5, null, " Fix "]}], "source_crack": [" post1 ", "", 7, null, " post2 "], "original_download": ["https://example/a", "  ", 3]}]]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/u/AbC_123-x", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "http://pixeldrain.com/u/abc123", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://www.pixeldrain.com/u/abc123/", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/u/abc123?x=1", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/u/", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/d/abc123", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://buzzheavier.com/xyz", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://vikingfile.com/f/xyz", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://example.com/x", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://PIXELDRAIN.COM/u/abc123", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "file_url", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/u/a.b", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "123456", "url": "https://pixeldrain.com/u/AbC_123-x", "filename": "fix.zip", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "hvauto", "name": "Far Cry 5", "buildid": "", "url": "https://buzzheavier.com/x", "filename": "", "size_text": "", "badges": [], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "hvauto", "name": "Far Cry 5", "buildid": "", "url": "https://vikingfile.com/x", "filename": "fix.rar", "size_text": "12 MB", "badges": ["Fix", "Online"], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "1", "url": "https://pixeldrain.com/u/x", "filename": "fix.7z", "size_text": "", "badges": ["Crack Only"], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "999", "url": "https://pixeldrain.com/u/x", "filename": "", "size_text": "", "badges": ["One", "Two"], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "0", "url": "", "filename": ".zip", "size_text": "  ", "badges": [], "source_crack": [], "original_download": []}}]}
+{"fn": "describe", "args": [{"$object": "LinkFix", "attrs": {"source": "crakfiles", "name": "Far Cry 5", "buildid": "42", "url": "not-a-url", "filename": "archive.ZIP", "size_text": "", "badges": ["badge"], "source_crack": [], "original_download": []}}]}

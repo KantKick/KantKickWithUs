@@ -1,0 +1,38 @@
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(2415010)\naddappid(2415011,1,\"475302b0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8\")\nsetManifestid(2415011,\"1234567890123456789\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,1,\"abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890\")\nsetManifestid(658621,\"9876543210987654321\",1234567890)"]}
+{"fn":"parse_lua","args":["addappid(658620) -- My Game\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\") -- Depot 658621\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["--addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\n--setManifestid(658621,\"2378265908064537538\")\nsetManifestid(658621,\"1111111111111111111\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\naddtoken(658620,\"mytoken123\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\n--[[ This is a long comment\naddappid(999999,0,\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\")\n]]\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nunknown_directive(123, \"test\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\naddappid_auto(658620)\nsetManifestPassword(658621,\"password\")\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(2415011,0,\"613d1234567890abcdef1234567890abcdef1234567890abcdef1234567890ab\")\nsetManifestid(2415011,\"3810123456789012345\")\naddappid(2415010)"],"kwargs":{"appid":2415010}}
+{"fn":"parse_lua","args":["addappid(3768761,0,\"8284c5e8a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9\")\nsetManifestid(3768761,\"88787727931606958\")\naddappid(3768760)"],"kwargs":{"appid":3768760}}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\naddappid(658622,1,\"abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890\")\nsetManifestid(658621,\"2378265908064537538\")\nsetManifestid(658622,\"9876543210987654321\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\") -- Main Depot (658621)\nsetManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid('658621', '2378265908064537538')"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621, 0, \"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid(658621, \"2378265908064537538\", 12345)"]}
+{"fn":"from_manifest_name","args":["658621_2378265908064537538.manifest"]}
+{"fn":"from_manifest_name","args":["2415011_3810123456789012345.manifest"]}
+{"fn":"from_manifest_name","args":["C:\\path\\to\\658621_2378265908064537538.manifest"]}
+{"fn":"from_manifest_name","args":["/home/user/depots/658621_2378265908064537538.manifest"]}
+{"fn":"from_manifest_name","args":["658621_2378265908064537538.MANIFEST"]}
+{"fn":"from_manifest_name","args":["invalid.manifest"]}
+{"fn":"from_manifest_name","args":["658621.manifest"]}
+{"fn":"parse_lua","args":[""]}
+{"fn":"parse_lua","args":["-- only a comment"]}
+{"fn":"parse_lua","args":["addappid(658620)"]}
+{"fn":"parse_lua","args":["setManifestid(658621,\"2378265908064537538\")"]}
+{"fn":"parse_lua","args":["addappid()"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621)"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0)"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,1)"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"short\")"]}
+{"fn":"parse_lua","args":["addtoken(658620)"]}
+{"fn":"parse_lua","args":["addtoken(658620,\"\")"]}
+{"fn":"parse_lua","args":["setManifestid(0,\"123\")"]}
+{"fn":"parse_lua","args":["setManifestid(658621,\"0\")"]}
+{"fn":"parse_lua","args":["setManifestid(658621)"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(-658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")"]}
+{"fn":"parse_lua","args":["addappid(658620)\naddappid(658621,0,\"302911e178f6741460eb3404ad1fc88eaeae4650cd71719b39f6f845aaba9310\")\nsetManifestid(-658621,\"2378265908064537538\")"]}

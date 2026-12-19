@@ -1,0 +1,58 @@
+{
+  "unit": "prep.py",
+  "files": 1,
+  "fingerprint": "2cc2bbe4a94f371a",
+  "file_sha256": {
+    "prep.py": "d216f98b802b3629cb8f918f545fcbc1db82769b413d7e688c411a3123cba09b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 155,
+  "cases_hash": "6e5ad50d51c0525f",
+  "coverage": {
+    "lines": 577,
+    "reached": 391,
+    "files": [
+      {
+        "file": "prep.py",
+        "lines": 577,
+        "reached": 391,
+        "missed": "253-260, 329, 332, 427, 489, 518, 537-541, 545-549, 555-570, 574-576, 589, 596, 620-640, 646-663, 665-668, 750, 754, 764, 768-769, 772-782, 784-788, 812-815, 830-832, 895, 900, 905, 919, 923, 928, 932, 944, 953, 957-974, 977-982, 984-986, 990-991, 993-996, 999-1000, 1002, 1021, 1045, 1047-1051, 1053-1055, 1057-1069, 1071, 1073, 1077"
+      }
+    ]
+  },
+  "generated": 155,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/prep-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "rust/prep-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

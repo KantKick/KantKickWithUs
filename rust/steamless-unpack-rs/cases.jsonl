@@ -1,0 +1,707 @@
+{"fn": "not_packed", "args": [{"$path": "."}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/tmp/report.tar.gz"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "/"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, null], "error": "AttributeError: 'NoneType' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ""}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "src/main.py"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "."}, 0], "error": "AttributeError: 'int' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": ".hidden"}, true], "error": "AttributeError: 'bool' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "notes.txt"}, "x"], "error": "AttributeError: 'str' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, {}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "dir/"}, []], "error": "AttributeError: 'list' object has no attribute 'bind'", "post": true}
+{"fn": "not_packed", "args": [{"$path": "a/../b/./c.txt"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'bind'", "post": true}
+{"fn": "output_path", "args": [{"$path": ""}], "error": "ValueError: WindowsPath('.') has an empty name", "post": true}
+{"fn": "output_path", "args": [{"$path": "/"}], "error": "ValueError: WindowsPath('/') has an empty name", "post": true}
+{"fn": "output_path", "args": [{"$path": "src/main.py"}], "ok": {"$path": "src\\main.py.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "notes.txt"}], "ok": {"$path": "notes.txt.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": ".hidden"}], "ok": {"$path": ".hidden.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": {"$path": "my docs\\ünïcödé 文件.md.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "a/../b/./c.txt"}], "ok": {"$path": "a\\..\\b\\c.txt.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": {"$path": "\\tmp\\report.tar.gz.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "dir/"}], "ok": {"$path": "dir.unpacked.exe"}, "post": true}
+{"fn": "output_path", "args": [{"$path": "."}], "error": "ValueError: WindowsPath('.') has an empty name", "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "straße"], "ok": {"$path": "straße"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "hello"], "ok": {"$path": ".hidden\\hello"}, "post": true}
+{"fn": "local_path", "args": ["é", "./x/**/*.jsontab\tseparated"], "ok": {"$path": "é\\x\\**\\*.jsontab\tseparated"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "hello world"], "ok": {"$path": ".hidden\\hello world"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a"], "ok": {"$path": "a"}, "post": true}
+{"fn": "local_path", "args": [".leading", "g"], "ok": {"$path": ".leading\\g"}, "post": true}
+{"fn": "local_path", "args": ["line1\nline2", "😀abc"], "ok": {"$path": "line1\nline2\\😀abc"}, "post": true}
+{"fn": "local_path", "args": ["hello", "﻿bom"], "ok": {"$path": "hello\\﻿bom"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, ":"], "ok": {"$path": ":"}, "post": true}
+{"fn": "local_path", "args": ["  padded  ", " "], "ok": {"$path": "  padded  \\ "}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "﻿bom"], "ok": {"$path": "﻿bom"}, "post": true}
+{"fn": "local_path", "args": ["key_name-1", "tab\tseparated"], "ok": {"$path": "key_name-1\\tab\tseparated"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "emoji 👍🏽 mix"], "ok": {"$path": "\\emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": ["  padded  ", ":"], "ok": {"$path": "  padded  \\:"}, "post": true}
+{"fn": "local_path", "args": ["ünïcödé", "key_name-1"], "ok": {"$path": "ünïcödé\\key_name-1"}, "post": true}
+{"fn": "local_path", "args": ["ΣΊΣΥΦΟΣünïcödé", "./x/**/*.json  padded  "], "ok": {"$path": "ΣΊΣΥΦΟΣünïcödé\\x\\**\\*.json  padded  "}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "hello world"], "ok": {"$path": "hello world"}, "post": true}
+{"fn": "local_path", "args": ["ab  padded  ", "abc"], "ok": {"$path": "ab  padded  \\abc"}, "post": true}
+{"fn": "local_path", "args": ["tab\tseparated", "a:b:c"], "ok": {"$path": "a:b:c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "emoji 👍🏽 mix"], "ok": {"$path": "notes.txt\\emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": ["  padded  ", "./x/**/*.json"], "ok": {"$path": "  padded  \\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "a😀b😀c.leading"], "ok": {"$path": ".hidden\\a😀b😀c.leading"}, "post": true}
+{"fn": "local_path", "args": ["R", "abtrailing."], "ok": {"$path": "R\\abtrailing."}, "post": true}
+{"fn": "local_path", "args": ["日本語のテキスト", "  padded  "], "ok": {"$path": "日本語のテキスト\\  padded  "}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "line1\nline2"], "ok": {"$path": "\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "İstanbul"], "ok": {"$path": ".hidden\\İstanbul"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "line1\nline2"], "ok": {"$path": "line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "./x/**/*.json"], "ok": {"$path": "src\\main.py\\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "dir/"}, "abc"], "ok": {"$path": "dir\\abc"}, "post": true}
+{"fn": "local_path", "args": [true, "a.b.c"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, ""], "ok": {"$path": "a\\..\\b\\c.txt"}, "post": true}
+{"fn": "local_path", "args": ["line1\nline2", "abchello"], "ok": {"$path": "line1\nline2\\abchello"}, "post": true}
+{"fn": "local_path", "args": ["ns:key.path", "./x/**/*.jsonab"], "ok": {"$path": "ns:key.path\\x\\**\\*.jsonab"}, "post": true}
+{"fn": "local_path", "args": ["ünïcödé", "abc"], "ok": {"$path": "ünïcödé\\abc"}, "post": true}
+{"fn": "local_path", "args": [".leading", "abc"], "ok": {"$path": ".leading\\abc"}, "post": true}
+{"fn": "local_path", "args": ["é", "tab\tseparated"], "ok": {"$path": "é\\tab\tseparated"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, "a..b"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [["a", 1], "😀"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "hello"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\hello"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, ":"], "ok": {"$path": "src\\main.py\\:"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "ab"], "ok": {"$path": "notes.txt\\ab"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "😀"], "ok": {"$path": "😀"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "{name} has {count} items"], "ok": {"$path": "notes.txt\\{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "a😀b😀cab"], "ok": {"$path": ".hidden\\a😀b😀cab"}, "post": true}
+{"fn": "local_path", "args": [0, "src/a/b.ts"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "local_path", "args": ["O", "HELLO"], "ok": {"$path": "O\\HELLO"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "  padded  "], "ok": {"$path": "src\\main.py\\  padded  "}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "ΣΊΣΥΦΟΣ{name} has {count} items"], "ok": {"$path": "\\tmp\\report.tar.gz\\ΣΊΣΥΦΟΣ{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": ["trailing.", "emoji 👍🏽 mix"], "ok": {"$path": "trailing.\\emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": ["é  padded  ", "ΣΊΣΥΦΟΣ.leading"], "ok": {"$path": "é  padded  \\ΣΊΣΥΦΟΣ.leading"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "src/a/b.tsHELLO"], "ok": {"$path": "a\\..\\b\\c.txt\\src\\a\\b.tsHELLO"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "a:b:c"], "ok": {"$path": "a:b:c"}, "post": true}
+{"fn": "local_path", "args": ["ünïcödé", "trailing."], "ok": {"$path": "ünïcödé\\trailing."}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "straße"], "ok": {"$path": "\\tmp\\report.tar.gz\\straße"}, "post": true}
+{"fn": "local_path", "args": ["﻿bom", "{name} has {count} itemstrailing."], "ok": {"$path": "﻿bom\\{name} has {count} itemstrailing."}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "a"], "ok": {"$path": "\\tmp\\report.tar.gz\\a"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "./x/**/*.json"], "ok": {"$path": "x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, "a..ba"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": ["😀", "😀"], "ok": {"$path": "😀\\😀"}, "post": true}
+{"fn": "local_path", "args": ["abc", "a😀b😀c"], "ok": {"$path": "abc\\a😀b😀c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "é"], "ok": {"$path": "\\tmp\\report.tar.gz\\é"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "ünïcödé.leading"], "ok": {"$path": "src\\main.py\\ünïcödé.leading"}, "post": true}
+{"fn": "local_path", "args": [[], "trailing."], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": "dir/"}, "a..b"], "ok": {"$path": "dir\\a..b"}, "post": true}
+{"fn": "local_path", "args": ["trailing.", "ΣΊΣΥΦΟΣé"], "ok": {"$path": "trailing.\\ΣΊΣΥΦΟΣé"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a.b.c"], "ok": {"$path": "a.b.c"}, "post": true}
+{"fn": "local_path", "args": ["a..ba", "key_name-1"], "ok": {"$path": "a..ba\\key_name-1"}, "post": true}
+{"fn": "local_path", "args": ["abcé", "İstanbul"], "ok": {"$path": "abcé\\İstanbul"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "😀"], "ok": {"$path": ".hidden\\😀"}, "post": true}
+{"fn": "local_path", "args": [".leading", "a.b.c"], "ok": {"$path": ".leading\\a.b.c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "straße"], "ok": {"$path": "a\\..\\b\\c.txt\\straße"}, "post": true}
+{"fn": "local_path", "args": [["a", 1], "{name} has {count} items"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "a😀b😀c"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\a😀b😀c"}, "post": true}
+{"fn": "local_path", "args": ["helloa..b", "日本語のテキスト"], "ok": {"$path": "helloa..b\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "Hello World"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\Hello World"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, "a.b.c"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "😀"], "ok": {"$path": "\\😀"}, "post": true}
+{"fn": "local_path", "args": ["trailing.", ""], "ok": {"$path": "trailing."}, "post": true}
+{"fn": "local_path", "args": ["ΣΊΣΥΦΟΣ", "Hello World"], "ok": {"$path": "ΣΊΣΥΦΟΣ\\Hello World"}, "post": true}
+{"fn": "local_path", "args": ["trailing.", "{name} has {count} items"], "ok": {"$path": "trailing.\\{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "HELLO"], "ok": {"$path": "\\HELLO"}, "post": true}
+{"fn": "local_path", "args": ["l", "line1\nline2"], "ok": {"$path": "l\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": ["a😀b😀c", "B"], "ok": {"$path": "a😀b😀c\\B"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, ""], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": ["x", "😀"], "ok": {"$path": "x\\😀"}, "post": true}
+{"fn": "local_path", "args": [["a", 1], "Hello World"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{}, "ns:key.path{name} has {count} items"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "key_name-1"], "ok": {"$path": "key_name-1"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "ab"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\ab"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "﻿bom"], "ok": {"$path": "src\\main.py\\﻿bom"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "{name} has {count} items"], "ok": {"$path": "\\tmp\\report.tar.gz\\{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": [null, "ΣΊΣΥΦΟΣ"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "local_path", "args": ["İstanbul", "ünïcödé"], "ok": {"$path": "İstanbul\\ünïcödé"}, "post": true}
+{"fn": "local_path", "args": [null, "ab"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "./x/**/*.json"], "ok": {"$path": "\\tmp\\report.tar.gz\\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": [[], "ünïcödé"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"a": {"b": "c"}}, "trailing."], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "a😀b😀c"], "ok": {"$path": "\\tmp\\report.tar.gz\\a😀b😀c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, ""], "ok": {"$path": "\\tmp\\report.tar.gz"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "ünïcödéa..b"], "ok": {"$path": ".hidden\\ünïcödéa..b"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, "İstanbul"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [null, "HELLO"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, ""], "ok": {"$path": ".hidden"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "src/a/b.ts"], "ok": {"$path": "\\src\\a\\b.ts"}, "post": true}
+{"fn": "local_path", "args": ["a:b:c", "a:b:c"], "ok": {"$path": "a:b:c\\b:c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "helloa.b.c"], "ok": {"$path": "\\tmp\\report.tar.gz\\helloa.b.c"}, "post": true}
+{"fn": "local_path", "args": [[], "straße"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": "/"}, "hello world"], "ok": {"$path": "\\hello world"}, "post": true}
+{"fn": "local_path", "args": ["﻿b", "﻿bom"], "ok": {"$path": "﻿b\\﻿bom"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "ünïcödé"], "ok": {"$path": ".hidden\\ünïcödé"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "line1\nline2"], "ok": {"$path": "a\\..\\b\\c.txt\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "a.b.c"], "ok": {"$path": "a\\..\\b\\c.txt\\a.b.c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, ".leading"], "ok": {"$path": ".hidden\\.leading"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "Hello World"], "ok": {"$path": "notes.txt\\Hello World"}, "post": true}
+{"fn": "local_path", "args": ["A", "abc"], "ok": {"$path": "A\\abc"}, "post": true}
+{"fn": "local_path", "args": [{"a": "b"}, "key_name-1"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [{"$path": "dir/"}, "line1\nline2"], "ok": {"$path": "dir\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "{name} has {count} items.leading"], "ok": {"$path": "src\\main.py\\{name} has {count} items.leading"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "Hello Worldkey_name-1"], "ok": {"$path": "src\\main.py\\Hello Worldkey_name-1"}, "post": true}
+{"fn": "local_path", "args": [true, "key_name-1"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "a😀b😀chello world"], "ok": {"$path": "a\\..\\b\\c.txt\\a😀b😀chello world"}, "post": true}
+{"fn": "local_path", "args": ["a", "a"], "ok": {"$path": "a\\a"}, "post": true}
+{"fn": "local_path", "args": ["a.b.cİstanbul", "line1\nline2"], "ok": {"$path": "a.b.cİstanbul\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "日本語のテキスト"], "ok": {"$path": "\\tmp\\report.tar.gz\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "ΣΊΣΥΦΟΣab"], "ok": {"$path": ".hidden\\ΣΊΣΥΦΟΣab"}, "post": true}
+{"fn": "local_path", "args": [{"a": {"b": "c"}}, "tab\tseparated  padded  "], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "abca:b:c"], "ok": {"$path": "a\\..\\b\\c.txt\\abca:b:c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, ".leading"], "ok": {"$path": "\\tmp\\report.tar.gz\\.leading"}, "post": true}
+{"fn": "local_path", "args": ["a:b:c", "日本語のテキスト"], "ok": {"$path": "a:b:c\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "a/../b/./c.txt"}, "src/a/b.ts"], "ok": {"$path": "a\\..\\b\\c.txt\\src\\a\\b.ts"}, "post": true}
+{"fn": "local_path", "args": ["a.b.c", ":.leading"], "ok": {"$path": "a.b.c\\:.leading"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "dir/"}, "日本語のテキスト"], "ok": {"$path": "dir\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [0, "ünïcödé"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "local_path", "args": [null, "a"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "local_path", "args": ["a", "A"], "ok": {"$path": "a\\A"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "src/a/b.ts"], "ok": {"$path": ".hidden\\src\\a\\b.ts"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "é"], "ok": {"$path": "é"}, "post": true}
+{"fn": "local_path", "args": [0, "key_name-1"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, ".leading"], "ok": {"$path": "notes.txt\\.leading"}, "post": true}
+{"fn": "local_path", "args": ["emoji 👍🏽 mix", "helloünïcödé"], "ok": {"$path": "emoji 👍🏽 mix\\helloünïcödé"}, "post": true}
+{"fn": "local_path", "args": [null, "trailing."], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "local_path", "args": ["./x/**/*.json", "😀"], "ok": {"$path": "x\\**\\*.json\\😀"}, "post": true}
+{"fn": "local_path", "args": ["line1\nline2", "﻿bom"], "ok": {"$path": "line1\nline2\\﻿bom"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "line1\nline2"], "ok": {"$path": ".hidden\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": ["abc", ""], "ok": {"$path": "abc"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "abc"], "ok": {"$path": "notes.txt\\abc"}, "post": true}
+{"fn": "local_path", "args": ["abc", "bc"], "ok": {"$path": "abc\\bc"}, "post": true}
+{"fn": "local_path", "args": ["é", "emoji 👍🏽 mix:"], "ok": {"$path": "é\\emoji 👍🏽 mix:"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "{name} has {count} items"], "ok": {"$path": "src\\main.py\\{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": ["日本語のテキスト", "Hello World"], "ok": {"$path": "日本語のテキスト\\Hello World"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, ":trailing."], "ok": {"$path": "\\tmp\\report.tar.gz\\:trailing."}, "post": true}
+{"fn": "local_path", "args": [{}, "a"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "local_path", "args": ["src/a/b.ts", "  padded  emoji 👍🏽 mix"], "ok": {"$path": "src\\a\\b.ts\\  padded  emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "ns:key.path"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\ns:key.path"}, "post": true}
+{"fn": "local_path", "args": ["key_name-1", "日本語のテキスト"], "ok": {"$path": "key_name-1\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "ns:key.path😀"], "ok": {"$path": "src\\main.py\\ns:key.path😀"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "İstanbul{name} has {count} items"], "ok": {"$path": "notes.txt\\İstanbul{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": ["日本語のテキスト", "abc:"], "ok": {"$path": "日本語のテキスト\\abc:"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "src/a/b.ts"], "ok": {"$path": "src\\a\\b.ts"}, "post": true}
+{"fn": "local_path", "args": ["ΣΊΣΥΦΟΣtrailing.", "./x/**/*.json"], "ok": {"$path": "ΣΊΣΥΦΟΣtrailing.\\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, "HELLO"], "ok": {"$path": ".hidden\\HELLO"}, "post": true}
+{"fn": "local_path", "args": [["a", 1], "./x/**/*.json"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [["a", 1], "HELLO"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": ["ab", "a.b.c"], "ok": {"$path": "ab\\a.b.c"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "./x/**/*.jsona"], "ok": {"$path": "notes.txt\\x\\**\\*.jsona"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "hello"], "ok": {"$path": "notes.txt\\hello"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ".hidden"}, ".leadingemoji 👍🏽 mix"], "ok": {"$path": ".hidden\\.leadingemoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": ["ünïcödé", ""], "ok": {"$path": "ünïcödé"}, "post": true}
+{"fn": "local_path", "args": ["a:b:c", "abc"], "ok": {"$path": "a:b:c\\abc"}, "post": true}
+{"fn": "local_path", "args": ["SON", "./x/**/*.json"], "ok": {"$path": "SON\\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": ["hello", "ünïcödé"], "ok": {"$path": "hello\\ünïcödé"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "tab\tseparated"], "ok": {"$path": "tab\tseparated"}, "post": true}
+{"fn": "local_path", "args": ["trailing.", "line1\nline2"], "ok": {"$path": "trailing.\\line1\nline2"}, "post": true}
+{"fn": "local_path", "args": ["日本語のテキスト", "emoji 👍🏽 mix"], "ok": {"$path": "日本語のテキスト\\emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "my docs/ünïcödé 文件.md"}, "trailing.line1\nline2"], "ok": {"$path": "my docs\\ünïcödé 文件.md\\trailing.line1\nline2"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "src/main.py"}, "é"], "ok": {"$path": "src\\main.py\\é"}, "post": true}
+{"fn": "local_path", "args": ["src/a/b.ts", "ns:key.path"], "ok": {"$path": "src\\a\\b.ts\\ns:key.path"}, "post": true}
+{"fn": "local_path", "args": ["a", "é😀"], "ok": {"$path": "a\\é😀"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "İstanbul"], "ok": {"$path": "notes.txt\\İstanbul"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "key_name-1"], "ok": {"$path": "key_name-1"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "notes.txt"}, "key_name-1"], "ok": {"$path": "notes.txt\\key_name-1"}, "post": true}
+{"fn": "local_path", "args": [[], "src/a/b.ts"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": "."}, "line1\nline2ünïcödé"], "ok": {"$path": "line1\nline2ünïcödé"}, "post": true}
+{"fn": "local_path", "args": ["a:b:c", "HELLO"], "ok": {"$path": "a:b:c\\HELLO"}, "post": true}
+{"fn": "local_path", "args": [":", "a.b.c"], "ok": {"$path": ":\\a.b.c"}, "post": true}
+{"fn": "local_path", "args": [true, "./x/**/*.json"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "local_path", "args": [{"$path": "dir/"}, "ns:key.path"], "ok": {"$path": "dir\\ns:key.path"}, "post": true}
+{"fn": "local_path", "args": ["item", "{name} has {count} items"], "ok": {"$path": "item\\{name} has {count} items"}, "post": true}
+{"fn": "local_path", "args": ["﻿bom😀", "﻿bo"], "ok": {"$path": "﻿bom😀\\﻿bo"}, "post": true}
+{"fn": "local_path", "args": [".leadingHello World", "./x/**/*.json"], "ok": {"$path": ".leadingHello World\\x\\**\\*.json"}, "post": true}
+{"fn": "local_path", "args": ["a.b.c", "emoji 👍🏽 mix"], "ok": {"$path": "a.b.c\\emoji 👍🏽 mix"}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "😀"], "ok": {"$path": "\\tmp\\report.tar.gz\\😀"}, "post": true}
+{"fn": "local_path", "args": [true, "hello world"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "local_path", "args": ["./x/**/*.json", "﻿bom"], "ok": {"$path": "x\\**\\*.json\\﻿bom"}, "post": true}
+{"fn": "local_path", "args": ["日本語のテキストstraße", "キス"], "ok": {"$path": "日本語のテキストstraße\\キス"}, "post": true}
+{"fn": "local_path", "args": ["x", "straße"], "ok": {"$path": "x\\straße"}, "post": true}
+{"fn": "local_path", "args": ["", ".leadingtrailing."], "ok": {"$path": ".leadingtrailing."}, "post": true}
+{"fn": "local_path", "args": [{"$path": "/tmp/report.tar.gz"}, "İstanbul"], "ok": {"$path": "\\tmp\\report.tar.gz\\İstanbul"}, "post": true}
+{"fn": "local_path", "args": ["本語のテキス", "日本語のテキスト"], "ok": {"$path": "本語のテキス\\日本語のテキスト"}, "post": true}
+{"fn": "local_path", "args": [[], "é"], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "héllo wörld"], "ok": {"$path": "héllo wörld"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "👍🏽 thumbs"], "ok": {"$path": "👍🏽 thumbs"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "日本語"], "ok": {"$path": "日本語"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, ""], "ok": {"$path": "."}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "é"], "ok": {"$path": "é"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "İstanbul"], "ok": {"$path": "İstanbul"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "ılık ırmak"], "ok": {"$path": "ılık ırmak"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "👨‍👩‍👧 family"], "ok": {"$path": "👨‍👩‍👧 family"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a b"], "ok": {"$path": "a b"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "ΣΊΣΥΦΟΣ"], "ok": {"$path": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a😀b"], "ok": {"$path": "a😀b"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "﻿bom"], "ok": {"$path": "﻿bom"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a²b x½ y①"], "ok": {"$path": "a²b x½ y①"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "aⅠb Ⅻ"], "ok": {"$path": "aⅠb Ⅻ"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "a𐐀b 𝐀bc"], "ok": {"$path": "a𐐀b 𝐀bc"}, "post": true}
+{"fn": "local_path", "args": [{"$path": ""}, "कि ٣٤"], "ok": {"$path": "कि ٣٤"}, "post": true}
+{"fn": "unpack", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "dir is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a"], "kwargs": {"engine": ":a😀b😀c"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": "hello"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["ab"], "kwargs": {"engine": {"$path": "dir/"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ab is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": "src/main.py"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "dir is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": ".leading"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello"], "kwargs": {"engine": "a:b:c"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [null], "kwargs": {"engine": ".leading", "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack", "args": ["﻿bomhello"], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "﻿bomhello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["line1\nline2"], "kwargs": {"engine": null, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "line1\nline2 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a..b"], "kwargs": {"emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a..b is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "hello", "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [".leadingé"], "kwargs": {"engine": "src/a/b.ts", "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".leadingé is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"engine": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ΣΊΣΥΦΟΣ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["straße😀"], "kwargs": {"engine": [], "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "straße😀 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": "straßeünïcödé", "emit": "ßeünïcöd"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [["a", 1]], "kwargs": {"engine": {"$path": "."}, "emit": "x"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack", "args": ["hello"], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": "﻿bom", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": "key_name-1", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "é./x/**/*.json", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["in"], "kwargs": {"engine": "line1\nline2", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "in is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [true], "kwargs": {"emit": {}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a..btrailing."], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a..btrailing. is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": "b"}], "kwargs": {"emit": "x"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "x", "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "dir/"}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": "日本語のテキスト"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["İstanbul"], "kwargs": {"engine": {"$path": "src/main.py"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "İstanbul is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "é", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": "hello world", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": "a.b.cstraße", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["e-"], "kwargs": {"engine": "key_name-1", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "e- is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "hello world"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": {"$path": ""}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "Hello Worldhello", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{}], "kwargs": {"engine": "😀", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["emoji 👍🏽 mix"], "kwargs": {"engine": 0, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "emoji 👍🏽 mix is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "a😀b😀c", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ünïcödéa..b"], "kwargs": {"engine": "Hello World", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ünïcödéa..b is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": "aline1\nline2", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["x"], "kwargs": {"engine": {"$path": "."}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "x is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a..b"], "kwargs": {"engine": {"$path": ""}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a..b is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["line1\nline2"], "kwargs": {"engine": "abc", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "line1\nline2 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["Hello World"], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "Hello World is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": "b"}], "kwargs": {"engine": "hello", "emit": ["a", 1]}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["{name} has {count} items"], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "{name} has {count} items is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["emoji 👍🏽 mix"], "kwargs": {"engine": "moji 👍🏽 m", "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "emoji 👍🏽 mix is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["./x/**/*.jsonhello world"], "kwargs": {"engine": true, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "x\\**\\*.jsonhello world is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": "b"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["ab"], "kwargs": {"emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ab is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a..bHello World"], "kwargs": {"engine": ".leading", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a..bHello World is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["abc"], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "abc is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["abc"], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "abc is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "HELLO"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": "日本語のテキストa:b:c"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [""], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["line1\nline2"], "kwargs": {"engine": {"$path": ""}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "line1\nline2 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["é"], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "é is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": ":"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ab"], "kwargs": {"engine": "{name} has {count} itemsemoji 👍🏽 mix", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ab is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [null], "kwargs": {"engine": {"$path": "."}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "", "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello"], "kwargs": {"engine": {"$path": "."}, "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ns:key.pathns:key.path"], "kwargs": {"engine": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ns:key.pathns:key.path is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "a.b.c", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a..bsrc/a/b.ts"], "kwargs": {"engine": "src/a/b.ts", "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a..bsrc\\a\\b.ts is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["emoji 👍🏽 mix"], "kwargs": {"engine": "😀", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "emoji 👍🏽 mix is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["abİstanbul"], "kwargs": {"engine": {"$path": "."}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "abİstanbul is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{}], "kwargs": {"emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": [0], "kwargs": {"engine": "ünïcödé", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack", "args": ["ns:key.path"], "kwargs": {"engine": "x", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ns:key.path is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": {"$path": ""}, "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [":"], "kwargs": {"engine": "trailing."}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ": is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ns:key.patha"], "kwargs": {"engine": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ns:key.patha is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "straße", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [["a", 1]], "kwargs": {"engine": "  padded  ", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack", "args": ["  padded  "], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "  padded   is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [":"], "kwargs": {"engine": "tab\tseparated"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ": is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "src/a/b.ts", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["Hello World"], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "Hello World is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": "😀", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a"], "kwargs": {"engine": {"a": "b"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["./x/**/*.jsonab"], "kwargs": {"engine": {"$path": ""}, "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "x\\**\\*.jsonab is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [".leading"], "kwargs": {"engine": ":日本語のテキスト", "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".leading is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": {"$path": "."}, "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello"], "kwargs": {"engine": "ab"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello world"], "kwargs": {"emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello world is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [":﻿bom"], "kwargs": {"engine": {"$path": "."}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ":﻿bom is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["key_name-1"], "kwargs": {"engine": [], "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "key_name-1 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["{name} has {count} items"], "kwargs": {"engine": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "{name} has {count} items is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello"], "kwargs": {"engine": "Hello World"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [["a", 1]], "kwargs": {"engine": "﻿bomé", "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack", "args": ["key_name-1hello"], "kwargs": {"emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "key_name-1hello is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["hello world"], "kwargs": {"engine": {"$path": ""}, "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "hello world is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["trailing.straße"], "kwargs": {"engine": {"$path": "dir/"}, "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "trailing.straße is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [["a", 1]], "kwargs": {"engine": "HELLO", "emit": 0}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack", "args": [""], "kwargs": {"engine": "emoji 👍🏽 mix", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": 0, "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "﻿bom:", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["abc"], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "abc is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [".leading"], "kwargs": {"emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".leading is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a:b:c"], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a:b:c is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a﻿bom"], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a﻿bom is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "a"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/"}], "kwargs": {"engine": {"$path": "."}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\ is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "line1\nline2", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a:b:c"], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a:b:c is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "hello worlda:b:c", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["tab\tseparated"], "kwargs": {"engine": "emoji 👍🏽 mixline1\nline2", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "tab\tseparated is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "dir is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": "b"}], "kwargs": {"engine": ".leading", "emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "a:b:c", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": ".hidden"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "dir is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [null], "kwargs": {"engine": "日本語のテキスト", "emit": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": [], "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": {"$path": ""}, "emit": null}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ab:"], "kwargs": {"engine": ["a", 1], "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ab: is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["line1\nline2"], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "line1\nline2 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["key_name-1"], "kwargs": {"engine": {"$path": "."}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "key_name-1 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["./x/**/*.jsonhello world"], "kwargs": {"engine": "a😀b😀cHello World", "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "x\\**\\*.jsonhello world is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [0], "kwargs": {"engine": "😀", "emit": 0}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": {"$path": "/"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["İstanbul"], "kwargs": {"engine": {"$path": ""}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "İstanbul is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["x"], "kwargs": {"engine": "x", "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "x is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [null], "kwargs": {"engine": {"$path": "."}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack", "args": [":"], "kwargs": {"engine": {"$path": "/"}, "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ": is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": null, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "dir/"}], "kwargs": {"engine": "日本語のテキスト", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "dir is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": {"$path": "."}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["src/a/b.ts"], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\a\\b.ts is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "my docs\\ünïcödé 文件.md is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["trailing."], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "trailing. is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a😀b😀c"], "kwargs": {"engine": ["a", 1], "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a😀b😀c is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["trailing."], "kwargs": {"engine": "hello", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "trailing. is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [true], "kwargs": {"emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "emoji 👍🏽 mixa..b", "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [null], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": true}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack", "args": ["  padded  :"], "kwargs": {"engine": {"$path": ""}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "  padded  : is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["😀"], "kwargs": {"engine": {"$path": ".hidden"}, "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "😀 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "notes.txt"}], "kwargs": {"emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "notes.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": true}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["HELLO"], "kwargs": {"engine": "hello world"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "HELLO is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a\\..\\b\\c.txt is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "abc", "emit": "x"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": "日本語のテキスト", "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{}], "kwargs": {"engine": "a.b.c", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": [[]], "kwargs": {"engine": "key_name-1", "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack", "args": ["a😀b😀c"], "kwargs": {"engine": "😀", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a😀b😀c is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["é"], "kwargs": {"engine": {}, "emit": ["a", 1]}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "é is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [":"], "kwargs": {"emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ": is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["HELLO"], "kwargs": {"engine": "ΣΊΣΥΦΟΣ", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "HELLO is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["日本語のテキスト"], "kwargs": {"engine": "key_name-1abc", "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "日本語のテキスト is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ""}], "kwargs": {"engine": {"a": {"b": "c"}}, "emit": {"a": "b"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["a日本語のテキスト"], "kwargs": {"engine": {"$path": "/"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "a日本語のテキスト is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["ns:key.path"], "kwargs": {"engine": "src/a/b.ts", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ns:key.path is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["line1\nline2"], "kwargs": {"engine": "hello", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "line1\nline2 is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["src/a/b.ts"], "kwargs": {"engine": "TS"}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\a\\b.ts is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": ["a", 1], "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [":"], "kwargs": {"engine": {"$path": "dir/"}, "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ": is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ".hidden is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "emoji 👍🏽 mixHELLO", "emit": {"a": {"b": "c"}}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "src\\main.py is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": "src/a/b.ts", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "\\tmp\\report.tar.gz is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"$path": "."}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": 0}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": ". is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": ["  padded  "], "kwargs": {"engine": "", "emit": []}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "  padded   is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{"a": "b"}], "kwargs": {}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack", "args": ["ab"], "kwargs": {"engine": "trailing.", "emit": {}}, "ok": {"$object": "Result", "attrs": {"ok": false, "message": "ab is not a file", "changed": [], "declined": false}}, "post": true}
+{"fn": "unpack", "args": [{}], "kwargs": {"engine": "hello"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "straße", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["straßetab\tseparated"], "kwargs": {"engine": {"$path": "/"}, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under straßetab\tseparated, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ΣΊΣΥΦΟΣ, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "key_name-1", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "é", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["tab\tseparatedünïcödé"], "kwargs": {"engine": "a:b:c"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under tab\tseparatedünïcödé, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["./x/**/*.json"], "kwargs": {"emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under x\\**\\*.json, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["{name} has {count} items.leading"], "kwargs": {"engine": {"$path": ".hidden"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under {name} has {count} items.leading, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {"emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a"], "kwargs": {"engine": {"$path": ".hidden"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a😀b😀c"], "kwargs": {"engine": "./x/**/*.json", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a😀b😀c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": {"$path": "."}, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["tab\tseparated"], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under tab\tseparated, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{}], "kwargs": {"engine": "HELLO", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {"engine": {"$path": "/"}, "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ab"], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ab, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a😀b😀c"], "kwargs": {"engine": ".leading", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a😀b😀c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a"], "kwargs": {"engine": {"$path": ""}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"engine": "ΣΊΣΥΦΟΣab", "emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": "HELLO", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "İstanbul", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "/"}, "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": "{name} has {count} items"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["İstanbula:b:c"], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under İstanbula:b:c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": {"$path": "/"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["trailing."], "kwargs": {"engine": {"$path": ".hidden"}, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under trailing., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": "src/a/b.ts", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [".leading"], "kwargs": {"engine": "a..b"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .leading, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [":"], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under :, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["tab\tseparated"], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under tab\tseparated, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a😀b😀c"], "kwargs": {"engine": "tab\tseparatedİstanbul", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a😀b😀c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a😀b😀c"], "kwargs": {"engine": {"$path": "dir/"}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a😀b😀c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["line1\nline2"], "kwargs": {"emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under line1\nline2, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [""], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "  padded  ", "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [":"], "kwargs": {"engine": "a.b.c", "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under :, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["﻿bom日本語のテキスト"], "kwargs": {"engine": {"$path": ".hidden"}, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ﻿bom日本語のテキスト, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a"], "kwargs": {"engine": "a"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": ".leading", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under \\tmp\\report.tar.gz, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [".c"], "kwargs": {"engine": "a.b.c", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["日本語のテキスト"], "kwargs": {"engine": {"$path": ""}, "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under 日本語のテキスト, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "straße"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "trailing.", "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["hello"], "kwargs": {"engine": {"$path": ""}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": "b"}], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": 0}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"engine": "abc", "emit": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["src/a/b.tshello"], "kwargs": {"engine": true, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\a\\b.tshello, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["İstanbul"], "kwargs": {}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under İstanbul, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": ".hidden"}, "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "abc", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "ΣΊΣΥΦΟΣ"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "."}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"engine": "x", "emit": true}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": ["{name} has {count} items"], "kwargs": {"engine": ".leading", "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under {name} has {count} items, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["é"], "kwargs": {"engine": {"$path": "dir/"}, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under é, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["﻿bom"], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ﻿bom, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ns:key.path"], "kwargs": {"engine": "ns:key.path"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ns:key.path, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["İstanbul"], "kwargs": {"engine": {}, "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under İstanbul, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["日本語のテキスト"], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under 日本語のテキスト, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [[]], "kwargs": {"emit": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": ["./x/**/*.json"], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under x\\**\\*.json, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a..b"], "kwargs": {"engine": "日本語のテキストemoji 👍🏽 mix", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a..b, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [["a", 1]], "kwargs": {"emit": true}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": ["ünïcödé{name} has {count} items"], "kwargs": {"engine": "ΣΊΣΥΦΟΣ", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ünïcödé{name} has {count} items, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["hello world"], "kwargs": {"engine": {"$path": "dir/"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello world, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "key_name-1", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [null], "kwargs": {"engine": "x", "emit": true}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": ".leading./x/**/*.json"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [true], "kwargs": {"engine": true, "emit": "x"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "emoji 👍🏽 mix", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["line1\nline2ab"], "kwargs": {"engine": {"a": "b"}, "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under line1\nline2ab, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "."}, "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {"engine": "a.b.ca😀b😀c", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{}], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["hello world:"], "kwargs": {"emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello world:, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["x"], "kwargs": {"engine": "abc", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under x, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["hello"], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["  padded  "], "kwargs": {"engine": {"$path": ""}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under   padded  , so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a:b:c"], "kwargs": {"engine": {"$path": "/tmp/report.tar.gz"}, "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a:b:c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [""], "kwargs": {"engine": "tab\tseparated", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": "日本語のテキスト"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["hello world"], "kwargs": {"engine": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello world, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [[]], "kwargs": {"engine": {"$path": ""}, "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": [""], "kwargs": {"engine": {"$path": ".hidden"}, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a:b:c"], "kwargs": {"engine": {"$path": "/"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a:b:c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"engine": {"$path": ".hidden"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": [{}], "kwargs": {"engine": {"$path": "/"}, "emit": {}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["ünïcödé"], "kwargs": {"engine": "hello world./x/**/*.json", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ünïcödé, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a.b.cİstanbul"], "kwargs": {"engine": true, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a.b.cİstanbul, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "Hello World"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["  padded  "], "kwargs": {"engine": "straße", "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under   padded  , so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": {"$path": "dir/"}, "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": ".leadingünïcödé", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under \\tmp\\report.tar.gz, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "emoji 👍🏽 mix"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ns:key.path"], "kwargs": {"engine": ".leading", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ns:key.path, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "."}], "kwargs": {"engine": "helloa😀b😀c", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ΣΊΣΥΦΟΣ, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["x"], "kwargs": {"engine": "x", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under x, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [["a", 1]], "kwargs": {"engine": {"$path": "."}, "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": 0, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ns:key.pathemoji 👍🏽 mix"], "kwargs": {"emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ns:key.pathemoji 👍🏽 mix, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": "b"}], "kwargs": {"engine": "./x/**/*.json", "emit": {}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["a:b:c"], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a:b:c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "/"}, "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["src/a/b.ts./x/**/*.json"], "kwargs": {"engine": "key_name-1", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\a\\b.ts.\\x\\**\\*.json, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["HELLO"], "kwargs": {}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under HELLO, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["́"], "kwargs": {"engine": "é", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ́, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a"], "kwargs": {"emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"emit": []}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": [true], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "a.b.c", "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["Hello World"], "kwargs": {"engine": null, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under Hello World, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ünïcödé"], "kwargs": {"engine": "ïcöd", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ünïcödé, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": {"a": {"b": "c"}}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["tab\tseparated"], "kwargs": {"engine": ["a", 1], "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under tab\tseparated, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["trailing."], "kwargs": {"engine": {"$path": ".hidden"}, "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under trailing., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["hello  padded  "], "kwargs": {"engine": "ab", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under hello  padded  , so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": {"$path": "/"}, "emit": ["a", 1]}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["x"], "kwargs": {"engine": {"$path": ".hidden"}, "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under x, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["line1\nline2"], "kwargs": {"engine": "a:b:c", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under line1\nline2, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["﻿bom"], "kwargs": {"engine": {"$path": "a/../b/./c.txt"}, "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ﻿bom, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a.b.c"], "kwargs": {"engine": "ünïcödé", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a.b.c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": "line1\nline2"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"engine": "ünïcödé", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under \\tmp\\report.tar.gz, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "ünïcödé", "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "."}], "kwargs": {"engine": "key_name-1", "emit": true}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [[]], "kwargs": {"engine": "{name} has {count} items"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": [{"a": {"b": "c"}}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {"engine": "emoji 👍🏽 mix", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [0], "kwargs": {"engine": "key_name-1", "emit": {}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "unpack_directory", "args": ["straße"], "kwargs": {"engine": {"$path": ".hidden"}, "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under straße, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["é"], "kwargs": {"engine": {"$path": "notes.txt"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under é, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "a..bab", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["tab\tseparated"], "kwargs": {"engine": {"$path": "src/main.py"}, "emit": ["a", 1]}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under tab\tseparated, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["日本語のテキスト"], "kwargs": {"engine": {"$path": "/"}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under 日本語のテキスト, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [null], "kwargs": {"engine": "HELLO", "emit": {"a": "b"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": "﻿bom"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "ab", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["a.b.c"], "kwargs": {"engine": "line1\nline2abc", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a.b.c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["﻿bom"], "kwargs": {"engine": "HELLOhello", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ﻿bom, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": "b"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "x", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "notes.txt"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ab"], "kwargs": {"engine": "{name} has {count} items", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ab, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "notes.txt"}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under notes.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "/tmp/report.tar.gz"}], "kwargs": {"emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under \\tmp\\report.tar.gz, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["me} has {count}"], "kwargs": {"engine": "{name} has {count} items:", "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under me} has {count}, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [["a", 1]], "kwargs": {"engine": "😀", "emit": null}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "unpack_directory", "args": [".leading"], "kwargs": {"engine": [], "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .leading, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["line1\nline2ΣΊΣΥΦΟΣ"], "kwargs": {"engine": {"$path": ""}, "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under line1\nline2ΣΊΣΥΦΟΣ, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": "", "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": {"$path": "dir/"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ab"], "kwargs": {"engine": {"$path": "dir/"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ab, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["ns:key.path"], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ns:key.path, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "kwargs": {"engine": "a", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under my docs\\ünïcödé 文件.md, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "dir/"}], "kwargs": {"engine": "éünïcödé", "emit": null}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under dir, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "."}], "kwargs": {"engine": "😀", "emit": {"a": "b"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ""}], "kwargs": {"engine": "tab\tseparated", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [true], "kwargs": {"engine": "  padded  ", "emit": true}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "unpack_directory", "args": ["  padded  "], "kwargs": {"engine": {"$path": ".hidden"}, "emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under   padded  , so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["😀"], "kwargs": {"engine": "😀", "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under 😀, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"a": "b"}], "kwargs": {"engine": {}, "emit": "x"}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "."}], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": []}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "."}], "kwargs": {"engine": {"$path": "dir/"}, "emit": 0}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under ., so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["key_name-1"], "kwargs": {"emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under key_name-1, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"emit": {"a": {"b": "c"}}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": ".hidden"}], "kwargs": {"engine": {"$path": "."}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under .hidden, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [null], "kwargs": {"engine": {"$path": "my docs/ünïcödé 文件.md"}, "emit": ["a", 1]}, "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "a/../b/./c.txt"}], "kwargs": {"engine": "😀", "emit": "x"}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under a\\..\\b\\c.txt, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": ["😀a:b:c"], "kwargs": {"engine": {"$path": "dir/"}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under 😀a:b:c, so there is nothing to try", "changed": [], "declined": true}}], "post": true}
+{"fn": "unpack_directory", "args": [{"$path": "src/main.py"}], "kwargs": {"engine": "abc./x/**/*.json", "emit": {}}, "ok": [{"$object": "Result", "attrs": {"ok": false, "message": "no readable executable under src\\main.py, so there is nothing to try", "changed": [], "declined": true}}], "post": true}

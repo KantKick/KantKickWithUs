@@ -49,6 +49,12 @@ keys*.txt
 # source -- and 9 MB of Valve's DLL per title adds up.
 *.zaku.bak
 
+# Rust port build artifacts. The Rust source, app cases, rules, audit log and
+# fixture DLLs are committed; only compiler output and the built Python
+# extensions (`_native.pyd`) are not.
+rust/**/target/
+rust/**/_native.pyd
+
 # Patch and fix archives. `zaku crack` writes one, and `zaku fixes --ryuu --out`
 # downloads one, and both land wherever the command was pointed -- which is a
 # working directory more often than not. Nothing here is source: this repository

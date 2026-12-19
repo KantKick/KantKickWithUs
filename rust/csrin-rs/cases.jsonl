@@ -1,0 +1,1130 @@
+{"fn": "forum_url", "args": ["ünïcödéhello world", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=1050", "post": true}
+{"fn": "forum_url", "args": [".leading", -1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=.leading&start=-25", "post": true}
+{"fn": "forum_url", "args": ["hello world", 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewforum.php?f=hello+world&start=230584300921369395175", "post": true}
+{"fn": "forum_url", "args": ["key_name-1", 2], "ok": "https://cs.rin.ru/forum/viewforum.php?f=key_name-1&start=50", "post": true}
+{"fn": "forum_url", "args": ["{name} has {count} items", 2147483647], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%7Bname%7D+has+%7Bcount%7D+items&start=53687091175", "post": true}
+{"fn": "forum_url", "args": [".leading", 0], "ok": "https://cs.rin.ru/forum/viewforum.php?f=.leading", "post": true}
+{"fn": "forum_url", "args": ["abca..b", 100], "ok": "https://cs.rin.ru/forum/viewforum.php?f=abca..b&start=2500", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, -100], "ok": "https://cs.rin.ru/forum/viewforum.php?start=-2500", "post": true}
+{"fn": "forum_url", "args": ["日本語のテキスト", 2147483647], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88&start=53687091175", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewforum.php", "post": true}
+{"fn": "forum_url", "args": ["line1\nline2", 255], "ok": "https://cs.rin.ru/forum/viewforum.php?f=line1%0Aline2&start=6375", "post": true}
+{"fn": "forum_url", "args": ["a😀b😀c", 7], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%F0%9F%98%80b%F0%9F%98%80c&start=175", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, 100], "ok": "https://cs.rin.ru/forum/viewforum.php?start=2500", "post": true}
+{"fn": "forum_url", "args": ["abab", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=abab&start=1050", "post": true}
+{"fn": "forum_url", "args": ["tab\tseparated", 7], "ok": "https://cs.rin.ru/forum/viewforum.php?f=tab%09separated&start=175", "post": true}
+{"fn": "forum_url", "args": ["straße", 100], "ok": "https://cs.rin.ru/forum/viewforum.php?f=stra%C3%9Fe&start=2500", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, 255], "ok": "https://cs.rin.ru/forum/viewforum.php?start=6375", "post": true}
+{"fn": "forum_url", "args": ["a", -100], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a&start=-2500", "post": true}
+{"fn": "forum_url", "args": ["{name} has {count} items"], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%7Bname%7D+has+%7Bcount%7D+items", "post": true}
+{"fn": "forum_url", "args": ["é", 2], "ok": "https://cs.rin.ru/forum/viewforum.php?f=e%CC%81&start=50", "post": true}
+{"fn": "forum_url", "args": ["a😀b😀c", -2147483648], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%F0%9F%98%80b%F0%9F%98%80c&start=-53687091200", "post": true}
+{"fn": "forum_url", "args": [], "ok": "https://cs.rin.ru/forum/viewforum.php", "post": true}
+{"fn": "forum_url", "args": ["trailing.", -100], "ok": "https://cs.rin.ru/forum/viewforum.php?f=trailing.&start=-2500", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, 1], "ok": "https://cs.rin.ru/forum/viewforum.php?start=25", "post": true}
+{"fn": "forum_url", "args": ["tab\tseparated", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewforum.php?f=tab%09separated", "post": true}
+{"fn": "forum_url", "args": ["😀"], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%F0%9F%98%80", "post": true}
+{"fn": "forum_url", "args": ["hello", 1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=hello&start=25", "post": true}
+{"fn": "forum_url", "args": ["straße", -1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=stra%C3%9Fe&start=-25", "post": true}
+{"fn": "forum_url", "args": ["a:b:ctab\tseparated", -100], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%3Ab%3Actab%09separated&start=-2500", "post": true}
+{"fn": "forum_url", "args": ["a:b:c", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%3Ab%3Ac", "post": true}
+{"fn": "forum_url", "args": ["﻿bom", 7], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%EF%BB%BFbom&start=175", "post": true}
+{"fn": "forum_url", "args": ["ΣΊΣΥΦΟΣ", 1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3&start=25", "post": true}
+{"fn": "forum_url", "args": [{"$undefined": true}, 42], "ok": "https://cs.rin.ru/forum/viewforum.php?start=1050", "post": true}
+{"fn": "forum_url", "args": ["src/a/b.tsHELLO"], "ok": "https://cs.rin.ru/forum/viewforum.php?f=src%2Fa%2Fb.tsHELLO", "post": true}
+{"fn": "forum_url", "args": ["a:b:c", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%3Ab%3Ac&start=1050", "post": true}
+{"fn": "forum_url", "args": ["a.b.c", 1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a.b.c&start=25", "post": true}
+{"fn": "forum_url", "args": ["a.b.c﻿bom", 0], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a.b.c%EF%BB%BFbom", "post": true}
+{"fn": "forum_url", "args": ["﻿bom", 0], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%EF%BB%BFbom", "post": true}
+{"fn": "forum_url", "args": ["😀emoji 👍🏽 mix", -1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%F0%9F%98%80emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix&start=-25", "post": true}
+{"fn": "forum_url", "args": ["emoji 👍🏽 mix"], "ok": "https://cs.rin.ru/forum/viewforum.php?f=emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix", "post": true}
+{"fn": "forum_url", "args": ["héllo wörld", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=h%C3%A9llo+w%C3%B6rld&start=1050", "post": true}
+{"fn": "forum_url", "args": ["👍🏽 thumbs", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%F0%9F%91%8D%F0%9F%8F%BD+thumbs&start=1050", "post": true}
+{"fn": "forum_url", "args": ["日本語", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%E6%97%A5%E6%9C%AC%E8%AA%9E&start=1050", "post": true}
+{"fn": "forum_url", "args": ["", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?start=1050", "post": true}
+{"fn": "forum_url", "args": ["é", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=e%CC%81&start=1050", "post": true}
+{"fn": "forum_url", "args": ["İstanbul", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C4%B0stanbul&start=1050", "post": true}
+{"fn": "forum_url", "args": ["straße", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=stra%C3%9Fe&start=1050", "post": true}
+{"fn": "forum_url", "args": ["ılık ırmak", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C4%B1l%C4%B1k+%C4%B1rmak&start=1050", "post": true}
+{"fn": "forum_url", "args": ["👨‍👩‍👧 family", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7+family&start=1050", "post": true}
+{"fn": "forum_url", "args": ["a b", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%C2%A0b&start=1050", "post": true}
+{"fn": "forum_url", "args": ["ΣΊΣΥΦΟΣ", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3&start=1050", "post": true}
+{"fn": "forum_url", "args": ["a😀b", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%F0%9F%98%80b&start=1050", "post": true}
+{"fn": "forum_url", "args": ["﻿bom", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%EF%BB%BFbom&start=1050", "post": true}
+{"fn": "forum_url", "args": ["a²b x½ y①", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%C2%B2b+x%C2%BD+y%E2%91%A0&start=1050", "post": true}
+{"fn": "forum_url", "args": ["aⅠb Ⅻ", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%E2%85%A0b+%E2%85%AB&start=1050", "post": true}
+{"fn": "forum_url", "args": ["a𐐀b 𝐀bc", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a%F0%90%90%80b+%F0%9D%90%80bc&start=1050", "post": true}
+{"fn": "forum_url", "args": ["कि ٣٤", 42], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%E0%A4%95%E0%A4%BF+%D9%A3%D9%A4&start=1050", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", -7], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=-175", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", -1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=-25", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", 0], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", 2147483648], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=53687091200", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", -2147483649], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=-53687091225", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", 9007199254740993], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=225179981368524825", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=230584300921369395175", "post": true}
+{"fn": "forum_url", "args": ["ünïcödéhello world", -9223372036854775808], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world&start=-230584300921369395200", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["b", "ab", 100], "ok": "https://cs.rin.ru/forum/search.php?keywords=b&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=ab&start=2500", "post": true}
+{"fn": "search_url", "args": ["abcünïcödé", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=abc%C3%BCn%C3%AFc%C3%B6d%C3%A9&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ns:key.path", {"$undefined": true}, -2147483648], "ok": "https://cs.rin.ru/forum/search.php?keywords=ns%3Akey.path&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-53687091200", "post": true}
+{"fn": "search_url", "args": [".leadingabc", {"$undefined": true}, -2147483648], "ok": "https://cs.rin.ru/forum/search.php?keywords=.leadingabc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-53687091200", "post": true}
+{"fn": "search_url", "args": ["é", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=e%CC%81&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ab", {"$undefined": true}, 1], "ok": "https://cs.rin.ru/forum/search.php?keywords=ab&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=25", "post": true}
+{"fn": "search_url", "args": ["abc", "hello"], "ok": "https://cs.rin.ru/forum/search.php?keywords=abc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=hello", "post": true}
+{"fn": "search_url", "args": ["İstanbul", "é", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C4%B0stanbul&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=e%CC%81", "post": true}
+{"fn": "search_url", "args": ["a..b", "key_name-1", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a..b&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=key_name-1", "post": true}
+{"fn": "search_url", "args": ["a.b.cabc", "{name} has {count} items", 2147483647], "ok": "https://cs.rin.ru/forum/search.php?keywords=a.b.cabc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%7Bname%7D+has+%7Bcount%7D+items&start=53687091175", "post": true}
+{"fn": "search_url", "args": ["./x/**/*.json", {"$undefined": true}, 100], "ok": "https://cs.rin.ru/forum/search.php?keywords=.%2Fx%2F%2A%2A%2F%2A.json&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=2500", "post": true}
+{"fn": "search_url", "args": ["./x/**/*.jsona", {"$undefined": true}, 42], "ok": "https://cs.rin.ru/forum/search.php?keywords=.%2Fx%2F%2A%2A%2F%2A.jsona&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=1050", "post": true}
+{"fn": "search_url", "args": ["./x/**/*.json.leading", {"$undefined": true}, 2147483647], "ok": "https://cs.rin.ru/forum/search.php?keywords=.%2Fx%2F%2A%2A%2F%2A.json.leading&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=53687091175", "post": true}
+{"fn": "search_url", "args": ["a.b.c", "a:b:c", 1], "ok": "https://cs.rin.ru/forum/search.php?keywords=a.b.c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%3Ab%3Ac&start=25", "post": true}
+{"fn": "search_url", "args": ["O", "HELLO"], "ok": "https://cs.rin.ru/forum/search.php?keywords=O&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=HELLO", "post": true}
+{"fn": "search_url", "args": ["abc", "c", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=abc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=c", "post": true}
+{"fn": "search_url", "args": ["hello worldabc", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=hello+worldabc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["tab\tseparated{name} has {count} items", "a..b", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=tab%09separated%7Bname%7D+has+%7Bcount%7D+items&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a..b", "post": true}
+{"fn": "search_url", "args": ["./x/**/*.jsonemoji 👍🏽 mix", "İstanbul日本語のテキスト", -100], "ok": "https://cs.rin.ru/forum/search.php?keywords=.%2Fx%2F%2A%2A%2F%2A.jsonemoji+%F0%9F%91%8D%F0%9F%8F%BD+mix&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%C4%B0stanbul%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88&start=-2500", "post": true}
+{"fn": "search_url", "args": ["ünïcödé", "key_name-1", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C3%BCn%C3%AFc%C3%B6d%C3%A9&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=key_name-1", "post": true}
+{"fn": "search_url", "args": ["ünïcödé", "İstanbul"], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C3%BCn%C3%AFc%C3%B6d%C3%A9&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%C4%B0stanbul", "post": true}
+{"fn": "search_url", "args": ["Hello World", "straße", 1], "ok": "https://cs.rin.ru/forum/search.php?keywords=Hello+World&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=stra%C3%9Fe&start=25", "post": true}
+{"fn": "search_url", "args": ["tab\tseparatedünïcödé", {"$undefined": true}, 7], "ok": "https://cs.rin.ru/forum/search.php?keywords=tab%09separated%C3%BCn%C3%AFc%C3%B6d%C3%A9&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=175", "post": true}
+{"fn": "search_url", "args": ["{name} has {count} items", "  padded  ", -2147483648], "ok": "https://cs.rin.ru/forum/search.php?keywords=%7Bname%7D+has+%7Bcount%7D+items&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=++padded++&start=-53687091200", "post": true}
+{"fn": "search_url", "args": ["src/a/b.ts", ".leading", -2147483648], "ok": "https://cs.rin.ru/forum/search.php?keywords=src%2Fa%2Fb.ts&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=.leading&start=-53687091200", "post": true}
+{"fn": "search_url", "args": ["a", "ns:key.pathab", -1], "ok": "https://cs.rin.ru/forum/search.php?keywords=a&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=ns%3Akey.pathab&start=-25", "post": true}
+{"fn": "search_url", "args": ["日本語のテキスト", ""], "ok": "https://cs.rin.ru/forum/search.php?keywords=%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["hello world", {"$undefined": true}, 255], "ok": "https://cs.rin.ru/forum/search.php?keywords=hello+world&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=6375", "post": true}
+{"fn": "search_url", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}, 255], "ok": "https://cs.rin.ru/forum/search.php?keywords=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=6375", "post": true}
+{"fn": "search_url", "args": ["li", "line1\nline2"], "ok": "https://cs.rin.ru/forum/search.php?keywords=li&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=line1%0Aline2", "post": true}
+{"fn": "search_url", "args": [":😀", {"$undefined": true}, -1], "ok": "https://cs.rin.ru/forum/search.php?keywords=%3A%F0%9F%98%80&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-25", "post": true}
+{"fn": "search_url", "args": ["line1\nline2", "ΣΊΣΥΦΟΣé"], "ok": "https://cs.rin.ru/forum/search.php?keywords=line1%0Aline2&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3e%CC%81", "post": true}
+{"fn": "search_url", "args": ["ab", "B", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=ab&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=B", "post": true}
+{"fn": "search_url", "args": ["  padded  ", "{name} has {count} items", 1], "ok": "https://cs.rin.ru/forum/search.php?keywords=++padded++&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%7Bname%7D+has+%7Bcount%7D+items&start=25", "post": true}
+{"fn": "search_url", "args": ["b", "😀ab", 2], "ok": "https://cs.rin.ru/forum/search.php?keywords=b&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%F0%9F%98%80ab&start=50", "post": true}
+{"fn": "search_url", "args": ["a😀b😀ckey_name-1", "a:b:c", 255], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80ckey_name-1&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%3Ab%3Ac&start=6375", "post": true}
+{"fn": "search_url", "args": ["BOM", "﻿bom", -1], "ok": "https://cs.rin.ru/forum/search.php?keywords=BOM&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%EF%BB%BFbom&start=-25", "post": true}
+{"fn": "search_url", "args": ["Hello World", "ünïcödé", 2], "ok": "https://cs.rin.ru/forum/search.php?keywords=Hello+World&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%C3%BCn%C3%AFc%C3%B6d%C3%A9&start=50", "post": true}
+{"fn": "search_url", "args": ["日本語のテキスト", "ト"], "ok": "https://cs.rin.ru/forum/search.php?keywords=%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%E3%83%88", "post": true}
+{"fn": "search_url", "args": ["héllo wörld", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=h%C3%A9llo+w%C3%B6rld&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["👍🏽 thumbs", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%F0%9F%91%8D%F0%9F%8F%BD+thumbs&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["日本語", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%E6%97%A5%E6%9C%AC%E8%AA%9E&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["é", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=e%CC%81&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["İstanbul", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C4%B0stanbul&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["straße", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=stra%C3%9Fe&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ılık ırmak", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C4%B1l%C4%B1k+%C4%B1rmak&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["👨‍👩‍👧 family", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7+family&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a b", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%C2%A0b&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a😀b", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["﻿bom", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%EF%BB%BFbom&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a²b x½ y①", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%C2%B2b+x%C2%BD+y%E2%91%A0&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["aⅠb Ⅻ", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%E2%85%A0b+%E2%85%AB&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a𐐀b 𝐀bc", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%90%90%80b+%F0%9D%90%80bc&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["कि ٣٤", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%E0%A4%95%E0%A4%BF+%D9%A3%D9%A4&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["Iı İi", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=I%C4%B1+%C4%B0i&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["K K k", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=K+%E2%84%AA+k&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ſ s S", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C5%BF+s+S&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["x‍y 👨‍👩‍👧", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=x%E2%80%8Dy+%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a b c　d", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%C2%A0b%E2%80%89c%E3%80%80d&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["١٢٣ ٤٥", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%D9%A1%D9%A2%D9%A3+%D9%A4%D9%A5&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["𝟘𝟙 ²³", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%F0%9D%9F%98%F0%9D%9F%99+%C2%B2%C2%B3&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["snake_case foo-bar o'neil", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=snake_case+foo-bar+o%27neil&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ǅungla Ǆ", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%C7%85ungla+%C7%84&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["one\r\ntwo threefour", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=one%0D%0Atwo%E2%80%A8three%C2%85four&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["café café", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=cafe%CC%81+caf%C3%A9&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["ΣΑΣ σας ς", {"$undefined": true}, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=%CE%A3%CE%91%CE%A3+%CF%83%CE%B1%CF%82+%CF%82&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "héllo wörld", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=h%C3%A9llo+w%C3%B6rld", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "👍🏽 thumbs", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%F0%9F%91%8D%F0%9F%8F%BD+thumbs", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "日本語", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%E6%97%A5%E6%9C%AC%E8%AA%9E", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "é", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=e%CC%81", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "İstanbul", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%C4%B0stanbul", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "straße", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=stra%C3%9Fe", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "ılık ırmak", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%C4%B1l%C4%B1k+%C4%B1rmak", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "👨‍👩‍👧 family", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7+family", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "a b", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%C2%A0b", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "ΣΊΣΥΦΟΣ", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "a😀b", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%F0%9F%98%80b", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "﻿bom", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%EF%BB%BFbom", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "a²b x½ y①", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%C2%B2b+x%C2%BD+y%E2%91%A0", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "aⅠb Ⅻ", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%E2%85%A0b+%E2%85%AB", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "a𐐀b 𝐀bc", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=a%F0%90%90%80b+%F0%9D%90%80bc", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", "कि ٣٤", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=%E0%A4%95%E0%A4%BF+%D9%A3%D9%A4", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, -7], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-175", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, -1], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-25", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, 0], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, 2147483648], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=53687091200", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, -2147483649], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-53687091225", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, 9007199254740993], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=225179981368524825", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, 9223372036854775807], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=230584300921369395175", "post": true}
+{"fn": "search_url", "args": ["a😀b😀c", {"$undefined": true}, -9223372036854775808], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%F0%9F%98%80b%F0%9F%98%80c&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=-230584300921369395200", "post": true}
+{"fn": "topic_url", "args": [2, -2147483648], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=-2147483648", "post": true}
+{"fn": "topic_url", "args": ["HELLO"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=HELLO", "post": true}
+{"fn": "topic_url", "args": ["emoji 👍🏽 mix", 2147483647], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix&start=2147483647", "post": true}
+{"fn": "topic_url", "args": [-2147483648], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=-2147483648", "post": true}
+{"fn": "topic_url", "args": [-1, 7], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=-1&start=7", "post": true}
+{"fn": "topic_url", "args": [100, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=100", "post": true}
+{"fn": "topic_url", "args": [0, 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=0&start=9223372036854775807", "post": true}
+{"fn": "topic_url", "args": [100, 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=100&start=9223372036854775807", "post": true}
+{"fn": "topic_url", "args": [[], -100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%5B%5D&start=-100", "post": true}
+{"fn": "topic_url", "args": [7], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=7", "post": true}
+{"fn": "topic_url", "args": ["ΣΊΣΥΦΟΣ", 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3", "post": true}
+{"fn": "topic_url", "args": ["tab\tseparated", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=tab%09separated", "post": true}
+{"fn": "topic_url", "args": [1, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=1", "post": true}
+{"fn": "topic_url", "args": ["  padded  :", -1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=++padded++%3A&start=-1", "post": true}
+{"fn": "topic_url", "args": [-1, 1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=-1&start=1", "post": true}
+{"fn": "topic_url", "args": ["tab\tseparated", 255], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=tab%09separated&start=255", "post": true}
+{"fn": "topic_url", "args": [{"a": "b"}, 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%7B%27a%27%3A+%27b%27%7D", "post": true}
+{"fn": "topic_url", "args": [0, 7], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=0&start=7", "post": true}
+{"fn": "topic_url", "args": ["hello world", 1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=hello+world&start=1", "post": true}
+{"fn": "topic_url", "args": [":", -1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%3A&start=-1", "post": true}
+{"fn": "topic_url", "args": [".leadinga..b", 255], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=.leadinga..b&start=255", "post": true}
+{"fn": "topic_url", "args": ["  padded  ", 42], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=++padded++&start=42", "post": true}
+{"fn": "topic_url", "args": [1, -100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=1&start=-100", "post": true}
+{"fn": "topic_url", "args": ["abhello world", 255], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=abhello+world&start=255", "post": true}
+{"fn": "topic_url", "args": ["{name} has {count} items日本語のテキスト", 100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%7Bname%7D+has+%7Bcount%7D+items%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88&start=100", "post": true}
+{"fn": "topic_url", "args": ["ab", 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=ab&start=9223372036854775807", "post": true}
+{"fn": "topic_url", "args": [{}, 42], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%7B%7D&start=42", "post": true}
+{"fn": "topic_url", "args": ["HELLO", 42], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=HELLO&start=42", "post": true}
+{"fn": "topic_url", "args": [0, 2147483647], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=0&start=2147483647", "post": true}
+{"fn": "topic_url", "args": [9223372036854775807, 100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=9223372036854775807&start=100", "post": true}
+{"fn": "topic_url", "args": [-1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=-1", "post": true}
+{"fn": "topic_url", "args": [2147483647], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2147483647", "post": true}
+{"fn": "topic_url", "args": [2147483647, 1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2147483647&start=1", "post": true}
+{"fn": "topic_url", "args": [2147483647, 255], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2147483647&start=255", "post": true}
+{"fn": "topic_url", "args": ["./x/**/*.json", 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=.%2Fx%2F%2A%2A%2F%2A.json&start=9223372036854775807", "post": true}
+{"fn": "topic_url", "args": ["a.b.c"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=a.b.c", "post": true}
+{"fn": "topic_url", "args": ["a😀b😀c", 100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=a%F0%9F%98%80b%F0%9F%98%80c&start=100", "post": true}
+{"fn": "topic_url", "args": [255, -100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=255&start=-100", "post": true}
+{"fn": "topic_url", "args": [{}, 100], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%7B%7D&start=100", "post": true}
+{"fn": "topic_url", "args": [0, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=0", "post": true}
+{"fn": "topic_url", "args": [2, {"$undefined": true}], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2", "post": true}
+{"fn": "topic_url", "args": [2, -7], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=-7", "post": true}
+{"fn": "topic_url", "args": [2, -1], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=-1", "post": true}
+{"fn": "topic_url", "args": [2, 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2", "post": true}
+{"fn": "topic_url", "args": [2, 2147483648], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=2147483648", "post": true}
+{"fn": "topic_url", "args": [2, -2147483649], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=-2147483649", "post": true}
+{"fn": "topic_url", "args": [2, 9007199254740993], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=9007199254740993", "post": true}
+{"fn": "topic_url", "args": [2, 9223372036854775807], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=9223372036854775807", "post": true}
+{"fn": "topic_url", "args": [2, -9223372036854775808], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=-9223372036854775808", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "abc"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["😀", "😀"], "ok": "😀", "post": true}
+{"fn": "absolute", "args": ["src/a/b.ts", "/b.ts"], "ok": "/src/a/b.ts", "post": true}
+{"fn": "absolute", "args": ["日本語のテキスト", "./x/**/*.json"], "ok": "x/**/日本語のテキスト", "post": true}
+{"fn": "absolute", "args": ["abc", "./x/**/*.json"], "ok": "x/**/abc", "post": true}
+{"fn": "absolute", "args": ["abc:", ":﻿bom"], "ok": "abc:", "post": true}
+{"fn": "absolute", "args": ["*.JS", "./x/**/*.json"], "ok": "x/**/*.JS", "post": true}
+{"fn": "absolute", "args": ["a..b", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/a..b", "post": true}
+{"fn": "absolute", "args": ["hello worlda😀b😀c", "hello world"], "ok": "hello worlda😀b😀c", "post": true}
+{"fn": "absolute", "args": [":", ":"], "ok": ":", "post": true}
+{"fn": "absolute", "args": ["src/a/b.ts", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/src/a/b.ts", "post": true}
+{"fn": "absolute", "args": ["hello world"], "ok": "https://cs.rin.ru/forum/hello world", "post": true}
+{"fn": "absolute", "args": ["ns:key.pathline1\nline2", "ΣΊΣΥΦΟΣ"], "ok": "ns:key.pathline1line2", "post": true}
+{"fn": "absolute", "args": ["a😀b😀c", "a:b:c"], "ok": "a😀b😀c", "post": true}
+{"fn": "absolute", "args": ["a", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/a", "post": true}
+{"fn": "absolute", "args": ["a..b", "ab"], "ok": "a..b", "post": true}
+{"fn": "absolute", "args": ["straße", "straße"], "ok": "straße", "post": true}
+{"fn": "absolute", "args": ["Hello World", "é"], "ok": "Hello World", "post": true}
+{"fn": "absolute", "args": [""], "ok": "https://cs.rin.ru/forum/", "post": true}
+{"fn": "absolute", "args": [".leading", "İstanbul"], "ok": ".leading", "post": true}
+{"fn": "absolute", "args": ["a", "a😀b😀c"], "ok": "a", "post": true}
+{"fn": "absolute", "args": ["a.b.c", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "absolute", "args": [" mi", "emoji 👍🏽 mix"], "ok": "mi", "post": true}
+{"fn": "absolute", "args": ["trailing.", "src/a/b.tsé"], "ok": "src/a/trailing.", "post": true}
+{"fn": "absolute", "args": ["src/a/b.ts", "é"], "ok": "src/a/b.ts", "post": true}
+{"fn": "absolute", "args": ["a:b:c", "a"], "ok": "a:b:c", "post": true}
+{"fn": "absolute", "args": ["ab😀", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/ab😀", "post": true}
+{"fn": "absolute", "args": ["a😀b😀c.leading", ".leading"], "ok": "a😀b😀c.leading", "post": true}
+{"fn": "absolute", "args": ["a.b.c", "é"], "ok": "a.b.c", "post": true}
+{"fn": "absolute", "args": ["日本語のテキスト", "a😀b😀c"], "ok": "日本語のテキスト", "post": true}
+{"fn": "absolute", "args": ["{name} has {count} items", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/{name} has {count} items", "post": true}
+{"fn": "absolute", "args": ["Hello World", "key_name-1"], "ok": "Hello World", "post": true}
+{"fn": "absolute", "args": ["straßens:key.path", "src/a/b.ts"], "ok": "src/a/straßens:key.path", "post": true}
+{"fn": "absolute", "args": ["ns:key.path", "é"], "ok": "ns:key.path", "post": true}
+{"fn": "absolute", "args": ["{name} has {count} itemshello"], "ok": "https://cs.rin.ru/forum/{name} has {count} itemshello", "post": true}
+{"fn": "absolute", "args": ["emoji 👍🏽 mix", "🏽 m"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "absolute", "args": [":"], "ok": "https://cs.rin.ru/forum/:", "post": true}
+{"fn": "absolute", "args": ["{name} has {count} itemsa..b"], "ok": "https://cs.rin.ru/forum/{name} has {count} itemsa..b", "post": true}
+{"fn": "absolute", "args": ["  padded  ", "😀"], "ok": "padded", "post": true}
+{"fn": "absolute", "args": ["Hello Worldtrailing.", "src/a/b.ts"], "ok": "src/a/Hello Worldtrailing.", "post": true}
+{"fn": "absolute", "args": ["héllo wörld", "abc"], "ok": "héllo wörld", "post": true}
+{"fn": "absolute", "args": ["👍🏽 thumbs", "abc"], "ok": "👍🏽 thumbs", "post": true}
+{"fn": "absolute", "args": ["日本語", "abc"], "ok": "日本語", "post": true}
+{"fn": "absolute", "args": ["", "abc"], "ok": "abc", "post": true}
+{"fn": "absolute", "args": ["é", "abc"], "ok": "é", "post": true}
+{"fn": "absolute", "args": ["İstanbul", "abc"], "ok": "İstanbul", "post": true}
+{"fn": "absolute", "args": ["straße", "abc"], "ok": "straße", "post": true}
+{"fn": "absolute", "args": ["ılık ırmak", "abc"], "ok": "ılık ırmak", "post": true}
+{"fn": "absolute", "args": ["👨‍👩‍👧 family", "abc"], "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "absolute", "args": ["a b", "abc"], "ok": "a b", "post": true}
+{"fn": "absolute", "args": ["ΣΊΣΥΦΟΣ", "abc"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "absolute", "args": ["a😀b", "abc"], "ok": "a😀b", "post": true}
+{"fn": "absolute", "args": ["﻿bom", "abc"], "ok": "﻿bom", "post": true}
+{"fn": "absolute", "args": ["a²b x½ y①", "abc"], "ok": "a²b x½ y①", "post": true}
+{"fn": "absolute", "args": ["aⅠb Ⅻ", "abc"], "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "absolute", "args": ["a𐐀b 𝐀bc", "abc"], "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "absolute", "args": ["कि ٣٤", "abc"], "ok": "कि ٣٤", "post": true}
+{"fn": "absolute", "args": ["Iı İi", "abc"], "ok": "Iı İi", "post": true}
+{"fn": "absolute", "args": ["K K k", "abc"], "ok": "K K k", "post": true}
+{"fn": "absolute", "args": ["ſ s S", "abc"], "ok": "ſ s S", "post": true}
+{"fn": "absolute", "args": ["x‍y 👨‍👩‍👧", "abc"], "ok": "x‍y 👨‍👩‍👧", "post": true}
+{"fn": "absolute", "args": ["a b c　d", "abc"], "ok": "a b c　d", "post": true}
+{"fn": "absolute", "args": ["١٢٣ ٤٥", "abc"], "ok": "١٢٣ ٤٥", "post": true}
+{"fn": "absolute", "args": ["𝟘𝟙 ²³", "abc"], "ok": "𝟘𝟙 ²³", "post": true}
+{"fn": "absolute", "args": ["snake_case foo-bar o'neil", "abc"], "ok": "snake_case foo-bar o'neil", "post": true}
+{"fn": "absolute", "args": ["ǅungla Ǆ", "abc"], "ok": "ǅungla Ǆ", "post": true}
+{"fn": "absolute", "args": ["one\r\ntwo threefour", "abc"], "ok": "onetwo threefour", "post": true}
+{"fn": "absolute", "args": ["café café", "abc"], "ok": "café café", "post": true}
+{"fn": "absolute", "args": ["ΣΑΣ σας ς", "abc"], "ok": "ΣΑΣ σας ς", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", {"$undefined": true}], "ok": "https://cs.rin.ru/forum/a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "héllo wörld"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "👍🏽 thumbs"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "日本語"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", ""], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "é"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "İstanbul"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "straße"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "ılık ırmak"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "👨‍👩‍👧 family"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "a b"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "ΣΊΣΥΦΟΣ"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "a😀b"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "﻿bom"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "a²b x½ y①"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "aⅠb Ⅻ"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "a𐐀b 𝐀bc"], "ok": "a..b﻿bom", "post": true}
+{"fn": "absolute", "args": ["a..b﻿bom", "कि ٣٤"], "ok": "a..b﻿bom", "post": true}
+{"fn": "topic_id_of", "args": ["abc"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["hello"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["src/a/b.ts"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": [".leading"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a😀b😀c"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ünïcödé"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["key_name-1"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["line1\nline2"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["é"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["😀HELLO"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["./x/**/*.json"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": [":straße"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["{name} has {count} items"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["tab\tseparated"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["HELLO"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["./x/**/*.json:"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["  padded  :"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["İstanbul"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": [""], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["emoji 👍🏽 mixa😀b😀c"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a..b﻿bom"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["Hello Worlda.b.c"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a..b"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["日本語のテキスト"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["﻿bom"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["straße"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["😀"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a.b.c"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ns:key.path"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": [":"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["key_name-1  padded  "], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["日本語のテキストHELLO"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ns:key.pathab"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["abckey_name-1"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["trailing."], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["héllo wörld"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["日本語"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ılık ırmak"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a b"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a😀b"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a²b x½ y①"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["कि ٣٤"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["Iı İi"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["K K k"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ſ s S"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["x‍y 👨‍👩‍👧"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["a b c　d"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["١٢٣ ٤٥"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["𝟘𝟙 ²³"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["snake_case foo-bar o'neil"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ǅungla Ǆ"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["one\r\ntwo threefour"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["café café"], "ok": "", "post": true}
+{"fn": "topic_id_of", "args": ["ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "text_of", "args": ["tab\tseparated"], "ok": "tab separated", "post": true}
+{"fn": "text_of", "args": [".leading"], "ok": ".leading", "post": true}
+{"fn": "text_of", "args": ["./x/**/*.json"], "ok": "./x/**/*.json", "post": true}
+{"fn": "text_of", "args": ["a😀b😀c  padded  "], "ok": "a😀b😀c padded", "post": true}
+{"fn": "text_of", "args": ["ünïcödéünïcödé"], "ok": "ünïcödéünïcödé", "post": true}
+{"fn": "text_of", "args": ["日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "text_of", "args": ["éünïcödé"], "ok": "éünïcödé", "post": true}
+{"fn": "text_of", "args": ["emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "text_of", "args": ["line1\nline2"], "ok": "line1 line2", "post": true}
+{"fn": "text_of", "args": ["src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "text_of", "args": ["ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "text_of", "args": ["ab"], "ok": "ab", "post": true}
+{"fn": "text_of", "args": ["Hello World"], "ok": "Hello World", "post": true}
+{"fn": "text_of", "args": ["hello world"], "ok": "hello world", "post": true}
+{"fn": "text_of", "args": ["a😀b😀c"], "ok": "a😀b😀c", "post": true}
+{"fn": "text_of", "args": [":"], "ok": ":", "post": true}
+{"fn": "text_of", "args": ["straße"], "ok": "straße", "post": true}
+{"fn": "text_of", "args": ["hello"], "ok": "hello", "post": true}
+{"fn": "text_of", "args": ["a..b"], "ok": "a..b", "post": true}
+{"fn": "text_of", "args": ["ns:key.path  padded  "], "ok": "ns:key.path padded", "post": true}
+{"fn": "text_of", "args": [""], "ok": "", "post": true}
+{"fn": "text_of", "args": ["İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "text_of", "args": ["./x/**/*.jsonhello"], "ok": "./x/**/*.jsonhello", "post": true}
+{"fn": "text_of", "args": ["{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "text_of", "args": ["a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "text_of", "args": ["ns:key.pathhello"], "ok": "ns:key.pathhello", "post": true}
+{"fn": "text_of", "args": ["a:b:ctab\tseparated"], "ok": "a:b:ctab separated", "post": true}
+{"fn": "text_of", "args": [":src/a/b.ts"], "ok": ":src/a/b.ts", "post": true}
+{"fn": "text_of", "args": ["a..bünïcödé"], "ok": "a..bünïcödé", "post": true}
+{"fn": "text_of", "args": ["trailing."], "ok": "trailing.", "post": true}
+{"fn": "text_of", "args": ["a"], "ok": "a", "post": true}
+{"fn": "text_of", "args": ["HELLO"], "ok": "HELLO", "post": true}
+{"fn": "text_of", "args": ["abc"], "ok": "abc", "post": true}
+{"fn": "text_of", "args": ["ns:key.path"], "ok": "ns:key.path", "post": true}
+{"fn": "text_of", "args": ["a😀b😀cİstanbul"], "ok": "a😀b😀cİstanbul", "post": true}
+{"fn": "text_of", "args": ["tab\tseparateda"], "ok": "tab separateda", "post": true}
+{"fn": "text_of", "args": ["😀"], "ok": "😀", "post": true}
+{"fn": "text_of", "args": ["aab"], "ok": "aab", "post": true}
+{"fn": "text_of", "args": ["a.b.cline1\nline2"], "ok": "a.b.cline1 line2", "post": true}
+{"fn": "text_of", "args": ["ns:key.path{name} has {count} items"], "ok": "ns:key.path{name} has {count} items", "post": true}
+{"fn": "text_of", "args": ["héllo wörld"], "ok": "héllo wörld", "post": true}
+{"fn": "text_of", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs", "post": true}
+{"fn": "text_of", "args": ["日本語"], "ok": "日本語", "post": true}
+{"fn": "text_of", "args": ["é"], "ok": "é", "post": true}
+{"fn": "text_of", "args": ["ılık ırmak"], "ok": "ılık ırmak", "post": true}
+{"fn": "text_of", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "text_of", "args": ["a b"], "ok": "a b", "post": true}
+{"fn": "text_of", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "text_of", "args": ["a😀b"], "ok": "a😀b", "post": true}
+{"fn": "text_of", "args": ["﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "text_of", "args": ["a²b x½ y①"], "ok": "a²b x½ y①", "post": true}
+{"fn": "text_of", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "text_of", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "text_of", "args": ["कि ٣٤"], "ok": "कि ٣٤", "post": true}
+{"fn": "text_of", "args": ["Iı İi"], "ok": "Iı İi", "post": true}
+{"fn": "text_of", "args": ["K K k"], "ok": "K K k", "post": true}
+{"fn": "text_of", "args": ["ſ s S"], "ok": "ſ s S", "post": true}
+{"fn": "text_of", "args": ["x‍y 👨‍👩‍👧"], "ok": "x‍y 👨‍👩‍👧", "post": true}
+{"fn": "text_of", "args": ["a b c　d"], "ok": "a b c d", "post": true}
+{"fn": "text_of", "args": ["١٢٣ ٤٥"], "ok": "١٢٣ ٤٥", "post": true}
+{"fn": "text_of", "args": ["𝟘𝟙 ²³"], "ok": "𝟘𝟙 ²³", "post": true}
+{"fn": "text_of", "args": ["snake_case foo-bar o'neil"], "ok": "snake_case foo-bar o'neil", "post": true}
+{"fn": "text_of", "args": ["ǅungla Ǆ"], "ok": "ǅungla Ǆ", "post": true}
+{"fn": "text_of", "args": ["one\r\ntwo threefour"], "ok": "one two three four", "post": true}
+{"fn": "text_of", "args": ["café café"], "ok": "café café", "post": true}
+{"fn": "text_of", "args": ["ΣΑΣ σας ς"], "ok": "ΣΑΣ σας ς", "post": true}
+{"fn": "anchors", "args": ["  padded  "], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ab"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["straße"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["hello world"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abhello world"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["{name} has {count} itemsHELLO"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["hello"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["İstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["😀"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["Hello World"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["﻿bom"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["é"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ünïcödé"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abc:"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "anchors", "args": [":"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["日本語のテキスト"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["emoji 👍🏽 mixns:key.path"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a😀b😀c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a.b.c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["line1\nline2"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["src/a/b.ts"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ns:key.path"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["{name} has {count} items"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a..b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["HELLO"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["trailing."], "ok": [], "post": true}
+{"fn": "anchors", "args": ["line1\nline2straße"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["./x/**/*.json"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparatedtab\tseparated"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abc"], "ok": [], "post": true}
+{"fn": "anchors", "args": [".leadingab"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ünïcödéİstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["key_name-1"], "ok": [], "post": true}
+{"fn": "anchors", "args": [""], "ok": [], "post": true}
+{"fn": "anchors", "args": ["straßetrailing."], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated:"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["héllo wörld"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["日本語"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ılık ırmak"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a😀b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a²b x½ y①"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["कि ٣٤"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["Iı İi"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["K K k"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ſ s S"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["x‍y 👨‍👩‍👧"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a b c　d"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["١٢٣ ٤٥"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["𝟘𝟙 ²³"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["snake_case foo-bar o'neil"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ǅungla Ǆ"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["one\r\ntwo threefour"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["café café"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ΣΑΣ σας ς"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["日本語のテキスト", "hello"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["HELLOünïcödé", "{name} has {count} items"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["İstanbul", ":"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a:b:c", "ab"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["1\nline2H", "line1\nline2HELLO"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ello w", "hello world"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["abstraße", "./x/**/*.json"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["İstanbul", "src/a/b.ts"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ΣΊΣΥΦΟΣ", "{name} has {count} items"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a..b", "hello worlda"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a..", "a..b"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ünïcödé"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["日本語のテキスト"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a..b", ":"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["é:", "ΣΊΣΥΦΟΣa..b"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["straße", "line1\nline2a..b"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": [":", ".leading"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a:b:c", ".leading"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["HELLO"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["İstanbul", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["tab\tseparated", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["  padded  src/a/b.ts", "trailing."], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["{name} has {count} items"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": [""], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["straße", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ns:key.path", "{name} has {count} items"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["é", "é"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["hello", "L"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ΣΊΣΥΦΟΣ", "ΣΊΣΥ"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a😀b😀c"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["{name} has {count} items", "abc"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ns:key.path"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["日本語のテキストsrc/a/b.ts", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "topic_rows", "args": [":", "HELLO"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["HELLO", ":"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["trailing.", "emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ns:key.path", "line1\nline2"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["İstanbul", "ns:key.path"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a:b:cΣΊΣΥΦΟΣ", "hello"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["héllo wörld", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["👍🏽 thumbs", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["日本語", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["é", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["İstanbul", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["straße", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ılık ırmak", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["👨‍👩‍👧 family", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a b", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ΣΊΣΥΦΟΣ", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a😀b", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["﻿bom", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a²b x½ y①", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["aⅠb Ⅻ", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a𐐀b 𝐀bc", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["कि ٣٤", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["Iı İi", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["K K k", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ſ s S", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["x‍y 👨‍👩‍👧", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["a b c　d", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["١٢٣ ٤٥", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["𝟘𝟙 ²³", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["snake_case foo-bar o'neil", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ǅungla Ǆ", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["one\r\ntwo threefour", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["café café", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["ΣΑΣ σας ς", "﻿bom"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "héllo wörld"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "日本語"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", ""], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "é"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "İstanbul"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "straße"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "ılık ırmak"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "a b"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "a😀b"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "a²b x½ y①"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "topic_rows", "args": ["line1\nline2", "कि ٣٤"], "ok": [], "post": true}
+{"fn": "thread_title", "args": ["a:b:c"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ünïcödé"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["src/a/b.ts"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a.b.c"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["hello world"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ab"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ns:key.path"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a😀b😀c"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["日本語のテキストa"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["😀straße"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["abc"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["straßeé"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["﻿bom"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["key_name-1"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["hello"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["line1\nline2"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["日本語のテキストa.b.c"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["HELLO"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["  padded  a.b.c"], "ok": "", "post": true}
+{"fn": "thread_title", "args": [".leading"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["Hello World  padded  "], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["tab\tseparated"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["İstanbul"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["Hello World"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["  padded  a..b"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["😀a"], "ok": "", "post": true}
+{"fn": "thread_title", "args": [""], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["./x/**/*.json"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["src/a/b.tsns:key.path"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["src/a/b.tsİstanbul"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["{name} has {count} items"], "ok": "", "post": true}
+{"fn": "thread_title", "args": [":"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["  padded  "], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["é.leading"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["trailing."], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a..b"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["héllo wörld"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["日本語"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["é"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["straße"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ılık ırmak"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a b"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a😀b"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a²b x½ y①"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["कि ٣٤"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["Iı İi"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["K K k"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ſ s S"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["x‍y 👨‍👩‍👧"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["a b c　d"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["١٢٣ ٤٥"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["𝟘𝟙 ²³"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["snake_case foo-bar o'neil"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ǅungla Ǆ"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["one\r\ntwo threefour"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["café café"], "ok": "", "post": true}
+{"fn": "thread_title", "args": ["ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ünïcödé", "Hello World"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["src/a/b.ts", "src/a/b.ts"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": [":{name} has {count} items", ":"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["./x/**/*.json", "/X/**/*.JSON"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["emoji 👍🏽 mix", "src/a/b.ts"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["tab\tseparated"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["﻿bom", "﻿bom﻿bom"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["./x/**/*.jsonabc", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["trailing.é"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a:b:c", "İstanbul"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["abc", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["trailing.", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ΣΊΣΥΦΟΣ", "a.b.c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a.b.c", "c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["emoji 👍🏽 mix", "emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a:b:c", "hello world{name} has {count} items"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["😀", "😀"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": [".leading"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a", "ab"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["line1\nline2", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["src/a/b.tstab\tseparated", "emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["﻿bom", "ab.leading"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["tab\tseparatedhello", "  padded  "], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["./x/**/*.jsonemoji 👍🏽 mix", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["src/a/b.ts", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["hello", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a..b", ".leading"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["src/a/b.tsa:b:c", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["hello", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a..b", "src/a/b.ts"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a:b:ca", "a.b.cab"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a😀b😀c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ello world", "hello worldabc"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["straße  padded  "], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["", "aa:b:c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["hello", "hel"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["trailing.", "key_name-1"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["HELLOa😀b😀c", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", ":"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["héllo wörld", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["👍🏽 thumbs", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["日本語", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["é", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["İstanbul", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["straße", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ılık ırmak", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["👨‍👩‍👧 family", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a b", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a😀b", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["﻿bom", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a²b x½ y①", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["aⅠb Ⅻ", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a𐐀b 𝐀bc", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["कि ٣٤", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["Iı İi", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["K K k", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ſ s S", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["x‍y 👨‍👩‍👧", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["a b c　d", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["١٢٣ ٤٥", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["𝟘𝟙 ²³", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["snake_case foo-bar o'neil", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ǅungla Ǆ", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["one\r\ntwo threefour", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["café café", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["ΣΑΣ σας ς", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "héllo wörld"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "日本語"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", ""], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "é"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "İstanbul"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "straße"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "ılık ırmak"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "a b"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "a😀b"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "﻿bom"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "a²b x½ y①"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "downloads_of", "args": ["  padded  ", "कि ٣٤"], "ok": [], "post": true}
+{"fn": "links_of", "args": [".leading"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["..", "a..b"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["hello", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["key_name-1", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["﻿bom", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["﻿bom", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": [".leading", "HELLO"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["ns:key.path日本語のテキスト", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["ΣΊΣΥΦΟΣ", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["hello", "hello"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["SSE", "straße"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["abc"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["﻿bomsrc/a/b.ts", "HELLOab"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["HELLO", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["aba.b.c"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["straße", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["İstanbul", "line1\nline2"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["", "ns:key.pathstraße"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["emoji 👍🏽 mix", "./x/**/*.json"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["a😀b😀c", "straße"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["W", "Hello World"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["{name} has {count} items", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["İstanbul", "a.b.cns:key.path"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["😀"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["straße", "straße"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["ns:key.path", "a..b"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["*.", "./x/**/*.json"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["{name} has {count} items", "as {cou"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["a:b:c", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["abc", "::"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["./X/**/*.JSONSRC/A/B.T", "./x/**/*.jsonsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["src/a/b.ts", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": [":", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["éline1\nline2", ""], "ok": [], "post": true}
+{"fn": "links_of", "args": ["emoji 👍🏽 mixtrailing.", "👍"], "ok": [], "post": true}
+{"fn": "links_of", "args": ["line1\nline2a.b.c", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["ünïcödé", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "links_of", "args": ["emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "page_count", "args": ["😀"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["line1\nline2"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["HELLO"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["tab\tseparated"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["日本語のテキスト"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a😀b😀c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["emoji 👍🏽 mix"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ns:key.path"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["./x/**/*.json"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["abc"], "ok": 1, "post": true}
+{"fn": "page_count", "args": [":"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["tab\tseparatedHELLO"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a:b:c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["é"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["{name} has {count} itemsa😀b😀c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a.b.c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["straße"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["src/a/b.ts"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["😀ns:key.path"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["hello"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["straße﻿bom"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ünïcödé"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ΣΊΣΥΦΟΣ"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["İstanbul"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["é:"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["helloa..b"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["{name} has {count} items"], "ok": 1, "post": true}
+{"fn": "page_count", "args": [".leading"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a.b.ca:b:c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a:b:cİstanbul"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ns:key.path﻿bom"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a..b"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["İstanbulHello World"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["trailing."], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["key_name-1straße"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ékey_name-1"], "ok": 1, "post": true}
+{"fn": "page_count", "args": [":a😀b😀c"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["straßetrailing."], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["héllo wörld"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["👍🏽 thumbs"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["日本語"], "ok": 1, "post": true}
+{"fn": "page_count", "args": [""], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ılık ırmak"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["👨‍👩‍👧 family"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a b"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a😀b"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["﻿bom"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a²b x½ y①"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["aⅠb Ⅻ"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a𐐀b 𝐀bc"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["कि ٣٤"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["Iı İi"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["K K k"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ſ s S"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["x‍y 👨‍👩‍👧"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["a b c　d"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["١٢٣ ٤٥"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["𝟘𝟙 ²³"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["snake_case foo-bar o'neil"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ǅungla Ǆ"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["one\r\ntwo threefour"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["café café"], "ok": 1, "post": true}
+{"fn": "page_count", "args": ["ΣΑΣ σας ς"], "ok": 1, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": [".leading", -2147483648], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["  padded  ﻿bom", 7], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["é", 7], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["😀", 0], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["tab\tseparated", -100], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["hello", 42], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["line1\nline2a😀b😀c", -100], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ünïcödé", 1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a.b.c", -1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["src/a/b.ts", -1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["﻿bom", -100], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["日本語のテキスト", 42], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ünïcödé", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["😀src/a/b.ts", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["emoji 👍🏽 mix"], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["Hello World", 2147483647], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["😀", 1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["😀", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["key_name-1", 1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ünïcödé", 2147483647], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": [":", -1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["emoji 👍🏽 mix", 7], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a.b.c"], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["  padded  ", 1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["hello world", -2147483648], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": [".leading"], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a😀b😀ca..b", 0], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["key_name-1ab", 9223372036854775807], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["./x/**/*.json", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["İstanbul", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["key_name-1", 0], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["./x/**/*.json", 42], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": [":", 100], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["hello world", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": [".leading", 1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["日本語のテキスト", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["Hello World", 0], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["trailing."], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["héllo wörld", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["👍🏽 thumbs", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["日本語", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["é", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["İstanbul", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["straße", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ılık ırmak", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["👨‍👩‍👧 family", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a b", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ΣΊΣΥΦΟΣ", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a😀b", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["﻿bom", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a²b x½ y①", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["aⅠb Ⅻ", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a𐐀b 𝐀bc", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["कि ٣٤", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["Iı İi", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["K K k", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ſ s S", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["x‍y 👨‍👩‍👧", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["a b c　d", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["١٢٣ ٤٥", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["𝟘𝟙 ²³", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["snake_case foo-bar o'neil", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ǅungla Ǆ", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["one\r\ntwo threefour", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["café café", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ΣΑΣ σας ς", 255], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", {"$undefined": true}], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", -7], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", -1], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", 0], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", 2147483648], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", -2147483649], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", 9007199254740993], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", 9223372036854775807], "ok": false, "post": true}
+{"fn": "is_login_wall", "args": ["ns:key.path", -9223372036854775808], "ok": false, "post": true}
+{"fn": "safe_name", "args": ["hello"], "ok": "hello", "post": true}
+{"fn": "safe_name", "args": ["a..babc", "a..b"], "ok": "a..babc", "post": true}
+{"fn": "safe_name", "args": ["ns:key.path﻿bom"], "ok": "ns_key.path﻿bom", "post": true}
+{"fn": "safe_name", "args": ["tab\tseparateda😀b😀c", "{name} has {count} items"], "ok": "tab_separateda😀b😀c", "post": true}
+{"fn": "safe_name", "args": ["{name} has {count} items", "abchello world"], "ok": "{name} has {count} items", "post": true}
+{"fn": "safe_name", "args": ["a:", "hello"], "ok": "a_", "post": true}
+{"fn": "safe_name", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "safe_name", "args": ["HELLO", "tab\tseparatedHELLO"], "ok": "HELLO", "post": true}
+{"fn": "safe_name", "args": ["a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "safe_name", "args": ["straßeemoji 👍🏽 mix", "{name} has {count} items"], "ok": "straßeemoji 👍🏽 mix", "post": true}
+{"fn": "safe_name", "args": ["{name} has {count} items", "{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "safe_name", "args": ["abc", "ab"], "ok": "abc", "post": true}
+{"fn": "safe_name", "args": ["İstanbul", ":"], "ok": "İstanbul", "post": true}
+{"fn": "safe_name", "args": ["hello world", "日本語のテキスト"], "ok": "hello world", "post": true}
+{"fn": "safe_name", "args": ["", "ns:key.path"], "ok": "ns:key.path", "post": true}
+{"fn": "safe_name", "args": ["a😀b😀cline1\nli", "a😀b😀cline1\nline2"], "ok": "a😀b😀cline1_li", "post": true}
+{"fn": "safe_name", "args": ["HELLO", "  padded  "], "ok": "HELLO", "post": true}
+{"fn": "safe_name", "args": ["line1\nline2hello", {"$undefined": true}], "ok": "line1_line2hello", "post": true}
+{"fn": "safe_name", "args": ["straße", {"$undefined": true}], "ok": "straße", "post": true}
+{"fn": "safe_name", "args": ["ns:key.path", "./x/**/*.json"], "ok": "ns_key.path", "post": true}
+{"fn": "safe_name", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "safe_name", "args": [".leading"], "ok": "leading", "post": true}
+{"fn": "safe_name", "args": ["src/a/b.ts", "abc"], "ok": "b.ts", "post": true}
+{"fn": "safe_name", "args": ["c", "abc"], "ok": "c", "post": true}
+{"fn": "safe_name", "args": ["./x/**/*.json", {"$undefined": true}], "ok": "_.json", "post": true}
+{"fn": "safe_name", "args": ["a"], "ok": "a", "post": true}
+{"fn": "safe_name", "args": ["a", "straße"], "ok": "a", "post": true}
+{"fn": "safe_name", "args": ["﻿bom😀", {"$undefined": true}], "ok": "﻿bom😀", "post": true}
+{"fn": "safe_name", "args": ["ünïcödé", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "safe_name", "args": ["B", "a:b:c"], "ok": "B", "post": true}
+{"fn": "safe_name", "args": ["İstanbul", "./x/**/*.jsonns:key.path"], "ok": "İstanbul", "post": true}
+{"fn": "safe_name", "args": ["key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "safe_name", "args": ["c", "ünïcödé"], "ok": "c", "post": true}
+{"fn": "safe_name", "args": ["./x/**/*.json", "son"], "ok": "_.json", "post": true}
+{"fn": "safe_name", "args": ["日本語のテキスト", {"$undefined": true}], "ok": "日本語のテキスト", "post": true}
+{"fn": "safe_name", "args": ["h", "hello"], "ok": "h", "post": true}
+{"fn": "safe_name", "args": ["HELLO", "İstanbul  padded  "], "ok": "HELLO", "post": true}
+{"fn": "safe_name", "args": ["ab", "ns:key.path"], "ok": "ab", "post": true}
+{"fn": "safe_name", "args": ["﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "safe_name", "args": ["trailing.", "a"], "ok": "trailing", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "straße"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [8, 194, 33, 188, 140]}, "src/a/b.ts"], "ok": "\bВ!јЊ", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "line1\nline2"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [73, 81]}, "abc"], "ok": "IQ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [6, 143, 137, 91]}, {"$undefined": true}], "ok": "\u0006Џ‰[", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [170, 43, 13]}, "a:b:c"], "ok": "Є+\r", "post": true}
+{"fn": "decode", "args": [{"$bytes": [230, 16, 128]}, ""], "ok": "ж\u0010Ђ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [191, 33]}, "line1\nline2"], "ok": "ї!", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [211, 5, 207, 60]}, "src/a/b.ts"], "ok": "У\u0005П<", "post": true}
+{"fn": "decode", "args": [{"$bytes": [24, 114, 113]}, {"$undefined": true}], "ok": "\u0018rq", "post": true}
+{"fn": "decode", "args": [{"$bytes": [12]}, ""], "ok": "\f", "post": true}
+{"fn": "decode", "args": [{"$bytes": [44, 142, 182]}, "hellotab\tseparated"], "ok": ",Ћ¶", "post": true}
+{"fn": "decode", "args": [{"$bytes": [177]}], "ok": "±", "post": true}
+{"fn": "decode", "args": [{"$bytes": [32, 252, 115]}, ".leading"], "ok": " ьs", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "  padded  "], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [183, 204, 208, 183, 141]}, "😀"], "ok": "·МР·Ќ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [191]}, "Hello World"], "ok": "ї", "post": true}
+{"fn": "decode", "args": [{"$bytes": [170, 167]}, "a..b﻿bom"], "ok": "Є§", "post": true}
+{"fn": "decode", "args": [{"$bytes": [130, 71, 215, 173, 32]}, "İstanbul"], "ok": "‚GЧ­ ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [237, 185]}, "İstanbul"], "ok": "н№", "post": true}
+{"fn": "decode", "args": [{"$bytes": [155, 251, 89, 209, 33]}, "  padded  "], "ok": "›ыYС!", "post": true}
+{"fn": "decode", "args": [{"$bytes": [28]}, ":"], "ok": "\u001c", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "﻿bom"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [4]}, "ΣΊΣΥΦΟΣ"], "ok": "\u0004", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, ":"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [138]}, "a..b"], "ok": "Љ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [3, 163, 205, 201]}, "line1\nline2"], "ok": "\u0003ЈНЙ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [73, 22]}, ".leading"], "ok": "I\u0016", "post": true}
+{"fn": "decode", "args": [{"$bytes": [207, 52]}, "İstanbul"], "ok": "П4", "post": true}
+{"fn": "decode", "args": [{"$bytes": [212]}, "a.b.c"], "ok": "Ф", "post": true}
+{"fn": "decode", "args": [{"$bytes": [56, 185, 138]}, "line1\nline2"], "ok": "8№Љ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [125, 166, 47, 227, 228]}, "HELLO"], "ok": "}¦/гд", "post": true}
+{"fn": "decode", "args": [{"$bytes": [79, 131, 191, 168]}, "src/a/b.ts"], "ok": "OѓїЁ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [2, 158]}, {"$undefined": true}], "ok": "\u0002ћ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [150, 115, 95, 102, 59]}], "ok": "–s_f;", "post": true}
+{"fn": "decode", "args": [{"$bytes": [210, 255, 11, 164]}, "a:b:c"], "ok": "Тя\u000b¤", "post": true}
+{"fn": "decode", "args": [{"$bytes": [164, 100]}], "ok": "¤d", "post": true}
+{"fn": "decode", "args": [{"$bytes": [51, 7, 78, 45]}, "a:b:c"], "ok": "3\u0007N-", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "straße"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [0]}, "straße"], "ok": "\u0000", "post": true}
+{"fn": "decode", "args": [{"$bytes": [0, 1, 255]}, "straße"], "ok": "\u0000\u0001я", "post": true}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}, "straße"], "ok": "hello", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, {"$undefined": true}], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "héllo wörld"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "👍🏽 thumbs"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "日本語"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, ""], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "é"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "İstanbul"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "ılık ırmak"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "👨‍👩‍👧 family"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a b"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "ΣΊΣΥΦΟΣ"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a😀b"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "﻿bom"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a²b x½ y①"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "aⅠb Ⅻ"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a𐐀b 𝐀bc"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "कि ٣٤"], "ok": "йvиMн", "post": true}
+{"fn": "forum_url", "args": [], "ok": "https://cs.rin.ru/forum/viewforum.php", "post": true,"from":{"source":"inputs","line":1,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["20"], "ok": "https://cs.rin.ru/forum/viewforum.php?f=20", "post": true,"from":{"source":"inputs","line":2,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["20", 1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=20&start=25", "post": true,"from":{"source":"inputs","line":3,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["", 2], "ok": "https://cs.rin.ru/forum/viewforum.php?start=50", "post": true,"from":{"source":"inputs","line":4,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["0", 0], "ok": "https://cs.rin.ru/forum/viewforum.php?f=0", "post": true,"from":{"source":"inputs","line":5,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["a b&c=1", -1], "ok": "https://cs.rin.ru/forum/viewforum.php?f=a+b%26c%3D1&start=-25", "post": true,"from":{"source":"inputs","line":6,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "forum_url", "args": ["форум", 3], "ok": "https://cs.rin.ru/forum/viewforum.php?f=%D1%84%D0%BE%D1%80%D1%83%D0%BC&start=75", "post": true,"from":{"source":"inputs","line":7,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "search_url", "args": ["Far Cry"], "ok": "https://cs.rin.ru/forum/search.php?keywords=Far+Cry&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true,"from":{"source":"inputs","line":8,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "search_url", "args": ["Far Cry", "22", 0], "ok": "https://cs.rin.ru/forum/search.php?keywords=Far+Cry&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=22", "post": true,"from":{"source":"inputs","line":9,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "search_url", "args": ["a&b=c+ d?", "20", 2], "ok": "https://cs.rin.ru/forum/search.php?keywords=a%26b%3Dc%2B+d%3F&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&fid%5B%5D=20&start=50", "post": true,"from":{"source":"inputs","line":10,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "search_url", "args": ["", "", 0], "ok": "https://cs.rin.ru/forum/search.php?keywords=&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0", "post": true,"from":{"source":"inputs","line":11,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "search_url", "args": ["игра", "", 1], "ok": "https://cs.rin.ru/forum/search.php?keywords=%D0%B8%D0%B3%D1%80%D0%B0&terms=all&sf=titleonly&sr=topics&sk=t&sd=d&st=0&start=25", "post": true,"from":{"source":"inputs","line":12,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": ["123456", 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=123456", "post": true,"from":{"source":"inputs","line":13,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": ["123456", 50], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=123456&start=50", "post": true,"from":{"source":"inputs","line":14,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": [123456, 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=123456", "post": true,"from":{"source":"inputs","line":15,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": [true, 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=True", "post": true,"from":{"source":"inputs","line":16,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": [null, 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=None", "post": true,"from":{"source":"inputs","line":17,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": [["a"], 0], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=%5B%27a%27%5D", "post": true,"from":{"source":"inputs","line":18,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_url", "args": ["", -5], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=&start=-5", "post": true,"from":{"source":"inputs","line":19,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["viewtopic.php?t=1&sid=abc"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=1", "post": true,"from":{"source":"inputs","line":20,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["viewtopic.php?t=1&sid=abc", "https://cs.rin.ru/forum/viewforum.php?f=22"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=1", "post": true,"from":{"source":"inputs","line":21,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["/forum/viewtopic.php?t=2&start=25", "https://cs.rin.ru/forum/"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=2&start=25", "post": true,"from":{"source":"inputs","line":22,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["https://example.com/x?sid=1&a=2&sid=3"], "ok": "https://example.com/x?a=2", "post": true,"from":{"source":"inputs","line":23,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["//example.com/x"], "ok": "https://example.com/x", "post": true,"from":{"source":"inputs","line":24,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["", "https://cs.rin.ru/forum/"], "ok": "https://cs.rin.ru/forum/", "post": true,"from":{"source":"inputs","line":25,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["  a b?x=1  ", "https://cs.rin.ru/forum/"], "ok": "https://cs.rin.ru/forum/a b?x=1", "post": true,"from":{"source":"inputs","line":26,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["a%20b?q=1&q=2", "https://example.com/base/page"], "ok": "https://example.com/base/a%20b?q=1&q=2", "post": true,"from":{"source":"inputs","line":27,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["x", null], "ok": "x", "post": true,"from":{"source":"inputs","line":28,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "absolute", "args": ["viewtopic.php?t=5", "https://cs.rin.ru/forum/viewforum.php?f=22"], "ok": "https://cs.rin.ru/forum/viewtopic.php?t=5", "post": true,"from":{"source":"inputs","line":29,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["12345"], "ok": "12345", "post": true,"from":{"source":"inputs","line":30,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?f=22&t=12345&sid=zz"], "ok": "12345", "post": true,"from":{"source":"inputs","line":31,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["viewtopic.php?t=12345"], "ok": "12345", "post": true,"from":{"source":"inputs","line":32,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["  https://cs.rin.ru/forum/viewtopic.php?t=99  "], "ok": "99", "post": true,"from":{"source":"inputs","line":33,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=abc"], "ok": "", "post": true,"from":{"source":"inputs","line":34,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=12x"], "ok": "", "post": true,"from":{"source":"inputs","line":35,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewforum.php?f=22"], "ok": "", "post": true,"from":{"source":"inputs","line":36,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":37,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=%31%32"], "ok": "12", "post": true,"from":{"source":"inputs","line":38,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=1&t=2"], "ok": "1", "post": true,"from":{"source":"inputs","line":39,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t="], "ok": "", "post": true,"from":{"source":"inputs","line":40,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=²"], "ok": "²", "post": true,"from":{"source":"inputs","line":41,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=١٢"], "ok": "١٢", "post": true,"from":{"source":"inputs","line":42,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<b>Hello</b> &amp; <i>world</i>"], "ok": "Hello & world", "post": true,"from":{"source":"inputs","line":43,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["  a\n b\tc  "], "ok": "a b c", "post": true,"from":{"source":"inputs","line":44,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<a href=\"x\">one</a><br/>two"], "ok": "one two", "post": true,"from":{"source":"inputs","line":45,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["&nbsp;&#x27;&quot;&lt;&gt;&#39;"], "ok": "'\"<>'", "post": true,"from":{"source":"inputs","line":46,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<p>a &amp; b &UnknownEntity; c</p>"], "ok": "a & b &UnknownEntity; c", "post": true,"from":{"source":"inputs","line":47,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["plain text"], "ok": "plain text", "post": true,"from":{"source":"inputs","line":48,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":49,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<div>a<!-- c -->b</div>"], "ok": "a b", "post": true,"from":{"source":"inputs","line":50,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<span>&copy; 2026</span>"], "ok": "© 2026", "post": true,"from":{"source":"inputs","line":51,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "text_of", "args": ["<b>unclosed"], "ok": "unclosed", "post": true,"from":{"source":"inputs","line":52,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"viewtopic.php?t=1&sid=abc\" class=\"topictitle\">Topic <b>One</b></a>"], "ok": [{"$tuple": ["viewtopic.php?t=1&sid=abc", "Topic One", "topictitle"]}], "post": true,"from":{"source":"inputs","line":53,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<A HREF=\"one\" CLASS=\"TopTitle\">One</A><a href=\"two\">Two</a>"], "ok": [{"$tuple": ["one", "One", "toptitle"]}, {"$tuple": ["two", "Two", ""]}], "post": true,"from":{"source":"inputs","line":54,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a name=\"x\">no href</a><a href=\"\">empty</a>"], "ok": [{"$tuple": ["", "empty", ""]}], "post": true,"from":{"source":"inputs","line":55,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"one\" class=\"topictitle\" class=\"other\">Last class</a>"], "ok": [{"$tuple": ["one", "Last class", "topictitle"]}], "post": true,"from":{"source":"inputs","line":56,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a\nhref=\"multi\nline\"\nclass=\"foo\"> Body </a>"], "ok": [{"$tuple": ["multi\nline", "Body", "foo"]}], "post": true,"from":{"source":"inputs","line":57,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"a&amp;b\">x &amp; y</a>"], "ok": [{"$tuple": ["a&amp;b", "x & y", ""]}], "post": true,"from":{"source":"inputs","line":58,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"x\" class=\"TOPIC TITLE\">Hi</a>"], "ok": [{"$tuple": ["x", "Hi", "topic title"]}], "post": true,"from":{"source":"inputs","line":59,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"x\" class=\"ΤΟΠ\">Greek</a>"], "ok": [{"$tuple": ["x", "Greek", "τοπ"]}], "post": true,"from":{"source":"inputs","line":60,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?f=22&t=123&sid=abc\" class=\"topictitle\">Game <b>Name</b></a></dt><dd class=\"posts\">5</dd><dd class=\"views\">1,234</dd></dl><dl class=\"row-item\"><dt><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=456\" class=\"topictitle\">Other</a></dt><dd class=\"posts\">1.2</dd><dd class=\"views\">9</dd></dl>"], "ok": [{"$object": "Topic", "attrs": {"topic_id": "123", "title": "Game Name", "url": "https://cs.rin.ru/forum/viewtopic.php?f=22&t=123", "replies": 5, "views": 1234, "forum_id": "22"}}, {"$object": "Topic", "attrs": {"topic_id": "456", "title": "Other", "url": "https://cs.rin.ru/forum/viewtopic.php?t=456", "replies": 12, "views": 9, "forum_id": ""}}], "post": true,"from":{"source":"inputs","line":61,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?f=22&t=123&sid=abc\" class=\"topictitle\">Game <b>Name</b></a></dt><dd class=\"posts\">5</dd><dd class=\"views\">1,234</dd></dl><dl class=\"row-item\"><dt><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=456\" class=\"topictitle\">Other</a></dt><dd class=\"posts\">1.2</dd><dd class=\"views\">9</dd></dl>", "https://cs.rin.ru/forum/viewforum.php?f=22"], "ok": [{"$object": "Topic", "attrs": {"topic_id": "123", "title": "Game Name", "url": "https://cs.rin.ru/forum/viewtopic.php?f=22&t=123", "replies": 5, "views": 1234, "forum_id": "22"}}, {"$object": "Topic", "attrs": {"topic_id": "456", "title": "Other", "url": "https://cs.rin.ru/forum/viewtopic.php?t=456", "replies": 12, "views": 9, "forum_id": ""}}], "post": true,"from":{"source":"inputs","line":62,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<a href=\"viewtopic.php?t=789\" class=\"topictitle\">Search Row</a>"], "ok": [{"$object": "Topic", "attrs": {"topic_id": "789", "title": "Search Row", "url": "https://cs.rin.ru/forum/viewtopic.php?t=789", "replies": 0, "views": 0, "forum_id": ""}}], "post": true,"from":{"source":"inputs","line":63,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=1\" class=\"topictitle\">A</a></dt><dd class=\"posts\">10</dd><dd class=\"views\">20</dd></dl><dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=1\" class=\"topictitle\">B</a></dt><dd class=\"posts\">30</dd><dd class=\"views\">40</dd></dl>"], "ok": [{"$object": "Topic", "attrs": {"topic_id": "1", "title": "B", "url": "https://cs.rin.ru/forum/viewtopic.php?t=1", "replies": 30, "views": 40, "forum_id": ""}}], "post": true,"from":{"source":"inputs","line":64,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt>No anchor</dt></dl><dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=x\" class=\"topictitle\">Bad id</a></dt></dl>"], "ok": [], "post": true,"from":{"source":"inputs","line":65,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=9\" class=\"TITLE toptitle\">T</a></dt><dd class=\"POSTS\">١٢</dd><dd class=\"views\">3,4</dd></dl>"], "ok": [], "post": true,"from":{"source":"inputs","line":66,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=5\" class=\"topictitle\">T</a></dt></dl>", "https://example.com/forum/page"], "ok": [{"$object": "Topic", "attrs": {"topic_id": "5", "title": "T", "url": "https://example.com/forum/viewtopic.php?t=5", "replies": 0, "views": 0, "forum_id": ""}}], "post": true,"from":{"source":"inputs","line":67,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "topic_rows", "args": [""], "ok": [], "post": true,"from":{"source":"inputs","line":68,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "thread_title", "args": ["<h2>Game <b>Title</b></h2>"], "ok": "Game Title", "post": true,"from":{"source":"inputs","line":69,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "thread_title", "args": ["<H2 class=x>One &amp; Two</H2><h2>Second</h2>"], "ok": "One & Two", "post": true,"from":{"source":"inputs","line":70,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "thread_title", "args": ["no title"], "ok": "", "post": true,"from":{"source":"inputs","line":71,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "thread_title", "args": ["<h2></h2>"], "ok": "", "post": true,"from":{"source":"inputs","line":72,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "thread_title", "args": ["<h2><span> spaced </span></h2>"], "ok": "spaced", "post": true,"from":{"source":"inputs","line":73,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": ["<div id=\"p100\"></div><a href=\"download/file.php?id=55&sid=abc\">fix.zip</a><div id=\"p200\"></div><a href=\"./download/file.php?id=55\">dup</a><a href=\"/forum/download/file.php?id=56\">  </a><a href=\"download/file.php?id=57\">name &amp; more</a><a href=\"download/file.php?mode=view&id=58\">view</a>"], "ok": [{"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=55", "name": "fix.zip", "attachment_id": "55", "post_id": "100"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=56", "name": "attachment-56", "attachment_id": "56", "post_id": "200"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=57", "name": "name & more", "attachment_id": "57", "post_id": "200"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?mode=view&id=58", "name": "view", "attachment_id": "58", "post_id": "200"}}], "post": true,"from":{"source":"inputs","line":74,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": ["<div id=\"p100\"></div><a href=\"download/file.php?id=55&sid=abc\">fix.zip</a><div id=\"p200\"></div><a href=\"./download/file.php?id=55\">dup</a><a href=\"/forum/download/file.php?id=56\">  </a><a href=\"download/file.php?id=57\">name &amp; more</a><a href=\"download/file.php?mode=view&id=58\">view</a>", "https://cs.rin.ru/forum/viewtopic.php?t=1"], "ok": [{"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=55", "name": "fix.zip", "attachment_id": "55", "post_id": "100"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=56", "name": "attachment-56", "attachment_id": "56", "post_id": "200"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=57", "name": "name & more", "attachment_id": "57", "post_id": "200"}}, {"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?mode=view&id=58", "name": "view", "attachment_id": "58", "post_id": "200"}}], "post": true,"from":{"source":"inputs","line":75,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": ["<a href=\"download/file.php\">no id</a>"], "ok": [], "post": true,"from":{"source":"inputs","line":76,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": ["<a href=\"x/download/file.php?id=1\">A</a><a href=\"download/file.php?id=1\">B</a>"], "ok": [{"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/x/download/file.php?id=1", "name": "A", "attachment_id": "1", "post_id": ""}}], "post": true,"from":{"source":"inputs","line":77,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": ["<a href=\"download/file.php?id=7\"><b>File</b></a>"], "ok": [{"$object": "Download", "attrs": {"url": "https://cs.rin.ru/forum/download/file.php?id=7", "name": "File", "attachment_id": "7", "post_id": ""}}], "post": true,"from":{"source":"inputs","line":78,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "downloads_of", "args": [""], "ok": [], "post": true,"from":{"source":"inputs","line":79,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": ["<div id=\"p300\"></div><a href=\"https://pixeldrain.com/u/abc\">Mirror <b>1</b></a><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2\">internal</a><a href=\"https://sub.rin.ru/x\">rin</a><a href=\"https://pixeldrain.com/u/abc\">dup</a><a href=\"https://example.com/ucp.php\">ucp</a><a href=\"HTTP://Example.COM/x?sid=1\"> Example </a><a href=\"ftp://example.com/a\">ftp</a><a href=\"//example.com/proto\">proto</a><a href=\"relative\">rel</a>"], "ok": [{"$object": "Link", "attrs": {"url": "https://pixeldrain.com/u/abc", "label": "Mirror 1", "host": "pixeldrain.com", "post_id": "300"}}, {"$object": "Link", "attrs": {"url": "http://Example.COM/x", "label": "Example", "host": "example.com", "post_id": "300"}}], "post": true,"from":{"source":"inputs","line":80,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": ["<div id=\"p300\"></div><a href=\"https://pixeldrain.com/u/abc\">Mirror <b>1</b></a><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2\">internal</a><a href=\"https://sub.rin.ru/x\">rin</a><a href=\"https://pixeldrain.com/u/abc\">dup</a><a href=\"https://example.com/ucp.php\">ucp</a><a href=\"HTTP://Example.COM/x?sid=1\"> Example </a><a href=\"ftp://example.com/a\">ftp</a><a href=\"//example.com/proto\">proto</a><a href=\"relative\">rel</a>", "https://cs.rin.ru/forum/viewtopic.php?t=10"], "ok": [{"$object": "Link", "attrs": {"url": "https://pixeldrain.com/u/abc", "label": "Mirror 1", "host": "pixeldrain.com", "post_id": "300"}}, {"$object": "Link", "attrs": {"url": "http://Example.COM/x", "label": "Example", "host": "example.com", "post_id": "300"}}], "post": true,"from":{"source":"inputs","line":81,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": ["<a href=\"https://example.com/path\">   </a>"], "ok": [{"$object": "Link", "attrs": {"url": "https://example.com/path", "label": "example.com", "host": "example.com", "post_id": ""}}], "post": true,"from":{"source":"inputs","line":82,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": ["<a href=\"https://example.com/faq.php\">faq</a>"], "ok": [], "post": true,"from":{"source":"inputs","line":83,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": ["<a href=\"https://other.org/x\">x</a>", "https://example.com/page"], "ok": [{"$object": "Link", "attrs": {"url": "https://other.org/x", "label": "x", "host": "other.org", "post_id": ""}}], "post": true,"from":{"source":"inputs","line":84,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "links_of", "args": [""], "ok": [], "post": true,"from":{"source":"inputs","line":85,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=1&start=0\">1</a><a href=\"viewtopic.php?t=1&start=25\">2</a><a href=\"viewtopic.php?t=1&start=100\">5</a>"], "ok": 5, "post": true,"from":{"source":"inputs","line":86,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=1\">only</a>"], "ok": 1, "post": true,"from":{"source":"inputs","line":87,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"viewforum.php?start=999\">x</a>"], "ok": 1, "post": true,"from":{"source":"inputs","line":88,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?start=abc\">x</a><a href=\"viewtopic.php?start=50\">x</a>"], "ok": 3, "post": true,"from":{"source":"inputs","line":89,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2&start=50\">x</a>"], "ok": 3, "post": true,"from":{"source":"inputs","line":90,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=2&start=²\">x</a>"], "error": "ValueError: invalid literal for int() with base 10: '²'", "post": true,"from":{"source":"inputs","line":91,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "page_count", "args": [""], "ok": 1, "post": true,"from":{"source":"inputs","line":92,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["<html>You must be logged in</html>"], "ok": true, "post": true,"from":{"source":"inputs","line":93,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["clean page"], "ok": false, "post": true,"from":{"source":"inputs","line":94,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["nothing", 401], "ok": true, "post": true,"from":{"source":"inputs","line":95,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["nothing", 403], "ok": true, "post": true,"from":{"source":"inputs","line":96,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["nothing", 500], "ok": false, "post": true,"from":{"source":"inputs","line":97,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["YOU NEED TO BE LOGGED IN"], "ok": true, "post": true,"from":{"source":"inputs","line":98,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["Information\n\n  You are not logged in"], "ok": true, "post": true,"from":{"source":"inputs","line":99,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "is_login_wall", "args": ["not authorised to read this forum", 200], "ok": true, "post": true,"from":{"source":"inputs","line":100,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["fix.zip"], "ok": "fix.zip", "post": true,"from":{"source":"inputs","line":101,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["..\\..\\Start Menu"], "ok": "Start Menu", "post": true,"from":{"source":"inputs","line":102,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["a/b\\c:d*e?f\"g<h>i|j"], "ok": "c_d_e_f_g_h_i_j", "post": true,"from":{"source":"inputs","line":103,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["\u0000\u0001\u001fname.txt"], "ok": "___name.txt", "post": true,"from":{"source":"inputs","line":104,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["  .hidden.  "], "ok": "hidden", "post": true,"from":{"source":"inputs","line":105,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": [""], "ok": "download", "post": true,"from":{"source":"inputs","line":106,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["...  "], "ok": "download", "post": true,"from":{"source":"inputs","line":107,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["", "fallback.bin"], "ok": "fallback.bin", "post": true,"from":{"source":"inputs","line":108,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["dir/", "fallback"], "ok": "fallback", "post": true,"from":{"source":"inputs","line":109,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["игра.zip"], "ok": "игра.zip", "post": true,"from":{"source":"inputs","line":110,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "safe_name", "args": ["a/b/c"], "ok": "c", "post": true,"from":{"source":"inputs","line":111,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}], "ok": "hello", "post": true,"from":{"source":"inputs","line":112,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [239, 240, 232, 226, 229, 242]}], "ok": "привет", "post": true,"from":{"source":"inputs","line":113,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [239, 240, 232, 226, 229, 242]}, "windows-1251"], "ok": "привет", "post": true,"from":{"source":"inputs","line":114,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [255, 254]}, ""], "ok": "яю", "post": true,"from":{"source":"inputs","line":115,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [99, 97, 102, 195, 169]}, "latin-1"], "ok": "cafÃ©", "post": true,"from":{"source":"inputs","line":116,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [152]}], "ok": "�", "post": true,"from":{"source":"inputs","line":117,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [152]}, "cp1251"], "ok": "�", "post": true,"from":{"source":"inputs","line":118,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [195, 40]}, "ascii"], "ok": "Г(", "post": true,"from":{"source":"inputs","line":119,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": []}], "ok": "", "post": true,"from":{"source":"inputs","line":120,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [65, 66]}, "bogus-codec"], "ok": "AB", "post": true,"from":{"source":"inputs","line":121,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"}}

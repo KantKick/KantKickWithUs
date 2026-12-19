@@ -1,0 +1,56 @@
+{
+  "unit": "vdf.py",
+  "files": 1,
+  "fingerprint": "9710c03a4be30d6e",
+  "file_sha256": {
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 952,
+  "cases_hash": "da9beda8d96aa3e5",
+  "coverage": {
+    "lines": 166,
+    "reached": 155,
+    "files": [
+      {
+        "file": "vdf.py",
+        "lines": 166,
+        "reached": 155,
+        "missed": "215-216, 227-234, 344"
+      }
+    ]
+  },
+  "generated": 952,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\vdf-rs",
+      "--inputs",
+      "C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

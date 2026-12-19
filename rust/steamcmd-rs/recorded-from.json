@@ -1,0 +1,59 @@
+{
+  "unit": "steamcmd.py",
+  "files": 4,
+  "fingerprint": "0ab1ddc7947b7971",
+  "file_sha256": {
+    "appinfo.py": "a1290af2b36f840710b92342cb9a46b64444a3356362025f418140ff4adbddd6",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "steamcmd.py": "2e29a97306a97f136ea70ac8b3b20341b3fa373739d712856f3744dd105fe416",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 496,
+  "cases_hash": "0159b7b3498822b5",
+  "coverage": {
+    "lines": 431,
+    "reached": 111,
+    "files": [
+      {
+        "file": "steamcmd.py",
+        "lines": 431,
+        "reached": 111,
+        "missed": "154, 157, 167-189, 200, 211-215, 232-235, 252-260, 262-264, 266-279, 288-295, 297-298, 311-312, 327, 335-342, 367-370, 372-376, 380, 382-387, 389-391, 408-411, 416-420, 422-428, 496-498, 500-503, 505-507, 512-514, 516-517, 529-531, 533-540, 542-545, 547-548, 563, 568-571, 592-600, 632-636, 638-640, 651-654, 656-658, 660-663, 665-669, 671-672, 674-675, 677, 680-691, 695, 697, 709-720, 722-723, 725-731, 735-741, 743-756, 758, 763-770, 772-776, 778-780, 784-791, 803-808, 819-827, 841-844, 854-865, 876-878, 881-886, 895-901"
+      }
+    ]
+  },
+  "generated": 497,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/steamcmd_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

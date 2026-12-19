@@ -1,0 +1,12 @@
+{
+  "tool": "zaku",
+  "replaced": [
+    "steam_api.dll"
+  ],
+  "backups": [
+    {
+      "name": "steam_api.dll",
+      "backup": "steam_api.dll.zaku.bak"
+    }
+  ]
+}

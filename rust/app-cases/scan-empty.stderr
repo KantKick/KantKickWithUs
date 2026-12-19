@@ -1,0 +1,7 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- scanning --------------------------------------------------
+  .. empty: 0 executable(s), 0 unreadable -- no executables
+  a fix would do:
+    unpack SteamStub from 0 executable(s) via [REPO][..]vendor[..]steamless (packed: none of them; the rest decline without a subprocess)
+    nothing to deploy: no steam_api DLL to replace, and no executable imports a DLL a proxy could be loaded through
+    write steam_settings[..] and steam_interfaces.txt

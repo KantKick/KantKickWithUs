@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "tool": "zaku",
+  "created": [
+    "newfile.txt",
+    "steam_api64.dll"
+  ],
+  "replaced": [
+    "steam_api64.dll"
+  ],
+  "backups": [
+    {
+      "name": "steam_api64.dll",
+      "backup": "steam_api64.dll.zaku.bak"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\a"}]}
+{"fn": "stack", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\nested\\b"]}
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\Ünicode 中文"}]}
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\blocked"}]}
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\write_impl_fail"}]}
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\write_launch_fail"}]}
+{"fn": "stack", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fakestack-rs\\fixtures\\sites\\write_dd_fail"}]}
+{"fn": "app_plan", "args": [620]}
+{"fn": "app_plan", "args": [730, "Counter-Strike 2", "Counter-Strike Global Offensive", null, "999"]}
+{"fn": "app_plan", "args": [440, "Team Fortress 2", "", {"200": {"name": "empty"}, "100": {"branches": {"beta": ["9"], "public": ["1", "2"]}, "maxsize": "42"}}, "77"]}
+{"fn": "app_plan", "args": [123, "Café 游戏", "", null, "build"]}
+{"fn": "app_plan", "args": [-1, "", "dir", {}, ""]}
+{"fn": "app_plan", "args": [5, "x", "", [1, 2], "3"]}
+{"fn": "app_plan", "args": [], "kwargs": {"appid": 77, "name": "Keyword", "installdir": "kwdir", "buildid": "kw"}}

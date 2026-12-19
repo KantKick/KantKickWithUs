@@ -1,0 +1,25 @@
+usage: zaku provider [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                     [--manifest-source {mirror,archive,cdn,auto}]
+                     [{list,status}]
+
+positional arguments:
+  {list,status}
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --manifest-source {mirror,archive,cdn,auto}
+                        where to fetch a manifest the package does not carry:
+                        'mirror' (one HTTPS GET, no fallback), 'archive' (the
+                        Internet Archive's snapshot of ManifestHub -- a second
+                        host with no key, keyed by app id), 'cdn' (a request
+                        code from a third-party service, then the manifest
+                        from Valve's own content host), or 'auto' (the default
+                        -- the mirror, then the archive, then the content
+                        host, and each later one only when the one before it
+                        said it did not have that build rather than that it
+                        could not answer)

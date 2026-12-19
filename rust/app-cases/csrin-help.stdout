@@ -1,0 +1,29 @@
+usage: zaku csrin [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                  [--forum ID] [--links] [--engine {aria2,surge,builtin,auto}]
+                  [--connections CONNECTIONS] [--force] [--limit LIMIT]
+                  [{search,latest,topic,get}] [target]
+
+positional arguments:
+  {search,latest,topic,get}
+  target                a search term (search), a forum id (latest), or a
+                        topic id or URL (topic, get)
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --forum ID            restrict a search, or list one forum: 22 is Steam
+                        Content Sharing, 20 the Developer Forum. Needs a
+                        session -- see `zaku auth csrin`
+  --links               with `get`, queue the external mirrors in the thread
+                        as well as the board's own attachments
+  --engine {aria2,surge,builtin,auto}
+                        which downloader drains the queue: aria2 and surge are
+                        used if installed, otherwise the built-in one
+  --connections CONNECTIONS
+                        connections per file (default 4)
+  --force               fetch files that are already on disk
+  --limit LIMIT         how many threads to list (default 20)

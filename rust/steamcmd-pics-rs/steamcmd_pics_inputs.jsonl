@@ -1,0 +1,15 @@
+{"fn": "render", "args": [{"common": {"name": "Spacewar", "type": "Game", "oslist": "windows"}, "config": {"installdir": "Spacewar"}, "depots": {"branches": {"public": {"buildid": "1234", "timeupdated": "1700000000"}}, "1": {"name": "Spacewar Content", "maxsize": "123456", "manifests": {"public": {"gid": "1234567890123456789", "size": "123456", "download": "99999"}}}}}], "kwargs": {"appid": 480}}
+{"fn": "render", "args": [{"common": {"name": "A \"quote\" \\ slash\nline\ttab"}, "flags": {"bool_true": true, "bool_false": false, "int": 42, "float_whole": 1.0, "float_frac": 1.9, "float_neg": -1.9, "null": null}, "weird key \"x\"": {"nested\\key": "v\n"}}], "kwargs": {"appid": 7}}
+{"fn": "render", "args": [{"extended": {"developer": "Valve"}}], "kwargs": {"appid": 0}}
+{"fn": "render", "args": [{"common": "not a map"}], "kwargs": {"appid": 5}}
+{"fn": "render", "args": [{"common": {"type": "Game"}}], "kwargs": {"appid": 5}}
+{"fn": "render", "args": [{"common": {"name": false}}], "kwargs": {"appid": 5}}
+{"fn": "render", "args": [{"common": {"name": 0}}], "kwargs": {"appid": 5}}
+{"fn": "render", "args": [{"common": {"name": null}}], "kwargs": {"appid": 5}}
+{"fn": "render", "args": [{"common": {"name": "日本語 😀 é"}, "日本語": {"😀": "ok"}}], "kwargs": {"appid": -5}}
+{"fn": "render", "args": [{"empty_map": {}, "empty_list": [], "empty_string": ""}], "kwargs": {"appid": 42}}
+{"fn": "render", "args": [{"common": {"name": ""}, "level1": {"level2": {"level3": {"value": "deep"}}}}], "kwargs": {"appid": 0}}
+{"fn": "render", "args": [{"common": {"name": ["x", 1, true]}}], "kwargs": {"appid": 9}}
+{"fn": "render", "args": [1.5], "kwargs": {"appid": 1}}
+{"fn": "render", "args": [""], "kwargs": {"appid": 2}}
+{"fn": "render", "args": [{"common": {"name": 1.0}}], "kwargs": {"appid": 3}}

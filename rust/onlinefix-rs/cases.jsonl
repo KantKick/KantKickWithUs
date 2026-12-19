@@ -1,0 +1,828 @@
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "straße"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [8, 194, 33, 188, 140]}, "src/a/b.ts"], "ok": "\bВ!јЊ", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "line1\nline2"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [73, 81]}, "abc"], "ok": "IQ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [6, 143, 137, 91]}, {"$undefined": true}], "ok": "\u0006Џ‰[", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [170, 43, 13]}, "a:b:c"], "ok": "Є+\r", "post": true}
+{"fn": "decode", "args": [{"$bytes": [230, 16, 128]}, ""], "ok": "ж\u0010Ђ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [191, 33]}, "line1\nline2"], "ok": "ї!", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [211, 5, 207, 60]}, "src/a/b.ts"], "ok": "У\u0005П<", "post": true}
+{"fn": "decode", "args": [{"$bytes": [24, 114, 113]}, {"$undefined": true}], "ok": "\u0018rq", "post": true}
+{"fn": "decode", "args": [{"$bytes": [12]}, ""], "ok": "\f", "post": true}
+{"fn": "decode", "args": [{"$bytes": [44, 142, 182]}, "hellotab\tseparated"], "ok": ",Ћ¶", "post": true}
+{"fn": "decode", "args": [{"$bytes": [177]}], "ok": "±", "post": true}
+{"fn": "decode", "args": [{"$bytes": [32, 252, 115]}, ".leading"], "ok": " ьs", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "  padded  "], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [183, 204, 208, 183, 141]}, "😀"], "ok": "·МР·Ќ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [191]}, "Hello World"], "ok": "ї", "post": true}
+{"fn": "decode", "args": [{"$bytes": [170, 167]}, "a..b﻿bom"], "ok": "Є§", "post": true}
+{"fn": "decode", "args": [{"$bytes": [130, 71, 215, 173, 32]}, "İstanbul"], "ok": "‚GЧ­ ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [237, 185]}, "İstanbul"], "ok": "н№", "post": true}
+{"fn": "decode", "args": [{"$bytes": [155, 251, 89, 209, 33]}, "  padded  "], "ok": "›ыYС!", "post": true}
+{"fn": "decode", "args": [{"$bytes": [28]}, ":"], "ok": "\u001c", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "﻿bom"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [4]}, "ΣΊΣΥΦΟΣ"], "ok": "\u0004", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, ":"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [138]}, "a..b"], "ok": "Љ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [3, 163, 205, 201]}, "line1\nline2"], "ok": "\u0003ЈНЙ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [73, 22]}, ".leading"], "ok": "I\u0016", "post": true}
+{"fn": "decode", "args": [{"$bytes": [207, 52]}, "İstanbul"], "ok": "П4", "post": true}
+{"fn": "decode", "args": [{"$bytes": [212]}, "a.b.c"], "ok": "Ф", "post": true}
+{"fn": "decode", "args": [{"$bytes": [56, 185, 138]}, "line1\nline2"], "ok": "8№Љ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [125, 166, 47, 227, 228]}, "HELLO"], "ok": "}¦/гд", "post": true}
+{"fn": "decode", "args": [{"$bytes": [79, 131, 191, 168]}, "src/a/b.ts"], "ok": "OѓїЁ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [2, 158]}, {"$undefined": true}], "ok": "\u0002ћ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [150, 115, 95, 102, 59]}], "ok": "–s_f;", "post": true}
+{"fn": "decode", "args": [{"$bytes": [210, 255, 11, 164]}, "a:b:c"], "ok": "Тя\u000b¤", "post": true}
+{"fn": "decode", "args": [{"$bytes": [164, 100]}], "ok": "¤d", "post": true}
+{"fn": "decode", "args": [{"$bytes": [51, 7, 78, 45]}, "a:b:c"], "ok": "3\u0007N-", "post": true}
+{"fn": "decode", "args": [{"$bytes": [207, 242, 5, 76]}, {"$undefined": true}], "ok": "Пт\u0005L", "post": true}
+{"fn": "decode", "args": [{"$bytes": [202, 232, 15]}, ""], "ok": "Ки\u000f", "post": true}
+{"fn": "decode", "args": [{"$bytes": [11, 52]}, "  padded  "], "ok": "\u000b4", "post": true}
+{"fn": "decode", "args": [{"$bytes": [221, 161, 43, 172, 234]}], "ok": "ЭЎ+¬к", "post": true}
+{"fn": "decode", "args": [{"$bytes": [115, 74, 139, 217]}, "ünïcödé"], "ok": "sJ‹Щ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [49, 210, 146, 209]}, "{name} has {count} items"], "ok": "1Т’С", "post": true}
+{"fn": "decode", "args": [{"$bytes": [92, 73, 141, 229]}], "ok": "\\IЌе", "post": true}
+{"fn": "decode", "args": [{"$bytes": [114]}, {"$undefined": true}], "ok": "r", "post": true}
+{"fn": "decode", "args": [{"$bytes": [41]}, "  padded  "], "ok": ")", "post": true}
+{"fn": "decode", "args": [{"$bytes": [12, 13, 194]}, {"$undefined": true}], "ok": "\f\rВ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [122, 159, 162, 115, 24]}, "ab"], "ok": "zџўs\u0018", "post": true}
+{"fn": "decode", "args": [{"$bytes": [88, 219]}, "a😀b😀ca..b"], "ok": "XЫ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [114, 145, 250, 213, 231]}, "ab"], "ok": "r‘ъХз", "post": true}
+{"fn": "decode", "args": [{"$bytes": [219, 98, 188, 236, 223]}, {"$undefined": true}], "ok": "ЫbјмЯ", "post": true}
+{"fn": "decode", "args": [{"$bytes": [35, 79, 14, 75]}, {"$undefined": true}], "ok": "#O\u000eK", "post": true}
+{"fn": "decode", "args": [{"$bytes": [65, 79, 97]}, ""], "ok": "AOa", "post": true}
+{"fn": "decode", "args": [{"$bytes": [246, 170, 77, 149]}, "éabc"], "ok": "цЄM•", "post": true}
+{"fn": "decode", "args": [{"$bytes": [138, 115]}, "{name} has {count} items"], "ok": "Љs", "post": true}
+{"fn": "decode", "args": [{"$bytes": [157, 201, 43]}, "./x/**/*.json"], "ok": "ќЙ+", "post": true}
+{"fn": "decode", "args": [{"$bytes": [93, 66]}, "emoji 👍🏽 mixhello world"], "ok": "]B", "post": true}
+{"fn": "decode", "args": [{"$bytes": []}, "straße"], "ok": "", "post": true}
+{"fn": "decode", "args": [{"$bytes": [0]}, "straße"], "ok": "\u0000", "post": true}
+{"fn": "decode", "args": [{"$bytes": [0, 1, 255]}, "straße"], "ok": "\u0000\u0001я", "post": true}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}, "straße"], "ok": "hello", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, {"$undefined": true}], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "héllo wörld"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "👍🏽 thumbs"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "日本語"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, ""], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "é"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "İstanbul"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "ılık ırmak"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "👨‍👩‍👧 family"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a b"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "ΣΊΣΥΦΟΣ"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a😀b"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "﻿bom"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a²b x½ y①"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "aⅠb Ⅻ"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "a𐐀b 𝐀bc"], "ok": "йvиMн", "post": true}
+{"fn": "decode", "args": [{"$bytes": [233, 118, 232, 77, 237]}, "कि ٣٤"], "ok": "йvиMн", "post": true}
+{"fn": "anchors", "args": ["  padded  "], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ab"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["straße"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["hello world"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abhello world"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["{name} has {count} itemsHELLO"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["hello"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["İstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["😀"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["Hello World"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["﻿bom"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["é"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ünïcödé"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abc:"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "anchors", "args": [":"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["日本語のテキスト"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["emoji 👍🏽 mixns:key.path"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a😀b😀c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a.b.c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["line1\nline2"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["src/a/b.ts"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ns:key.path"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["{name} has {count} items"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a..b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["HELLO"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["trailing."], "ok": [], "post": true}
+{"fn": "anchors", "args": ["line1\nline2straße"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["./x/**/*.json"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparatedtab\tseparated"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abc"], "ok": [], "post": true}
+{"fn": "anchors", "args": [".leadingab"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ünïcödéİstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["key_name-1"], "ok": [], "post": true}
+{"fn": "anchors", "args": [""], "ok": [], "post": true}
+{"fn": "anchors", "args": ["straßetrailing."], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated:"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["HELLOé"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated.leading"], "ok": [], "post": true}
+{"fn": "anchors", "args": [".leading"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["İstanbulkey_name-1"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["日本語のテキスト日本語のテキスト"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a:b:c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["line1\nline2İstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["abemoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["./x/**/*.jsonabc"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a:b:cns:key.path"], "ok": [], "post": true}
+{"fn": "anchors", "args": [":key_name-1"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["😀line1\nline2"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparated😀"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a./x/**/*.json"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a..bünïcödé"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["Hello WorldHello World"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["tab\tseparatedİstanbul"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["aba😀b😀c"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["é  padded  "], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a.b.cab"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["héllo wörld"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["日本語"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ılık ırmak"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a😀b"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a²b x½ y①"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["कि ٣٤"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["Iı İi"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["K K k"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ſ s S"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["x‍y 👨‍👩‍👧"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["a b c　d"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["١٢٣ ٤٥"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["𝟘𝟙 ²³"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["snake_case foo-bar o'neil"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ǅungla Ǆ"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["one\r\ntwo threefour"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["café café"], "ok": [], "post": true}
+{"fn": "anchors", "args": ["ΣΑΣ σας ς"], "ok": [], "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "emoji 👍🏽 mix"], "ok": 0.18181818181818182, "post": true}
+{"fn": "ratio", "args": ["O", "hello"], "ok": 0.3333333333333333, "post": true}
+{"fn": "ratio", "args": ["", "a:b:c"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["😀", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["hello world", "trailing."], "ok": 0.1, "post": true}
+{"fn": "ratio", "args": ["a..b", "日本語のテキスト"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["{name} has {count} items  padded  ", "ünïcödé"], "ok": 0.15789473684210525, "post": true}
+{"fn": "ratio", "args": ["a..b", "B"], "ok": 0.4, "post": true}
+{"fn": "ratio", "args": ["HELLO", "a"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["trailing.", "ing."], "ok": 0.6153846153846154, "post": true}
+{"fn": "ratio", "args": ["{name} has {count} items", "İstanbul"], "ok": 0.12121212121212122, "post": true}
+{"fn": "ratio", "args": ["HELLOtrailing.", "a..b"], "ok": 0.2222222222222222, "post": true}
+{"fn": "ratio", "args": ["é日本語のテキスト", "a..b"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["ab", "{name} has {count} itemsstraße"], "ok": 0.0625, "post": true}
+{"fn": "ratio", "args": ["src/a/b.ts", "src/a/b.ts"], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "ratio", "args": ["😀", "trailing."], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["  padded  ", " PADDED"], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "ratio", "args": ["a.b.c", "b."], "ok": 0.5714285714285714, "post": true}
+{"fn": "ratio", "args": ["日本語のテキスト", "本語の"], "ok": 0.5454545454545454, "post": true}
+{"fn": "ratio", "args": ["hello world", "ns:key.path"], "ok": 0.09090909090909091, "post": true}
+{"fn": "ratio", "args": ["İstanbul", "a"], "ok": 0.2, "post": true}
+{"fn": "ratio", "args": ["hello", "ünïcödé"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["日本語のテキスト.leading", "le"], "ok": 0.2222222222222222, "post": true}
+{"fn": "ratio", "args": ["İstanbul", "a:b:ca.b.c"], "ok": 0.21052631578947367, "post": true}
+{"fn": "ratio", "args": ["src/a/b.ts", "line1\nline2"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["abc", "ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["ünïcödéa..b", "﻿bom"], "ok": 0.13333333333333333, "post": true}
+{"fn": "ratio", "args": ["./x/**/*.json", "HELLO"], "ok": 0.1111111111111111, "post": true}
+{"fn": "ratio", "args": ["﻿bomns:key.path", ""], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["line1\nline2", "{name} has {count} items"], "ok": 0.11428571428571428, "post": true}
+{"fn": "ratio", "args": ["ab", "ns:key.path"], "ok": 0.15384615384615385, "post": true}
+{"fn": "ratio", "args": ["İstanbul", "ünïcödé"], "ok": 0.125, "post": true}
+{"fn": "ratio", "args": ["日本語のテキスト", "a:b:c"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["straße", "Hello World"], "ok": 0.11764705882352941, "post": true}
+{"fn": "ratio", "args": ["src/a/b.ts", "a.b.c"], "ok": 0.4, "post": true}
+{"fn": "ratio", "args": ["a😀b😀c", "A"], "ok": 0.3333333333333333, "post": true}
+{"fn": "ratio", "args": ["😀abc", "HELLO"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["a😀b😀c", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["HELLO", "  padded  "], "ok": 0.18181818181818182, "post": true}
+{"fn": "ratio", "args": ["ns:key.path", "hello world"], "ok": 0.09090909090909091, "post": true}
+{"fn": "ratio", "args": ["a..b", "tab\tseparated"], "ok": 0.23529411764705882, "post": true}
+{"fn": "ratio", "args": ["a..b", "./x/**/*.json"], "ok": 0.23529411764705882, "post": true}
+{"fn": "ratio", "args": ["ns:key.path", "a:b:cns:key.path"], "ok": 0.8148148148148148, "post": true}
+{"fn": "ratio", "args": ["L", "HELLO"], "ok": 0.3333333333333333, "post": true}
+{"fn": "ratio", "args": ["ab", "日本語のテキスト"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["{name} has {count} itemsa😀b😀c", "ns:key.path"], "ok": 0.15, "post": true}
+{"fn": "ratio", "args": ["straße", "a:b:c"], "ok": 0.18181818181818182, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsHello World", "Hello World"], "ok": 0.6875, "post": true}
+{"fn": "ratio", "args": [":", "日本語のテキスト"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["é", "😀"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["trailing.:", ""], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": [" PADDED ", "  padded  "], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "ratio", "args": ["{name} has {count} items", "a"], "ok": 0.08, "post": true}
+{"fn": "ratio", "args": ["src/a/b.ts", "a..bHELLO"], "ok": 0.21052631578947367, "post": true}
+{"fn": "ratio", "args": ["trailing.", "a😀b😀c"], "ok": 0.14285714285714285, "post": true}
+{"fn": "ratio", "args": ["aß", "straße"], "ok": 0.5, "post": true}
+{"fn": "ratio", "args": ["éline1\nline2", "ns:key.path"], "ok": 0.08333333333333333, "post": true}
+{"fn": "ratio", "args": [":abc", "  padded  "], "ok": 0.2, "post": true}
+{"fn": "ratio", "args": ["./x/**/*.json", "Hello World"], "ok": 0.08333333333333333, "post": true}
+{"fn": "ratio", "args": ["abc", "straße"], "ok": 0.2222222222222222, "post": true}
+{"fn": "ratio", "args": ["héllo wörld", "emoji 👍🏽 mix"], "ok": 0.17391304347826086, "post": true}
+{"fn": "ratio", "args": ["👍🏽 thumbs", "emoji 👍🏽 mix"], "ok": 0.38095238095238093, "post": true}
+{"fn": "ratio", "args": ["日本語", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["é", "emoji 👍🏽 mix"], "ok": 0.14285714285714285, "post": true}
+{"fn": "ratio", "args": ["İstanbul", "emoji 👍🏽 mix"], "ok": 0.09523809523809523, "post": true}
+{"fn": "ratio", "args": ["straße", "emoji 👍🏽 mix"], "ok": 0.1111111111111111, "post": true}
+{"fn": "ratio", "args": ["ılık ırmak", "emoji 👍🏽 mix"], "ok": 0.18181818181818182, "post": true}
+{"fn": "ratio", "args": ["👨‍👩‍👧 family", "emoji 👍🏽 mix"], "ok": 0.25, "post": true}
+{"fn": "ratio", "args": ["a b", "emoji 👍🏽 mix"], "ok": 0.13333333333333333, "post": true}
+{"fn": "ratio", "args": ["ΣΊΣΥΦΟΣ", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["a😀b", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["﻿bom", "emoji 👍🏽 mix"], "ok": 0.25, "post": true}
+{"fn": "ratio", "args": ["a²b x½ y①", "emoji 👍🏽 mix"], "ok": 0.19047619047619047, "post": true}
+{"fn": "ratio", "args": ["aⅠb Ⅻ", "emoji 👍🏽 mix"], "ok": 0.11764705882352941, "post": true}
+{"fn": "ratio", "args": ["a𐐀b 𝐀bc", "emoji 👍🏽 mix"], "ok": 0.10526315789473684, "post": true}
+{"fn": "ratio", "args": ["कि ٣٤", "emoji 👍🏽 mix"], "ok": 0.11764705882352941, "post": true}
+{"fn": "ratio", "args": ["Iı İi", "emoji 👍🏽 mix"], "ok": 0.3333333333333333, "post": true}
+{"fn": "ratio", "args": ["K K k", "emoji 👍🏽 mix"], "ok": 0.23529411764705882, "post": true}
+{"fn": "ratio", "args": ["ſ s S", "emoji 👍🏽 mix"], "ok": 0.23529411764705882, "post": true}
+{"fn": "ratio", "args": ["x‍y 👨‍👩‍👧", "emoji 👍🏽 mix"], "ok": 0.09523809523809523, "post": true}
+{"fn": "ratio", "args": ["a b c　d", "emoji 👍🏽 mix"], "ok": 0.21052631578947367, "post": true}
+{"fn": "ratio", "args": ["١٢٣ ٤٥", "emoji 👍🏽 mix"], "ok": 0.1111111111111111, "post": true}
+{"fn": "ratio", "args": ["𝟘𝟙 ²³", "emoji 👍🏽 mix"], "ok": 0.11764705882352941, "post": true}
+{"fn": "ratio", "args": ["snake_case foo-bar o'neil", "emoji 👍🏽 mix"], "ok": 0.21621621621621623, "post": true}
+{"fn": "ratio", "args": ["ǅungla Ǆ", "emoji 👍🏽 mix"], "ok": 0.1, "post": true}
+{"fn": "ratio", "args": ["one\r\ntwo threefour", "emoji 👍🏽 mix"], "ok": 0.2, "post": true}
+{"fn": "ratio", "args": ["café café", "emoji 👍🏽 mix"], "ok": 0.18181818181818182, "post": true}
+{"fn": "ratio", "args": ["ΣΑΣ σας ς", "emoji 👍🏽 mix"], "ok": 0.19047619047619047, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "héllo wörld"], "ok": 0.125, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "👍🏽 thumbs"], "ok": 0.06666666666666667, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "日本語"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", ""], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "é"], "ok": 0.08695652173913043, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "İstanbul"], "ok": 0.26666666666666666, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "straße"], "ok": 0.2962962962962963, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "ılık ırmak"], "ok": 0.12903225806451613, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "👨‍👩‍👧 family"], "ok": 0.12121212121212122, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "a b"], "ok": 0.16666666666666666, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "a😀b"], "ok": 0.16666666666666666, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "﻿bom"], "ok": 0.08, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "a²b x½ y①"], "ok": 0.2, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "aⅠb Ⅻ"], "ok": 0.23076923076923078, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "a𐐀b 𝐀bc"], "ok": 0.07142857142857142, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "कि ٣٤"], "ok": 0.07692307692307693, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "Iı İi"], "ok": 0.2222222222222222, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "K K k"], "ok": 0.07692307692307693, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "ſ s S"], "ok": 0.15384615384615385, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "x‍y 👨‍👩‍👧"], "ok": 0.06666666666666667, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "a b c　d"], "ok": 0.14285714285714285, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "١٢٣ ٤٥"], "ok": 0.07407407407407407, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "𝟘𝟙 ²³"], "ok": 0.07692307692307693, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "snake_case foo-bar o'neil"], "ok": 0.21739130434782608, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "ǅungla Ǆ"], "ok": 0.13793103448275862, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "one\r\ntwo threefour"], "ok": 0.20512820512820512, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "café café"], "ok": 0.25806451612903225, "post": true}
+{"fn": "ratio", "args": ["src/a/b.tsline1\nline2", "ΣΑΣ σας ς"], "ok": 0.06666666666666667, "post": true}
+{"fn": "search_hits", "args": ["é", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a..bns:key.path", "key_name-1"], "ok": [], "post": true}
+{"fn": "search_hits", "args": [".leading", "ns:key.path"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a:b:c", "  padded  a"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["hello"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["tab\tseparated", "key_name-1"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["日本語のテキスト", "abc"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["{name} has {count} items", " "], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["./x/**/*.json", "{name} has {count} items"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "́"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΣΊΣΥΦΟΣ", ".leading"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["TR", "straße"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["line1\nline2", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΣΊΣΥΦΟΣa😀b😀c", ":  padded  "], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["line1\nline2abc", "hello world"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ab", "key_name-1"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["./x/**/*.json", "  padded  ns:key.path"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["./x/**/*.json", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["{name} has {count} items", "ount} i"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["hello world", "{name} has {count} items"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a..b", "emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["İstanbul", "trailing."], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["trailing.", "ail"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a😀b😀c", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["HELLOünïcödé", "HELLOünïcö"], "ok": [], "post": true}
+{"fn": "search_hits", "args": [""], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["Hello World", "a:b:cİstanbul"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["emoji 👍🏽 mix", "ünïcödé"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["abc", "  padded  "], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["﻿bomline1\nline2"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["{name} has {count} items", "a.b.c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": [":{name} has {count} items", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["😀", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": [":c", "a:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["hello", "a..b"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ünïcödé", "line1\nline2"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["Hello World./x/**/*.json", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["tab\tseparatedhello world", "atedhello w"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["{name} has {count} items", ".leading"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΦΟΣ", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["src/a/b.ts", "a:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ns:key.path"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["key_name-1", "hello worldünïcödé"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["emoji 👍🏽 mix", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ab", "﻿bom"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["  padded  "], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["key_name-1", "_name-"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["Hello World", "ΣΊΣΥΦΟΣİstanbul"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["﻿bom", "key_name-1"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["Hello World", "ab"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["straße", "hello"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΣΊΣΥΦΟΣ", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["  padded  ", "abc"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a/b.tsa", "src/a/b.tsa"], "ok": [], "post": true}
+{"fn": "search_hits", "args": [".leading", "a..b"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["line1\nline2", "日本語のテキストΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["のテキスト", "日本語のテキスト"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["", "  padded  "], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["héllo wörld", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["👍🏽 thumbs", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["日本語", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["İstanbul", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["straße", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ılık ırmak", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["👨‍👩‍👧 family", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a b", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΣΊΣΥΦΟΣ", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a😀b", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["﻿bom", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a²b x½ y①", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["aⅠb Ⅻ", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a𐐀b 𝐀bc", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["कि ٣٤", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["Iı İi", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["K K k", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ſ s S", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["x‍y 👨‍👩‍👧", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["a b c　d", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["١٢٣ ٤٥", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["𝟘𝟙 ²³", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["snake_case foo-bar o'neil", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ǅungla Ǆ", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["one\r\ntwo threefour", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["café café", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["ΣΑΣ σας ς", "abca:b:c"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "héllo wörld"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "日本語"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", ""], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "é"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "İstanbul"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "straße"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "ılık ırmak"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "a b"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "a😀b"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "﻿bom"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "a²b x½ y①"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "search_hits", "args": ["é", "कि ٣٤"], "ok": [], "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "tab\tseparated"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "İstanbul", "url": "ünïcödéΣΊΣΥΦΟΣ", "ratio": -2.5}}, {"$object": "Hit", "attrs": {"title": "tab\tseparated", "url": "./x/**/*.json", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "Hello World", "url": "a.b.c", "ratio": 1000.0}}]], "ok": {"$object": "Hit", "attrs": {"title": "Hello World", "url": "a.b.c", "ratio": {"$float": "1000.0"}}}, "post": true}
+{"fn": "best", "args": [[], {"$undefined": true}], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "line1\nline2", "url": "trailing.", "ratio": 2.0}}, {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "a.b.c  padded  "}}, {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "emoji 👍🏽 mix", "ratio": {"$num": "-0"}}}], "ab.leading"], "ok": {"$object": "Hit", "attrs": {"title": "line1\nline2", "url": "trailing.", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[], "src/a/b.tsstraße"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Hello World😀", "url": "é"}}, {"$object": "Hit", "attrs": {"title": "a.b.c", "url": "./x/**/*.json", "ratio": {"$num": "Infinity"}}}], "src/a/b.tsline1\nline2"], "ok": {"$object": "Hit", "attrs": {"title": "a.b.c", "url": "./x/**/*.json", "ratio": {"$num": "Infinity"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "日本語のテキスト", "ratio": -2.5}}, {"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a.b.cHELLO", "ratio": 1000000.0}}], "emoji 👍🏽 mix"], "ok": {"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a.b.cHELLO", "ratio": {"$float": "1000000.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "a😀b😀ctrailing.", "url": "hello", "ratio": 2.0}}], "hello worldİstanbul"], "ok": {"$object": "Hit", "attrs": {"title": "a😀b😀ctrailing.", "url": "hello", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "a..b", "url": "  padded  ", "ratio": {"$num": "-0"}}}, {"$object": "Hit", "attrs": {"title": "a..b", "url": "a..b", "ratio": 3.0}}, {"$object": "Hit", "attrs": {"title": "a..b", "url": "ünïcödé"}}], {"$undefined": true}], "ok": {"$object": "Hit", "attrs": {"title": "a..b", "url": "a..b", "ratio": {"$float": "3.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "İstanbul", "url": "ΣΊΣΥΦΟΣhello", "ratio": 1000.0}}, {"$object": "Hit", "attrs": {"title": "a.b.c", "url": "{name} has {count} items", "ratio": 2147483648.0}}]], "ok": {"$object": "Hit", "attrs": {"title": "a.b.c", "url": "{name} has {count} items", "ratio": {"$float": "2147483648.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "a:b:c", "url": "trailing.", "ratio": 9007199254740992.0}}], "key_name-1"], "ok": {"$object": "Hit", "attrs": {"title": "a:b:c", "url": "trailing.", "ratio": {"$float": "9007199254740992.0"}}}, "post": true}
+{"fn": "best", "args": [[], "tab\tseparated  padded  "], "ok": null, "post": true}
+{"fn": "best", "args": [[], ":"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "😀", "url": "a..b:", "ratio": {"$num": "-0"}}}, {"$object": "Hit", "attrs": {"title": "line1\nline2", "url": "日本語のテキスト"}}, {"$object": "Hit", "attrs": {"title": "hello", "url": "日本語のテキスト", "ratio": {"$num": "Infinity"}}}], ""], "ok": {"$object": "Hit", "attrs": {"title": "hello", "url": "日本語のテキスト", "ratio": {"$num": "Infinity"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "key_name-1", "url": "hello world", "ratio": 10.0}}], "a😀b😀ca.b.c"], "ok": {"$object": "Hit", "attrs": {"title": "key_name-1", "url": "hello world", "ratio": {"$float": "10.0"}}}, "post": true}
+{"fn": "best", "args": [0, "Hello World"], "error": "TypeError: 'int' object is not iterable", "post": true}
+{"fn": "best", "args": [["a", 1], "ns:key.path"], "error": "AttributeError: 'str' object has no attribute 'ratio'", "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ":İstanbul", "url": "{name} has {count} items"}}], "ab"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "ab", "ratio": 2.0}}, {"$object": "Hit", "attrs": {"title": "ab", "url": "a😀b😀c", "ratio": {"$num": "NaN"}}}], "a😀b😀c"], "ok": {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "ab", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "src/a/b.ts", "ratio": 42.0}}, {"$object": "Hit", "attrs": {"title": "  padded  ", "url": "a😀b😀c", "ratio": {"$num": "NaN"}}}]], "ok": {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "src/a/b.ts", "ratio": {"$float": "42.0"}}}, "post": true}
+{"fn": "best", "args": [[], "é"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "./x/**/*.json", "url": "a😀b😀c", "ratio": {"$num": "NaN"}}}], "  padded  abc"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "İstanbul", "url": "abc./x/**/*.json"}}, {"$object": "Hit", "attrs": {"title": "a..b:", "url": "日本語のテキスト", "ratio": 1.0}}], "ab"], "ok": {"$object": "Hit", "attrs": {"title": "a..b:", "url": "日本語のテキスト", "ratio": {"$float": "1.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "./x/**/*.json", "url": "abc", "ratio": 2.0}}], {"$undefined": true}], "ok": {"$object": "Hit", "attrs": {"title": "./x/**/*.json", "url": "abc", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "{name} has {count} items", "url": "straße", "ratio": 0.0}}, {"$object": "Hit", "attrs": {"title": "a..b", "url": "HELLO", "ratio": {"$num": "-0"}}}], "é"], "ok": null, "post": true}
+{"fn": "best", "args": [null], "error": "TypeError: 'NoneType' object is not iterable", "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "日本語のテキストa..b", "url": "line1\nline2", "ratio": 2.0}}, {"$object": "Hit", "attrs": {"title": "HELLO", "url": "hello world", "ratio": -1.0}}, {"$object": "Hit", "attrs": {"title": "line1\nline2", "url": "a:b:c", "ratio": {"$num": "NaN"}}}]], "ok": {"$object": "Hit", "attrs": {"title": "日本語のテキストa..b", "url": "line1\nline2", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "😀", "url": "ns:key.path", "ratio": 1000000.0}}], "hello worlda😀b😀c"], "ok": {"$object": "Hit", "attrs": {"title": "😀", "url": "ns:key.path", "ratio": {"$float": "1000000.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "hello", "url": "tab\tseparateda:b:c"}}]], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "﻿bom", "url": "a.b.c", "ratio": {"$num": "-0"}}}]], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "abc", "url": "trailing.Hello World", "ratio": 1000.0}}, {"$object": "Hit", "attrs": {"title": ".leading", "url": "hello world", "ratio": 0.5}}], "ΣΊΣΥΦΟΣ"], "ok": {"$object": "Hit", "attrs": {"title": "abc", "url": "trailing.Hello World", "ratio": {"$float": "1000.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ".leading", "url": "éab", "ratio": 3.0}}], "HELLO"], "ok": {"$object": "Hit", "attrs": {"title": ".leading", "url": "éab", "ratio": {"$float": "3.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "a:b:c", "ratio": {"$num": "NaN"}}}], "trailing."], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "😀", "url": "İstanbul", "ratio": 42.0}}, {"$object": "Hit", "attrs": {"title": "abc", "url": "line1\nline2", "ratio": 2.0}}, {"$object": "Hit", "attrs": {"title": "{name} has {count} items﻿bom", "url": "src/a/b.ts", "ratio": 3.0}}], {"$undefined": true}], "ok": {"$object": "Hit", "attrs": {"title": "😀", "url": "İstanbul", "ratio": {"$float": "42.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a.b.c", "ratio": 100.0}}, {"$object": "Hit", "attrs": {"title": "tab\tseparated{name} has {count} items", "url": "hello"}}, {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "hello", "ratio": 42.0}}], "{name} has {count} itemsline1\nline2"], "ok": {"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a.b.c", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ":", "url": "emoji 👍🏽 mix", "ratio": {"$num": "-Infinity"}}}], {"$undefined": true}], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ":tab\tseparated", "url": "abc", "ratio": 10.0}}], "line1\nline2"], "ok": {"$object": "Hit", "attrs": {"title": ":tab\tseparated", "url": "abc", "ratio": {"$float": "10.0"}}}, "post": true}
+{"fn": "best", "args": [{"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'ratio'", "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "  padded  ab", "url": "日本語のテキスト"}}, {"$object": "Hit", "attrs": {"title": "tab\tseparated", "url": "ΣΊΣΥΦΟΣ", "ratio": 2.0}}], {"$undefined": true}], "ok": {"$object": "Hit", "attrs": {"title": "tab\tseparated", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "2.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ".leading", "url": "hello world", "ratio": 1000.0}}, {"$object": "Hit", "attrs": {"title": "{name} has {count} items", "url": "{name} has {count} items", "ratio": 3.0}}], "key_name-1"], "ok": {"$object": "Hit", "attrs": {"title": ".leading", "url": "hello world", "ratio": {"$float": "1000.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "emoji 👍🏽 mix", "url": "😀", "ratio": {"$num": "Infinity"}}}], "a..b"], "ok": {"$object": "Hit", "attrs": {"title": "emoji 👍🏽 mix", "url": "😀", "ratio": {"$num": "Infinity"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "key_name-1", "ratio": 3.0}}], "trailing."], "ok": {"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "key_name-1", "ratio": {"$float": "3.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "straße", "url": ""}}], ":"], "ok": null, "post": true}
+{"fn": "best", "args": [["a", 1], ":"], "error": "AttributeError: 'str' object has no attribute 'ratio'", "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "tab\tseparateda", "url": "line1\nline2"}}], "a..b"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "helloa..b", "url": "Hello World", "ratio": {"$num": "-Infinity"}}}, {"$object": "Hit", "attrs": {"title": "İstanbulab", "url": ":", "ratio": 100.0}}, {"$object": "Hit", "attrs": {"title": "trailing.﻿bom", "url": "HELLO", "ratio": 2147483648.0}}], "İstanbul"], "ok": {"$object": "Hit", "attrs": {"title": "trailing.﻿bom", "url": "HELLO", "ratio": {"$float": "2147483648.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "straße./x/**/*.json", "url": "Hello World﻿bom", "ratio": -1.0}}, {"$object": "Hit", "attrs": {"title": "a..ba", "url": "Hello World", "ratio": 1000.0}}]], "ok": {"$object": "Hit", "attrs": {"title": "a..ba", "url": "Hello World", "ratio": {"$float": "1000.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "a", "url": "abc", "ratio": {"$num": "-Infinity"}}}, {"$object": "Hit", "attrs": {"title": "hello", "url": "HELLO", "ratio": {"$num": "NaN"}}}], "emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": ".leadingΣΊΣΥΦΟΣ", "url": "😀"}}]], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "straße", "url": "  padded  ", "ratio": 1000000.0}}], "a..b"], "ok": {"$object": "Hit", "attrs": {"title": "straße", "url": "  padded  ", "ratio": {"$float": "1000000.0"}}}, "post": true}
+{"fn": "best", "args": [[], "﻿bom"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "key_name-1.leading", "url": "a..b"}}, {"$object": "Hit", "attrs": {"title": "line1\nline2﻿bom", "url": "😀", "ratio": {"$num": "NaN"}}}, {"$object": "Hit", "attrs": {"title": ":", "url": "İstanbultab\tseparated", "ratio": 10.0}}]], "ok": {"$object": "Hit", "attrs": {"title": ":", "url": "İstanbultab\tseparated", "ratio": {"$float": "10.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "tab\tseparated", "url": ":", "ratio": 1.0}}, {"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "a..b"}}, {"$object": "Hit", "attrs": {"title": "{name} has {count} items", "url": "straßeline1\nline2", "ratio": {"$num": "-Infinity"}}}]], "ok": {"$object": "Hit", "attrs": {"title": "tab\tseparated", "url": ":", "ratio": {"$float": "1.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "日本語のテキスト", "url": "Hello Worlda", "ratio": {"$num": "-0"}}}, {"$object": "Hit", "attrs": {"title": "src/a/b.ts", "url": "ΣΊΣΥΦΟΣa😀b😀c", "ratio": -2.5}}], "straße"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "a.b.c./x/**/*.json", "url": "straße﻿bom", "ratio": 42.0}}, {"$object": "Hit", "attrs": {"title": "abc", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$num": "NaN"}}}], "﻿bom"], "ok": {"$object": "Hit", "attrs": {"title": "a.b.c./x/**/*.json", "url": "straße﻿bom", "ratio": {"$float": "42.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "﻿bom", "url": "abc", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "hello worldab", "ratio": 100.0}}, {"$object": "Hit", "attrs": {"title": "﻿bom", "url": "src/a/b.ts"}}], "trailing."], "ok": {"$object": "Hit", "attrs": {"title": "ΣΊΣΥΦΟΣ", "url": "hello worldab", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "hello:", "url": "Hello World", "ratio": {"$num": "NaN"}}}, {"$object": "Hit", "attrs": {"title": ".leading", "url": "abc"}}, {"$object": "Hit", "attrs": {"title": "ab.leading", "url": "emoji 👍🏽 mix"}}], ":"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "straße", "url": "ΣΊΣΥΦΟΣ", "ratio": 1000.0}}, {"$object": "Hit", "attrs": {"title": "{name} has {count} items", "url": "trailing.straße", "ratio": 9007199254740992.0}}], "hello world"], "ok": {"$object": "Hit", "attrs": {"title": "{name} has {count} items", "url": "trailing.straße", "ratio": {"$float": "9007199254740992.0"}}}, "post": true}
+{"fn": "best", "args": [[], "a😀b😀c"], "ok": null, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "HELLO", "url": "a:b:c", "ratio": 42.0}}, {"$object": "Hit", "attrs": {"title": "日本語のテキスト", "url": "./x/**/*.json", "ratio": {"$num": "-Infinity"}}}], "ns:key.path"], "ok": {"$object": "Hit", "attrs": {"title": "HELLO", "url": "a:b:c", "ratio": {"$float": "42.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], {"$undefined": true}], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "héllo wörld"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "👍🏽 thumbs"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "日本語"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], ""], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "é"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "İstanbul"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "straße"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "ılık ırmak"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "👨‍👩‍👧 family"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "a b"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "ΣΊΣΥΦΟΣ"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "a😀b"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "﻿bom"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "a²b x½ y①"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "aⅠb Ⅻ"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "a𐐀b 𝐀bc"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "ns:key.path", "url": "a😀b😀c", "ratio": 10.0}}, {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": 100.0}}], "कि ٣٤"], "ok": {"$object": "Hit", "attrs": {"title": "aΣΊΣΥΦΟΣ", "url": "ΣΊΣΥΦΟΣ", "ratio": {"$float": "100.0"}}}, "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["straße.leading", "HELLO"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a:b:cHello World", "a..b"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ΣΊΣΥΦΟΣ", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["abc", "a.b.c"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a", "ünïcödé"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ünïcödé", "abc"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ame} has {count} it", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "fix_link", "args": [":", ":"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["e", "é"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["G.", "trailing."], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["é", "a"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["straße", "﻿bom日本語のテキスト"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a:b:c", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["emoji 👍🏽 mix", "hello world"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a:b:c", "HELLO"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["src/a/b.ts", "abca.b.c"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["trailing.", "iling."], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["DDE", "  padded  "], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["tab\tseparated﻿bom", "EP"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["line1\nline2a.b.c", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ASS", "straße"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["src/a/b.ts", "İstanbula..b"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ünïcödé", "a:b:c"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["😀a.b.c", "  padded  "], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a😀b😀c", "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ab", "B"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["😀", "😀"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["日本語のテキスト", "İstanbul"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "HELLO"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ns:key.pathtrailing.", "hello"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a..b", "a:b:ca😀b😀c"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["hello world", "﻿bom"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["  padded  ", ".leading"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ADIN", ".leading"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["abc", "é"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["trailing.", "src/a/b.tstab\tseparated"], "ok": "", "post": true}
+{"fn": "fix_link", "args": [" ", "  padded  "], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a", "key_name-1"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a..bİstanbul", "l"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ünïcödéa.b.c", "😀"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a:b:cΣΊΣΥΦΟΣ", "ΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["Hello World", "d"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["  PADDE", "  padded  "], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a", "a"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ab", "a.b.c"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["tab\tseparated", ":Hello World"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["l", "İstanbul"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["日本語のテキスト", "hello world"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["", ""], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["{C", "a.b.c{name} has {count} items"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a..b", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["abc", "ünïcödé"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ünïcödéa.b.c", "straßeemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["abc", "B"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a😀b😀c", "straße{name} has {count} items"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["hello world", "o worl"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a:b:cstraße", "  padded  tab\tseparated"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["", "😀"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["́", "é"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["héllo wörld", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["👍🏽 thumbs", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["日本語", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["é", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["İstanbul", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["straße", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ılık ırmak", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["👨‍👩‍👧 family", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a b", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ΣΊΣΥΦΟΣ", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a😀b", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a²b x½ y①", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["aⅠb Ⅻ", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a𐐀b 𝐀bc", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["कि ٣٤", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["Iı İi", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["K K k", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ſ s S", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["x‍y 👨‍👩‍👧", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["a b c　d", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["١٢٣ ٤٥", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["𝟘𝟙 ²³", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["snake_case foo-bar o'neil", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ǅungla Ǆ", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["one\r\ntwo threefour", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["café café", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["ΣΑΣ σας ς", "  padded  ab"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "héllo wörld"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "日本語"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", ""], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "é"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "İstanbul"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "straße"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "ılık ırmak"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "a b"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "a😀b"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "﻿bom"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "a²b x½ y①"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "कि ٣٤"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "Iı İi"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "K K k"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "ſ s S"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "x‍y 👨‍👩‍👧"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "a b c　d"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "١٢٣ ٤٥"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "𝟘𝟙 ²³"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "snake_case foo-bar o'neil"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "ǅungla Ǆ"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "one\r\ntwo threefour"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "café café"], "ok": "", "post": true}
+{"fn": "fix_link", "args": ["﻿bom", "ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "listing_links", "args": ["a:b:c", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["  padded  ", "a.b.c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ΣΊΣΥΦΟΣ", "a.b.c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a..b"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ΣΊΣΥΦΟΣ", "./x/**/*.json"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a..b", ".."], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["tab\tseparated", "HELLOé"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ΣΊΣΥΦΟΣ", "ünïcödé"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a😀b😀c", "C"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["line1\nline2", ".leadinghello"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["src/a/b.ts", "./x/**/*.json"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["HELLOstraße", "a"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["😀", "straßea..b"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["L", "HELLO"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["Hello Worlda", "ΣΊΣΥΦΟΣ"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["😀", "😀"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["hello world", "straße"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["emoji 👍🏽 mix", "HELLO"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straße", "Hello World"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["  padded  ", ".leading"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["y.p", "ns:key.path"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["日本語のテキストHELLO", "trailing."], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ünïcödéünïcödé", "日本語のテキスト"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ns:key.path", "hello"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["﻿bom", "{name} has {count} items"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["hello worldé", "./x/**/*.json"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": [":", "a"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["﻿bom", "O"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["{name} has {count} items", "a😀b😀c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": [".leadingns:key.path", "aa:b:c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straße", "a:b:ca.b.c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ünïcödé", "日本語のテキスト"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straßehello world", "lo wor"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["key_name-1  padded  ", "{name} has {count} items"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a😀b😀c", "{name} has {count} items"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["src/a/b.ts😀", "src/a/b.ts"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["hello", "  padded  "], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a😀b😀c", "a😀b😀c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["hello world", "trailing."], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["abc", "hello world"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["emoji 👍🏽 mix", "a:b:c﻿bom"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["😀trailing.", "ünïcödé"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "src/a/b.ts"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ab", "ab"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["﻿bom", "﻿bom😀"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["  padded  ", "straße"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["", "helloa:b:c"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["  padded  ab", "straße"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["İstanbulİstanbul", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straße", "r"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ar", "tab\tseparated"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c😀", "straße"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straße", "ünïcödé"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ünïcödé", "./x/**/*.jsonhello"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["so", "./x/**/*.json"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ab", "line1\nline2ΣΊΣΥΦΟΣ"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["tab\tseparated", "  padded  "], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ing", "trailing."], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a..b", "emoji 👍🏽 mix"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a..b", "..b"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["héllo wörld", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["👍🏽 thumbs", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["日本語", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["é", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["İstanbul", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["straße", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ılık ırmak", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["👨‍👩‍👧 family", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a b", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ΣΊΣΥΦΟΣ", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a😀b", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["﻿bom", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a²b x½ y①", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["aⅠb Ⅻ", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a𐐀b 𝐀bc", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["कि ٣٤", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["Iı İi", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["K K k", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ſ s S", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["x‍y 👨‍👩‍👧", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a b c　d", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["١٢٣ ٤٥", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["𝟘𝟙 ²³", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["snake_case foo-bar o'neil", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ǅungla Ǆ", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["one\r\ntwo threefour", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["café café", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["ΣΑΣ σας ς", ":"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "héllo wörld"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "👍🏽 thumbs"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "日本語"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", ""], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "é"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "İstanbul"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "straße"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "ılık ırmak"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "👨‍👩‍👧 family"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a b"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "ΣΊΣΥΦΟΣ"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a😀b"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "﻿bom"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a²b x½ y①"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "aⅠb Ⅻ"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a𐐀b 𝐀bc"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "कि ٣٤"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "Iı İi"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "K K k"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "ſ s S"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "x‍y 👨‍👩‍👧"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "a b c　d"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "١٢٣ ٤٥"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "𝟘𝟙 ²³"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "snake_case foo-bar o'neil"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "ǅungla Ǆ"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "one\r\ntwo threefour"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "café café"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "listing_links", "args": ["a:b:c", "ΣΑΣ σας ς"], "ok": {"$tuple": [[], []]}, "post": true}
+{"fn": "applied", "args": [0], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "applied", "args": [{"$path": "notes.txt"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["src/a/b.ts"], "ok": false, "post": true}
+{"fn": "applied", "args": ["hello"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "/"}], "ok": false, "post": true}
+{"fn": "applied", "args": [["a", 1]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "applied", "args": ["straße"], "ok": false, "post": true}
+{"fn": "applied", "args": ["ns:key.path"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"a": "b"}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "applied", "args": ["ünïcödé"], "ok": false, "post": true}
+{"fn": "applied", "args": ["hello world"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "dir/"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["a"], "ok": false, "post": true}
+{"fn": "applied", "args": [".leading"], "ok": false, "post": true}
+{"fn": "applied", "args": ["é"], "ok": false, "post": true}
+{"fn": "applied", "args": ["a..b"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["a😀b😀c"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "a/../b/./c.txt"}], "ok": false, "post": true}
+{"fn": "applied", "args": [":"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "."}], "ok": false, "post": true}
+{"fn": "applied", "args": [[]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "applied", "args": ["日本語のテキスト"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": ".hidden"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["﻿bom"], "ok": false, "post": true}
+{"fn": "applied", "args": ["./x/**/*.json"], "ok": false, "post": true}
+{"fn": "applied", "args": ["ab"], "ok": false, "post": true}
+{"fn": "applied", "args": ["straße:"], "ok": false, "post": true}
+{"fn": "applied", "args": ["HELLO"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["tab\tseparateda:b:c"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"a": {"b": "c"}}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "applied", "args": ["tab\tseparated"], "ok": false, "post": true}
+{"fn": "applied", "args": ["ünïcödéa..b"], "ok": false, "post": true}
+{"fn": "applied", "args": [""], "ok": false, "post": true}
+{"fn": "applied", "args": ["hello worlda😀b😀c"], "ok": false, "post": true}
+{"fn": "applied", "args": ["line1\nline2"], "ok": false, "post": true}
+{"fn": "applied", "args": ["abc😀"], "ok": false, "post": true}
+{"fn": "applied", "args": [true], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "applied", "args": ["straßeHello World"], "ok": false, "post": true}
+{"fn": "applied", "args": [{"$path": "src/main.py"}], "ok": false, "post": true}
+{"fn": "applied", "args": ["ΣΊΣΥΦΟΣ"], "ok": false, "post": true}
+{"fn": "applied", "args": [null], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "applied", "args": [{"$path": ""}], "ok": false, "post": true}
+{"fn": "applied", "args": ["{name} has {count} items"], "ok": false, "post": true}
+{"fn": "applied", "args": ["Hello World  padded  "], "ok": false, "post": true}
+{"fn": "applied", "args": ["HELLOabc"], "ok": false, "post": true}
+{"fn": "applied", "args": ["Hello World"], "ok": false, "post": true}
+{"fn": "applied", "args": [{}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "applied", "args": ["ésrc/a/b.ts"], "ok": false, "post": true}
+{"fn": "applied", "args": ["./x/**/*.jsonns:key.path"], "ok": false, "post": true}
+{"fn": "applied", "args": ["  padded  "], "ok": false, "post": true}
+{"fn": "applied", "args": ["hellotrailing."], "ok": false, "post": true}
+{"fn": "applied", "args": ["a😀b😀csrc/a/b.ts"], "ok": false, "post": true}
+{"fn": "applied", "args": ["abc"], "ok": false, "post": true}
+{"fn": "applied", "args": ["a😀b😀cΣΊΣΥΦΟΣ"], "ok": false, "post": true}
+{"fn": "applied", "args": ["ns:key.pathHELLO"], "ok": false, "post": true}
+{"fn": "applied", "args": ["a:b:c"], "ok": false, "post": true}
+{"fn": "applied", "args": ["İstanbulhello world"], "ok": false, "post": true}
+{"fn": "applied", "args": ["a:b:c{name} has {count} items"], "ok": false, "post": true}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111, 32, 208, 188, 208, 184, 209, 128]}, "utf-8"], "ok": "hello мир", "post": true,"from":{"source":"inputs","line":1,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "windows-1251"], "ok": "Привет мир", "post": true,"from":{"source":"inputs","line":2,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "cp1251"], "ok": "Привет мир", "post": true,"from":{"source":"inputs","line":3,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "unknown-charset"], "ok": "Привет мир", "post": true,"from":{"source":"inputs","line":4,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [195, 191, 195, 190]}, "utf-8"], "ok": "ÿþ", "post": true,"from":{"source":"inputs","line":5,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [195, 191, 195, 190]}, "cp1251"], "ok": "ГїГѕ", "post": true,"from":{"source":"inputs","line":6,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [97, 98, 99]}, ""], "ok": "abc", "post": true,"from":{"source":"inputs","line":7,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [0, 1, 194, 128]}, "latin-1"], "ok": "\u0000\u0001Â", "post": true,"from":{"source":"inputs","line":8,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}, "ucs-2"], "ok": "hello", "post": true,"from":{"source":"inputs","line":9,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": [0, 104, 0, 105]}, "utf-16"], "ok": "栀椀", "post": true,"from":{"source":"inputs","line":10,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "decode", "args": [{"$bytes": []}, "utf-8"], "ok": "", "post": true,"from":{"source":"inputs","line":11,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "anchors", "args": ["\n<a href=\"/games/123-Portal.html\" title=\"x\"><img src=\"a.png\"></a>\n<a class=\"title\" HREF=\"/games/123-Portal.html#comment\">Portal &amp; Friends</a>\n<A HREF='/single'>single quotes</A>\n<a href=\"/games/a?x=1&amp;y=2\"><b>Bold</b>   spaced\n text &#1080; &copy; &bogus; &amp</a>\n<a href=\"\">empty</a>\n<a href=\"/no-close\">broken\n"], "ok": [{"$tuple": ["/games/123-Portal.html", ""]}, {"$tuple": ["/games/123-Portal.html#comment", "Portal & Friends"]}, {"$tuple": ["/games/a?x=1&amp;y=2", "Bold spaced text и © &bogus; &"]}], "post": true,"from":{"source":"inputs","line":12,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"x\">one</a><a href=\"y\">two</a>"], "ok": [{"$tuple": ["x", "one"]}, {"$tuple": ["y", "two"]}], "post": true,"from":{"source":"inputs","line":13,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "anchors", "args": [""], "ok": [], "post": true,"from":{"source":"inputs","line":14,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"/a>b\">text</a>"], "ok": [{"$tuple": ["/a>b", "text"]}], "post": true,"from":{"source":"inputs","line":15,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "anchors", "args": ["<a href=\"1\"><span>hello</span> <span>world</span></a>"], "ok": [{"$tuple": ["1", "hello world"]}], "post": true,"from":{"source":"inputs","line":16,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["", ""], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":17,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["", ""], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":18,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["", "x"], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":19,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["x", ""], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":20,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Portal", "portal"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":21,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["portal", "Portal"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":22,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["  Portal  2 ", "portal 2"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":23,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["portal 2", "  Portal  2 "], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":24,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Hello World", "Hello WOrld!"], "ok": 0.9565217391304348, "post": true,"from":{"source":"inputs","line":25,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Hello WOrld!", "Hello World"], "ok": 0.9565217391304348, "post": true,"from":{"source":"inputs","line":26,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["abc", "xyz"], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":27,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["xyz", "abc"], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":28,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["abc", "abc"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":29,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["abc", "abc"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":30,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Persona 3 Reload", "Persona 4 Golden"], "ok": 0.625, "post": true,"from":{"source":"inputs","line":31,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Persona 4 Golden", "Persona 3 Reload"], "ok": 0.6875, "post": true,"from":{"source":"inputs","line":32,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["Ünïcode 日本", "ünïcode 日本"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":33,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["ünïcode 日本", "Ünïcode 日本"], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":34,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"], "ok": 0.9960159362549801, "post": true,"from":{"source":"inputs","line":35,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"], "ok": 0.9960159362549801, "post": true,"from":{"source":"inputs","line":36,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab", "babababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa"], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":37,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "ratio", "args": ["babababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa", "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":38,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "Foo"], "ok": [{"$object": "Hit", "attrs": {"title": "Foo Game", "url": "https://online-fix.me/games/100-Foo-Game.html", "ratio": 0.5454545454545454}}, {"$object": "Hit", "attrs": {"title": "Bar & Baz", "url": "https://online-fix.me/games/200-Bar.html", "ratio": {"$float": "0.0"}}}, {"$object": "Hit", "attrs": {"title": "Relative", "url": "https://online-fix.me/games/300-Relative.html", "ratio": {"$float": "0.0"}}}, {"$object": "Hit", "attrs": {"title": "Proto", "url": "https://online-fix.me/games/400-Proto.html", "ratio": 0.5}}], "post": true,"from":{"source":"inputs","line":39,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "Bar & Baz"], "ok": [{"$object": "Hit", "attrs": {"title": "Foo Game", "url": "https://online-fix.me/games/100-Foo-Game.html", "ratio": 0.11764705882352941}}, {"$object": "Hit", "attrs": {"title": "Bar & Baz", "url": "https://online-fix.me/games/200-Bar.html", "ratio": {"$float": "1.0"}}}, {"$object": "Hit", "attrs": {"title": "Relative", "url": "https://online-fix.me/games/300-Relative.html", "ratio": 0.11764705882352941}}, {"$object": "Hit", "attrs": {"title": "Proto", "url": "https://online-fix.me/games/400-Proto.html", "ratio": 0.14285714285714285}}], "post": true,"from":{"source":"inputs","line":40,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", ""], "ok": [{"$object": "Hit", "attrs": {"title": "Foo Game", "url": "https://online-fix.me/games/100-Foo-Game.html", "ratio": {"$float": "0.0"}}}, {"$object": "Hit", "attrs": {"title": "Bar & Baz", "url": "https://online-fix.me/games/200-Bar.html", "ratio": {"$float": "0.0"}}}, {"$object": "Hit", "attrs": {"title": "Relative", "url": "https://online-fix.me/games/300-Relative.html", "ratio": {"$float": "0.0"}}}, {"$object": "Hit", "attrs": {"title": "Proto", "url": "https://online-fix.me/games/400-Proto.html", "ratio": {"$float": "0.0"}}}], "post": true,"from":{"source":"inputs","line":41,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "  foo   game "], "ok": [{"$object": "Hit", "attrs": {"title": "Foo Game", "url": "https://online-fix.me/games/100-Foo-Game.html", "ratio": {"$float": "1.0"}}}, {"$object": "Hit", "attrs": {"title": "Bar & Baz", "url": "https://online-fix.me/games/200-Bar.html", "ratio": 0.23529411764705882}}, {"$object": "Hit", "attrs": {"title": "Relative", "url": "https://online-fix.me/games/300-Relative.html", "ratio": 0.25}}, {"$object": "Hit", "attrs": {"title": "Proto", "url": "https://online-fix.me/games/400-Proto.html", "ratio": 0.3076923076923077}}], "post": true,"from":{"source":"inputs","line":42,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "search_hits", "args": ["", "x"], "ok": [], "post": true,"from":{"source":"inputs","line":43,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["\n<html><body>\n<a href=\"https://uploads.online-fix.me/fix/123/\">download fix from server</a>\n<a href=\"/files\">other</a>\n</body></html>\n", "https://online-fix.me/games/100-Foo-Game.html"], "ok": "", "post": true,"from":{"source":"inputs","line":44,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["<a href='rel/fix'>Скачать фикс с сервера</a>", "https://online-fix.me/games/1.html"], "ok": "", "post": true,"from":{"source":"inputs","line":45,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["<a href='/dl'>СКАЧАТЬ ФИКС С СЕРВЕРА</a>", "https://online-fix.me/games/1.html"], "ok": "", "post": true,"from":{"source":"inputs","line":46,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["<a href='/dl'>download</a>", "https://online-fix.me/games/1.html"], "ok": "", "post": true,"from":{"source":"inputs","line":47,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["", "https://online-fix.me/"], "ok": "", "post": true,"from":{"source":"inputs","line":48,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "fix_link", "args": ["<a href=\"https://other.example/x\">Скачать фикс с сервера</a>", "https://online-fix.me/a/b.html"], "ok": "https://other.example/x", "post": true,"from":{"source":"inputs","line":49,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "listing_links", "args": ["\n<a href=\"../\">Parent</a>\n<a href=\"Fix%20Repair/\">Fix Repair/</a>\n<a href=\"Root.rar\">Root rar</a>\n<a href=\"sub/dir\">Dir link</a>\n<a href=\"dir2/\">dir2/</a>\n<a href=\"file.ZIP\">zip</a>\n<a href=\"archive.7z?x=1#frag\">7z</a>\n<a href=\"notes.txt\">txt</a>\n<a href=\"https://uploads.online-fix.me/a/b.rar\">abs</a>\n", "https://uploads.online-fix.me/fix/"], "ok": {"$tuple": [["https://uploads.online-fix.me/fix/Fix%20Repair/", "https://uploads.online-fix.me/fix/dir2/"], ["https://uploads.online-fix.me/fix/Root.rar", "https://uploads.online-fix.me/fix/file.ZIP", "https://uploads.online-fix.me/fix/archive.7z?x=1#frag", "https://uploads.online-fix.me/a/b.rar"]]}, "post": true,"from":{"source":"inputs","line":50,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "listing_links", "args": ["\n<a href=\"../\">Parent</a>\n<a href=\"Fix%20Repair/\">Fix Repair/</a>\n<a href=\"Root.rar\">Root rar</a>\n<a href=\"sub/dir\">Dir link</a>\n<a href=\"dir2/\">dir2/</a>\n<a href=\"file.ZIP\">zip</a>\n<a href=\"archive.7z?x=1#frag\">7z</a>\n<a href=\"notes.txt\">txt</a>\n<a href=\"https://uploads.online-fix.me/a/b.rar\">abs</a>\n", "https://uploads.online-fix.me/fix/index.html"], "ok": {"$tuple": [["https://uploads.online-fix.me/fix/Fix%20Repair/", "https://uploads.online-fix.me/fix/dir2/"], ["https://uploads.online-fix.me/fix/Root.rar", "https://uploads.online-fix.me/fix/file.ZIP", "https://uploads.online-fix.me/fix/archive.7z?x=1#frag", "https://uploads.online-fix.me/a/b.rar"]]}, "post": true,"from":{"source":"inputs","line":51,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "listing_links", "args": ["", "https://uploads.online-fix.me/"], "ok": {"$tuple": [[], []]}, "post": true,"from":{"source":"inputs","line":52,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "listing_links", "args": ["<a href='/x/'>d</a><a href='/x.tar.gz'>not</a>", "http://h/base"], "ok": {"$tuple": [[], []]}, "post": true,"from":{"source":"inputs","line":53,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], ""], "ok": {"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, "post": true,"from":{"source":"inputs","line":54,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], "Portal"], "ok": {"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, "post": true,"from":{"source":"inputs","line":55,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], "Nothing"], "ok": {"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, "post": true,"from":{"source":"inputs","line":56,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[], ""], "ok": null, "post": true,"from":{"source":"inputs","line":57,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[], "x"], "ok": null, "post": true,"from":{"source":"inputs","line":58,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}], "2"], "ok": {"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, "post": true,"from":{"source":"inputs","line":59,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "A", "url": "u", "ratio": 0.0}}], ""], "ok": null, "post": true,"from":{"source":"inputs","line":60,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "A", "url": "u", "ratio": 0.499}}], ""], "ok": null, "post": true,"from":{"source":"inputs","line":61,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"ratio": 0.9}], ""], "error": "AttributeError: 'dict' object has no attribute 'ratio'", "post": true,"from":{"source":"inputs","line":62,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], ""], "ok": {"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, "post": true,"from":{"source":"inputs","line":63,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied"}], "ok": true, "post": true,"from":{"source":"inputs","line":64,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied"], "ok": true, "post": true,"from":{"source":"inputs","line":65,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied\\missing"}], "ok": false, "post": true,"from":{"source":"inputs","line":66,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}
+{"fn": "applied", "args": [""], "ok": false, "post": true,"from":{"source":"inputs","line":67,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"}}

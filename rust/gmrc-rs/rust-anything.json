@@ -1,0 +1,121 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "gmrc.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "gmrc-rs",
+  "exports": [
+    {
+      "name": "manifest_url",
+      "file": "gmrc.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "host",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "CDN_HOSTS[0]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "request_code",
+      "file": "gmrc.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "TIMEOUT"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fetch_manifest",
+      "file": "gmrc.py",
+      "line": 140,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "TIMEOUT"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Service",
+      "file": "gmrc.py",
+      "line": 52,
+      "reason": "class: decorated with `@dataclass`, public class attribute `agent`, public class attribute `retry_after`, public class attribute `url`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

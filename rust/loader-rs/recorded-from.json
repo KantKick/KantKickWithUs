@@ -1,0 +1,60 @@
+{
+  "unit": "loader/",
+  "files": 3,
+  "fingerprint": "25d9e8c9c788c679",
+  "file_sha256": {
+    "loader/build.py": "a8393fb6dc582c4983d18238553a4a76e34cdc8f7031b838702773b424b395c6",
+    "loader/coldloader.c": "34fa6d816af17f342b093204e0c9eba7f4cdea738da5642bcff60e1bc333c9ee",
+    "prep.py": "d216f98b802b3629cb8f918f545fcbc1db82769b413d7e688c411a3123cba09b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 5,
+  "cases_hash": "bb9cabeab045872d",
+  "coverage": {
+    "lines": 114,
+    "reached": 77,
+    "files": [
+      {
+        "file": "loader/build.py",
+        "lines": 114,
+        "reached": 77,
+        "missed": "94-95, 97, 99-101, 103-104, 121, 152-154, 173-174, 177-179, 181-182, 189, 194, 199-206, 208-214, 218"
+      }
+    ]
+  },
+  "generated": 5,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/loader-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/loader-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

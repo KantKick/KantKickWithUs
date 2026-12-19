@@ -1,0 +1,10 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- upload hosts ----------------------------------------------
+  .. ok  fileditch  https:[..]new.fileditch.com
+  .. ok  0807       https:[..]0807.st
+  .. ok  dropdrive  https:[..]dropdrive.rip
+  .. ok  vikingfile https:[..]vikingfile.com
+  .. ok  filesyard  https:[..]filesyard.com
+  .. ok  origrid    https:[..]origrid.io
+  .. --  mocha      https:[..]mocha.my
+  ..     its API docs are rendered in the browser rather than served, and its upload endpoint ([..]api[..]files[..]transfers) answers 401 without an account. There is no published request body to implement against, and a guessed one is a request that cannot work.

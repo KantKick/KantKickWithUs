@@ -1,0 +1,220 @@
+{
+  "schema": "rust-anything-cases/1",
+  "original": {
+    "runtime": "python Python 3.14.3"
+  },
+  "cases": {
+    "app-help": {
+      "digest": "e2a494ab1592b4f4f8f31851ec1417cb25c64c432680bad242855c66b69270ef",
+      "wild": []
+    },
+    "archive-help": {
+      "digest": "419e1fddf8e6f0c392dba6fffec24ec24e66aecbb2908e8903939bf3fcaea6c5",
+      "wild": []
+    },
+    "auth-help": {
+      "digest": "60d2b70c9edcb5ca752752ac638071582df7b652dc1e5622d795aaac2ac092a7",
+      "wild": []
+    },
+    "auto-help": {
+      "digest": "c53d33e1870cb126d8e774ed2d3c2378255c2a121f1ec4debe394a1e8d14c6da",
+      "wild": []
+    },
+    "autopatch-help": {
+      "digest": "b6f7a6a87387b7297d1b9b883cead0e9b434fd260cb6921f4663b1a00405bab5",
+      "wild": []
+    },
+    "batch-help": {
+      "digest": "c2be940e504f83b2ea0d89c6aad1052f52bc5cc3ef03cde4cfb8ecf22e2fc341",
+      "wild": []
+    },
+    "config-help": {
+      "digest": "d97bec70f8657a22474169c110e7fb01be003d769374aa8526a1a9e6d76a9f85",
+      "wild": []
+    },
+    "crack-help": {
+      "digest": "319b9ecc27334ee74f616e85503434be712232f4c7225e4ab35af16f8a013c4d",
+      "wild": []
+    },
+    "csrin-help": {
+      "digest": "04f80fc6af6138d61d22bd87f3f634392a78000b9ef0c23b677c06d4fdce42bb",
+      "wild": []
+    },
+    "depots-help": {
+      "digest": "9b6bde437b24f3bc08f6afaa60d51c1d217cbb8493c54f7b900dd316bd7a857e",
+      "wild": []
+    },
+    "describe-dir": {
+      "digest": "65245c678730503846510f15824a8b0161078ce4905119f110b90e260183eb0b",
+      "wild": []
+    },
+    "describe-help": {
+      "digest": "b0bcbe0fed72ba5fab799fc499d50d0898b2901d14a60e7c8fb60f29d985dd8b",
+      "wild": []
+    },
+    "describe-lua": {
+      "digest": "0740ac1c6b4795f4c9759211e74ba291e55a55e66f0a95c1d12af0b1fd08943b",
+      "wild": []
+    },
+    "describe-lua-json": {
+      "digest": "7d6ac863b60cab3290a18ef8119952594873589711e135e69c88248cad4a65d9",
+      "wild": []
+    },
+    "describe-lua-quiet": {
+      "digest": "7b4ac2216690516eae9f46fcb253fcede3fcdbe3da78a0bd607a40a23fb95861",
+      "wild": []
+    },
+    "describe-missing": {
+      "digest": "1ccb3fcffda0e217394bd569dc1f47d1d2759b2985671f67b48f221970e455d7",
+      "wild": []
+    },
+    "describe-unicode-missing": {
+      "digest": "5f923d9d2d7d04927e209ae9a6625f01dcf9d50f9c0d4853dee87085c1a1df7a",
+      "wild": []
+    },
+    "download-help": {
+      "digest": "f7fe7881d6a2446960af13273e3168e728d1b8f2124f78e7e96eb25414c735c6",
+      "wild": []
+    },
+    "entitlement-help": {
+      "digest": "36d0ba680788aa6a9df8cedcf021ab2fc9aa4c7b11503af193f154e65c5c5dad",
+      "wild": []
+    },
+    "fix-help": {
+      "digest": "c39e73506651b99901d75ade213adecbad630a8e0adaea4c8a788dd1ebf4711b",
+      "wild": []
+    },
+    "fixapply-help": {
+      "digest": "b6a46b2085d8c79b36b4ac1e7153ac0909f977197ae7815189ca329fd9fc8bf1",
+      "wild": []
+    },
+    "fixes-applied": {
+      "digest": "99970ab2cc68c3ea9cb84d461a1cb690a202ef9d0fdf6fab8df9c15101a9709e",
+      "wild": []
+    },
+    "fixes-applied-json": {
+      "digest": "5e673441fa286a02ae2aab4b29aabaf5bea46250a8941712c0508b6708e40283",
+      "wild": []
+    },
+    "fixes-help": {
+      "digest": "023d037a69f9894bcfe86f0073c109d72771024ce3f6522bb5f2c3ec11dc403d",
+      "wild": []
+    },
+    "get-help": {
+      "digest": "d902deedc67dadfe26ba36cefbc34db133e052410a941f23ceb423f835dd8d91",
+      "wild": []
+    },
+    "getraw-help": {
+      "digest": "50582bb4cb0ccfe8f9336b257908387421c23383a3d212b35882ba2de53574be",
+      "wild": []
+    },
+    "harvest-help": {
+      "digest": "71a1df94fbd7b450627697a4bdaaa4201bbc8d43d41d902dd0545e92ec8f95a7",
+      "wild": []
+    },
+    "help": {
+      "digest": "b6ae74fe796c7af896c4e65f272e4e9374dd8a53bc9a392b84e38e6b98113803",
+      "wild": []
+    },
+    "info-help": {
+      "digest": "37771cb3d2762c2add2df3833daf43c35faef4dc63980de896657692641a636f",
+      "wild": []
+    },
+    "library-help": {
+      "digest": "e7cafb4da77a1b0886732ae0b04622bd3efbb91eaf1f3f3eb2ed0a4b3b413f00",
+      "wild": []
+    },
+    "licenses-help": {
+      "digest": "b93ff37d168819b3441fde6550f8a9500ef40bb0a0ca2cb69942a303f834952d",
+      "wild": []
+    },
+    "luatools-help": {
+      "digest": "6c51eada1182977220840014be1dcdcca8dd9f6624e8edacf3a0c6843a43c1d4",
+      "wild": []
+    },
+    "noargs": {
+      "digest": "bbe9544b8dfe67cb880cfbe458feba887e81fc28360c0f410e6decb60fecbd5b",
+      "wild": []
+    },
+    "onlinefix-help": {
+      "digest": "c9450c20409e8cfdfb7b2d314ce10a0d834377980e6e37f26ff07c2a8207631f",
+      "wild": []
+    },
+    "owned-help": {
+      "digest": "5be043bd6d25a4351f324757db4410706071dc1cb6e8244799601189d065e2e2",
+      "wild": []
+    },
+    "plan-help": {
+      "digest": "019e8853ebe51c90e7b9a268f488aebd2c6ea1cc8f2373087be3f308ede8e92b",
+      "wild": []
+    },
+    "probe-help": {
+      "digest": "962e92450cb930ea0f18aa1463d28b48c6830445ac79651bfcfc8d57369521b1",
+      "wild": []
+    },
+    "provider-help": {
+      "digest": "bb837847a78e4930b4922a58e05228853c30766658809a1a04bf0a6941fb08a2",
+      "wild": []
+    },
+    "scan-empty": {
+      "digest": "ccd45b47af5ec29262478164e60a9b46e6ac844cb7701c1699c9d328f9a46b73",
+      "wild": []
+    },
+    "scan-game": {
+      "digest": "be954cc18a1b5770d61b9669dbd16d9e4dcf2a9f97e80ac326aedf73855d0dfb",
+      "wild": []
+    },
+    "scan-game-json": {
+      "digest": "692869f12bbcf275c7ef1504f73956aa5e8c002d4d2f00639c3ca5dd28385aaf",
+      "wild": []
+    },
+    "scan-help": {
+      "digest": "89cc858a44179ffdae131632976628fe887801af6d0d31e273e889c6aa22a0e4",
+      "wild": []
+    },
+    "scan-missing": {
+      "digest": "87b41da0473524f17f4d26c677d30f66765f2313df162baac483ceba7336f940",
+      "wild": []
+    },
+    "scan-noargs": {
+      "digest": "78b46379dfd3210a2323d72cc940459d5b645ee937abf2e1e101f8747142c757",
+      "wild": []
+    },
+    "search-help": {
+      "digest": "79fd2cacb1204c659d8a64c2455ba208d5789f7e078da077f432e67b5cbf0715",
+      "wild": []
+    },
+    "tools-help": {
+      "digest": "59a59f280649354dde7b10bd91d8b17275c30050001ac6ba5789b8b710216944",
+      "wild": []
+    },
+    "tui-help": {
+      "digest": "71cdd9dcb85b5c7b95670d8fa68b5027ebaaa053a6ac8447ef5a3829f7089fbe",
+      "wild": []
+    },
+    "upload-help": {
+      "digest": "1abe5bfb6a35288d419ee4ae2e2c2195febed0776ee2064afa8da96cb27cec41",
+      "wild": []
+    },
+    "upload-hosts": {
+      "digest": "57e53f6430c28adbcb616d268d8ab809bed63a5906d7ad8d6cab4ce46da36ada",
+      "wild": []
+    },
+    "upload-noargs": {
+      "digest": "969baed152b5b5e9f1e12b1e7e06369abb0d7df167d8937c69df03675e650f5d",
+      "wild": []
+    },
+    "verify-help": {
+      "digest": "6aab37fdbfaede7bb833be55ffce8450c89520b296ceca42e4b433eea8fabc95",
+      "wild": []
+    },
+    "version": {
+      "digest": "758d8f39fdaa5ccc388217750e191ebebef6b2ccc50b8c3d8e82f6a226f2954d",
+      "wild": []
+    },
+    "web-help": {
+      "digest": "684e2c017e91ce94dd91eea6000dbc012f9b483c3c4065ba472402f9cf57ec79",
+      "wild": []
+    }
+  }
+}

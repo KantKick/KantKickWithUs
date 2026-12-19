@@ -1,0 +1,55 @@
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\basic"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\basic"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\settings_appid"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\settings_appid"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\replaced"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\replaced"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\probed"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\probed"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\no_backup_file"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\no_backup_file"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\dir_entry"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\dir_entry"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\backups_only"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\backups_only"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\missing_file"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\missing_file"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\outside"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\outside"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\outside_backup"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\outside_backup"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\legacy"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\legacy"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\corrupt"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\corrupt"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\non_dict"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\non_dict"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\empty_journal"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\empty_journal"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\bad_appid"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\bad_appid"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\zero_appid"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\zero_appid"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\unicode"}]}
+{"fn": "collect", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\unicode"]}
+{"fn": "collect", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\crackzip-rs\\fixtures\\nope"}]}
+{"fn": "collect", "args": ["not a directory"]}
+{"fn": "collect", "args": [""]}
+{"fn": "collect", "args": [null]}
+{"fn": "collect", "args": [5]}
+{"fn": "collect", "args": [[1]]}
+{"fn": "collect", "args": [{}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "entries": [], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 620, "entries": [{"$object": "Entry", "attrs": {"arcname": "a.dll", "source": {"$path": "C:\\game\\a.dll"}, "sha256": "aa", "size": 12}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 620, "entries": [{"$object": "Entry", "attrs": {"arcname": "a.dll", "source": {"$path": "C:\\game\\a.dll"}, "sha256": "aa", "size": 12, "replaces": "", "original_sha256": ""}}, {"$object": "Entry", "attrs": {"arcname": "b.dll", "source": {"$path": "C:\\game\\b.dll"}, "sha256": "bb", "size": 34, "replaces": "b.dll", "original_sha256": "orig"}}, {"$object": "Entry", "attrs": {"arcname": "c.dll", "source": {"$path": "C:\\game\\c.dll"}, "sha256": "cc", "size": 0, "replaces": "c.dll"}}, {"$object": "Entry", "attrs": {"arcname": "d.dll", "source": {"$path": "C:\\game\\d.dll"}, "sha256": "dd", "size": 5, "original_sha256": "onlyorig"}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 620, "entries": [{"$object": "Entry", "attrs": {"arcname": "", "source": {"$path": "C:\\game\\"}, "sha256": "", "size": 1}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "entries": [{"$object": "Entry", "attrs": {"arcname": "файл.dll", "source": {"$path": "C:\\game\\файл.dll"}, "sha256": "ff", "size": 7, "replaces": "файл.dll", "original_sha256": "00"}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 1, "entries": [{"$object": "Entry", "attrs": {"arcname": "a.dll", "source": {"$path": "C:\\game\\a.dll"}, "sha256": "aa", "size": 2, "replaces": "a.dll", "original_sha256": ""}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"entries": [{"$object": "Entry", "attrs": {"arcname": "a.dll", "source": {"$path": "C:\\a.dll"}, "sha256": "aa", "size": 1}}]}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "entries": [{"$object": "Entry", "attrs": null}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "entries": [{"$object": "Entry", "attrs": {"arcname": "a"}}], "problems": ""}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "problems": []}}]}
+{"fn": "manifest", "args": [{"$object": "Crack", "attrs": {"appid": 0, "entries": "nope"}}]}
+{"fn": "manifest", "args": [5]}
+{"fn": "manifest", "args": [null]}
+{"fn": "manifest", "args": [{}]}

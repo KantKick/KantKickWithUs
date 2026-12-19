@@ -1,0 +1,19 @@
+usage: zaku download [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                     [--engine {aria2,surge,builtin,auto}]
+                     [--connections CONNECTIONS] [--name FILE] [--force]
+                     URL [URL ...]
+
+positional arguments:
+  URL
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --engine {aria2,surge,builtin,auto}
+  --connections CONNECTIONS
+  --name FILE           the output filename, for a single URL
+  --force               fetch even when the destination already has bytes

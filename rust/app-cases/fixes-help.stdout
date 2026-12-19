@@ -1,0 +1,96 @@
+usage: zaku fixes [-h] [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                  [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                  [--steam-home STEAM_HOME] [--tag SLUG] [--search TEXT]
+                  [--applied] [--os OS] [--all-platforms] [--ryuu]
+                  [--ryuu-key KEY] [--ryuu-request KIND] [--ryuu-branch NAME]
+                  [--hvauto] [--crakfiles] [--out DIR] [--slot NAME]
+                  [--dry-run] [--json] [--quiet] [--steam-root STEAM_ROOT]
+                  [--fetch] [--login] [--for-lua LUA] [--from ZIP]
+                  [game]
+
+positional arguments:
+  game                  an app id or a game name; or, with --applied, a game
+                        directory to read applied fixes out of
+
+options:
+  -h, --help            show this help message and exit
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --tag SLUG            every game carrying this tag slug, e.g. online-fix,
+                        ubisoft, voices38-crack
+  --search TEXT         substring of name or appid, across the whole catalogue
+  --applied             read this game directory's fix records instead of
+                        asking the service. Writes nothing and uses no network
+  --os OS               with --fetch: keep only the depots whose name says
+                        they hold content for this platform. A depot whose
+                        name carries no platform word is kept
+  --all-platforms       with --fetch: keep every platform's depots
+  --ryuu                ask Ryuu instead of lua.tools, and download the fix it
+                        has for this app id, from its public catalogue. The
+                        catalogue needs no login; the archive does, so this
+                        needs a session cookie (`zaku auth ryuu --cookie`) or
+                        an API key (`ZY_RYUU_KEY`, `--ryuu-key`)
+  --ryuu-key KEY        with --ryuu: an API key, sent as X-Auth-Key instead of
+                        (or beside) the session cookie. Defaults to
+                        `ZY_RYUU_KEY` in the environment, then a key stored
+                        with `zaku auth ryuu --key`. Never printed
+  --ryuu-request KIND   with --ryuu: ask Ryuu to generate instead of
+                        downloading. 'update' asks for the fix of the build
+                        Steam serves now, 'game' asks for a title it does not
+                        list, 'branch' asks for a non-public branch (--ryuu-
+                        branch). All three are rate limited and sent only when
+                        asked for; --dry-run says which URL would go
+  --ryuu-branch NAME    with --ryuu-request: the branch name, for 'branch'. A
+                        branch is not a build id and not a platform tag
+  --hvauto              ask KoriaPolis[..]HVAuto instead: a public JSON catalogue
+                        keyed by build id, as a backup source. Readable with
+                        no credential, and **not fetchable** -- 107 of its 108
+                        links are on buzzheavier, behind a Cloudflare
+                        interstitial. It lists them and says so
+  --crakfiles           ask KoriaPolis[..]CrakFiles instead: a public JSON
+                        catalogue keyed by build id, with the cs.rin.ru post
+                        each fix came from. Fetches from pixeldrain and
+                        verifies the host's sha256; 43 of its 48 archives are
+                        rar[..]7z, which this tool names rather than opens
+  --out DIR             where --ryuu[..]--hvauto[..]--crakfiles writes the archive
+                        (default: this directory). Only used with those
+  --slot NAME           with a fix source, only this slot: 'fix' or
+                        'manifest'. Ryuu, HVAuto and CrakFiles publish
+                        archives and no lua pinning a build, so only 'fix' is
+                        fetchable and 'manifest' is refused with the reason
+                        rather than quietly fetching the other one. With
+                        --fetch it means 'fetch this one and stop': 'fix'
+                        grabs the archive without downloading the build it was
+                        made for, and 'manifest' grabs the lua alone
+  --dry-run             with --ryuu[..]--hvauto[..]--crakfiles, say which archive
+                        would be fetched and where; with --fetch, rehearse the
+                        whole workflow -- which lua, which build, which zip --
+                        and stop. Every other shape of this command writes
+                        nothing already
+  --json
+  --quiet
+  --steam-root STEAM_ROOT
+                        the Steam install holding config[..]stplug-in[..], if it is
+                        not named by ZY_STEAM_ROOT
+  --fetch               with a game: download the build this fix was made for,
+                        then apply it, in that order. Takes the fix's lua from
+                        --for-lua, from config[..]stplug-in[..], or from the
+                        service; and the zip from --from or the service
+  --login               with --fetch, download as the logged-in account
+                        instead of anonymously. For a depot whose manifest
+                        file is not enough on its own -- which is an app
+                        access token, not an entitlement. Credentials come
+                        from --steam-user[..]--steam-pass,
+                        ZC_STEAM_USER[..]ZC_STEAM_PASS, or ~[..].steam[..]credentials;
+                        a flag is visible to every process on the box, so
+                        prefer the file or the environment
+  --for-lua LUA         the fix's own lua, pinning the build it was made for.
+                        Used by --fetch and by `zaku fixapply`
+  --from ZIP            a fix archive you already have, for --fetch

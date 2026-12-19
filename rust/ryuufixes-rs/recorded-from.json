@@ -1,0 +1,57 @@
+{
+  "unit": "ryuufixes.py",
+  "files": 4,
+  "fingerprint": "82141c12253149f5",
+  "file_sha256": {
+    "fixauth.py": "f84236236c999c1d46fdf44ab420713d01d3859385d704d9aa21ee0340277600",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "luatoolsauth.py": "f133f45e86cd7ef7d7873fc0090e7c16eba438a193ce8968da45660e51dc7b9c",
+    "ryuufixes.py": "7551f5aacd77e1d17f0587eb8d95734b32b62d777a0bed09583a9cefa6dd21e1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 12,
+  "cases_hash": "7f4edef9b21e4e6d",
+  "coverage": {
+    "lines": 327,
+    "reached": 81,
+    "files": [
+      {
+        "file": "ryuufixes.py",
+        "lines": 327,
+        "reached": 81,
+        "missed": "142, 147, 157-160, 162, 165-168, 180-182, 199, 231-236, 238-240, 245-250, 252-257, 261-273, 288-299, 306-309, 316-320, 333-339, 341-342, 354-361, 376-381, 406-413, 418-434, 445-452, 465-466, 470, 484-486, 489-490, 494, 530-537, 541-543, 545-546, 549-550, 583-588, 593-610, 659-661, 665-669, 677, 679-683, 687-689, 693, 695-699, 701-705, 707-713, 715-717, 722, 724-730, 732, 734-740, 742-749, 751-759, 763"
+      }
+    ]
+  },
+  "generated": 12,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/ryuufixes-rs"
+    ],
+    "cwd": "../.."
+  }
+}

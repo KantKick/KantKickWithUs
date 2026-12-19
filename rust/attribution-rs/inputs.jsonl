@@ -1,0 +1,8 @@
+{"fn": "credit_text", "args": [""]}
+{"fn": "credit_text", "args": ["0.1.0"]}
+{"fn": "credit_text", "args": [" 1.2.3 "]}
+{"fn": "credit_text", "args": ["\u03b2-\u7248\u672c"]}
+{"fn": "write", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/attribution-rs/fixtures/fresh"}]}
+{"fn": "write", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/attribution-rs/fixtures/newdir"}]}
+{"fn": "write", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/attribution-rs/fixtures/existing"}]}
+{"fn": "write", "args": [123]}

@@ -1,0 +1,184 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "batch.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "batch-rs",
+  "exports": [
+    {
+      "name": "read_apps",
+      "file": "batch.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "human",
+      "file": "batch.py",
+      "line": 530,
+      "params": [
+        {
+          "name": "count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bar",
+      "file": "batch.py",
+      "line": 541,
+      "params": [
+        {
+          "name": "fraction",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "18"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render_table",
+      "file": "batch.py",
+      "line": 560,
+      "params": [
+        {
+          "name": "jobs",
+          "ts_type": "jobs_mod.Job[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "outcome_for",
+      "file": "batch.py",
+      "line": 689,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "jobs_mod.Job",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "app",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Outcome",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summarise",
+      "file": "batch.py",
+      "line": 721,
+      "params": [
+        {
+          "name": "outcomes",
+          "ts_type": "Outcome[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "make_worker",
+      "file": "batch.py",
+      "line": 263,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "run",
+      "file": "batch.py",
+      "line": 640,
+      "reason": "calls its parameter `cancel`: a callable"
+    },
+    {
+      "name": "print_report",
+      "file": "batch.py",
+      "line": 731,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "free_space_for",
+      "file": "batch.py",
+      "line": 802,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "Options",
+      "file": "batch.py",
+      "line": 109,
+      "reason": "class: decorated with `@dataclass`, public class attribute `apply_fix`, public class attribute `apply_fixes`, public class attribute `apply_game_fixes`, public class attribute `branch`, public class attribute `depotdownloader_exe`, public class attribute `dry_run`, public class attribute `estimate`, public class attribute `extra`, public class attribute `fix_lookup`, public class attribute `fix_options`, public class attribute `fix`, public class attribute `free_space`, public class attribute `include_shared`, public class attribute `load_info`, public class attribute `max_threads`, public class attribute `resolve`, public class attribute `root`, public class attribute `steamcmd_exe`, public class attribute `validate`, public class attribute `via`, special method `__post_init__`"
+    },
+    {
+      "name": "Outcome",
+      "file": "batch.py",
+      "line": 192,
+      "reason": "class: decorated with `@dataclass`, public class attribute `app`, public class attribute `appid`, public class attribute `bytes_on_disk`, public class attribute `depots`, public class attribute `dest`, public class attribute `detail`, public class attribute `detected`, public class attribute `emulated`, public class attribute `fix_detail`, public class attribute `fix_reason`, public class attribute `fix_state`, public class attribute `fixes_applied`, public class attribute `fixes_found`, public class attribute `fixes_reason`, public class attribute `log`, public class attribute `name`, public class attribute `reason`, public class attribute `seconds`, public class attribute `state`, public class attribute `unpacked`"
+    },
+    {
+      "name": "Display",
+      "file": "batch.py",
+      "line": 590,
+      "reason": "class: public attribute `stream`, public attribute `tty`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

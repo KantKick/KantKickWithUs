@@ -1,0 +1,17 @@
+usage: zaku entitlement [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                        [--force] [--steam-root STEAM_ROOT]
+                        [{status,install,remove}]
+
+positional arguments:
+  {status,install,remove}
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --force               replace an existing install
+  --steam-root STEAM_ROOT
+                        the Steam install to act on

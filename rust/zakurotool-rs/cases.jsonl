@@ -1,0 +1,38 @@
+{"fn": "launcher_in", "args": [{"$path": "/"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "notes.txt"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": ""}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "a/../b/./c.txt"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "src/main.py"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "."}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "dir/"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": null, "post": true}
+{"fn": "launcher_in", "args": [{"$path": ".hidden"}], "ok": null, "post": true}
+{"fn": "interpreter", "args": [{"$path": "notes.txt"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": ""}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "src/main.py"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": ".hidden"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "."}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "dir/"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "/"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "a/../b/./c.txt"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "interpreter", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/cmd"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\cmd\\zakuro-tool.cmd"}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/exe"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\exe\\zakuro-tool.exe"}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/run"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\run\\run.cmd"}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/pymod"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\pymod\\python -m autopatcher"}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/multi"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\multi\\zakuro-tool.cmd"}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/order"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\order\\run.cmd"}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/empty"}], "ok": null, "post": true,"from":{"source":"inputs","line":7,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/venv"}], "ok": null, "post": true,"from":{"source":"inputs","line":8,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/cmd/"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\cmd\\zakuro-tool.cmd"}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/cmd/zakuro-tool.cmd"}], "ok": null, "post": true,"from":{"source":"inputs","line":10,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "launcher_in", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/nope"}], "ok": null, "post": true,"from":{"source":"inputs","line":11,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/venv"}], "ok": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\venv\\.venv\\Scripts\\python.exe"], "post": true,"from":{"source":"inputs","line":12,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/venv_and_cmd"}], "ok": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\venv_and_cmd\\.venv\\Scripts\\python.exe"], "post": true,"from":{"source":"inputs","line":13,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/venv_run"}], "ok": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\venv_run\\.venv\\Scripts\\python.exe"], "post": true,"from":{"source":"inputs","line":14,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/cmd"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true,"from":{"source":"inputs","line":15,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/empty"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true,"from":{"source":"inputs","line":16,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/nope"}], "ok": ["C:\\Windows\\py.EXE", "-3"], "post": true,"from":{"source":"inputs","line":17,"file":"rust/zakurotool-rs/inputs.jsonl"}}
+{"fn": "interpreter", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/zakurotool-rs/fixtures/venv/"}], "ok": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\zakurotool-rs\\fixtures\\venv\\.venv\\Scripts\\python.exe"], "post": true,"from":{"source":"inputs","line":18,"file":"rust/zakurotool-rs/inputs.jsonl"}}

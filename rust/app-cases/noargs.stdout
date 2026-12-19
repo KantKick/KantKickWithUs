@@ -1,0 +1,63 @@
+usage: zaku [-h] [--version] [--config CONFIG] COMMAND ...
+
+Download Steam depot contents by app id or manifest.
+
+positional arguments:
+  COMMAND
+    info           show depots and manifests
+    search         find an app id from a game name
+    probe          work out which app a folder is
+    owned          list installed apps
+    harvest        dump installed manifests as JSON
+    licenses       what the logged-in account holds
+    depots         fetch specific depot manifests (DepotDownloader)
+    app            fetch what the licence points at (SteamCMD)
+    verify         re-check a downloaded depot
+    batch          run a list of apps through the queue
+    describe       read a .lua or .manifest and print its plan
+    luatools       download a LuaTools package (a .zip, a folder, a .lua or a
+                   .manifest), one process per depot
+    get            app id -> depot contents on disk
+    getraw         explicit depot:manifest pairs -> contents on disk, no lua
+                   or package needed
+    plan           print what `get` would do, and stop
+    auto           download, patch and fix, in that order, for one app
+    provider       list manifest sources and their state
+    entitlement    the entitlement component: install, report, remove
+    fixes          what fixes exist for a title or a tag (read-only, needs no
+                   account)
+    auth           the credentials the fix sources need: status, store one,
+                   remove one
+    fixapply       drop a fix's files into a game directory. One-way, and
+                   recorded
+    onlinefix      install a prebuilt online fix from online-fix.me: search,
+                   download, unpack, and put it in a game folder
+    csrin          browse cs.rin.ru: search threads, read one, and queue its
+                   attachments and mirrors
+    download       fetch URLs with aria2, Surge or the built-in engine: a
+                   queue, resumed, one failure never stopping the rest
+    tools          install or report on tools
+    library        what this machine has fetched
+    config         where this tool reads its settings from
+    upload         send a file to one or more public file hosts
+    archive        pack a patched game folder into an archive
+    web            serve the browser interface on loopback
+    tui            the same front end in a terminal, with no browser
+    scan           report what a game needs, and change nothing
+    fix            act on what `zaku prep` detected, or undo it
+    crack          package a patched game as a zip: the patch, not the 3.65 GB
+    autopatch      put gbe_fork in a game and say whether it worked. `zaku
+                   fix` is the one that unpacks SteamStub, loads the client
+                   through a proxy, or undoes
+
+options:
+  -h, --help       show this help message and exit
+  --version        show program's version number and exit
+  --config CONFIG  JSON file of defaults. Searched for when not given:
+                   ZAKURO_CONFIG, then the platform config home (see `zaku
+                   config`), then .[..]config.json. Command-line flags always
+                   win.
+
+Downloads only what the logged-in account is entitled to. Credentials come
+from --steam-user[..]--steam-pass, ZC_STEAM_USER[..]ZC_STEAM_PASS, or
+~[..].steam[..]credentials -- never from the config file.

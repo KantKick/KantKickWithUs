@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "appid": 1,
+  "fix_id": "escape",
+  "title": "Escape",
+  "applied_at": "2026-01-01",
+  "source": "s",
+  "manifests": [],
+  "files": [
+    {
+      "relative_path": "../outside.txt",
+      "action": "added",
+      "hash_after": "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+      "relative_path": "inside.dll",
+      "action": "added",
+      "hash_after": "sha256:106b086224a4d945eae25f7be3805a931a873270326dd868b0e41f71ee9fff72"
+    }
+  ]
+}

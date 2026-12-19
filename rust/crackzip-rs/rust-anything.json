@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "crackzip.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "crackzip-rs",
+  "exports": [
+    {
+      "name": "collect",
+      "file": "crackzip.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Crack",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "manifest",
+      "file": "crackzip.py",
+      "line": 221,
+      "params": [
+        {
+          "name": "crack",
+          "ts_type": "Crack",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "build",
+      "file": "crackzip.py",
+      "line": 246,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "Entry",
+      "file": "crackzip.py",
+      "line": 54,
+      "reason": "class: decorated with `@dataclass`, public class attribute `arcname`, public class attribute `original_sha256`, public class attribute `replaces`, public class attribute `sha256`, public class attribute `size`, public class attribute `source`"
+    },
+    {
+      "name": "Crack",
+      "file": "crackzip.py",
+      "line": 66,
+      "reason": "class: `@property` method `ok`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `entries`, public class attribute `problems`"
+    }
+  ],
+  "allocator": "rusty_alloc"
+}

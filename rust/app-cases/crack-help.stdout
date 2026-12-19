@@ -1,0 +1,12 @@
+usage: zaku crack [-h] [--zip PATH] [--dry-run] [--quiet] [--json] game
+
+positional arguments:
+  game        a game directory that `zaku fix` has patched
+
+options:
+  -h, --help  show this help message and exit
+  --zip PATH  where to write the zip. Default: crack-<appid>.zip beside the
+              game, outside it
+  --dry-run   say what would go in it, and write nothing
+  --quiet     print the outcome only, not the per-file narration
+  --json      machine-readable on stdout; everything else on stderr

@@ -1,0 +1,8 @@
+usage: zaku library [-h] [--app APPID] [--paths] [--json]
+
+options:
+  -h, --help   show this help message and exit
+  --app APPID  every fetch of one app, oldest first, rather than the latest
+               one
+  --paths      resolve each recorded folder and say whether it is still there
+  --json       machine-readable on stdout; everything else on stderr

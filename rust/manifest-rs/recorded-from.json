@@ -1,0 +1,59 @@
+{
+  "unit": "manifest.py",
+  "files": 2,
+  "fingerprint": "2529136b3083b066",
+  "file_sha256": {
+    "luatools.py": "372f341101cb4e7101425476d50f4ec5a3c26c44598c76b07dbca248a6cc62d7",
+    "manifest.py": "fe94ef516c02e4f233ac5982133c78fe14771952e268fb8521835093e7afb5cc"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 242,
+  "cases_hash": "e551034507fa2b2c",
+  "coverage": {
+    "lines": 163,
+    "reached": 147,
+    "files": [
+      {
+        "file": "manifest.py",
+        "lines": 163,
+        "reached": 147,
+        "missed": "78-84, 113-114, 216-217, 220, 242-243, 258, 278"
+      }
+    ]
+  },
+  "generated": 242,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\manifest-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\manifest-rs\\testdata\\manifest-inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

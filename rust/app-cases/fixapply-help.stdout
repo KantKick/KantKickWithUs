@@ -1,0 +1,27 @@
+usage: zaku fixapply [-h] [--from ZIP] [--fix-id ID] [--title TEXT]
+                     [--appid N] [--dry-run] [--force] [--for-lua LUA]
+                     [--quiet] [--json]
+                     game
+
+positional arguments:
+  game           a game directory the fix applies to
+
+options:
+  -h, --help     show this help message and exit
+  --from ZIP     the fix archive to apply. Required -- a fix is applied from a
+                 file you have, so this works with no account
+  --fix-id ID    which fix this is, for the record under .zaku-fixes[..].
+                 Whatever `zaku fixes <appid>` printed
+  --title TEXT   the fix's build id, kept in the record for display
+  --appid N
+  --dry-run      say what would be written, and stop
+  --force        apply even though this fix supplies its own Steam API and
+                 `zaku fix` has already patched this game. The two together
+                 leave two Steam API implementations in one process; the
+                 refusal names the `zaku fix --restore` that resolves it
+  --for-lua LUA  the fix's own lua, pinning the build it was made for. Refuses
+                 to apply over a folder holding a different build. Omitted,
+                 one beside the archive or in the game directory is used if
+                 there is one
+  --quiet
+  --json

@@ -1,0 +1,7 @@
+Patched by zaku 0.1.0 on 2023-11-14.
+
+zaku wrote the crack in this folder. Everything it added or replaced is
+listed in .zaku-fix.json beside this file, and this command removes it
+again:
+
+    zaku fix "<this folder>" --restore

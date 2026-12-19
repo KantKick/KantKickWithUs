@@ -1,0 +1,96 @@
+{"fn": "leading_zero_bits", "args": [{"$bytes": []}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0, 0, 0]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [1]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [128]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [255]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0, 1]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0, 0, 64]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0, 0, 0, 0, 0, 0, 0, 0]}]}
+{"fn": "leading_zero_bits", "args": [{"$bytes": [0, 0, 1, 255]}]}
+{"fn": "solve", "args": ["abc", 0]}
+{"fn": "solve", "args": ["abc", -5]}
+{"fn": "solve", "args": ["abc", 33]}
+{"fn": "solve", "args": ["abc", 100]}
+{"fn": "solve", "args": ["abc", 8]}
+{"fn": "solve", "args": ["abc", 12, ""]}
+{"fn": "solve", "args": ["abc", 16, "-"]}
+{"fn": "solve", "args": ["", 4]}
+{"fn": "solve", "args": ["prefix", 1, "::"]}
+{"fn": "solve", "args": ["unicode-ü", 10]}
+{"fn": "solve", "args": ["abc", 17, "."]}
+{"fn": "available", "args": []}
+{"fn": "find", "args": ["fileditch"]}
+{"fn": "find", "args": ["0807"]}
+{"fn": "find", "args": [" FILEDITCH "]}
+{"fn": "find", "args": ["DropDrive"]}
+{"fn": "find", "args": ["vikingfile"]}
+{"fn": "find", "args": ["filesyard"]}
+{"fn": "find", "args": ["origrid"]}
+{"fn": "find", "args": ["mocha"]}
+{"fn": "find", "args": [""]}
+{"fn": "find", "args": ["   "]}
+{"fn": "find", "args": ["fileditchh"]}
+{"fn": "find", "args": ["all"]}
+{"fn": "find", "args": ["*"]}
+{"fn": "wanted", "args": [null]}
+{"fn": "wanted", "args": [""]}
+{"fn": "wanted", "args": ["   "]}
+{"fn": "wanted", "args": ["fileditch"]}
+{"fn": "wanted", "args": ["FILEDITCH "]}
+{"fn": "wanted", "args": ["fileditch,0807"]}
+{"fn": "wanted", "args": ["fileditch 0807"]}
+{"fn": "wanted", "args": ["fileditch, fileditch"]}
+{"fn": "wanted", "args": ["all"]}
+{"fn": "wanted", "args": ["*"]}
+{"fn": "wanted", "args": ["fileditch,all"]}
+{"fn": "wanted", "args": ["all,fileditch"]}
+{"fn": "wanted", "args": [["dropdrive", "origrid"]]}
+{"fn": "wanted", "args": [["fileditch,0807", "origrid"]]}
+{"fn": "wanted", "args": [["all"]]}
+{"fn": "wanted", "args": [["fileditch", "fileditch"]]}
+{"fn": "wanted", "args": ["mocha"]}
+{"fn": "wanted", "args": ["nope"]}
+{"fn": "wanted", "args": [","]}
+{"fn": "wanted", "args": [["", " "]]}
+{"fn": "wanted", "args": [[123, "fileditch"]]}
+{"fn": "wanted", "args": [[]]}
+{"fn": "wanted", "args": [{"a": 1}]}
+{"fn": "wanted", "args": [5]}
+{"fn": "wanted", "args": [true]}
+{"fn": "check_token", "args": [""]}
+{"fn": "check_token", "args": ["   "]}
+{"fn": "check_token", "args": [" good-key "]}
+{"fn": "check_token", "args": ["good-key"]}
+{"fn": "check_token", "args": ["nested-good"]}
+{"fn": "check_token", "args": ["server-msg"]}
+{"fn": "check_token", "args": ["message-field"]}
+{"fn": "check_token", "args": ["redirect-key"]}
+{"fn": "check_token", "args": ["html-key"]}
+{"fn": "check_token", "args": ["list-key"]}
+{"fn": "check_token", "args": ["empty-msg"]}
+{"fn": "check_token", "args": ["nonint-status"]}
+{"fn": "check_token", "args": ["offline-key"]}
+{"fn": "check_token", "args": ["timeout-key"]}
+{"fn": "check_token", "args": ["oserror-key"]}
+{"fn": "check_token", "args": ["unknown-key"]}
+{"fn": "check_token", "args": ["ключ"]}
+{"fn": "check_token", "args": ["good-key"], "kwargs": {"timeout": 7}}
+{"fn": "liveness", "args": []}
+{"fn": "liveness", "args": [""]}
+{"fn": "liveness", "args": ["   "]}
+{"fn": "liveness", "args": ["all"]}
+{"fn": "liveness", "args": ["*"]}
+{"fn": "liveness", "args": ["fileditch"]}
+{"fn": "liveness", "args": ["0807,fileditch"]}
+{"fn": "liveness", "args": [["origrid", "filesyard"]]}
+{"fn": "liveness", "args": ["mocha"]}
+{"fn": "liveness", "args": ["unknown"]}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 503}}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 418}}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 409}}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 499}}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 408}}
+{"fn": "liveness", "args": [null], "kwargs": {"timeout": 204}}
+{"fn": "liveness", "args": ["fileditch"], "kwargs": {"timeout": 204}}
+{"fn": "liveness", "args": ["0807,filesyard,dropdrive"], "kwargs": {"timeout": 204}}

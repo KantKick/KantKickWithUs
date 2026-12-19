@@ -1,0 +1,18 @@
+{
+  "tool": "zaku",
+  "tool_version": "0.1.0",
+  "gbe_dir": "x",
+  "created": [
+    "steam_settings/steam_appid.txt",
+    "steam_settings/steam_interfaces.txt"
+  ],
+  "replaced": [
+    "steam_api.dll"
+  ],
+  "backups": [
+    {
+      "name": "steam_api.dll",
+      "backup": "steam_api.dll.zaku.bak"
+    }
+  ]
+}

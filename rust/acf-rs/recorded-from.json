@@ -1,0 +1,63 @@
+{
+  "unit": "acf.py",
+  "files": 5,
+  "fingerprint": "ebea57b46354e2c0",
+  "file_sha256": {
+    "acf.py": "9623fd9ce6ddf48131ccf46a5ae4dc69c0f2644b4f57d3e1df2543f74520bae0",
+    "depotkeys.py": "319c1973b93b894711fef3b2b910be8f1a037f0a76009da510fa26ba8425009d",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "safepath.py": "9965b4cb80ecf91ef6274af926a51baa018035adf450d8fd2b3c33edc628b641",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "UTC",
+    "pinned": true
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1837,
+  "cases_hash": "96a70e2b9eb2c7c7",
+  "coverage": {
+    "lines": 192,
+    "reached": 174,
+    "files": [
+      {
+        "file": "acf.py",
+        "lines": 192,
+        "reached": 174,
+        "missed": "220-221, 231-232, 257, 296-297, 328, 358-359, 361-365, 367-369"
+      }
+    ]
+  },
+  "generated": 1837,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs",
+      "--inputs",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\acf_inputs.jsonl",
+      "--messages",
+      "--pin-clock"
+    ],
+    "cwd": "../.."
+  }
+}

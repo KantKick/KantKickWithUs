@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "appid": 10,
+  "fix_id": "write-one",
+  "title": "Write Game",
+  "applied_at": "2026-01-01T00:00:00+00:00",
+  "source": "w.zip",
+  "manifests": [
+    1,
+    3
+  ],
+  "files": [
+    {
+      "relative_path": "a.dll",
+      "action": "added",
+      "hash_after": "aa"
+    },
+    {
+      "relative_path": "sub\\b.txt",
+      "action": "modified",
+      "hash_after": "bb"
+    }
+  ]
+}

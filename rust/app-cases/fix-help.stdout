@@ -1,0 +1,60 @@
+usage: zaku fix [-h] [--list LIST] [--all-under DIR]
+                [--max-running MAX_RUNNING] [--no-emulator] [--no-steamless]
+                [--drm METHOD] [--force-interfaces] [--restore] [--dry-run]
+                [--allow-in-steam-library] [--gbe-dir PATH]
+                [--engine-dir PATH] [--appid N] [--zakuro-dir PATH] [--force]
+                [--quiet] [--json]
+                [game ...]
+
+positional arguments:
+  game                  one or more game directories
+
+options:
+  -h, --help            show this help message and exit
+  --list LIST           a file of game directories, one per line, or - for
+                        standard input
+  --all-under DIR       every directory under DIR that holds an executable
+                        directly
+  --max-running MAX_RUNNING
+                        games to work on at once (default: 2)
+  --no-emulator, --no-api-emulator
+                        do NOT deploy gbe_fork, even if there is a Steamworks
+                        API here to answer. Everything else still happens
+  --no-steamless        do NOT run Steamless, even if an executable is
+                        SteamStub-packed. Everything else still happens
+  --drm METHOD          how to remove SteamStub. `steamless` (default)
+                        rewrites the executable and keeps a backup to undo it;
+                        `steamstub` deploys a proxy winmm.dll from the
+                        vendored RUNE payload and leaves the executable byte-
+                        identical, so nothing needs backing up. Ignored with
+                        --no-steamless
+  --force-interfaces    always write steam_settings[..]steam_interfaces.txt, even
+                        where the game's steam_api.dll is new enough for the
+                        emulator's own defaults. For a current game that still
+                        will not start
+  --restore             undo a previous fix, using its journal
+  --dry-run             say what would be done and stop
+  --allow-in-steam-library
+                        patch a game even though it sits inside a Steam
+                        library, instead of copying it out first
+  --gbe-dir PATH        where gbe_fork lives (default: vendor[..]gbe_fork, or
+                        $ZAKU_GBE_DIR)
+  --engine-dir PATH     where Steamless lives (default: vendor[..]steamless, or
+                        $ZAKU_STEAMLESS_DIR)
+  --appid N             the Steam app id, for a game whose install ships no
+                        steam_appid.txt. Without it the emulator runs as appid
+                        0, so achievements, cloud and DLC do not work. Ignored
+                        when the game declares one, which always wins
+  --zakuro-dir PATH     where zakuro-tool is installed, so a patch it made
+                        here is recognised before this one adds a second
+                        emulator to the same directory (default: $ZAKURO_DIR,
+                        or $ZAKURO_MARKER_DIR for its receipts alone). Its
+                        default receipt lives inside its own tree, so without
+                        this only the in-game fingerprints are checked
+  --force               patch even though another patcher has already been
+                        here. Two emulators in one process is the one outcome
+                        both tools forbid -- whichever loads second loses --
+                        so this is an override of a refusal, not a preference
+  --quiet               print the outcome only, not the per-stage narration
+  --json                print the outcome as JSON on stdout; everything else
+                        stays on stderr

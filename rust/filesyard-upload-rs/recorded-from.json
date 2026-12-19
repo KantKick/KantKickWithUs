@@ -1,0 +1,58 @@
+{
+  "unit": "filesyard_upload.py",
+  "files": 1,
+  "fingerprint": "b0299229bd7e2984",
+  "file_sha256": {
+    "filesyard_upload.py": "aa293d1c44d4e8baf1382e6e775b524e967228f9a8464f15fed6ba5505ecd187"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 197,
+  "cases_hash": "0ab55a07c84f736a",
+  "coverage": {
+    "lines": 232,
+    "reached": 101,
+    "files": [
+      {
+        "file": "filesyard_upload.py",
+        "lines": 232,
+        "reached": 101,
+        "missed": "62, 170-175, 177-185, 187-203, 205-216, 218-227, 229-230, 232-246, 248-251, 255-273, 275-277, 279-298, 300-303, 305-312, 316"
+      }
+    ]
+  },
+  "generated": 197,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

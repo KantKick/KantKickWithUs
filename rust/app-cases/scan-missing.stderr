@@ -1,0 +1,5 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- scanning --------------------------------------------------
+  ..   missing-dir (from command line): not a directory, skipped
+  XX none of the given paths is a directory:
+  missing-dir (from command line): not a directory, skipped

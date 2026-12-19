@@ -1,0 +1,3 @@
+{"fn": "quiet", "args": [], "ok": false, "post": true}
+{"fn": "get_sink", "args": [], "ok": null, "post": true}
+{"fn": "capture_sink", "args": [], "ok": null, "post": true}

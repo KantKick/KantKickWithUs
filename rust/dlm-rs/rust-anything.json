@@ -1,0 +1,180 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "dlm.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "dlm-rs",
+  "exports": [
+    {
+      "name": "aria2_input",
+      "file": "dlm.py",
+      "line": 202,
+      "params": [
+        {
+          "name": "jobs",
+          "ts_type": "Job[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "aria2_argv",
+      "file": "dlm.py",
+      "line": 228,
+      "params": [
+        {
+          "name": "exe",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "connections",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_CONNECTIONS"
+        },
+        {
+          "name": "parallel_jobs",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_PARALLEL"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "surge_eligible",
+      "file": "dlm.py",
+      "line": 309,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "Job",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "surge_argv",
+      "file": "dlm.py",
+      "line": 319,
+      "params": [
+        {
+          "name": "exe",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "batch_path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "out_dir",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "connections",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "DEFAULT_CONNECTIONS"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summarise",
+      "file": "dlm.py",
+      "line": 587,
+      "params": [
+        {
+          "name": "results",
+          "ts_type": "Result[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "locate",
+      "file": "dlm.py",
+      "line": 127,
+      "reason": "reads PATH through shutil.which, a machine-specific value"
+    },
+    {
+      "name": "available",
+      "file": "dlm.py",
+      "line": 143,
+      "reason": "calls locate for each engine, and locate stays in Python"
+    },
+    {
+      "name": "choose",
+      "file": "dlm.py",
+      "line": 154,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "run",
+      "file": "dlm.py",
+      "line": 519,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "Job",
+      "file": "dlm.py",
+      "line": 79,
+      "reason": "class: `@property` method `label`, decorated with `@dataclass`, public class attribute `cookie`, public class attribute `dest`, public class attribute `name`, public class attribute `referer`, public class attribute `skip_existing`, public class attribute `url`"
+    },
+    {
+      "name": "Result",
+      "file": "dlm.py",
+      "line": 105,
+      "reason": "class: decorated with `@dataclass`, public class attribute `dest`, public class attribute `engine`, public class attribute `name`, public class attribute `ok`, public class attribute `reason`, public class attribute `seconds`, public class attribute `size`, public class attribute `skipped`, public class attribute `url`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

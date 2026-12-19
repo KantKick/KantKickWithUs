@@ -1,0 +1,348 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "parallel.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "parallel-rs",
+  "exports": [
+    {
+      "name": "retry_delay",
+      "file": "parallel.py",
+      "line": 90,
+      "params": [
+        {
+          "name": "tries",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "human_rate",
+      "file": "parallel.py",
+      "line": 145,
+      "params": [
+        {
+          "name": "per_second",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "duration",
+      "file": "parallel.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "format_progress",
+      "file": "parallel.py",
+      "line": 164,
+      "params": [
+        {
+          "name": "done",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "total",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "28"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "human",
+      "file": "parallel.py",
+      "line": 186,
+      "params": [
+        {
+          "name": "count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "split_span",
+      "file": "parallel.py",
+      "line": 335,
+      "params": [
+        {
+          "name": "start",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "end",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "parts",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Span[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "spans_file",
+      "file": "parallel.py",
+      "line": 359,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_spans",
+      "file": "parallel.py",
+      "line": 375,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "missing_spans",
+      "file": "parallel.py",
+      "line": 396,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "total",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "wanted",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Span[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "budget",
+      "file": "parallel.py",
+      "line": 472,
+      "params": [],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "compact_prefix",
+      "file": "parallel.py",
+      "line": 494,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "probe",
+      "file": "parallel.py",
+      "line": 574,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "referer",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "30"
+        },
+        {
+          "name": "cookie",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "clear_bar",
+      "file": "parallel.py",
+      "line": 128,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "write_spans",
+      "file": "parallel.py",
+      "line": 388,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "set_budget",
+      "file": "parallel.py",
+      "line": 465,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "fetch_parallel",
+      "file": "parallel.py",
+      "line": 651,
+      "reason": "calls its parameter `cancel`: a callable"
+    },
+    {
+      "name": "fetch_single",
+      "file": "parallel.py",
+      "line": 863,
+      "reason": "calls its parameter `cancel`: a callable"
+    },
+    {
+      "name": "DownloadCancelled",
+      "file": "parallel.py",
+      "line": 199,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Throttled",
+      "file": "parallel.py",
+      "line": 203,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "RangeUnsupported",
+      "file": "parallel.py",
+      "line": 214,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Progress",
+      "file": "parallel.py",
+      "line": 219,
+      "reason": "class: `@property` method `eta`, `@property` method `rate`, `@property` method `seconds`, decorated with `@dataclass`, public class attribute `done`, public class attribute `started`, public class attribute `stream`, public class attribute `total`"
+    },
+    {
+      "name": "Span",
+      "file": "parallel.py",
+      "line": 307,
+      "reason": "class: `@property` method `header`, `@property` method `length`, decorated with `@dataclass`, public class attribute `end`, public class attribute `start`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

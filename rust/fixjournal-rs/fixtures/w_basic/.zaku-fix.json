@@ -1,0 +1,10 @@
+{
+  "created": [
+    "a.dll"
+  ],
+  "hashes": {
+    "a.dll": "sha256:561910d04683886f53ccd37a58e2b928094308822c0029470fe8bcc76cfa98c0"
+  },
+  "tool": "zaku",
+  "tool_version": 2
+}

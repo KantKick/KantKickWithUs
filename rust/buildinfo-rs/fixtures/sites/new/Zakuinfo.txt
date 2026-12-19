@@ -1,0 +1,25 @@
+Café — 游戏 -- fetched by zakuro-cli 2.0
+
+  Fetched       2025-01-02T03:04:05+00:00
+  App id        7
+  Branch        public
+  Steam build   1   <- what the store points at now, NOT this folder's identity; see below
+
+  Build identity -- depot and manifest ids. These are what this
+  folder holds, and they are stable: asking for the same manifest
+  id again is how you get the same bytes. A Steam buildid is not,
+  because it moves whenever a new build ships.
+
+         depot              manifest  built                  size
+             9                999999  01/02/2025             2.00 KiB
+                                      source
+                                      名字
+
+  On disk       2.00 KiB (2,048 bytes)
+  Transferred   2.00 KiB (2,048 bytes over the network)
+  Depot keys    1 from k
+
+  Re-fetch or verify exactly this build with
+    zaku verify 7 --folder "C:/Games/Ünicode"
+  which reads this file and checks the manifests recorded
+  here, rather than whatever the store ships today.

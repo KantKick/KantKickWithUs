@@ -1,0 +1,147 @@
+{"fn": "available", "args": [], "ok": false, "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 2}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 255}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": -1}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 7}, "ok": "AppID 7 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 0}, "ok": "AppID \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 1}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 255}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {}, "ok": "AppID \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 1}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": -1}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {}, "ok": "AppID \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": -1}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 42}, "ok": "AppID 42 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": -1}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 9223372036854775807}, "ok": "AppID 9223372036854775807 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 7}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 7}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 1}, "ok": "AppID 1 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 42}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -1}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {}, "ok": "AppID \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 42}, "ok": "AppID 42 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 9223372036854775807}, "ok": "AppID 9223372036854775807 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": -1}, "ok": "AppID -1 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {}, "ok": "AppID \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [0], "kwargs": {}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": -1}, "ok": "AppID -1 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 42}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 2}, "ok": "AppID 2 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 7}, "ok": "AppID 7 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 100}, "ok": "AppID 100 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {}, "ok": "AppID \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 2}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 255}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 0}, "ok": "AppID \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {}, "ok": "AppID \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 1}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 0}, "ok": "AppID \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 100}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 2147483647}, "ok": "AppID 2147483647 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 1}, "ok": "AppID 1 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [0], "kwargs": {}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 0}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 100}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 42}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 2147483647}, "ok": "AppID 2147483647 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": -100}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": -1}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -100}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 1}, "ok": "AppID 1 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 9223372036854775807}, "ok": "AppID 9223372036854775807 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 100}, "ok": "AppID 100 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 1}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 1}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": -100}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 100}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 7}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 42}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 0}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 0}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 7}, "ok": "AppID 7 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [true], "kwargs": {}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": -100}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 1}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 2}, "ok": "AppID 2 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 2}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 7}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": -1}, "ok": "AppID -1 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": -100}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": -100}, "ok": "AppID -100 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 255}, "ok": "AppID 255 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": -100}, "ok": "AppID -100 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": -2147483648}, "ok": "AppID -2147483648 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 2}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 42}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 255}, "ok": "AppID 255 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 100}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 7}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": 255}, "ok": "AppID 255 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 9223372036854775807}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 0}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 100}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": 2147483647}, "ok": "AppID 2147483647 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 100}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": 2}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 255}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 2}, "ok": "AppID 2 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 2}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 0}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 100}, "ok": "AppID 100 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 7}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": {"b": "c"}}], "kwargs": {"appid": -2147483648}, "ok": "AppID -2147483648 \"\"\n{\n\t\"a\"\n\t{\n\t\t\"b\"\t\t\"c\"\n\t}\n}\n", "post": true}
+{"fn": "render", "args": [["a", 1]], "kwargs": {"appid": 42}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 255}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [0], "kwargs": {"appid": -2147483648}, "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": -100}, "ok": "AppID -100 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": ["x"], "kwargs": {"appid": 2147483647}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [[]], "kwargs": {"appid": 0}, "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{}], "kwargs": {"appid": 42}, "ok": "AppID 42 \"\"\n{\n}\n", "post": true}
+{"fn": "render", "args": [{"a": "b"}], "kwargs": {"appid": -2147483648}, "ok": "AppID -2147483648 \"\"\n{\n\t\"a\"\t\t\"b\"\n}\n", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": 255}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [null], "kwargs": {"appid": -100}, "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -7}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 2147483648}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -2147483649}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": 9007199254740993}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [true], "kwargs": {"appid": -9223372036854775808}, "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "render", "args": [{"common": {"name": "Spacewar", "type": "Game", "oslist": "windows"}, "config": {"installdir": "Spacewar"}, "depots": {"branches": {"public": {"buildid": "1234", "timeupdated": "1700000000"}}, "1": {"name": "Spacewar Content", "maxsize": "123456", "manifests": {"public": {"gid": "1234567890123456789", "size": "123456", "download": "99999"}}}}}], "kwargs": {"appid": 480}, "ok": "AppID 480 \"Spacewar\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"Spacewar\"\n\t\t\"type\"\t\t\"Game\"\n\t\t\"oslist\"\t\t\"windows\"\n\t}\n\t\"config\"\n\t{\n\t\t\"installdir\"\t\t\"Spacewar\"\n\t}\n\t\"depots\"\n\t{\n\t\t\"branches\"\n\t\t{\n\t\t\t\"public\"\n\t\t\t{\n\t\t\t\t\"buildid\"\t\t\"1234\"\n\t\t\t\t\"timeupdated\"\t\t\"1700000000\"\n\t\t\t}\n\t\t}\n\t\t\"1\"\n\t\t{\n\t\t\t\"name\"\t\t\"Spacewar Content\"\n\t\t\t\"maxsize\"\t\t\"123456\"\n\t\t\t\"manifests\"\n\t\t\t{\n\t\t\t\t\"public\"\n\t\t\t\t{\n\t\t\t\t\t\"gid\"\t\t\"1234567890123456789\"\n\t\t\t\t\t\"size\"\t\t\"123456\"\n\t\t\t\t\t\"download\"\t\t\"99999\"\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":1,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": "A \"quote\" \\ slash\nline\ttab"}, "flags": {"bool_true": true, "bool_false": false, "int": 42, "float_whole": 1.0, "float_frac": 1.9, "float_neg": -1.9, "null": null}, "weird key \"x\"": {"nested\\key": "v\n"}}], "kwargs": {"appid": 7}, "ok": "AppID 7 \"A \\\"quote\\\" \\\\ slash\\nline\\ttab\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"A \\\"quote\\\" \\\\ slash\\nline\\ttab\"\n\t}\n\t\"flags\"\n\t{\n\t\t\"bool_true\"\t\t\"1\"\n\t\t\"bool_false\"\t\t\"0\"\n\t\t\"int\"\t\t\"42\"\n\t\t\"float_whole\"\t\t\"1\"\n\t\t\"float_frac\"\t\t\"1\"\n\t\t\"float_neg\"\t\t\"-1\"\n\t\t\"null\"\t\t\"None\"\n\t}\n\t\"weird key \\\"x\\\"\"\n\t{\n\t\t\"nested\\\\key\"\t\t\"v\\n\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":2,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"extended": {"developer": "Valve"}}], "kwargs": {"appid": 0}, "ok": "AppID \"\"\n{\n\t\"extended\"\n\t{\n\t\t\"developer\"\t\t\"Valve\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":3,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": "not a map"}], "kwargs": {"appid": 5}, "ok": "AppID 5 \"\"\n{\n\t\"common\"\t\t\"not a map\"\n}\n", "post": true,"from":{"source":"inputs","line":4,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"type": "Game"}}], "kwargs": {"appid": 5}, "ok": "AppID 5 \"\"\n{\n\t\"common\"\n\t{\n\t\t\"type\"\t\t\"Game\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":5,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": false}}], "kwargs": {"appid": 5}, "ok": "AppID 5 \"\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"0\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":6,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": 0}}], "kwargs": {"appid": 5}, "ok": "AppID 5 \"\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"0\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":7,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": null}}], "kwargs": {"appid": 5}, "ok": "AppID 5 \"\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"None\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":8,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": "日本語 😀 é"}, "日本語": {"😀": "ok"}}], "kwargs": {"appid": -5}, "ok": "AppID -5 \"日本語 😀 é\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"日本語 😀 é\"\n\t}\n\t\"日本語\"\n\t{\n\t\t\"😀\"\t\t\"ok\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":9,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"empty_map": {}, "empty_list": [], "empty_string": ""}], "kwargs": {"appid": 42}, "ok": "AppID 42 \"\"\n{\n\t\"empty_map\"\n\t{\n\t}\n\t\"empty_list\"\t\t\"[]\"\n\t\"empty_string\"\t\t\"\"\n}\n", "post": true,"from":{"source":"inputs","line":10,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": ""}, "level1": {"level2": {"level3": {"value": "deep"}}}}], "kwargs": {"appid": 0}, "ok": "AppID \"\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"\"\n\t}\n\t\"level1\"\n\t{\n\t\t\"level2\"\n\t\t{\n\t\t\t\"level3\"\n\t\t\t{\n\t\t\t\t\"value\"\t\t\"deep\"\n\t\t\t}\n\t\t}\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":11,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": ["x", 1, true]}}], "kwargs": {"appid": 9}, "ok": "AppID 9 \"['x', 1, True]\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"['x', 1, True]\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":12,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [1.5], "kwargs": {"appid": 1}, "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":13,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [""], "kwargs": {"appid": 2}, "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":14,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}
+{"fn": "render", "args": [{"common": {"name": 1.0}}], "kwargs": {"appid": 3}, "ok": "AppID 3 \"1\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"1\"\n\t}\n}\n", "post": true,"from":{"source":"inputs","line":15,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"}}

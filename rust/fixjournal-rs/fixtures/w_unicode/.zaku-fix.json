@@ -1,0 +1,21 @@
+{
+  "created": [
+    "\u0444\u0430\u0439\u043b.txt"
+  ],
+  "hashes": {},
+  "nested": {
+    "a": {
+      "k": "v"
+    },
+    "z": [
+      1,
+      2.5,
+      true,
+      false,
+      null
+    ]
+  },
+  "title": "\u00dcn\u00efcode \ud83d\ude00 \u2028 \u007f \u0000\u001f \b\f\n\r\t \"quote\" \\slash/",
+  "tool": "zaku",
+  "tool_version": 2
+}

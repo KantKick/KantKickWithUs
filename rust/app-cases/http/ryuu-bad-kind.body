@@ -1,0 +1,3 @@
+{
+  "error": "no such request: 'nope'. It is one of: update, game, branch"
+}

@@ -1,0 +1,952 @@
+{"fn": "loads", "args": [""], "ok": {}, "post": true}
+{"fn": "loads", "args": ["a😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemstrailing."], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["ünïcödéhello world"], "ok": {"ünïcödéhello": "world"}, "post": true}
+{"fn": "loads", "args": ["line1\nline2a..b"], "ok": {"line1": "line2a..b"}, "post": true}
+{"fn": "loads", "args": ["straße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.tsab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["emoji 👍🏽 mixHello World"], "ok": {"emoji": "👍🏽", "mixHello": "World"}, "post": true}
+{"fn": "loads", "args": ["key_name-1ab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["Hello World"], "ok": {"Hello": "World"}, "post": true}
+{"fn": "loads", "args": ["hello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["hello worldabc"], "ok": {"hello": "worldabc"}, "post": true}
+{"fn": "loads", "args": [":"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2"], "ok": {"line1": "line2"}, "post": true}
+{"fn": "loads", "args": ["ünïcödéé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} items"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["HELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a:b:cline1\nline2"], "ok": {"a:b:cline1": "line2"}, "post": true}
+{"fn": "loads", "args": ["éhello world"], "ok": {"éhello": "world"}, "post": true}
+{"fn": "loads", "args": ["İstanbulhello world"], "ok": {"İstanbulhello": "world"}, "post": true}
+{"fn": "loads", "args": ["Hello Worldé"], "ok": {"Hello": "Worldé"}, "post": true}
+{"fn": "loads", "args": ["emoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["hello world"], "ok": {"hello": "world"}, "post": true}
+{"fn": "loads", "args": ["a:b:cHello World"], "ok": {"a:b:cHello": "World"}, "post": true}
+{"fn": "loads", "args": ["é"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["tab\tseparated"], "ok": {"tab": "separated"}, "post": true}
+{"fn": "loads", "args": ["日本語のテキストstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [".leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b😀c﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [":straße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2a.b.c"], "ok": {"line1": "line2a.b.c"}, "post": true}
+{"fn": "loads", "args": ["a:b:ca.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["é:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.ΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a..bstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["aline1\nline2"], "ok": {"aline1": "line2"}, "post": true}
+{"fn": "loads", "args": ["😀:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b😀cHello World"], "ok": {"a😀b😀cHello": "World"}, "post": true}
+{"fn": "loads", "args": ["line1\nline2hello"], "ok": {"line1": "line2hello"}, "post": true}
+{"fn": "loads", "args": ["key_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "ok": {"ΣΊΣΥΦΟΣline1": "line2"}, "post": true}
+{"fn": "loads", "args": ["İstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abcé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["./x/**/*.jsona..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["HELLOHello World"], "ok": {"HELLOHello": "World"}, "post": true}
+{"fn": "loads", "args": ["abcsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["😀.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["tab\tseparatedns:key.path"], "ok": {"tab": "separatedns:key.path"}, "post": true}
+{"fn": "loads", "args": ["😀ns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsabc"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.line1\nline2"], "ok": {"trailing.line1": "line2"}, "post": true}
+{"fn": "loads", "args": ["tab\tseparatedabc"], "ok": {"tab": "separatedabc"}, "post": true}
+{"fn": "loads", "args": ["hello worldkey_name-1"], "ok": {"hello": "worldkey_name-1"}, "post": true}
+{"fn": "loads", "args": ["a😀b😀cünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a:b:cünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.tsé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2.leading"], "ok": {"line1": "line2.leading"}, "post": true}
+{"fn": "loads", "args": ["aab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [".leadingkey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["key_name-1src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["straßea:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsstraße"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["İstanbulsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a.b.cemoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.path.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["akey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsns:key.path"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["ns:key.pathabc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["é﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [".leadingtrailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemshello world"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": [".leadinghello world"], "ok": {".leadinghello": "world"}, "post": true}
+{"fn": "loads", "args": ["straßens:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["HELLOa"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödéstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.tsstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödé.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["hello worldhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [":ns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.pathİstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["İstanbul﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["日本語のテキストünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.pathé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["tab\tseparated{name} has {count} items"], "error": "VdfError: unexpected '{' at offset 13", "post": true}
+{"fn": "loads", "args": ["straßeab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["日本語のテキストns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["﻿bomHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsab"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["atab\tseparated"], "ok": {"atab": "separated"}, "post": true}
+{"fn": "loads", "args": ["Hello Worlda:b:c"], "ok": {"Hello": "Worlda:b:c"}, "post": true}
+{"fn": "loads", "args": ["{name} has {count} itemsline1\nline2"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["  padded  emoji 👍🏽 mix"], "ok": {"padded": "emoji", "👍🏽": "mix"}, "post": true}
+{"fn": "loads", "args": ["  padded  😀"], "ok": {"padded": "😀"}, "post": true}
+{"fn": "loads", "args": [".leadingline1\nline2"], "ok": {".leadingline1": "line2"}, "post": true}
+{"fn": "loads", "args": ["é.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["key_name-1a..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [":HELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a:b:c﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2Hello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["aHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2ab"], "ok": {"line1": "line2ab"}, "post": true}
+{"fn": "loads", "args": ["  padded  ab"], "ok": {"padded": "ab"}, "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣa"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.patha"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["./x/**/*.jsonHello World"], "ok": {"./x/**/*.jsonHello": "World"}, "post": true}
+{"fn": "loads", "args": ["Hello World:"], "ok": {"Hello": "World:"}, "post": true}
+{"fn": "loads", "args": ["aba😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b😀ca..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["İstanbulhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["éΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["Hello World😀"], "ok": {"Hello": "World😀"}, "post": true}
+{"fn": "loads", "args": ["src/a/b.tsa..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["HELLOns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.ts  padded  "], "ok": {"src/a/b.ts": "padded"}, "post": true}
+{"fn": "loads", "args": ["a.b.ca:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abca.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["İstanbul{name} has {count} items"], "error": "VdfError: unexpected '}' at offset 13", "post": true}
+{"fn": "loads", "args": ["helloHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a..bemoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["İstanbul😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["emoji 👍🏽 mixé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödé:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödétab\tseparated"], "ok": {"ünïcödétab": "separated"}, "post": true}
+{"fn": "loads", "args": ["  padded  hello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["日本語のテキストab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["  padded  abc"], "ok": {"padded": "abc"}, "post": true}
+{"fn": "loads", "args": ["tab\tseparated日本語のテキスト"], "ok": {"tab": "separated日本語のテキスト"}, "post": true}
+{"fn": "loads", "args": ["İstanbula..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["line1\nline2a"], "ok": {"line1": "line2a"}, "post": true}
+{"fn": "loads", "args": ["./x/**/*.jsonkey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a:b:c.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["﻿bomünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a.b.c:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a..btab\tseparated"], "ok": {"a..btab": "separated"}, "post": true}
+{"fn": "loads", "args": ["trailing.ab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ünïcödéabc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a..bünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.Hello World"], "ok": {"trailing.Hello": "World"}, "post": true}
+{"fn": "loads", "args": ["hello world日本語のテキスト"], "ok": {"hello": "world日本語のテキスト"}, "post": true}
+{"fn": "loads", "args": ["HELLO:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["hellons:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["src/a/b.tsHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.a"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["İstanbulHello World"], "ok": {"İstanbulHello": "World"}, "post": true}
+{"fn": "loads", "args": ["İstanbulé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["emoji 👍🏽 mixstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["éhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["😀😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["key_name-1ΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["tab\tseparatedline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["Hello Worlda..b"], "ok": {"Hello": "Worlda..b"}, "post": true}
+{"fn": "loads", "args": ["日本語のテキストHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b😀cline1\nline2"], "ok": {"a😀b😀cline1": "line2"}, "post": true}
+{"fn": "loads", "args": ["a😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b😀cé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": [".leadingHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["key_name-1straße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abchello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["helloé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["﻿bom:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["helloΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["{name} has {count} items﻿bom"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads", "args": ["ab﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.pathhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ΣΊΣΥΦΟΣa.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["trailing.ns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["abca😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["./x/**/*.jsonİstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["tab\tseparateda..b"], "ok": {"tab": "separateda..b"}, "post": true}
+{"fn": "loads", "args": ["  padded  ﻿bom"], "ok": {"padded": "﻿bom"}, "post": true}
+{"fn": "loads", "args": ["HELLOΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["HELLOé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ns:key.pathsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["hellosrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["héllo wörld"], "ok": {"héllo": "wörld"}, "post": true}
+{"fn": "loads", "args": ["👍🏽 thumbs"], "ok": {"👍🏽": "thumbs"}, "post": true}
+{"fn": "loads", "args": ["日本語"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["ılık ırmak"], "ok": {"ılık": "ırmak"}, "post": true}
+{"fn": "loads", "args": ["👨‍👩‍👧 family"], "ok": {"👨‍👩‍👧": "family"}, "post": true}
+{"fn": "loads", "args": ["a b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a😀b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["a²b x½ y①"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads", "args": ["aⅠb Ⅻ"], "ok": {"aⅠb": "Ⅻ"}, "post": true}
+{"fn": "loads", "args": ["a𐐀b 𝐀bc"], "ok": {"a𐐀b": "𝐀bc"}, "post": true}
+{"fn": "loads", "args": ["कि ٣٤"], "ok": {"कि": "٣٤"}, "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:cline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  ./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  é"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ab./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2emoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["é"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} items"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["key_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":HELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ab日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["trailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.tstab\tseparated"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["straße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leading:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello Worldab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["emoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["tab\tseparated"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["straßeİstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀cHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [""], "ok": {}, "post": true}
+{"fn": "loads_blocks", "args": ["trailing../x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["日本語のテキストhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣ.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leading.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["HELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leadingab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣkey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":a..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["trailing.tab\tseparated"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello worlda.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödéHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ab{name} has {count} items"], "error": "VdfError: unexpected '}' at offset 7", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbulabc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a.b.cstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀c日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  trailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["HELLOstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["./x/**/*.jsona:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  a😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbulns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leadingünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["tab\tseparatedhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.tsab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:c😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:c:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abchello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..babc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["trailing.line1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀hello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a.b.cé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.tsa..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello worlda"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀ca:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello worlda😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀line1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leading./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödé{name} has {count} items"], "error": "VdfError: unexpected '}' at offset 12", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} itemskey_name-1"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["abcsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["tab\tseparated日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.ts:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["key_name-1src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["trailing.hello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀a😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ab.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.pathstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["helloé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..ba😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éhello"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:ca..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":abc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bom./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":ab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["key_name-1Hello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["straßeünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀ünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..btrailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bom日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éa😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbulhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:c﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..ba:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["./x/**/*.jsonns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["emoji 👍🏽 mixtab\tseparated"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["tab\tseparatedtrailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bom{name} has {count} items"], "error": "VdfError: unexpected '}' at offset 8", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:csrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbula😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbulab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀ctab\tseparated"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["é  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello Worldkey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["hello worldhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["./x/**/*.json./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello WorldHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["HELLOline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.pathtrailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello Worldstraße"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leading{name} has {count} items"], "error": "VdfError: unexpected '}' at offset 13", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödé😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abc:"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [":trailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀src/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["HELLO.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  Hello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödéabc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["straßekey_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["aHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["😀abc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.ts./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} itemsa:b:c"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["日本語のテキストé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:cns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  a.b.c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀cline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2key_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} items﻿bom"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:ca:b:c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..b./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["key_name-1key_name-1"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["Hello Worlda"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  :"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ΣΊΣΥΦΟΣns:key.path"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a:b:chello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["trailing.abc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["line1\nline2hello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a.b.c😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.path日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bomΣΊΣΥΦΟΣ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} itemsHello World"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["trailing.a"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abc  padded  "], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["  padded  emoji 👍🏽 mix"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": [".leadingsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["emoji 👍🏽 mixab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["aa..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ababc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödé.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ünïcödéİstanbul"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["日本語のテキストHello World"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["İstanbul日本語のテキスト"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀cünïcödé"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀c.leading"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a..bsrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.path./x/**/*.json"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["éhello world"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["日本語のテキストtrailing."], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ns:key.pathab"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["straßeHELLO"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b😀ca😀b😀c"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["src/a/b.ts﻿bom"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["﻿bomline1\nline2"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["abc😀"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["{name} has {count} itemssrc/a/b.ts"], "error": "VdfError: unexpected '{' at offset 0", "post": true}
+{"fn": "loads_blocks", "args": ["ésrc/a/b.ts"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["aba..b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["héllo wörld"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["👍🏽 thumbs"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["日本語"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["ılık ırmak"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["👨‍👩‍👧 family"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a😀b"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a²b x½ y①"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["aⅠb Ⅻ"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["a𐐀b 𝐀bc"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "loads_blocks", "args": ["कि ٣٤"], "error": "VdfError: unexpected end of text", "post": true}
+{"fn": "as_int", "args": ["x", 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [{}, 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": [null, 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [0, 9223372036854775807], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [0, {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [{}, 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [null, 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [[], -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": [["a", 1], 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [0, -100], "ok": 0, "post": true}
+{"fn": "as_int", "args": [true, 7], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [["a", 1], -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [["a", 1]], "ok": 0, "post": true}
+{"fn": "as_int", "args": [["a", 1], 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [null, 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [[]], "ok": 0, "post": true}
+{"fn": "as_int", "args": ["x", {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": ["x"], "ok": 0, "post": true}
+{"fn": "as_int", "args": [0, -2147483648], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [["a", 1], {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": ["x", 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [0, 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": ["x", 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [0, -1], "ok": 0, "post": true}
+{"fn": "as_int", "args": [true, {"$undefined": true}], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": [null, {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [null, -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": ["x", -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": ["x", 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [[], 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": ["x", 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [true, -2147483648], "ok": 1, "post": true}
+{"fn": "as_int", "args": [["a", 1], 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [true, 0], "ok": 1, "post": true}
+{"fn": "as_int", "args": [[], {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [null], "ok": 0, "post": true}
+{"fn": "as_int", "args": [null, -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": ["x", 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [["a", 1], 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [null, 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": [true, 42], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{}, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [["a", 1], 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": [["a", 1], 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [null, 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": [0, 7], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": ["x", -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [[], 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [true, 2147483647], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": ["x", 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, {"$undefined": true}], "ok": 0, "post": true}
+{"fn": "as_int", "args": ["x", -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": [[], 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [true, 255], "ok": 1, "post": true}
+{"fn": "as_int", "args": [true, -100], "ok": 1, "post": true}
+{"fn": "as_int", "args": [0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [0, 1], "ok": 0, "post": true}
+{"fn": "as_int", "args": [[], 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [["a", 1], -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": [{}, 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [[], -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [true, -1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [0, 255], "ok": 0, "post": true}
+{"fn": "as_int", "args": [[], -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": ["x", 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [[], 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [{}, -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [["a", 1], 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": ["x", 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": [true, 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, -2147483648], "ok": -2147483648, "post": true}
+{"fn": "as_int", "args": [null, 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [true], "ok": 1, "post": true}
+{"fn": "as_int", "args": [0, 42], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 255], "ok": 255, "post": true}
+{"fn": "as_int", "args": [0, 100], "ok": 0, "post": true}
+{"fn": "as_int", "args": [["a", 1], 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [[], 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [null, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [{}, -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [[], 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [null, -1], "ok": -1, "post": true}
+{"fn": "as_int", "args": [0, 2147483647], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{}, 7], "ok": 7, "post": true}
+{"fn": "as_int", "args": [[], 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [[], 2147483647], "ok": 2147483647, "post": true}
+{"fn": "as_int", "args": [true, 100], "ok": 1, "post": true}
+{"fn": "as_int", "args": [true, 9223372036854775807], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": {"b": "c"}}, 1], "ok": 1, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [null, 2], "ok": 2, "post": true}
+{"fn": "as_int", "args": [true, 2], "ok": 1, "post": true}
+{"fn": "as_int", "args": [["a", 1], -100], "ok": -100, "post": true}
+{"fn": "as_int", "args": [null, 42], "ok": 42, "post": true}
+{"fn": "as_int", "args": [["a", 1], 9223372036854775807], "ok": {"$int": "9223372036854775807"}, "post": true}
+{"fn": "as_int", "args": [0, 2], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"a": "b"}, 0], "ok": 0, "post": true}
+{"fn": "as_int", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": [[3, 1, 2], 100], "ok": 100, "post": true}
+{"fn": "as_int", "args": ["x", -7], "ok": -7, "post": true}
+{"fn": "as_int", "args": ["x", 2147483648], "ok": 2147483648, "post": true}
+{"fn": "as_int", "args": ["x", -2147483649], "ok": -2147483649, "post": true}
+{"fn": "as_int", "args": ["x", 9007199254740993], "ok": {"$int": "9007199254740993"}, "post": true}
+{"fn": "as_int", "args": ["x", -9223372036854775808], "ok": {"$int": "-9223372036854775808"}, "post": true}
+{"fn": "as_dict", "args": [0], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [true], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [{}], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [[]], "ok": {}, "post": true}
+{"fn": "as_dict", "args": ["x"], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [["a", 1]], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [{"a": "b"}], "ok": {"a": "b"}, "post": true}
+{"fn": "as_dict", "args": [{"a": {"b": "c"}}], "ok": {"a": {"b": "c"}}, "post": true}
+{"fn": "as_dict", "args": [null], "ok": {}, "post": true}
+{"fn": "as_dict", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, "post": true}
+{"fn": "as_dict", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": {"n": {"$int": "9007199254740993"}, "f": {"$float": "1e+21"}, "t": 0.1, "neg": -7}, "post": true}
+{"fn": "as_dict", "args": [[3, 1, 2]], "ok": {}, "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [128]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 84, 210]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [61, 217, 12]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [107, 140, 56, 9]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [51, 42, 128, 196]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [251, 129, 215, 108]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": []}], "error": "VdfError: no binary KeyValues data", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [104, 136, 5]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [78, 34, 95, 143]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [185, 111, 150, 113, 198]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [69, 106]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [247, 157]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [164, 154, 7, 128, 86]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [133, 79, 169]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [23, 175, 92, 34, 188]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [251, 143, 45, 0, 88]}], "error": "VdfError: binary KeyValues type 251 is not one this parser knows, and its length cannot be known, so the file cannot be walked past it; refusing rather than returning half a tree", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [21, 98, 124, 223, 243]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [242, 27, 130]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [26, 239, 215, 183]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [113, 143]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [237, 72, 220, 112]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [121, 196, 50, 85, 92]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [175]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [36, 21, 29, 126, 82]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [183, 57, 147]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [187]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [163, 17]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [4, 4, 81, 247]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [78, 80]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [134, 103]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [4, 79]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [114, 237, 96]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [202, 134, 43]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [221, 119, 77, 169, 199]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [67, 208, 103, 34]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [136]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [104, 120, 14]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [237, 179, 234, 190, 234]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [166]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [116, 58, 173, 42, 21]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [38, 13]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [217, 163, 164]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [77, 171, 166, 80]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [31]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [165, 20, 113, 179, 179]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [15]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [40, 64, 22, 223, 166]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [82, 199, 1]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [236, 233]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [239, 106, 196]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [29, 24, 233]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [78, 235, 187, 127]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [101, 152, 180]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [221, 114]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [61, 153, 154, 182]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [46, 91, 176]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [19, 89, 241, 55, 56]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [114, 184]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [1]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [216, 115]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [62, 231]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [8]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [21, 172]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [132, 8]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [243, 144, 125, 80]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [165, 179, 8, 117, 241]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [230, 187, 165, 56]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [47]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [140, 91]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [108, 84, 145, 192, 193]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [43, 22, 166, 151]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [94]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [66, 45]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [96, 222]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [199]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [149, 249, 222, 83]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [214, 249, 238]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [109]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [56, 51, 99]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 159]}], "error": "VdfError: a binary KeyValues string never closed", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [55, 121, 80]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [96, 123, 248, 185, 213]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [135, 132, 107, 117]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [241, 71, 153]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [101, 16, 87]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [79, 43]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [61, 98, 163, 150]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [53, 230, 114, 103]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [158, 44, 2, 253]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [89, 247, 78]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [144, 182, 208, 50, 161]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [236, 27, 84]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [40, 216, 9, 112]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [170, 112, 67, 146]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [210, 136, 180]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [208, 159]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [75, 218, 176, 78, 26]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [224, 81]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [9, 146, 111]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [19]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [158, 117, 124, 218]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [60, 112]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [141, 150, 168]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [96, 81, 237, 13, 100]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [101, 98, 14, 251]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [109, 0]}], "error": "VdfError: binary KeyValues type 109 is not one this parser knows, and its length cannot be known, so the file cannot be walked past it; refusing rather than returning half a tree", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [156, 188]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [173]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [251, 120, 185, 214]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [83, 179]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [10, 57, 231, 37]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [43, 110]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [183]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [118, 208]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [98, 190, 6, 49]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [42]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [128, 141, 145, 3, 118]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [105, 138]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [88, 59]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [143, 32, 245]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [117, 5]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [200, 118, 6, 125, 227]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [113, 118, 169]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [18, 2]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [112, 188, 133, 65]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [207, 157, 187, 235, 147]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [219, 108]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [82]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [157, 21, 201]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [49, 143, 148]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [49, 230, 254, 250, 163]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [239, 103]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [76, 121, 101]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [200]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 58, 131, 207]}], "error": "VdfError: a binary KeyValues string never closed", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [133]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [30]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [106]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [19, 238, 182]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [32, 61, 155]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [23, 41, 118, 4]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [176]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [158, 4]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [54, 95]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [39, 32, 157, 211]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [90]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [66, 130, 101, 245, 212]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [36, 82, 129, 209]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [87]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [6, 194, 233, 32, 133]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [183, 156, 104, 31]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [134, 183]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [114, 221]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [201, 25, 192, 94, 115]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [168, 153, 215, 3, 124]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [147, 39]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [137, 61, 191, 43]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [129, 22]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [134, 97]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [150, 53, 131, 116, 76]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [208, 156, 251]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [57, 224, 234, 139, 19]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [210, 248, 172]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [72, 110, 100]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [204, 39, 211]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [216, 161]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [182, 70, 148, 72]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [94, 236, 2, 64]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [29, 253, 202, 157, 204]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [222]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [86]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [126, 7, 44, 240, 123]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [7, 197, 97, 122]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [139, 170, 237]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [57, 136, 172]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [193, 243]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [37, 111, 167, 79, 51]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [123, 27, 154, 136]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [95, 87, 192, 133]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [51, 46, 219]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [59]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [120]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [21, 34, 21]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [149, 179, 43]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [86, 204, 149]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [229, 6, 187, 100, 226]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [16, 43, 21, 4]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [111, 200, 70, 188]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [21, 10, 89, 187, 173]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [136, 111]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [36]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [83, 226]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [30, 62]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [211]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [172, 206]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [21, 107, 123]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [41, 71]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [160]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [209]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [155]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [0]}], "error": "VdfError: a binary KeyValues string never closed", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 1, 255]}], "error": "VdfError: a binary KeyValues string never closed", "post": true}
+{"fn": "loads_binary", "args": [{"$bytes": [104, 101, 108, 108, 111]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true}
+{"fn": "loads", "args": ["\"AppState\" { \"appid\" \"123\" \"name\" \"Test Game\" }"], "ok": {"AppState": {"appid": "123", "name": "Test Game"}}, "post": true,"from":{"source":"inputs","line":1,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"AppState\" { \"appid\" \"123\" \"name\" \"Test Game\" }"], "ok": {"AppState": {"appid": "123", "name": "Test Game"}}, "post": true,"from":{"source":"inputs","line":2,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["﻿\"AppState\" { \"appid\" \"123\" }"], "ok": {"AppState": {"appid": "123"}}, "post": true,"from":{"source":"inputs","line":3,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["﻿\"AppState\" { \"appid\" \"123\" }"], "ok": {"AppState": {"appid": "123"}}, "post": true,"from":{"source":"inputs","line":4,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["// a comment\n\"a\" { \"b\" \"c\" } // tail\n"], "ok": {"a": {"b": "c"}}, "post": true,"from":{"source":"inputs","line":5,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["// a comment\n\"a\" { \"b\" \"c\" } // tail\n"], "ok": {"a": {"b": "c"}}, "post": true,"from":{"source":"inputs","line":6,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"k\" \"a\\nb\\tc\\\"d\\\\e\\qf\""], "ok": {"k": "a\nb\tc\"d\\eqf"}, "post": true,"from":{"source":"inputs","line":7,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"k\" \"a\\nb\\tc\\\"d\\\\e\\qf\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":8,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"k\" 1"], "ok": {"k": "1"}, "post": true,"from":{"source":"inputs","line":9,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"k\" 1"], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":10,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"1\" \"a\" \"2\""], "ok": {"a": "2"}, "post": true,"from":{"source":"inputs","line":11,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"1\" \"a\" \"2\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":12,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["AppID 1 \"One\" { \"x\" \"y\" } AppID 2 \"Two\" { \"z\" \"w\" }"], "ok": {"AppID": "2", "One": {"x": "y"}, "Two": {"z": "w"}}, "post": true,"from":{"source":"inputs","line":13,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"One\" { \"x\" \"y\" } AppID 2 \"Two\" { \"z\" \"w\" }"], "ok": {"AppID 1 One": {"x": "y"}, "AppID 2 Two": {"z": "w"}}, "post": true,"from":{"source":"inputs","line":14,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"1\" } \"b\" \"2\""], "ok": {"a": "1"}, "post": true,"from":{"source":"inputs","line":15,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"1\" } \"b\" \"2\""], "error": "VdfError: unexpected '}' at offset 8", "post": true,"from":{"source":"inputs","line":16,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" { \"b\" \"c\""], "error": "VdfError: a block opened with { never closed", "post": true,"from":{"source":"inputs","line":17,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" { \"b\" \"c\""], "error": "VdfError: a block opened with { never closed", "post": true,"from":{"source":"inputs","line":18,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"b"], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":19,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"b"], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":20,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": [""], "ok": {}, "post": true,"from":{"source":"inputs","line":21,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": [""], "ok": {}, "post": true,"from":{"source":"inputs","line":22,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["   \t\r\n  "], "ok": {}, "post": true,"from":{"source":"inputs","line":23,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["   \t\r\n  "], "ok": {}, "post": true,"from":{"source":"inputs","line":24,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["// only a comment"], "ok": {}, "post": true,"from":{"source":"inputs","line":25,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["// only a comment"], "ok": {}, "post": true,"from":{"source":"inputs","line":26,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\""], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":27,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\""], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":28,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"ключ\" \"значение\""], "ok": {"ключ": "значение"}, "post": true,"from":{"source":"inputs","line":29,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"ключ\" \"значение\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":30,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"emoji\" \"🦀\""], "ok": {"emoji": "🦀"}, "post": true,"from":{"source":"inputs","line":31,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"emoji\" \"🦀\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":32,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["{}"], "error": "VdfError: unexpected '{' at offset 0", "post": true,"from":{"source":"inputs","line":33,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["{}"], "error": "VdfError: unexpected '{' at offset 0", "post": true,"from":{"source":"inputs","line":34,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"\" \"\""], "ok": {"": ""}, "post": true,"from":{"source":"inputs","line":35,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"\" \"\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":36,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"\""], "ok": {"a": ""}, "post": true,"from":{"source":"inputs","line":37,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":38,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"b\\"], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":39,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"b\\"], "error": "VdfError: a quoted key or value never closed", "post": true,"from":{"source":"inputs","line":40,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" }"], "error": "VdfError: unexpected '}' at offset 4", "post": true,"from":{"source":"inputs","line":41,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" }"], "error": "VdfError: unexpected '}' at offset 4", "post": true,"from":{"source":"inputs","line":42,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" { \"b\" { \"c\" { \"d\" \"e\" } } }"], "ok": {"a": {"b": {"c": {"d": "e"}}}}, "post": true,"from":{"source":"inputs","line":43,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" { \"b\" { \"c\" { \"d\" \"e\" } } }"], "ok": {"a": {"b": {"c": {"d": "e"}}}}, "post": true,"from":{"source":"inputs","line":44,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\" \"1\"\n\"b\" { \"c\" \"2\" }\n\"a\" \"3\""], "ok": {"a": "3", "b": {"c": "2"}}, "post": true,"from":{"source":"inputs","line":45,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\" \"1\"\n\"b\" { \"c\" \"2\" }\n\"a\" \"3\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":46,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["// c\n// c2\n\"k\" \"v\""], "ok": {"k": "v"}, "post": true,"from":{"source":"inputs","line":47,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["// c\n// c2\n\"k\" \"v\""], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":48,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["\"a\"  \"1\"  "], "ok": {"a": "1"}, "post": true,"from":{"source":"inputs","line":49,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"a\"  \"1\"  "], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":50,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads", "args": ["AppID 570 \"Dota 2\" { \"common\" { \"name\" \"Dota 2\" } }"], "ok": {"AppID": "570", "Dota 2": {"common": {"name": "Dota 2"}}}, "post": true,"from":{"source":"inputs","line":51,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 570 \"Dota 2\" { \"common\" { \"name\" \"Dota 2\" } }"], "ok": {"AppID 570 Dota 2": {"common": {"name": "Dota 2"}}}, "post": true,"from":{"source":"inputs","line":52,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 570 \"Dota 2\" { \"common\" { \"name\" \"Dota 2\" } }"], "ok": {"AppID 570 Dota 2": {"common": {"name": "Dota 2"}}}, "post": true,"from":{"source":"inputs","line":53,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" { \"x\" \"1\" } AppID 2 \"B\" { \"x\" \"2\" }"], "ok": {"AppID 1 A": {"x": "1"}, "AppID 2 B": {"x": "2"}}, "post": true,"from":{"source":"inputs","line":54,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" { \"x\" \"1\" } AppID 1 \"A again\" { \"x\" \"9\" }"], "ok": {"AppID 1 A": {"x": "1"}, "AppID 1 A again": {"x": "9"}}, "post": true,"from":{"source":"inputs","line":55,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 730 \"Counter-Strike 2\" { \"common\" { \"name\" \"CS2\" } }"], "ok": {"AppID 730 Counter-Strike 2": {"common": {"name": "CS2"}}}, "post": true,"from":{"source":"inputs","line":56,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["// header\nAppID 10 \"Ten\" { \"a\" \"b\" }"], "ok": {"AppID 10 Ten": {"a": "b"}}, "post": true,"from":{"source":"inputs","line":57,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": [""], "ok": {}, "post": true,"from":{"source":"inputs","line":58,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" { \"x\" \"1\" } }"], "error": "VdfError: unexpected '}' at offset 24", "post": true,"from":{"source":"inputs","line":59,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" { \"x\" \"1\" } AppID 2 \"B\" { \"y\" \"2\" } AppID 3 \"C\" { \"z\" \"3\" }"], "ok": {"AppID 1 A": {"x": "1"}, "AppID 2 B": {"y": "2"}, "AppID 3 C": {"z": "3"}}, "post": true,"from":{"source":"inputs","line":60,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["\"quoted header\" { \"k\" \"v\" }"], "ok": {"quoted header": {"k": "v"}}, "post": true,"from":{"source":"inputs","line":61,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["NoBrace"], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":62,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 5 \"Пять\" { \"k\" \"значение\" }"], "ok": {"AppID 5 Пять": {"k": "значение"}}, "post": true,"from":{"source":"inputs","line":63,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 { \"k\" \"v\" }"], "ok": {"AppID 1": {"k": "v"}}, "post": true,"from":{"source":"inputs","line":64,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["{\"a\" \"b\"}"], "error": "VdfError: unexpected '{' at offset 0", "post": true,"from":{"source":"inputs","line":65,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" {}"], "ok": {"AppID 1 A": {}}, "post": true,"from":{"source":"inputs","line":66,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_blocks", "args": ["AppID 1 \"A\" { \"k\" \"v\" } trailing"], "error": "VdfError: unexpected end of text", "post": true,"from":{"source":"inputs","line":67,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": []}], "error": "VdfError: no binary KeyValues data", "post": true,"from":{"source":"inputs","line":68,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [104, 101, 108, 108, 111]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true,"from":{"source":"inputs","line":69,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0]}], "error": "VdfError: a binary KeyValues string never closed", "post": true,"from":{"source":"inputs","line":70,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 107, 101, 121, 0, 8]}], "ok": {"key": {}}, "post": true,"from":{"source":"inputs","line":71,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 107, 101, 121, 0, 11]}], "ok": {"key": {}}, "post": true,"from":{"source":"inputs","line":72,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [1, 110, 97, 109, 101, 0, 118, 97, 108, 117, 101, 0]}], "ok": {"name": "value"}, "post": true,"from":{"source":"inputs","line":73,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 98, 108, 111, 99, 107, 0, 1, 105, 110, 110, 101, 114, 0, 120, 0, 8]}], "ok": {"block": {"inner": "x"}}, "post": true,"from":{"source":"inputs","line":74,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [2, 110, 0, 123, 0, 0, 0]}], "ok": {"n": "123"}, "post": true,"from":{"source":"inputs","line":75,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [2, 110, 101, 103, 0, 249, 255, 255, 255]}], "ok": {"neg": "-7"}, "post": true,"from":{"source":"inputs","line":76,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 104, 97, 108, 102, 0, 0, 0, 0, 63]}], "ok": {"half": "0.5"}, "post": true,"from":{"source":"inputs","line":77,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 111, 110, 101, 0, 0, 0, 128, 63]}], "ok": {"one": "1.0"}, "post": true,"from":{"source":"inputs","line":78,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 111, 110, 101, 116, 119, 111, 0, 154, 153, 153, 63]}], "ok": {"onetwo": "1.2000000476837158"}, "post": true,"from":{"source":"inputs","line":79,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 110, 122, 101, 114, 111, 0, 0, 0, 0, 128]}], "ok": {"nzero": "-0.0"}, "post": true,"from":{"source":"inputs","line":80,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 110, 97, 110, 0, 0, 0, 192, 127]}], "ok": {"nan": "nan"}, "post": true,"from":{"source":"inputs","line":81,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 105, 110, 102, 0, 0, 0, 128, 127]}], "ok": {"inf": "inf"}, "post": true,"from":{"source":"inputs","line":82,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 110, 105, 110, 102, 0, 0, 0, 128, 255]}], "ok": {"ninf": "-inf"}, "post": true,"from":{"source":"inputs","line":83,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 98, 105, 103, 0, 236, 120, 173, 96]}], "ok": {"big": "1.0000000200408773e+20"}, "post": true,"from":{"source":"inputs","line":84,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 115, 109, 97, 108, 108, 0, 172, 197, 39, 55]}], "ok": {"small": "9.999999747378752e-06"}, "post": true,"from":{"source":"inputs","line":85,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [3, 116, 105, 110, 121, 0, 149, 191, 214, 51]}], "ok": {"tiny": "1.0000000116860974e-07"}, "post": true,"from":{"source":"inputs","line":86,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [6, 99, 111, 108, 111, 114, 0, 68, 51, 34, 17]}], "ok": {"color": "287454020"}, "post": true,"from":{"source":"inputs","line":87,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [4, 112, 116, 114, 0, 255, 255, 255, 127]}], "ok": {"ptr": "2147483647"}, "post": true,"from":{"source":"inputs","line":88,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [7, 117, 54, 52, 0, 255, 255, 255, 255, 255, 255, 255, 255]}], "ok": {"u64": "18446744073709551615"}, "post": true,"from":{"source":"inputs","line":89,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [10, 105, 54, 52, 0, 255, 255, 255, 255, 255, 255, 255, 255]}], "ok": {"i64": "-1"}, "post": true,"from":{"source":"inputs","line":90,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [9, 117, 110, 107, 110, 111, 119, 110, 0]}], "error": "VdfError: binary KeyValues type 9 is not one this parser knows, and its length cannot be known, so the file cannot be walked past it; refusing rather than returning half a tree", "post": true,"from":{"source":"inputs","line":91,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [12, 117, 110, 107, 110, 111, 119, 110, 50, 0]}], "error": "VdfError: binary KeyValues type 12 is not one this parser knows, and its length cannot be known, so the file cannot be walked past it; refusing rather than returning half a tree", "post": true,"from":{"source":"inputs","line":92,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [5, 119, 105, 100, 101, 0]}], "error": "VdfError: binary KeyValues type 5 (WideString) is not supported; nothing in Steam's own files uses it", "post": true,"from":{"source":"inputs","line":93,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [2, 115, 104, 111, 114, 116, 0, 1]}], "error": "VdfError: a binary KeyValues number ran off the end of the file", "post": true,"from":{"source":"inputs","line":94,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [1, 117, 110, 116, 101, 114, 109, 105, 110, 97, 116, 101, 100]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true,"from":{"source":"inputs","line":95,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [1, 110, 97, 109, 101, 0, 118, 97, 108, 117, 101]}], "error": "VdfError: a binary KeyValues string never closed", "post": true,"from":{"source":"inputs","line":96,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [8]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true,"from":{"source":"inputs","line":97,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [11]}], "error": "VdfError: this has no null bytes in it, so it is the text KeyValues dialect rather than the binary one; use loads() for it", "post": true,"from":{"source":"inputs","line":98,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 97, 0, 0, 98, 0, 1, 99, 0, 100, 0, 8, 8]}], "ok": {"a": {"b": {"c": "d"}}}, "post": true,"from":{"source":"inputs","line":99,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [0, 111, 117, 116, 101, 114, 0, 0, 105, 110, 110, 101, 114, 0, 1, 107, 0, 118, 0, 8, 11]}], "ok": {"outer": {"inner": {"k": "v"}}}, "post": true,"from":{"source":"inputs","line":100,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [1, 107, 0, 99, 97, 102, 195, 169, 0]}], "ok": {"k": "café"}, "post": true,"from":{"source":"inputs","line":101,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "loads_binary", "args": [{"$bytes": [1, 107, 0, 98, 97, 100, 255, 98, 121, 116, 101, 0]}], "ok": {"k": "bad�byte"}, "post": true,"from":{"source":"inputs","line":102,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [true], "ok": 1, "post": true,"from":{"source":"inputs","line":103,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [true, 7], "ok": 1, "post": true,"from":{"source":"inputs","line":104,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [false], "ok": 0, "post": true,"from":{"source":"inputs","line":105,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [false, 7], "ok": 0, "post": true,"from":{"source":"inputs","line":106,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [0], "ok": 0, "post": true,"from":{"source":"inputs","line":107,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [0, 7], "ok": 0, "post": true,"from":{"source":"inputs","line":108,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [1], "ok": 1, "post": true,"from":{"source":"inputs","line":109,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [1, 7], "ok": 1, "post": true,"from":{"source":"inputs","line":110,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-5], "ok": -5, "post": true,"from":{"source":"inputs","line":111,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-5, 7], "ok": -5, "post": true,"from":{"source":"inputs","line":112,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [42], "ok": 42, "post": true,"from":{"source":"inputs","line":113,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [42, 7], "ok": 42, "post": true,"from":{"source":"inputs","line":114,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [1.9], "ok": 1, "post": true,"from":{"source":"inputs","line":115,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [1.9, 7], "ok": 1, "post": true,"from":{"source":"inputs","line":116,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-1.9], "ok": -1, "post": true,"from":{"source":"inputs","line":117,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-1.9, 7], "ok": -1, "post": true,"from":{"source":"inputs","line":118,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [0.0], "ok": 0, "post": true,"from":{"source":"inputs","line":119,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [0.0, 7], "ok": 0, "post": true,"from":{"source":"inputs","line":120,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-0.0], "ok": 0, "post": true,"from":{"source":"inputs","line":121,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [-0.0, 7], "ok": 0, "post": true,"from":{"source":"inputs","line":122,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "NaN"}], "error": "ValueError: cannot convert float NaN to integer", "post": true,"from":{"source":"inputs","line":123,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "NaN"}, 7], "error": "ValueError: cannot convert float NaN to integer", "post": true,"from":{"source":"inputs","line":124,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "Infinity"}], "error": "OverflowError: cannot convert float infinity to integer", "post": true,"from":{"source":"inputs","line":125,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "Infinity"}, 7], "error": "OverflowError: cannot convert float infinity to integer", "post": true,"from":{"source":"inputs","line":126,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "-Infinity"}], "error": "OverflowError: cannot convert float infinity to integer", "post": true,"from":{"source":"inputs","line":127,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"$num": "-Infinity"}, 7], "error": "OverflowError: cannot convert float infinity to integer", "post": true,"from":{"source":"inputs","line":128,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [null], "ok": 0, "post": true,"from":{"source":"inputs","line":129,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [null, 7], "ok": 7, "post": true,"from":{"source":"inputs","line":130,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [""], "ok": 0, "post": true,"from":{"source":"inputs","line":131,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["", 7], "ok": 7, "post": true,"from":{"source":"inputs","line":132,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [" 42 "], "ok": 42, "post": true,"from":{"source":"inputs","line":133,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [" 42 ", 7], "ok": 42, "post": true,"from":{"source":"inputs","line":134,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["-5"], "ok": -5, "post": true,"from":{"source":"inputs","line":135,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["-5", 7], "ok": -5, "post": true,"from":{"source":"inputs","line":136,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["--5"], "error": "ValueError: invalid literal for int() with base 10: '--5'", "post": true,"from":{"source":"inputs","line":137,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["--5", 7], "error": "ValueError: invalid literal for int() with base 10: '--5'", "post": true,"from":{"source":"inputs","line":138,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["+5"], "ok": 0, "post": true,"from":{"source":"inputs","line":139,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["+5", 7], "ok": 7, "post": true,"from":{"source":"inputs","line":140,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["3.9"], "ok": 0, "post": true,"from":{"source":"inputs","line":141,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["3.9", 7], "ok": 7, "post": true,"from":{"source":"inputs","line":142,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["0"], "ok": 0, "post": true,"from":{"source":"inputs","line":143,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["0", 7], "ok": 0, "post": true,"from":{"source":"inputs","line":144,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["-0"], "ok": 0, "post": true,"from":{"source":"inputs","line":145,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["-0", 7], "ok": 0, "post": true,"from":{"source":"inputs","line":146,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["007"], "ok": 7, "post": true,"from":{"source":"inputs","line":147,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["007", 7], "ok": 7, "post": true,"from":{"source":"inputs","line":148,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["1_000"], "ok": 0, "post": true,"from":{"source":"inputs","line":149,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["1_000", 7], "ok": 7, "post": true,"from":{"source":"inputs","line":150,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["١٢٣"], "ok": 123, "post": true,"from":{"source":"inputs","line":151,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["١٢٣", 7], "ok": 123, "post": true,"from":{"source":"inputs","line":152,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["²"], "error": "ValueError: invalid literal for int() with base 10: '²'", "post": true,"from":{"source":"inputs","line":153,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["²", 7], "error": "ValueError: invalid literal for int() with base 10: '²'", "post": true,"from":{"source":"inputs","line":154,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["１２３"], "ok": 123, "post": true,"from":{"source":"inputs","line":155,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["１２３", 7], "ok": 123, "post": true,"from":{"source":"inputs","line":156,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["①"], "error": "ValueError: invalid literal for int() with base 10: '①'", "post": true,"from":{"source":"inputs","line":157,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": ["①", 7], "error": "ValueError: invalid literal for int() with base 10: '①'", "post": true,"from":{"source":"inputs","line":158,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [[]], "ok": 0, "post": true,"from":{"source":"inputs","line":159,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [[], 7], "ok": 7, "post": true,"from":{"source":"inputs","line":160,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{}], "ok": 0, "post": true,"from":{"source":"inputs","line":161,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{}, 7], "ok": 7, "post": true,"from":{"source":"inputs","line":162,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [[1]], "ok": 0, "post": true,"from":{"source":"inputs","line":163,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [[1], 7], "ok": 7, "post": true,"from":{"source":"inputs","line":164,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [["1"]], "ok": 0, "post": true,"from":{"source":"inputs","line":165,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [["1"], 7], "ok": 7, "post": true,"from":{"source":"inputs","line":166,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"a": 1}], "ok": 0, "post": true,"from":{"source":"inputs","line":167,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_int", "args": [{"a": 1}, 7], "ok": 7, "post": true,"from":{"source":"inputs","line":168,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{}], "ok": {}, "post": true,"from":{"source":"inputs","line":169,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"a": 1}], "ok": {"a": 1}, "post": true,"from":{"source":"inputs","line":170,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"a": {"b": 2}}], "ok": {"a": {"b": 2}}, "post": true,"from":{"source":"inputs","line":171,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [[]], "ok": {}, "post": true,"from":{"source":"inputs","line":172,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [[1]], "ok": {}, "post": true,"from":{"source":"inputs","line":173,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [null], "ok": {}, "post": true,"from":{"source":"inputs","line":174,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": ["x"], "ok": {}, "post": true,"from":{"source":"inputs","line":175,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [0], "ok": {}, "post": true,"from":{"source":"inputs","line":176,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [true], "ok": {}, "post": true,"from":{"source":"inputs","line":177,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"$set": [1, 2]}], "ok": {}, "post": true,"from":{"source":"inputs","line":178,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"$object": "thing", "attrs": {"x": 1}}], "ok": {"$object": {"$object": "thing", "attrs": {"x": 1}}}, "post": true,"from":{"source":"inputs","line":179,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"$tuple": [1, 2]}], "ok": {}, "post": true,"from":{"source":"inputs","line":180,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}
+{"fn": "as_dict", "args": [{"nested": {"$set": [3]}}], "ok": {"nested": {"$set": [3]}}, "post": true,"from":{"source":"inputs","line":181,"file":"C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\zaku-vdf-inputs.jsonl"}}

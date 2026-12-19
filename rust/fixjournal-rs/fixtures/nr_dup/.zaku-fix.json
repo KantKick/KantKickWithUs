@@ -1,0 +1,20 @@
+{
+  "backups": [
+    {
+      "backup": "a.dll.zaku.bak",
+      "name": "a.dll"
+    },
+    {
+      "backup": "c.dll.zaku.bak",
+      "name": "c.dll"
+    }
+  ],
+  "hashes": {},
+  "replaced": [
+    "a.dll",
+    "b.dll",
+    "c.dll"
+  ],
+  "tool": "zaku",
+  "tool_version": 2
+}

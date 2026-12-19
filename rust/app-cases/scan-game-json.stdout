@@ -1,0 +1,34 @@
+{
+ "game": "game",
+ "verdict": "nothing",
+ "patched": false,
+ "journal": "",
+ "unreadable": 1,
+ "api_by_name": [],
+ "client_by_name": [],
+ "exes": [
+  {
+   "path": "game[..]game.exe",
+   "arch": "",
+   "readable": false,
+   "why": "no MZ signature: not a PE file",
+   "error": "",
+   "api_dlls": [],
+   "client_dlls": [],
+   "bind": false,
+   "bind_size": 0,
+   "variant": "",
+   "variant_why": "",
+   "needs_steamless": false,
+   "needs_api_emulator": false,
+   "needs_client_emulator": false,
+   "note": ""
+  }
+ ],
+ "would_do": [
+  "unpack SteamStub from 0 executable(s) via [REPO][..]vendor[..]steamless (packed: none of them; the rest decline without a subprocess)",
+  "nothing to deploy: no steam_api DLL to replace, and no executable imports a DLL a proxy could be loaded through",
+  "write steam_settings[..] and steam_interfaces.txt"
+ ],
+ "command": ""
+}

@@ -1,0 +1,246 @@
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_ok"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_ok"]}
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_legacy"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_legacy"]}
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_corrupt"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_corrupt"]}
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_list"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_list"]}
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_empty"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\jr_empty"]}
+{"fn": "read_journal", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\absent"}]}
+{"fn": "read_journal", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\absent"]}
+{"fn": "read_journal", "args": [null]}
+{"fn": "read_journal", "args": [5]}
+{"fn": "read_journal", "args": [[]]}
+{"fn": "app_config", "args": []}
+{"fn": "app_config", "args": [[]]}
+{"fn": "app_config", "args": [[["100", "DLC One"], ["200", "DLC Two"]]]}
+{"fn": "app_config", "args": [[{"$tuple": [123, "Name With Spaces"]}, {"$tuple": [456, "Unicode é"]}]]}
+{"fn": "app_config", "args": [[["0", "Zero"], ["-5", "Neg"], ["abc", "Bad"], [12, "Int id"]]]}
+{"fn": "app_config", "args": [], "kwargs": {"version": "1.2.3"}}
+{"fn": "app_config", "args": [[], {"version": "(none)"}]}
+{"fn": "app_config", "args": [], "kwargs": {"version": ""}}
+{"fn": "dlc_lines", "args": [[]]}
+{"fn": "dlc_lines", "args": [[]]}
+{"fn": "dlc_lines", "args": [[["1", "A"]]]}
+{"fn": "dlc_lines", "args": [[[1, "A"]]]}
+{"fn": "dlc_lines", "args": [[["1", ""]]]}
+{"fn": "dlc_lines", "args": [[[1, null]]]}
+{"fn": "dlc_lines", "args": [[[1, 0]]]}
+{"fn": "dlc_lines", "args": [[[true, "B"]]]}
+{"fn": "dlc_lines", "args": [[[" 7 ", "Padded"]]]}
+{"fn": "dlc_lines", "args": [[["1", "A\nB"]]]}
+{"fn": "dlc_lines", "args": [[["1", "A=B"]]]}
+{"fn": "dlc_lines", "args": [["12", "Name"]]}
+{"fn": "dlc_lines", "args": [{"$tuple": [9, "Tuple"]}]}
+{"fn": "dlc_lines", "args": [[[9]]]}
+{"fn": "dlc_lines", "args": [[[9, "X", "extra"]]]}
+{"fn": "dlc_lines", "args": [[["1_0", "Underscore"]]]}
+{"fn": "dlc_lines", "args": [[["+5", "Plus"]]]}
+{"fn": "dlc_lines", "args": [[["1", "éé"]]]}
+{"fn": "dlc_lines", "args": [[[null, "NoId"]]]}
+{"fn": "dlc_lines", "args": [[[[], "ListId"]]]}
+{"fn": "dlc_lines", "args": [null]}
+{"fn": "dlc_lines", "args": [5]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/prefixes.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/prefixes.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/controller.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/controller.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/dup.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/dup.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/nonascii.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/nonascii.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"}]}
+{"fn": "scan_interfaces", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"]}
+{"fn": "scan_interfaces", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\steam_api.dll"}]}
+{"fn": "scan_interfaces", "args": [null]}
+{"fn": "scan_interfaces", "args": [5]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"}], "kwargs": {"force": false}}
+{"fn": "interfaces_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/basic.dll"], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"}], "kwargs": {"force": false}}
+{"fn": "interfaces_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/empty.dll"], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"}], "kwargs": {"force": false}}
+{"fn": "interfaces_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/plain.dll"], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"}], "kwargs": {"force": false}}
+{"fn": "interfaces_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/missing.dll"], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"}], "kwargs": {"force": false}}
+{"fn": "interfaces_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\dlls/adir"], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\steam_api.dll"}]}
+{"fn": "interfaces_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\steam_api.dll"}], "kwargs": {"force": true}}
+{"fn": "interfaces_for", "args": [null]}
+{"fn": "interfaces_for", "args": [5]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g1"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g1"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g2"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g2"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g3"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g3"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g4"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g4"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_empty"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_empty"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_missing"}]}
+{"fn": "api_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_missing"]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_file.txt"}]}
+{"fn": "api_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\api_g1/sub/steam_api64.dll"}]}
+{"fn": "api_dlls", "args": [null]}
+{"fn": "api_dlls", "args": [5]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_valid"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_valid"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_space"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_space"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_zero"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_zero"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_neg"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_neg"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_bad"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_bad"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_empty"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_empty"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_bom"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_bom"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_plus"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_plus"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_underscore"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_underscore"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_dir"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_dir"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_missing"}]}
+{"fn": "appid_of", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_missing"]}
+{"fn": "appid_of", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_file.txt"}]}
+{"fn": "appid_of", "args": [null]}
+{"fn": "appid_of", "args": [5]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_all"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_all"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_settings"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_settings"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_appinfo"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_appinfo"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_appcache"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_appcache"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_ini"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_ini"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_build"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_build"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_build_text"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_build_text"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_bad_build"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_bad_build"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_emoji"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_emoji"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\lib1/steamapps/common/MyGame"}]}
+{"fn": "infer_appid", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\lib1/steamapps/common/MyGame"]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\lib2/steamapps/common/OtherGame"}]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\lib3/steamapps/common/MyGame"}]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\lib4/steamapps/common/MyGame"}]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\inf_manifest_self"}]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\absent"}]}
+{"fn": "infer_appid", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\a_file.txt"}]}
+{"fn": "infer_appid", "args": [null]}
+{"fn": "infer_appid", "args": [5]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_clean"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_clean"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_nosettings"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_nosettings"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_appid"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_appid"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_appid_nodecl"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_appid_nodecl"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty_appid"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty_appid"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty_interfaces"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty_interfaces"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_interfaces_old"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_interfaces_old"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_interfaces_none"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing_interfaces_none"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_emu_missing"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_emu_missing"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_emu_missing_empty"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_emu_missing_empty"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_sub"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_sub"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_sub_missing"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_sub_missing"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_two"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_two"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_gbe_only"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_gbe_only"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_empty"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_norecord"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_norecord"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing"}]}
+{"fn": "verify", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_missing"]}
+{"fn": "verify", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_file.txt"}]}
+{"fn": "verify", "args": [null]}
+{"fn": "verify", "args": [5]}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app2"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app3"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app4"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app5"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app7"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "appid": 123}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app2"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "appid": 123, "dlcs": [[100, "DLC One"], {"$tuple": [200, "DLC Two"]}]}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app3"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "appid": 200}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app4"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "appid": 777, "dlcs": []}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app5"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "force_interfaces": true}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app7"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "force_interfaces": true}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app7"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "force_interfaces": true}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"], "kwargs": {"gbe": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_no_settings"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_empty"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_no_api"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app1"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_no_api64"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app_missing"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\ver_file.txt"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [null], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [5], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}, "appid": 0, "dlcs": []}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"}], "kwargs": {"gbe": null}}
+{"fn": "apply", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\app6"}], "kwargs": {"force_interfaces": true}}
+{"fn": "apply", "args": [], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply", "args": ["."], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_empty"}]}
+{"fn": "apply_proxy", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_empty"]}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}]}
+{"fn": "apply_proxy", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"]}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\absent"}]}
+{"fn": "apply_proxy", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\absent"]}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_file.txt"}]}
+{"fn": "apply_proxy", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_file.txt"]}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"proxy": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_empty"}, "loader": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\loader"}, "gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"proxy": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\coldloader_proxy"}, "loader": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\vendor\\gbe_fork\\loader"}, "gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"proxy": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_empty"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"loader": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_empty"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_empty"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"gbe": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe_no_settings"}}}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_exe"}], "kwargs": {"proxy": null, "loader": null, "gbe": null}}
+{"fn": "apply_proxy", "args": []}
+{"fn": "apply_proxy", "args": [null]}
+{"fn": "apply_proxy", "args": [5]}
+{"fn": "apply_proxy", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\proxy_file.txt"}]}
+{"fn": "apply_proxy", "args": ["./"]}

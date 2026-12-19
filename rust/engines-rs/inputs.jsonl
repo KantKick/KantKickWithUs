@@ -1,0 +1,83 @@
+{"fn": "steamless_dir", "args": []}
+{"fn": "steamless_dir", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_good"]}
+{"fn": "steamless_dir", "args": ["relative/dir"]}
+{"fn": "steamless_dir", "args": [" "]}
+{"fn": "steamless_dir", "args": ["~/x"]}
+{"fn": "gbe_dir", "args": []}
+{"fn": "gbe_dir", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_good"]}
+{"fn": "proxy_dir", "args": []}
+{"fn": "proxy_dir", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"]}
+{"fn": "loader_dir", "args": []}
+{"fn": "loader_dir", "args": ["relative/loader"]}
+{"fn": "steamless_dir", "args": ["a", "b"]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_good"}]}
+{"fn": "steamless_ready", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_good"]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_quiet"}]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_err"}]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_missing_cli"}]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_missing_plugins"}]}
+{"fn": "steamless_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\no-such-dir"}]}
+{"fn": "steamless_ready", "args": [""]}
+{"fn": "steamless_runnable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_good\\Steamless.CLI.exe"}]}
+{"fn": "steamless_runnable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_quiet\\Steamless.CLI.exe"}]}
+{"fn": "steamless_runnable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_err\\Steamless.CLI.exe"}]}
+{"fn": "steamless_runnable", "args": ["missing-cli.exe"]}
+{"fn": "steamless_runnable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\steamless_bad_exe\\Steamless.CLI.exe"}]}
+{"fn": "steamless_runnable", "args": [1]}
+{"fn": "gbe_ready", "args": []}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_good"}]}
+{"fn": "gbe_ready", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_good"]}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_no_settings"}]}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_missing64"}]}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_bad_pe"}]}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\gbe_no_export"}]}
+{"fn": "gbe_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\no-such-dir"}]}
+{"fn": "gbe_ready", "args": [""]}
+{"fn": "gbe_ready", "args": [123]}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_missing_arch"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_bad_pe"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_wrong_arch"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_no_dllmain"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_no_markers"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_gap"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_missing"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_bad"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_gap"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_gap"}], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_gap"}}}
+{"fn": "proxy_ready", "args": [""]}
+{"fn": "proxy_ready", "args": [null]}
+{"fn": "loader_ready", "args": []}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_good"}]}
+{"fn": "loader_ready", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_good"]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_missing"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_bad_pe"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_wrong"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_imports"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_steam"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_steam_client"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\loader_stray"}]}
+{"fn": "loader_ready", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\no-such-dir"}]}
+{"fn": "loader_ready", "args": [""]}
+{"fn": "loader_ready", "args": [123]}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x64"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_gap"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_missing"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_partial"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_bad"}}}
+{"fn": "proxy_gaps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_bad_pe"}, "x86"], "kwargs": {"system": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_gaps", "args": ["", "x86"]}
+{"fn": "proxy_unforwarded", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"]}
+{"fn": "proxy_unforwarded", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_gap"}, "x86"]}
+{"fn": "proxy_unforwarded", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_gap"}, "x64"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_gap"}}}
+{"fn": "proxy_unforwarded", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_missing"}}}
+{"fn": "proxy_unforwarded", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_bad_pe"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_unmeasurable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_unmeasurable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_missing"}}}
+{"fn": "proxy_unmeasurable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_good"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_bad"}}}
+{"fn": "proxy_unmeasurable", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\proxy_bad_pe"}, "x86"], "kwargs": {"native": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\engines-rs\\fixtures\\work\\native_good"}}}
+{"fn": "proxy_unmeasurable", "args": ["", "x86"]}
+{"fn": "describe", "args": []}
+{"fn": "describe", "args": [1]}

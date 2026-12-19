@@ -1,0 +1,98 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "ryuufixes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "ryuufixes-rs",
+  "exports": [
+    {
+      "name": "parse_catalogue",
+      "file": "ryuufixes.py",
+      "line": 202,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "RyuuGame[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "ryuufixes.py",
+      "line": 720,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Unreachable",
+      "file": "ryuufixes.py",
+      "line": 113,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Unauthenticated",
+      "file": "ryuufixes.py",
+      "line": 117,
+      "reason": "class: inherits from Unreachable"
+    },
+    {
+      "name": "RyuuFix",
+      "file": "ryuufixes.py",
+      "line": 128,
+      "reason": "class: `@property` method `applicable`, `@property` method `is_rar`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `badges`, public class attribute `extra_steps`, public class attribute `filename`, public class attribute `name`, public class attribute `size_text`, public class attribute `steps`, public class attribute `url`"
+    },
+    {
+      "name": "RyuuGame",
+      "file": "ryuufixes.py",
+      "line": 172,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `fixes`, public class attribute `name`"
+    },
+    {
+      "name": "listings",
+      "file": "ryuufixes.py",
+      "line": 323,
+      "reason": "performs an HTTP GET for the catalogue; stays in Python under offline stub handling"
+    },
+    {
+      "name": "for_appid",
+      "file": "ryuufixes.py",
+      "line": 345,
+      "reason": "uses the network catalogue; stays in Python"
+    },
+    {
+      "name": "check",
+      "file": "ryuufixes.py",
+      "line": 397,
+      "reason": "performs an HTTP request to check credentials; stays in Python"
+    },
+    {
+      "name": "request_url",
+      "file": "ryuufixes.py",
+      "line": 515,
+      "reason": "performs an HTTP request and follows redirects; stays in Python"
+    },
+    {
+      "name": "request",
+      "file": "ryuufixes.py",
+      "line": 553,
+      "reason": "performs an HTTP request; stays in Python"
+    },
+    {
+      "name": "fetch",
+      "file": "ryuufixes.py",
+      "line": 613,
+      "reason": "downloads the fix archive over HTTP and writes files; stays in Python"
+    }
+  ],
+  "allocator": "rusty_alloc"
+}

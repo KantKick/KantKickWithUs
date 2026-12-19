@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "appid": "x",
+  "fix_id": "appid-str",
+  "title": "T",
+  "applied_at": "t",
+  "source": "s",
+  "manifests": [
+    5
+  ],
+  "files": [
+    {
+      "relative_path": "",
+      "action": "",
+      "hash_after": ""
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{"fn": "parse_pattern", "args": ["60 81 EC ?? ?? 6A"]}
+{"fn": "parse_pattern", "args": ["60 81 ec ?? ?? 6a"]}
+{"fn": "parse_pattern", "args": ["??"]}
+{"fn": "parse_pattern", "args": ["?"]}
+{"fn": "parse_pattern", "args": [""]}
+{"fn": "parse_pattern", "args": ["   "]}
+{"fn": "parse_pattern", "args": ["01\t02\n03"]}
+{"fn": "parse_pattern", "args": ["01 02 03"]}
+{"fn": "parse_pattern", "args": ["1"]}
+{"fn": "parse_pattern", "args": ["123"]}
+{"fn": "parse_pattern", "args": ["GG"]}
+{"fn": "parse_pattern", "args": ["0x"]}
+{"fn": "parse_pattern", "args": ["+1"]}
+{"fn": "parse_pattern", "args": ["-0"]}
+{"fn": "parse_pattern", "args": ["-1"]}
+{"fn": "parse_pattern", "args": ["1_"]}
+{"fn": "parse_pattern", "args": ["_1"]}
+{"fn": "parse_pattern", "args": ["é"]}
+{"fn": "parse_pattern", "args": ["éé"]}
+{"fn": "parse_pattern", "args": ["ff 00"]}
+{"fn": "parse_pattern", "args": ["FF 0a"]}
+{"fn": "parse_pattern", "args": ["?a"]}
+{"fn": "parse_pattern", "args": ["0x1"]}
+{"fn": "find_pattern", "args": [{"$bytes": [170, 187, 204]}, "BB CC"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2, 3, 4, 5]}, "01 ?? 03 ?? 05"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2, 3, 4, 5]}, "01 ?? 04 ?? 05"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "FF EE"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1]}, "01 02 03 04"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2, 3]}, ""]}
+{"fn": "find_pattern", "args": [{"$bytes": [0, 1, 2]}, "?? 01 02"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2, 1, 2]}, "01 02", 1]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2, 1, 2]}, "01 02"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "02", -1]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "01", -5]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "02", 1]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "02", 2]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "02", 100]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "GG"]}
+{"fn": "find_pattern", "args": [{"$bytes": [1, 2]}, "01 02"], "kwargs": {"start": 1}}
+{"fn": "steam_xor", "args": [{"$bytes": [17, 17, 17, 17, 34, 34, 34, 34, 51, 51, 51, 51]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [17, 17, 17, 17, 34, 34, 34, 34, 51, 51, 51, 51]}, 286331153]}
+{"fn": "steam_xor", "args": [{"$bytes": []}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4, 5]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4, 5, 6, 7]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4, 5, 6, 7, 8]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4, 5, 6, 7, 8, 9]}]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3]}, 305419896]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4]}, 4294967295]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4]}, 4294967296]}
+{"fn": "steam_xor", "args": [{"$bytes": [1, 2, 3, 4]}, -1]}
+{"fn": "steam_xor", "args": [{"$bytes": [17, 17, 17, 17, 34, 34, 34, 34, 51, 51, 51, 51]}], "kwargs": {"key": 16909060}}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\library"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\library"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\quirks"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\quirks"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\rootgame"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\rootgame"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\empty"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\empty"}, {"$tuple": ["steamclient64.dll", "steamclient.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": ["steam_api.dll", "steam_api64.dll", "steamclient.dll", "steamclient64.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": ["one.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\quirks"}, {"$tuple": ["one.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": []}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, ["steam_api.dll"]]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, "steam_api.dll"]}
+{"fn": "steam_dlls", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game", {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\missing"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single\\app.exe"}, {"$tuple": ["steam_api64.dll", "steam_api.dll"]}]}
+{"fn": "steam_dlls", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}, {"$tuple": ["STEAM_API.DLL"]}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_winmm.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_version.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_none.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_none_two.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_latin.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\imports_edge.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\api_x86.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\clean_x86.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_tiny.bin"}]}
+{"fn": "proxy_target", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_winmm.exe"]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\missing.exe"}]}
+{"fn": "proxy_target", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe"}]}
+{"fn": "proxy_target", "args": [{"$object": "PeFile", "attrs": {}}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\api_client_x64.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\api_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\arm64.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_lfanew_nosig.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_lfanew_oob.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_magic.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_mz_3f.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_nomz.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_tiny.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_empty_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_lookalike_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_overrun_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_sig_no_magic_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_two_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v1_at310_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v1_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v21_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v2_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_arch_mismatch.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_stub30_x64.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_stub30_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_stub30d0_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_stub31_x64.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bind_v3_stub31_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\clean_x64.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\clean_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\client_only_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\exports_x86.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\import_unmapped.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\imports_cap.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\imports_decoy.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\imports_edge.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\no_imports.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_latin.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_none.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_none_two.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_version.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\proxy_winmm.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\trunc_opt.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\trunc_opt2.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\trunc_section_table.bin"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\unknown_machine.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\missing.exe"}]}
+{"fn": "scan_exe", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe"}]}
+{"fn": "scan_exe", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\clean_x86.exe"]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\library"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\library"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\quirks"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\quirks"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\rootgame"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\rootgame"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\empty"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\empty"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\game"]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\missing"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single\\app.exe"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\tree\\single\\readme.txt"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe"}], "kwargs": {"recursive": false}}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\clean_x86.exe"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\bad_tiny.bin"}]}
+{"fn": "scan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\prep-rs\\fixtures\\pe\\missing.exe"}]}

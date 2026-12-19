@@ -1,0 +1,481 @@
+{"fn": "when", "args": [0, -100, 1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [-2147483648, 100, -100], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [1, 2147483647, 100], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [42, 255, 255], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [7, 2, 100], "error": "ValueError: day 100 must be in range 1..28 for month 2 in year 7", "post": true}
+{"fn": "when", "args": [2, -100, -1], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [100, 9223372036854775807, -2147483648], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-2147483648, 0, 100], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [-1, 42, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [255, 1, 255], "error": "ValueError: day 255 must be in range 1..31 for month 1 in year 255", "post": true}
+{"fn": "when", "args": [2147483647, 2147483647, 7], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [-1, 1, -100], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [100, -100, 2147483647], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [1, 0, -100], "error": "ValueError: month must be in 1..12, not 0", "post": true}
+{"fn": "when", "args": [-100, -2147483648, 100], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [7, -1, 42], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [-1, 100, 100], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [-100, 42, 2147483647], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [0, 2, -1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [9223372036854775807, 7, 255], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-1, 2, -100], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [-2147483648, 0, 2], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [2147483647, -2147483648, 42], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [9223372036854775807, 9223372036854775807, -2147483648], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [100, -1, 100], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [0, -1, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [-1, -100, 42], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [100, -2147483648, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [255, 2, 2147483647], "error": "ValueError: day 2147483647 must be in range 1..28 for month 2 in year 255", "post": true}
+{"fn": "when", "args": [7, 2147483647, 42], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [42, -100, 255], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [0, -100, 42], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [100, 1, -2147483648], "error": "ValueError: day -2147483648 must be in range 1..31 for month 1 in year 100", "post": true}
+{"fn": "when", "args": [-100, 7, 0], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [1, 7, -1], "error": "ValueError: day -1 must be in range 1..31 for month 7 in year 1", "post": true}
+{"fn": "when", "args": [-2147483648, 9223372036854775807, 7], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [2, -2147483648, -2147483648], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [1, -100, -2147483648], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [7, 7, 42], "error": "ValueError: day 42 must be in range 1..31 for month 7 in year 7", "post": true}
+{"fn": "when", "args": [100, 42, 42], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [0, 1, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [9223372036854775807, 9223372036854775807, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [255, 42, 1], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [42, -2147483648, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [7, 42, 7], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [42, 100, 42], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [0, 2, 2147483647], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [100, -100, 7], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [2147483647, 2147483647, 1], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [2, 0, 2147483647], "error": "ValueError: month must be in 1..12, not 0", "post": true}
+{"fn": "when", "args": [100, 2, 7], "ok": {"$datetime": "0100-02-07T00:00:00+00:00"}, "post": true}
+{"fn": "when", "args": [100, 2, 42], "error": "ValueError: day 42 must be in range 1..28 for month 2 in year 100", "post": true}
+{"fn": "when", "args": [0, 2, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [2147483647, -1, 42], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [100, 100, -1], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [2, -1, 100], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [2, -1, 2147483647], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [-100, 255, -100], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [9223372036854775807, 100, 42], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [2, -2147483648, -100], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [42, 2, 1], "ok": {"$datetime": "0042-02-01T00:00:00+00:00"}, "post": true}
+{"fn": "when", "args": [1, 7, 255], "error": "ValueError: day 255 must be in range 1..31 for month 7 in year 1", "post": true}
+{"fn": "when", "args": [2, 0, 2], "error": "ValueError: month must be in 1..12, not 0", "post": true}
+{"fn": "when", "args": [-2147483648, -1, 7], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [0, 255, -1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [100, 100, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [7, 255, -1], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [-2147483648, -2147483648, -100], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [7, 7, 2147483647], "error": "ValueError: day 2147483647 must be in range 1..31 for month 7 in year 7", "post": true}
+{"fn": "when", "args": [2147483647, 9223372036854775807, 0], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-100, 100, 0], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [-1, -2147483648, 100], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [9223372036854775807, -1, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [2147483647, 7, 2], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [0, 100, 100], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [42, 7, 2], "ok": {"$datetime": "0042-07-02T00:00:00+00:00"}, "post": true}
+{"fn": "when", "args": [42, 2147483647, -100], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [1, 42, -100], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [-1, -2147483648, 42], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [42, -100, -2147483648], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [-100, 42, -100], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [0, 2147483647, 255], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [1, 100, 255], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [42, -100, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-2147483648, -1, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, 100, 2], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [1, 2147483647, 2], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [-100, 0, 42], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [2, 2147483647, -2147483648], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [-2147483648, -100, 2], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [255, -2147483648, 100], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [2147483647, 1, 2], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [-100, 2147483647, 42], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [-2147483648, 2, 42], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [100, 2, 1], "ok": {"$datetime": "0100-02-01T00:00:00+00:00"}, "post": true}
+{"fn": "when", "args": [7, 2147483647, -2147483648], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [0, 42, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [2147483647, -1, 1], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [1, 100, -1], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [-1, 9223372036854775807, -2147483648], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [7, 100, 42], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [2147483647, 255, 255], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [-2147483648, 2, 2147483647], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [-100, 7, -1], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [7, -100, -100], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [0, -2147483648, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [-2147483648, 7, 42], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [-2147483648, -100, -1], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [-100, 2147483647, -100], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [7, -1, 1], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [2147483647, 2, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [255, 2147483647, 42], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [1, 0, 2], "error": "ValueError: month must be in 1..12, not 0", "post": true}
+{"fn": "when", "args": [9223372036854775807, 100, 100], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [2147483647, 0, 1], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [9223372036854775807, 1, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [255, 255, 42], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [255, 100, 2], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [9223372036854775807, -2147483648, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [1, 255, -100], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [-100, 9223372036854775807, 7], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-2147483648, -2147483648, 42], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [42, 100, 1], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [255, 9223372036854775807, -2147483648], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-100, 1, -2147483648], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [7, -2147483648, 1], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [255, -2147483648, 2147483647], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [42, 2147483647, 0], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [1, -1, 2], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [7, 100, 0], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [42, -1, 42], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [-2147483648, 2147483647, 2147483647], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [255, 42, 100], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [0, -1, 1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [2, 7, -1], "error": "ValueError: day -1 must be in range 1..31 for month 7 in year 2", "post": true}
+{"fn": "when", "args": [-100, 42, 7], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [7, 2147483647, 7], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [2, 2, 2], "ok": {"$datetime": "0002-02-02T00:00:00+00:00"}, "post": true}
+{"fn": "when", "args": [9223372036854775807, 42, 7], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [42, -2147483648, 42], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [9223372036854775807, 42, 100], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-100, 255, 7], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [255, -2147483648, 2], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [-2147483648, 100, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [7, -1, -1], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [-100, 7, 7], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [2147483647, 0, -2147483648], "error": "ValueError: year must be in 1..9999, not 2147483647", "post": true}
+{"fn": "when", "args": [9223372036854775807, 0, 2147483647], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -1, 42], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [1, 255, 2], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [255, 2147483647, 100], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [0, 7, 2147483647], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [-100, -100, 1], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [1, -1, 255], "error": "ValueError: month must be in 1..12, not -1", "post": true}
+{"fn": "when", "args": [-2147483648, -2147483648, 255], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [-2147483648, -2147483648, 2], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [42, -100, 2147483647], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [1, -100, 2], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [100, 42, -2147483648], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [0, 100, 7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, -100, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [1, 255, 7], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [1, 7, -2147483648], "error": "ValueError: day -2147483648 must be in range 1..31 for month 7 in year 1", "post": true}
+{"fn": "when", "args": [-100, 2, 42], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [2, 100, 7], "error": "ValueError: month must be in 1..12, not 100", "post": true}
+{"fn": "when", "args": [0, 100, 0], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [1, 42, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-2147483648, 1, -1], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [255, 7, -100], "error": "ValueError: day -100 must be in range 1..31 for month 7 in year 255", "post": true}
+{"fn": "when", "args": [100, 9223372036854775807, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [100, 255, -1], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [255, 2, -2147483648], "error": "ValueError: day -2147483648 must be in range 1..28 for month 2 in year 255", "post": true}
+{"fn": "when", "args": [7, 1, 255], "error": "ValueError: day 255 must be in range 1..31 for month 1 in year 7", "post": true}
+{"fn": "when", "args": [2, 0, 42], "error": "ValueError: month must be in 1..12, not 0", "post": true}
+{"fn": "when", "args": [9223372036854775807, 42, 2], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [7, 1, -100], "error": "ValueError: day -100 must be in range 1..31 for month 1 in year 7", "post": true}
+{"fn": "when", "args": [255, 1, 2147483647], "error": "ValueError: day 2147483647 must be in range 1..31 for month 1 in year 255", "post": true}
+{"fn": "when", "args": [255, 42, 7], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [-100, 2147483647, 2], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [42, -2147483648, 2], "error": "ValueError: month must be in 1..12, not -2147483648", "post": true}
+{"fn": "when", "args": [-1, 42, 7], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [9223372036854775807, -2147483648, 7], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [1, -100, 100], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [-100, -2147483648, 42], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [-2147483648, -100, -100], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [2, 255, 2], "error": "ValueError: month must be in 1..12, not 255", "post": true}
+{"fn": "when", "args": [42, 42, 2], "error": "ValueError: month must be in 1..12, not 42", "post": true}
+{"fn": "when", "args": [1, 2147483647, 2147483647], "error": "ValueError: month must be in 1..12, not 2147483647", "post": true}
+{"fn": "when", "args": [255, -100, -100], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [0, -1, -100], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [-2147483648, 2147483647, 2], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [100, 2, 100], "error": "ValueError: day 100 must be in range 1..28 for month 2 in year 100", "post": true}
+{"fn": "when", "args": [-2147483648, 100, 42], "error": "ValueError: year must be in 1..9999, not -2147483648", "post": true}
+{"fn": "when", "args": [9223372036854775807, 0, 2], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [2, 7, 9223372036854775807], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-100, 255, 255], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [2, 1, 0], "error": "ValueError: day 0 must be in range 1..31 for month 1 in year 2", "post": true}
+{"fn": "when", "args": [1, 9223372036854775807, 2], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-100, 255, 2147483647], "error": "ValueError: year must be in 1..9999, not -100", "post": true}
+{"fn": "when", "args": [42, -100, -100], "error": "ValueError: month must be in 1..12, not -100", "post": true}
+{"fn": "when", "args": [-7, -100, 1], "error": "ValueError: year must be in 1..9999, not -7", "post": true}
+{"fn": "when", "args": [-1, -100, 1], "error": "ValueError: year must be in 1..9999, not -1", "post": true}
+{"fn": "when", "args": [2147483648, -100, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-2147483649, -100, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [9007199254740993, -100, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [9223372036854775807, -100, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [-9223372036854775808, -100, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -7, 1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, 0, 1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, 2147483648, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -2147483649, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, 9007199254740993, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, 9223372036854775807, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -9223372036854775808, 1], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -100, -7], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, -100, -1], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, -100, 0], "error": "ValueError: year must be in 1..9999, not 0", "post": true}
+{"fn": "when", "args": [0, -100, 2147483648], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -100, -2147483649], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -100, 9007199254740993], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "when", "args": [0, -100, -9223372036854775808], "error": "OverflowError: Python int too large to convert to C long", "post": true}
+{"fn": "signing_time", "args": ["key_name-1"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a.b.c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": ".hidden"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"a": {"b": "c"}}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "signing_time", "args": ["trailing."], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["﻿bom"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [0], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'", "post": true}
+{"fn": "signing_time", "args": [{"$path": "src/main.py"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": [[]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "signing_time", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"a": "b"}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "signing_time", "args": [null], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'", "post": true}
+{"fn": "signing_time", "args": [{"$path": "notes.txt"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": "a/../b/./c.txt"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLO"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": "/"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'", "post": true}
+{"fn": "signing_time", "args": ["hello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbulHello World"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["line1\nline2"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [""], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["x"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": "dir/"}], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abc"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ab日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [["a", 1]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'", "post": true}
+{"fn": "signing_time", "args": [{"$path": "."}], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbul"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßeHELLO"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [":"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [{"$path": ""}], "ok": null, "post": true}
+{"fn": "signing_time", "args": [".leadingtab\tseparated"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  "], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["😀"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ab"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.jsonns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [".leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["éa.b.c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキストHELLO"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [":ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["astraße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [true], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'", "post": true}
+{"fn": "signing_time", "args": ["ab﻿bom"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mixa"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["line1\nline2a.b.c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.ts.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello Worldhello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["tab\tseparated"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mixa..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["😀﻿bom"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["é"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.json日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hellokey_name-1"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßeemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  a.b.c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ab.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödéhello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["é日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abc😀"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["tab\tseparatedline1\nline2"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello World"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["﻿bomtrailing."], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.tsa😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.ab"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödé.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀csrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀ca😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbulé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödéhello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.tsemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキストé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a..btrailing."], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.ts{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["::"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello worldİstanbul"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abcline1\nline2"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["key_name-1src/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßea😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["éa..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [".leadinga:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [":a:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a.b.c😀"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbul{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mixünïcödé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a:b:csrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} items./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a:b:chello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.jsona..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} itemsa:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} itemsstraße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  a:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abcstraße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀c./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello Worldns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [".leadingtrailing."], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["key_name-1日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [":hello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.jsonab"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello Worlda..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["tab\tseparated.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["./x/**/*.jsoné"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödé./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣé"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  straße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a..bab"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello worlda"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abckey_name-1"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mixİstanbul"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["﻿bom﻿bom"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLOemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  ns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキストtab\tseparated"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello world:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} itemshello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.straße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abcİstanbul"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLOsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLO:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a..b.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßea.b.c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.hello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mix.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a﻿bom"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキストhello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["hello日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abcabc"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["src/a/b.tsa:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mix日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßekey_name-1"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["helloa:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbulİstanbul"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödékey_name-1"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödéa"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["é{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["aa😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a.b.chello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLOa😀b😀c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [".leading:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbulhello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀c:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["helloa"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["😀{name} has {count} items"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ns:key.path  padded  "], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abstraße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ns:key.path./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßehello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abc  padded  "], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödésrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["aba..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abcΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödéns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["HELLOa:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a.b.cabc"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣtab\tseparated"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.src/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣab"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["😀straße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["日本語のテキスト./x/**/*.json"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["﻿bomhello"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello World日本語のテキスト"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["abc.leading"], "ok": null, "post": true}
+{"fn": "signing_time", "args": [":hello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mix:"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ΣΊΣΥΦΟΣa"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["  padded  a..b"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["trailing.é"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a😀b😀cns:key.path"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["emoji 👍🏽 mixHELLO"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["ünïcödéHello World"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a.b.ca:b:c"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["İstanbulstraße"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["a:b:c😀"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["straßesrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["{name} has {count} items  padded  "], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["Hello Worldhello world"], "ok": null, "post": true}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_valid_utc.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":1,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32plus_valid_utc.bin"], "ok": {"$datetime": "2023-06-01T12:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":2,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_valid_generalized.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":3,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_generalized_fraction.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":4,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_utc_no_seconds.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":5,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_utc_year49.bin"], "ok": {"$datetime": "2049-01-01T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":6,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_utc_year50.bin"], "ok": {"$datetime": "1950-01-01T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":7,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_generalized_no_seconds.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":8,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\unsigned_count4.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":9,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\unsigned_count0.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":10,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_size0.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":11,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\no_mz.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":12,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\empty.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":13,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\short_mz.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":14,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\bad_pe_sig.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":15,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\truncated_optional_magic.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":16,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\unknown_magic.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":17,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\truncated_count.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":18,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\truncated_count_plus.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":19,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\truncated_datadir.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":20,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_offset_past_eof.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":21,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_length8.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":22,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_length0.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":23,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_body_past_eof.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":24,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\cert_offset_at_eof.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":25,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_no_oid.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":26,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_oid_wrong.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":27,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_oid_at_end.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":28,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_oid_value_not_time.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":29,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_oid_value_nested_seq.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":30,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_deep_nest_valid.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":31,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_too_deep.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":32,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_time_too_deep.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":33,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_invalid_month.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":34,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_invalid_day.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":35,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_feb29_nonleap.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":36,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_feb29_leap.bin"], "ok": {"$datetime": "2016-02-29T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":37,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_invalid_hour.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":38,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_bad_length.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":39,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\gen_bad_length.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":40,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_nondigit.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":41,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\gen_underscore_valid.bin"], "ok": {"$datetime": "0201-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":42,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\gen_underscore_bad.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":43,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_whitespace.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":44,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_nonascii.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":45,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\gen_year0000.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":46,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_long_form_length.bin"], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":47,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_indefinite_length.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":48,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_length_past_end.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":49,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_truncated_tag.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":50,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_long_length_5bytes.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":51,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_plus_month.bin"], "ok": {"$datetime": "2015-01-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":52,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\utc_tab_day.bin"], "ok": {"$datetime": "2015-11-03T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":53,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_value_malformed_tlv.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":54,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_sibling_malformed.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":55,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\der_oid_sibling_truncated.bin"], "ok": null, "post": true,"from":{"source":"inputs","line":56,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32_valid_utc.bin"}], "ok": {"$datetime": "2015-11-23T00:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":57,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures"], "ok": null, "post": true,"from":{"source":"inputs","line":58,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["bad\u0000path"], "error": "ValueError: embedded null character", "post": true,"from":{"source":"inputs","line":59,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}
+{"fn": "signing_time", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\fixtures\\pe32plus_valid_utc.bin"], "ok": {"$datetime": "2023-06-01T12:00:00+00:00"}, "post": true,"from":{"source":"inputs","line":60,"file":"C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\authtime-rs\\authtime_inputs.jsonl"}}

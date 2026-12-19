@@ -1,0 +1,76 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "steamcmd_pics.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "steamcmd-pics-rs",
+  "exports": [
+    {
+      "name": "available",
+      "file": "steamcmd_pics.py",
+      "line": 72,
+      "params": [],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render",
+      "file": "steamcmd_pics.py",
+      "line": 151,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "fetch_text",
+      "file": "steamcmd_pics.py",
+      "line": 196,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "fetch",
+      "file": "steamcmd_pics.py",
+      "line": 225,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "PicsUnavailable",
+      "file": "steamcmd_pics.py",
+      "line": 64,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "PicsRefused",
+      "file": "steamcmd_pics.py",
+      "line": 68,
+      "reason": "class: inherits from RuntimeError"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

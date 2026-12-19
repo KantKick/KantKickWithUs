@@ -1,0 +1,217 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "prep.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "prep-rs",
+  "exports": [
+    {
+      "name": "steam_dlls",
+      "file": "prep.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "tuple",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_pattern",
+      "file": "prep.py",
+      "line": 179,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "find_pattern",
+      "file": "prep.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pattern",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "start",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "steam_xor",
+      "file": "prep.py",
+      "line": 263,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_target",
+      "file": "prep.py",
+      "line": 689,
+      "params": [
+        {
+          "name": "exe",
+          "ts_type": "PeFile | pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scan_exe",
+      "file": "prep.py",
+      "line": 791,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ExeReport",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scan",
+      "file": "prep.py",
+      "line": 1005,
+      "params": [
+        {
+          "name": "folder",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "recursive",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Scan",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "prep.py",
+      "line": 1044,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "PeError",
+      "file": "prep.py",
+      "line": 173,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "StubVariant",
+      "file": "prep.py",
+      "line": 228,
+      "reason": "class: decorated with `@dataclass`, public class attribute `arch`, public class attribute `header`, public class attribute `name`, public class attribute `note`, public class attribute `signature`, public class attribute `sizes`"
+    },
+    {
+      "name": "Section",
+      "file": "prep.py",
+      "line": 404,
+      "reason": "class: `@property` method `contains`, decorated with `@dataclass`, public class attribute `name`, public class attribute `raw_off`, public class attribute `raw_size`, public class attribute `vaddr`, public class attribute `vsize`"
+    },
+    {
+      "name": "PeFile",
+      "file": "prep.py",
+      "line": 416,
+      "reason": "class: `@property` method `names`, `@property` method `raw`, method `load` returns an instance, public attribute `arch`, public attribute `entry_point`, public attribute `is_64`, public attribute `sections`"
+    },
+    {
+      "name": "ExeReport",
+      "file": "prep.py",
+      "line": 732,
+      "reason": "class: `@property` method `needs_api_emulator`, `@property` method `needs_client_emulator`, `@property` method `needs_nothing`, `@property` method `needs_steamless`, decorated with `@dataclass`, public class attribute `api_dlls`, public class attribute `appid`, public class attribute `arch`, public class attribute `bind_size`, public class attribute `bind`, public class attribute `client_dlls`, public class attribute `error`, public class attribute `note`, public class attribute `path`, public class attribute `readable`, public class attribute `timestamp`, public class attribute `variant_why`, public class attribute `variant`, public class attribute `why`"
+    },
+    {
+      "name": "Scan",
+      "file": "prep.py",
+      "line": 886,
+      "reason": "class: `@property` method `api_by_name`, `@property` method `bind_only`, `@property` method `client_by_name`, `@property` method `loaded_by_name`, `@property` method `needs_api`, `@property` method `needs_client`, `@property` method `packed`, `@property` method `verdict`, `@property` method `wants_api`, `@property` method `wants_client`, decorated with `@dataclass`, public class attribute `api_files`, public class attribute `client_files`, public class attribute `exes`, public class attribute `folder`, public class attribute `unreadable`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

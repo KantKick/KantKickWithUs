@@ -1,0 +1,29 @@
+{
+  "backups": [
+    {
+      "name": "steam_api.dll",
+      "backup": "steam_api.dll.zaku.bak"
+    }
+  ],
+  "created": [
+    "steam_settings/configs.app.ini",
+    "steam_settings/configs.main.ini",
+    "steam_settings/controller",
+    "steam_settings/fonts",
+    "steam_settings/sounds",
+    "steam_settings/steam_interfaces.txt"
+  ],
+  "gbe_dir": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\goldberg-rs\\fixtures\\gbe",
+  "hashes": {
+    "steam_api.dll": "sha256:8e804d38cde295b1f08a6c41ecc8978fde69e53e2a6e22652017371a49cba1be",
+    "steam_api.dll.zaku.bak": "sha256:b58f663aaae54a13aa7e2145051de42530992aa48df2d162ebf74eef257391a1",
+    "steam_settings/configs.app.ini": "sha256:4d65b3a813687a0b6ebd2e15510187ae88ec7168199f3d49d63eae52e3420bcb",
+    "steam_settings/configs.main.ini": "sha256:609745e4d9ad7eda73c06985845d00dedf5b45a5cecc19fe08494163bba33a06",
+    "steam_settings/steam_interfaces.txt": "sha256:6c17e72ff9120536adc7a5088c107a3007e66c4e94920acf507e3dadc149ec13"
+  },
+  "replaced": [
+    "steam_api.dll"
+  ],
+  "tool": "zaku",
+  "tool_version": 2
+}

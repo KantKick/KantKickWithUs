@@ -1,0 +1,55 @@
+{
+  "unit": "appinfo.py",
+  "files": 2,
+  "fingerprint": "e7dc115e92c9690d",
+  "file_sha256": {
+    "appinfo.py": "a1290af2b36f840710b92342cb9a46b64444a3356362025f418140ff4adbddd6",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 2129,
+  "cases_hash": "cd71e92b66057526",
+  "coverage": {
+    "lines": 425,
+    "reached": 211,
+    "files": [
+      {
+        "file": "appinfo.py",
+        "lines": 425,
+        "reached": 211,
+        "missed": "100, 162-165, 198-204, 208, 221, 225, 238-249, 279, 289-292, 302-308, 317, 320-329, 346-347, 376-380, 384-388, 390-391, 393-400, 402-404, 420-425, 430-433, 444-448, 470-471, 480-481, 539-540, 548-549, 553-554, 558-565, 578-585, 588-592, 594-609, 685, 688-693, 743-746, 751, 755, 758-776, 816-827, 829-832, 846-848, 878, 881-894, 920-921, 927-935"
+      }
+    ]
+  },
+  "generated": 2129,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\appinfo-rs"
+    ],
+    "cwd": "../../.."
+  }
+}

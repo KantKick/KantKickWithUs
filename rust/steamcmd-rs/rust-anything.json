@@ -1,0 +1,167 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "steamcmd.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "steamcmd-rs",
+  "exports": [
+    {
+      "name": "truncate",
+      "file": "steamcmd.py",
+      "line": 438,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "CAPTURE_LIMIT"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "extract_blocks",
+      "file": "steamcmd.py",
+      "line": 455,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dir_size",
+      "file": "steamcmd.py",
+      "line": 829,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "install_dir",
+      "file": "steamcmd.py",
+      "line": 218,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "locate",
+      "file": "steamcmd.py",
+      "line": 238,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "run",
+      "file": "steamcmd.py",
+      "line": 345,
+      "reason": "reads the environment (`Path.home`): the recording would hold this machine's value"
+    },
+    {
+      "name": "app_info_print",
+      "file": "steamcmd.py",
+      "line": 483,
+      "reason": "uses Python Credentials, run and appinfo classes that stay in the original"
+    },
+    {
+      "name": "discover",
+      "file": "steamcmd.py",
+      "line": 554,
+      "reason": "calls app_info_print, which stays in Python"
+    },
+    {
+      "name": "app_update",
+      "file": "steamcmd.py",
+      "line": 604,
+      "reason": "calls its parameter `report`: a callable"
+    },
+    {
+      "name": "installed_apps",
+      "file": "steamcmd.py",
+      "line": 848,
+      "reason": "returns appinfo.InstalledApp objects that stay in Python"
+    },
+    {
+      "name": "licences_print",
+      "file": "steamcmd.py",
+      "line": 868,
+      "reason": "reads live credentials and runs steamcmd, both of which stay in Python"
+    },
+    {
+      "name": "free_bytes",
+      "file": "steamcmd.py",
+      "line": 889,
+      "reason": "reads live disk free space, which changes between record and diff"
+    },
+    {
+      "name": "SteamCmdMissing",
+      "file": "steamcmd.py",
+      "line": 119,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "SteamCmdRefused",
+      "file": "steamcmd.py",
+      "line": 123,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Credentials",
+      "file": "steamcmd.py",
+      "line": 128,
+      "reason": "class: `@classmethod` method `read`, `@property` method `anonymous`, decorated with `@dataclass`, public class attribute `guard_code`, public class attribute `password`, public class attribute `source`, public class attribute `user`"
+    },
+    {
+      "name": "Run",
+      "file": "steamcmd.py",
+      "line": 316,
+      "reason": "class: `@property` method `ok`, decorated with `@dataclass`, public class attribute `argv`, public class attribute `code`, public class attribute `seconds`, public class attribute `stderr`, public class attribute `stdout`"
+    },
+    {
+      "name": "UpdateResult",
+      "file": "steamcmd.py",
+      "line": 577,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `bytes_on_disk`, public class attribute `cancelled`, public class attribute `code`, public class attribute `log_path`, public class attribute `ok`, public class attribute `peak_bytes`, public class attribute `refused`, public class attribute `seconds`, public class attribute `tail`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

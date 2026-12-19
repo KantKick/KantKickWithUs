@@ -1,0 +1,54 @@
+{
+  "unit": "safepath.py",
+  "files": 1,
+  "fingerprint": "0223324791def86d",
+  "file_sha256": {
+    "safepath.py": "9965b4cb80ecf91ef6274af926a51baa018035adf450d8fd2b3c33edc628b641"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 2196,
+  "cases_hash": "6f623230c73d904a",
+  "coverage": {
+    "lines": 71,
+    "reached": 67,
+    "files": [
+      {
+        "file": "safepath.py",
+        "lines": 71,
+        "reached": 67,
+        "missed": "58-59, 144, 212"
+      }
+    ]
+  },
+  "generated": 2204,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\safepath-rs"
+    ],
+    "cwd": "../../.."
+  }
+}

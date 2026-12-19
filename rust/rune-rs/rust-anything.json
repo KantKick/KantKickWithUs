@@ -1,0 +1,240 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "rune.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "rune-rs",
+  "exports": [
+    {
+      "name": "manifest_path",
+      "file": "rune.py",
+      "line": 91,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sha256",
+      "file": "rune.py",
+      "line": 95,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "chunk",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "1024 * 1024",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "load",
+      "file": "rune.py",
+      "line": 103,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "profile_dir",
+      "file": "rune.py",
+      "line": 114,
+      "params": [
+        {
+          "name": "profile",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "payload",
+      "file": "rune.py",
+      "line": 119,
+      "params": [
+        {
+          "name": "profile",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify",
+      "file": "rune.py",
+      "line": 130,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Drift[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe",
+      "file": "rune.py",
+      "line": 165,
+      "params": [],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "complete",
+      "file": "rune.py",
+      "line": 188,
+      "params": [
+        {
+          "name": "profile",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "vendor_root",
+      "file": "rune.py",
+      "line": 216,
+      "params": [],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ready",
+      "file": "rune.py",
+      "line": 228,
+      "params": [
+        {
+          "name": "profile",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "PROFILE_DEFAULT"
+        },
+        {
+          "name": "drm",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"steamless\""
+        },
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Drift",
+      "file": "rune.py",
+      "line": 67,
+      "reason": "class: public attribute `expected`, public attribute `got`, public attribute `path`, public attribute `size`, public attribute `why`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

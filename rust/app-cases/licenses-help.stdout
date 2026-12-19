@@ -1,0 +1,21 @@
+usage: zaku licenses [-h] [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                     [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                     [--steam-home STEAM_HOME] [--json] [--quiet]
+                     [--max-running MAX_RUNNING]
+
+options:
+  -h, --help            show this help message and exit
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)

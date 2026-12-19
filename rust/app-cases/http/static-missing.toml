@@ -1,0 +1,14 @@
+[request]
+method = "GET"
+path = "/static/nope.css"
+
+[request.headers]
+Authorization = "Bearer test-token"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:[..]cdn.cloudflare.steamstatic.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+content-type = "text[..]plain"

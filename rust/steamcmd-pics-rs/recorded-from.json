@@ -1,0 +1,58 @@
+{
+  "unit": "steamcmd_pics.py",
+  "files": 3,
+  "fingerprint": "8ac1ffb96186c22d",
+  "file_sha256": {
+    "appinfo.py": "a1290af2b36f840710b92342cb9a46b64444a3356362025f418140ff4adbddd6",
+    "steamcmd_pics.py": "e7a7e5bf5e573c9e07d20695889778c51a54464ede98258f8038354f4a329f60",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 147,
+  "cases_hash": "62d89251a94ad9bb",
+  "coverage": {
+    "lines": 104,
+    "reached": 56,
+    "files": [
+      {
+        "file": "steamcmd_pics.py",
+        "lines": 104,
+        "reached": 56,
+        "missed": "86, 88, 98-105, 177-183, 186-188, 192-193, 199-201, 203-213, 217-220, 222, 228-232, 234-235"
+      }
+    ]
+  },
+  "generated": 147,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-pics-rs/steamcmd_pics_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

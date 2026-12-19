@@ -1,0 +1,1 @@
+{"version": 1, "apps": {"123": {"dest": "game", "depots": {"456": {"manifest": 789, "files": 1, "bytes": 2, "built": "x", "at": 1.5}, "457": {"manifest": "789"}, "458": "bad"}}}}

@@ -1,0 +1,60 @@
+{
+  "unit": "engines.py",
+  "files": 3,
+  "fingerprint": "074063e8b230c59c",
+  "file_sha256": {
+    "engines.py": "4afedf71c7e060aebde8ac266a2910ffa29f27a779bb132a71b8c34e4e002efd",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "prep.py": "d216f98b802b3629cb8f918f545fcbc1db82769b413d7e688c411a3123cba09b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 83,
+  "cases_hash": "5a980d2897934667",
+  "coverage": {
+    "lines": 265,
+    "reached": 253,
+    "files": [
+      {
+        "file": "engines.py",
+        "lines": 265,
+        "reached": 253,
+        "missed": "69-71, 73, 148-149, 252-253, 581, 592-593, 602"
+      }
+    ]
+  },
+  "generated": 83,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/engines-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/engines-rs/inputs.jsonl"
+    ],
+    "cwd": "."
+  }
+}

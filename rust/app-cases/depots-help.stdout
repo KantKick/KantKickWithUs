@@ -1,0 +1,89 @@
+usage: zaku depots [-h] [--folder FOLDER] [--branch BRANCH] [--out OUT]
+                   [--include-shared] [--validate] [--dry-run]
+                   [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                   [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                   [--steam-home STEAM_HOME] [--json] [--quiet]
+                   [--max-running MAX_RUNNING] [--cellid CELLID] [--lancache]
+                   [--max-downloads N] [--depot DEPOT:MANIFEST]
+                   [--manifest DEPOT:MANIFEST] [--filelist FILELIST]
+                   [--language LANGUAGE] [--include-language]
+                   [--depot-ids A,B,C] [--skip-depot A,B,C] [--source LUA]
+                   [--max-threads MAX_THREADS] [--os OS] [--osarch OSARCH]
+                   [--all-platforms] [--all-languages] [--all-archs]
+                   [--manifest-only] [--verify-all]
+                   [--branch-password BRANCH_PASSWORD]
+                   [--beta-password BETA_PASSWORD]
+                   [--package-token PACKAGE_TOKEN]
+                   [app]
+
+positional arguments:
+  app                   an app id, or a game name to look up
+
+options:
+  -h, --help            show this help message and exit
+  --folder FOLDER       a directory the game is installed in; proved from
+                        rather than searched for
+  --branch BRANCH       branch to fetch (default: public)
+  --out OUT             where downloads go (default: rec-home[..]zakuro-depots)
+  --include-shared      also fetch shared config depots (ids under 1000),
+                        which are not needed to run the game
+  --validate            re-check every file against its manifest (slow)
+  --dry-run             work out the plan and stop
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --cellid CELLID       CDN cell to fetch from. Omit for the one Steam
+                        suggests; set it to pick a nearer edge, which is the
+                        one download setting that can change the speed
+                        materially on a fast line
+  --lancache            use a LAN cache if one is configured. No effect on a
+                        first fetch -- it only has something to serve on a re-
+                        download
+  --max-downloads N     same knob as --max-threads, under the name the flag
+                        has on the binary. Whichever is given, this command
+                        says which it used
+  --depot DEPOT:MANIFEST
+                        add one by hand; repeatable
+  --manifest DEPOT:MANIFEST
+                        override the manifest for a depot; repeatable
+  --filelist FILELIST   only these files
+  --language LANGUAGE   language, where supported
+  --include-language    also fetch language depots. Off by default: a title
+                        with a dozen languages is a dozen depots nobody asked
+                        for, and DepotDownloaderMod warns against mixing them
+                        with content under one --dir
+  --depot-ids A,B,C     fetch only these depot ids, so a content depot can be
+                        picked without reading anyone's website
+  --skip-depot A,B,C    skip these depot ids
+  --source LUA          take the plan from a LuaTools .lua instead of from
+                        live app info, and use the .manifest file and depot
+                        keys beside it when they are there
+  --max-threads MAX_THREADS
+                        parallel file fetches inside DepotDownloader, passed
+                        as its -max-downloads
+  --os OS               target OS (windows, linux, ...)
+  --osarch OSARCH       target architecture
+  --all-platforms       every platform depot. Prefer this or --os over naming
+                        depot ids by hand
+  --all-languages       every language depot, not just the default
+  --all-archs           every architecture variant
+  --manifest-only       write the manifest listings and no content -- the
+                        archival listing of what a build contains
+  --verify-all          verify every file, not only the depots named
+  --branch-password BRANCH_PASSWORD
+                        private branch password
+  --beta-password BETA_PASSWORD
+                        beta branch password
+  --package-token PACKAGE_TOKEN
+                        package access token

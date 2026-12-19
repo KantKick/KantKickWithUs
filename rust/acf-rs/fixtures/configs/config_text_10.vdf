@@ -1,0 +1,13 @@
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"AccountID"		"1234567890"
+			}
+		}
+	}
+}

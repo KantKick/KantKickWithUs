@@ -1,0 +1,67 @@
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111, 32, 208, 188, 208, 184, 209, 128]}, "utf-8"]}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "windows-1251"]}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "cp1251"]}
+{"fn": "decode", "args": [{"$bytes": [207, 240, 232, 226, 229, 242, 32, 236, 232, 240]}, "unknown-charset"]}
+{"fn": "decode", "args": [{"$bytes": [195, 191, 195, 190]}, "utf-8"]}
+{"fn": "decode", "args": [{"$bytes": [195, 191, 195, 190]}, "cp1251"]}
+{"fn": "decode", "args": [{"$bytes": [97, 98, 99]}, ""]}
+{"fn": "decode", "args": [{"$bytes": [0, 1, 194, 128]}, "latin-1"]}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}, "ucs-2"]}
+{"fn": "decode", "args": [{"$bytes": [0, 104, 0, 105]}, "utf-16"]}
+{"fn": "decode", "args": [{"$bytes": []}, "utf-8"]}
+{"fn": "anchors", "args": ["\n<a href=\"/games/123-Portal.html\" title=\"x\"><img src=\"a.png\"></a>\n<a class=\"title\" HREF=\"/games/123-Portal.html#comment\">Portal &amp; Friends</a>\n<A HREF='/single'>single quotes</A>\n<a href=\"/games/a?x=1&amp;y=2\"><b>Bold</b>   spaced\n text &#1080; &copy; &bogus; &amp</a>\n<a href=\"\">empty</a>\n<a href=\"/no-close\">broken\n"]}
+{"fn": "anchors", "args": ["<a href=\"x\">one</a><a href=\"y\">two</a>"]}
+{"fn": "anchors", "args": [""]}
+{"fn": "anchors", "args": ["<a href=\"/a>b\">text</a>"]}
+{"fn": "anchors", "args": ["<a href=\"1\"><span>hello</span> <span>world</span></a>"]}
+{"fn": "ratio", "args": ["", ""]}
+{"fn": "ratio", "args": ["", ""]}
+{"fn": "ratio", "args": ["", "x"]}
+{"fn": "ratio", "args": ["x", ""]}
+{"fn": "ratio", "args": ["Portal", "portal"]}
+{"fn": "ratio", "args": ["portal", "Portal"]}
+{"fn": "ratio", "args": ["  Portal  2 ", "portal 2"]}
+{"fn": "ratio", "args": ["portal 2", "  Portal  2 "]}
+{"fn": "ratio", "args": ["Hello World", "Hello WOrld!"]}
+{"fn": "ratio", "args": ["Hello WOrld!", "Hello World"]}
+{"fn": "ratio", "args": ["abc", "xyz"]}
+{"fn": "ratio", "args": ["xyz", "abc"]}
+{"fn": "ratio", "args": ["abc", "abc"]}
+{"fn": "ratio", "args": ["abc", "abc"]}
+{"fn": "ratio", "args": ["Persona 3 Reload", "Persona 4 Golden"]}
+{"fn": "ratio", "args": ["Persona 4 Golden", "Persona 3 Reload"]}
+{"fn": "ratio", "args": ["Ünïcode 日本", "ünïcode 日本"]}
+{"fn": "ratio", "args": ["ünïcode 日本", "Ünïcode 日本"]}
+{"fn": "ratio", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"]}
+{"fn": "ratio", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"]}
+{"fn": "ratio", "args": ["abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab", "babababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa"]}
+{"fn": "ratio", "args": ["babababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababa", "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"]}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "Foo"]}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "Bar & Baz"]}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", ""]}
+{"fn": "search_hits", "args": ["\n<a href=\"/games/100-Foo-Game.html\"><img src=\"thumb.jpg\"></a>\n<a href=\"/games/100-Foo-Game.html\">Foo Game</a>\n<a href=\"/games/100-Foo-Game.html#comment\">Comment</a>\n<a href=\"https://online-fix.me/games/200-Bar.html\">Bar &amp; Baz</a>\n<a href=\"/games/200-Bar.html\">Second</a>\n<a href=\"/other/100\">Other</a>\n<a href=\"/games/300-Relative.html\">Relative</a>\n<a href=\"//online-fix.me/games/400-Proto.html\">Proto</a>\n", "  foo   game "]}
+{"fn": "search_hits", "args": ["", "x"]}
+{"fn": "fix_link", "args": ["\n<html><body>\n<a href=\"https://uploads.online-fix.me/fix/123/\">download fix from server</a>\n<a href=\"/files\">other</a>\n</body></html>\n", "https://online-fix.me/games/100-Foo-Game.html"]}
+{"fn": "fix_link", "args": ["<a href='rel/fix'>Скачать фикс с сервера</a>", "https://online-fix.me/games/1.html"]}
+{"fn": "fix_link", "args": ["<a href='/dl'>СКАЧАТЬ ФИКС С СЕРВЕРА</a>", "https://online-fix.me/games/1.html"]}
+{"fn": "fix_link", "args": ["<a href='/dl'>download</a>", "https://online-fix.me/games/1.html"]}
+{"fn": "fix_link", "args": ["", "https://online-fix.me/"]}
+{"fn": "fix_link", "args": ["<a href=\"https://other.example/x\">Скачать фикс с сервера</a>", "https://online-fix.me/a/b.html"]}
+{"fn": "listing_links", "args": ["\n<a href=\"../\">Parent</a>\n<a href=\"Fix%20Repair/\">Fix Repair/</a>\n<a href=\"Root.rar\">Root rar</a>\n<a href=\"sub/dir\">Dir link</a>\n<a href=\"dir2/\">dir2/</a>\n<a href=\"file.ZIP\">zip</a>\n<a href=\"archive.7z?x=1#frag\">7z</a>\n<a href=\"notes.txt\">txt</a>\n<a href=\"https://uploads.online-fix.me/a/b.rar\">abs</a>\n", "https://uploads.online-fix.me/fix/"]}
+{"fn": "listing_links", "args": ["\n<a href=\"../\">Parent</a>\n<a href=\"Fix%20Repair/\">Fix Repair/</a>\n<a href=\"Root.rar\">Root rar</a>\n<a href=\"sub/dir\">Dir link</a>\n<a href=\"dir2/\">dir2/</a>\n<a href=\"file.ZIP\">zip</a>\n<a href=\"archive.7z?x=1#frag\">7z</a>\n<a href=\"notes.txt\">txt</a>\n<a href=\"https://uploads.online-fix.me/a/b.rar\">abs</a>\n", "https://uploads.online-fix.me/fix/index.html"]}
+{"fn": "listing_links", "args": ["", "https://uploads.online-fix.me/"]}
+{"fn": "listing_links", "args": ["<a href='/x/'>d</a><a href='/x.tar.gz'>not</a>", "http://h/base"]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], ""]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], "Portal"]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], "Nothing"]}
+{"fn": "best", "args": [[], ""]}
+{"fn": "best", "args": [[], "x"]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}], "2"]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "A", "url": "u", "ratio": 0.0}}], ""]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "A", "url": "u", "ratio": 0.499}}], ""]}
+{"fn": "best", "args": [[{"ratio": 0.9}], ""]}
+{"fn": "best", "args": [[{"$object": "Hit", "attrs": {"title": "Portal", "url": "https://online-fix.me/games/1.html", "ratio": 0.9}}, {"$object": "Hit", "attrs": {"title": "Portal 2", "url": "https://online-fix.me/games/2.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Portal Stories", "url": "https://online-fix.me/games/3.html", "ratio": 0.5}}, {"$object": "Hit", "attrs": {"title": "Other", "url": "https://online-fix.me/games/4.html", "ratio": 0.1}}], ""]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\onlinefix-rs\\fixtures\\applied\\missing"}]}
+{"fn": "applied", "args": [""]}

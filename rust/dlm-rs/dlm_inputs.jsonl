@@ -1,0 +1,29 @@
+{"fn": "aria2_input", "args": [[]]}
+{"fn": "aria2_input", "args": [[{"$object": "Job", "attrs": {"url": "https://example.com/a b.zip", "dest": {"$path": "downloads/a b.zip"}, "referer": "https://example.com/page", "cookie": "sid=abc", "name": "a b.zip", "skip_existing": true}}]]}
+{"fn": "aria2_input", "args": [[{"$object": "Job", "attrs": {"url": "https://example.com/café.zip", "dest": {"$path": "dir/"}, "referer": "", "cookie": "", "name": "café.zip", "skip_existing": false}}]]}
+{"fn": "aria2_input", "args": [[{"$object": "Job", "attrs": {"url": "https://example.com/one.zip", "dest": {"$path": "a/../b/./c.txt"}, "referer": "ref", "cookie": "", "name": "one.zip"}}, {"$object": "Job", "attrs": {"url": "https://example.com/two.zip", "dest": {"$path": "/tmp/report.tar.gz"}, "referer": "", "cookie": "a=b", "name": "two.zip"}}]]}
+{"fn": "aria2_input", "args": [[{"$object": "Job", "attrs": {"url": "https://example.com/nul.zip", "dest": {"$path": "x.zip"}, "referer": "ref\u0000x", "cookie": "", "name": "x.zip"}}]]}
+{"fn": "aria2_argv", "args": ["aria2c", {"$path": "C:/Downloads/jobs.txt"}, 8, 2]}
+{"fn": "aria2_argv", "args": ["aria2c", {"$path": "dir/"}]}
+{"fn": "aria2_argv", "args": ["aria2c", {"$path": "a/../b/./c.txt"}, 20, 100]}
+{"fn": "aria2_argv", "args": ["aria2c", {"$path": "a/../b/./c.txt"}, 0, 0]}
+{"fn": "aria2_argv", "args": ["aria2c", {"$path": "/tmp/report.tar.gz"}, -5, -7]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/files/game.zip", "dest": {"$path": "downloads/game.zip"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/files/my%20game.zip", "dest": {"$path": "downloads/my game.zip"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/download/file.php?id=913", "dest": {"$path": "downloads/game.rar"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/", "dest": {"$path": "downloads/"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/a%2Fb.zip", "dest": {"$path": "downloads/b.zip"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/café.zip", "dest": {"$path": "downloads/café.zip"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "HTTP://example.com/X.ZIP", "dest": {"$path": "downloads/X.ZIP"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "game.zip", "dest": {"$path": "downloads/game.zip"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/a/b/", "dest": {"$path": "downloads/b"}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "  https://example.com/a b.zip  ", "dest": {"$path": "downloads/a b.zip  "}}}]}
+{"fn": "surge_eligible", "args": [{"$object": "Job", "attrs": {"url": "https://example.com/a\tb\nc.zip", "dest": {"$path": "downloads/abc.zip"}}}]}
+{"fn": "surge_argv", "args": ["surge", {"$path": "C:/tmp/urls.txt"}, {"$path": "C:/Downloads"}, 8]}
+{"fn": "surge_argv", "args": ["surge", {"$path": "urls.txt"}, {"$path": "out dir/ünïcödé"}]}
+{"fn": "summarise", "args": [[]]}
+{"fn": "summarise", "args": [[{"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1536}}]]}
+{"fn": "summarise", "args": [[{"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 2048}}, {"$object": "Result", "attrs": {"ok": true, "skipped": true, "size": 500}}, {"$object": "Result", "attrs": {"ok": false, "skipped": false, "size": 0}}]]}
+{"fn": "summarise", "args": [[{"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1023}}, {"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1}}]]}
+{"fn": "summarise", "args": [[{"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1048576}}, {"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1073741824}}, {"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 1099511627776}}]]}
+{"fn": "summarise", "args": [[{"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": -100}}, {"$object": "Result", "attrs": {"ok": true, "skipped": false, "size": 0}}]]}

@@ -1,0 +1,138 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-13"
+reason = "matches pathlib, CPython error mapping and Windows path edge cases that no crate reproduces"
+unit = "safepath.py"
+max = 6
+
+[[size]]
+adr = "ADR-002"
+date = "2026-12-13"
+reason = "reproduces Python json.dumps byte layout, pathlib expansion and CPython error/truthiness semantics without a shared helper crate yet"
+unit = "checkpoint.py"
+max = 5
+
+[[waive]]
+adr = "ADR-003"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: convos.py reads opencode conversation history; a dev helper outside the ported CLI and web scope"
+pattern = "error:convos.py#*, export:convos.py#*, flag:convos.py#*"
+items = ["error:convos.py#(module):raise SystemExit(main())", 'error:convos.py#_connect:raise SystemExit(f"cannot read {db} read-only ({problem}). I', 'error:convos.py#_connect:raise SystemExit(f"no conversation database at {db}")', 'error:convos.py#dump:raise SystemExit(f"no session {session_id!r}")', "export:convos.py#DB_DIR", "export:convos.py#TEXT_PART", "export:convos.py#dump", "export:convos.py#main", "export:convos.py#sessions", "flag:convos.py#--all-projects", "flag:convos.py#--dir", "flag:convos.py#--limit", "flag:convos.py#--subagents", "flag:convos.py#--tail", "flag:convos.py#--user-turns", "flag:convos.py#--width", "flag:convos.py#[session]"]
+
+[[waive]]
+adr = "ADR-004"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: cover.py decodes Steam cover art for the terminal UI, which is not ported"
+pattern = "error:cover.py#*, export:cover.py#*"
+items = ['error:cover.py#_chunks:raise ValueError("not a PNG")', 'error:cover.py#_chunks:raise ValueError("truncated PNG chunk")', 'error:cover.py#_unfilter:raise ValueError("PNG ran out of scanlines")', 'error:cover.py#_unfilter:raise ValueError("truncated PNG scanline")', 'error:cover.py#_unfilter:raise ValueError(f"PNG filter {kind} is not one of the five"', 'error:cover.py#decode:raise ValueError("PNG palette index out of range")', 'error:cover.py#decode:raise ValueError("PNG with an unknown compression method")', 'error:cover.py#decode:raise ValueError("PNG with no pixels")', 'error:cover.py#decode:raise ValueError("PNG without a header")', 'error:cover.py#decode:raise ValueError("interlaced PNG (Adam7)")', 'error:cover.py#decode:raise ValueError(f"PNG colour type {colour}")', 'error:cover.py#decode:raise ValueError(f"{depth}-bit PNG; this reads 8-bit only")', "export:cover.py#ASSET", "export:cover.py#BACKGROUND", "export:cover.py#Picture.at", "export:cover.py#Picture.height", "export:cover.py#Picture.rgba", "export:cover.py#Picture.width", "export:cover.py#art", "export:cover.py#cells", "export:cover.py#decode", "export:cover.py#fetch"]
+
+[[waive]]
+adr = "ADR-005"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: zaku_app.py is the windowed launcher, which is not ported"
+pattern = "error:zaku_app.py#*, export:zaku_app.py#*"
+items = ["error:zaku_app.py#(module):raise SystemExit(main())", "export:zaku_app.py#TITLE", "export:zaku_app.py#main"]
+
+[[waive]]
+adr = "ADR-006"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: zaku_textual.py is the Textual terminal front end, which is not ported"
+pattern = "error:zaku_textual.py#*, export:zaku_textual.py#*, flag:zaku_textual.py#*"
+items = ["error:zaku_textual.py#(module):raise SystemExit(main())", "export:zaku_textual.py#Model", "export:zaku_textual.py#SUBJECTS", "export:zaku_textual.py#TextModal.BINDINGS", "export:zaku_textual.py#TextModal.action_abandon", "export:zaku_textual.py#TextModal.compose", "export:zaku_textual.py#TextModal.on_mount", "export:zaku_textual.py#VIEWS", "export:zaku_textual.py#Zaku.BINDINGS", "export:zaku_textual.py#Zaku.CSS", "export:zaku_textual.py#Zaku.SUB_TITLE", "export:zaku_textual.py#Zaku.TITLE", "export:zaku_textual.py#Zaku.action_clear_runs", "export:zaku_textual.py#Zaku.action_close", "export:zaku_textual.py#Zaku.action_rescan", "export:zaku_textual.py#Zaku.action_run_now", "export:zaku_textual.py#Zaku.action_stop_all", "export:zaku_textual.py#Zaku.action_stop_run", "export:zaku_textual.py#Zaku.action_toggle_flag", "export:zaku_textual.py#Zaku.action_view", "export:zaku_textual.py#Zaku.compose", "export:zaku_textual.py#Zaku.on_mount", "export:zaku_textual.py#Zaku.on_unmount", "export:zaku_textual.py#main", "flag:zaku_textual.py#--auth-dir", "flag:zaku_textual.py#--max-running", "flag:zaku_textual.py#--root"]
+
+[[waive]]
+adr = "ADR-007"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: zaku_tui.py is the ANSI terminal front end, which is not ported"
+pattern = "error:zaku_tui.py#*, export:zaku_tui.py#*, flag:zaku_tui.py#*"
+items = ["error:zaku_tui.py#(module):raise SystemExit(main())", "export:zaku_tui.py#ARROWS", "export:zaku_tui.py#App.footer", "export:zaku_tui.py#App.frame", "export:zaku_tui.py#App.on_key", "export:zaku_tui.py#App.poll", "export:zaku_tui.py#App.refresh", "export:zaku_tui.py#App.rows", "export:zaku_tui.py#App.selected", "export:zaku_tui.py#App.settle", "export:zaku_tui.py#Ask.join", "export:zaku_tui.py#Ask.start", "export:zaku_tui.py#BANNER", "export:zaku_tui.py#BOLD", "export:zaku_tui.py#COMPACT_H", "export:zaku_tui.py#COMPACT_W", "export:zaku_tui.py#CSI", "export:zaku_tui.py#DIM", "export:zaku_tui.py#GRADIENT", "export:zaku_tui.py#INTRO_SECONDS", "export:zaku_tui.py#JobStream.close", "export:zaku_tui.py#JobStream.publish", "export:zaku_tui.py#JobStream.read", "export:zaku_tui.py#JobStream.start", "export:zaku_tui.py#KEYS", "export:zaku_tui.py#MIN_H", "export:zaku_tui.py#MIN_W", "export:zaku_tui.py#RESET", "export:zaku_tui.py#Row", "export:zaku_tui.py#Row.detail", "export:zaku_tui.py#Row.key", "export:zaku_tui.py#Row.label", "export:zaku_tui.py#Row.note", "export:zaku_tui.py#Row.toggle", "export:zaku_tui.py#STAGE_MS", "export:zaku_tui.py#STOPS", "export:zaku_tui.py#SUBJECT_OF", "export:zaku_tui.py#Terminal.enable", "export:zaku_tui.py#Terminal.read_key", "export:zaku_tui.py#Terminal.restore", "export:zaku_tui.py#Terminal.size", "export:zaku_tui.py#Terminal.write", "export:zaku_tui.py#VIEWS", "export:zaku_tui.py#WORDMARK", "export:zaku_tui.py#action_rows", "export:zaku_tui.py#at_a_terminal", "export:zaku_tui.py#banner_lines", "export:zaku_tui.py#bar", "export:zaku_tui.py#clip", "export:zaku_tui.py#creds_rows", "export:zaku_tui.py#default_options", "export:zaku_tui.py#ease_out_cubic", "export:zaku_tui.py#fit", "export:zaku_tui.py#fixes_menu", "export:zaku_tui.py#folder_extra_rows", "export:zaku_tui.py#gradient", "export:zaku_tui.py#key_from", "export:zaku_tui.py#main", "export:zaku_tui.py#mix", "export:zaku_tui.py#option_rows", "export:zaku_tui.py#ramp_at", "export:zaku_tui.py#run", "export:zaku_tui.py#runs_rows", "export:zaku_tui.py#sgr", "export:zaku_tui.py#sources_rows", "export:zaku_tui.py#targets", "export:zaku_tui.py#utf8_stdout", "export:zaku_tui.py#visible", "export:zaku_tui.py#windows_console", "flag:zaku_tui.py#--auth-dir", "flag:zaku_tui.py#--max-running", "flag:zaku_tui.py#--no-colour", "flag:zaku_tui.py#--render-once", "flag:zaku_tui.py#--root", "flag:zaku_tui.py#--size", "flag:zaku_tui.py#--view"]
+
+[[waive]]
+adr = "ADR-008"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: textual_check.py holds checks for the Textual front end, a check script not ported"
+pattern = "error:textual_check.py#*, export:textual_check.py#*"
+items = ["error:textual_check.py#(module):raise SystemExit(1 if failed else 0)", "export:textual_check.py#Fixture", "export:textual_check.py#RESULTS", "export:textual_check.py#record", "export:textual_check.py#run"]
+
+[[waive]]
+adr = "ADR-009"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: testserver.py is a local HTTP test server for the downloader test suite, a check script not ported"
+pattern = "export:testserver.py#*"
+items = ["export:testserver.py#Server.close"]
+
+[[waive]]
+adr = "ADR-010"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: aes_check.py is an offline check script run from selftest.py, not ported"
+pattern = "error:aes_check.py#*, export:aes_check.py#*"
+items = ["error:aes_check.py#(module):raise SystemExit(1 if failures else 0)", "export:aes_check.py#CHECKS", "export:aes_check.py#FIPS_CIPHER", "export:aes_check.py#FIPS_KEY", "export:aes_check.py#FIPS_PLAIN", "export:aes_check.py#MIX_IN", "export:aes_check.py#MIX_OUT", "export:aes_check.py#run"]
+
+[[waive]]
+adr = "ADR-011"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: manifest_check.py is a check script for the manifest parser, not ported"
+pattern = "error:manifest_check.py#*, export:manifest_check.py#*"
+items = ["error:manifest_check.py#(module):raise SystemExit(1 if failures else 0)", "export:manifest_check.py#CHECKS", "export:manifest_check.py#DEPOT", "export:manifest_check.py#ENCRYPTED", "export:manifest_check.py#ENCRYPTED_BYTES", "export:manifest_check.py#ENCRYPTED_DEPOT", "export:manifest_check.py#ENCRYPTED_FILES", "export:manifest_check.py#ENCRYPTED_KEY", "export:manifest_check.py#ENCRYPTED_MANIFEST_ID", "export:manifest_check.py#EXPECTED_BYTES", "export:manifest_check.py#EXPECTED_FILES", "export:manifest_check.py#EXPECTED_SIZE_ON_DISK", "export:manifest_check.py#MANIFEST", "export:manifest_check.py#MANIFEST_ID", "export:manifest_check.py#run"]
+
+[[waive]]
+adr = "ADR-012"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: pics_check.py is a check script for the optional PICS route, not ported"
+pattern = "error:pics_check.py#*, export:pics_check.py#*"
+items = ["error:pics_check.py#(module):raise SystemExit(1 if bad else 0)", 'error:pics_check.py#_FakeClient.anonymous_login:raise RuntimeError("CM unreachable")', 'error:pics_check.py#_FakeClient.get_product_info:raise RuntimeError("job timed out")', 'error:pics_check.py#_discover_missing:raise steamcmd.SteamCmdMissing("cannot run steamcmd: not ins', 'error:pics_check.py#_discover_refused:raise steamcmd.SteamCmdRefused("steamcmd has no app info for', 'error:pics_check.py#_pics_missing:raise steamcmd_pics.PicsUnavailable("PICS needs the `steam` ', "export:pics_check.py#HERE"]
+
+[[waive]]
+adr = "ADR-013"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: prep_check.py is a check script for prep.py, not ported"
+pattern = "error:prep_check.py#*, export:prep_check.py#*"
+items = ["error:prep_check.py#(module):raise SystemExit(1 if failed else 0)", "export:prep_check.py#CHECKS", "export:prep_check.py#MACHINE", "export:prep_check.py#OPT_SIZE", "export:prep_check.py#REAL_GAME", "export:prep_check.py#STAND_IN", "export:prep_check.py#V1_SIGNATURE", "export:prep_check.py#V3_SIGNATURE", "export:prep_check.py#build_pe", "export:prep_check.py#clean_executable", "export:prep_check.py#encode_stub_header", "export:prep_check.py#hexbytes", "export:prep_check.py#run", "export:prep_check.py#stub_pe"]
+
+[[waive]]
+adr = "ADR-014"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: selftest.py is an offline self-test script, not ported"
+pattern = "error:selftest.py#*, export:selftest.py#*"
+items = ["error:selftest.py#(module):sys.exit(1 if checks.failed else 0)", 'error:selftest.py#work:raise SystemExit("this is the message the user should read")', "export:selftest.py#APP_INFO_PRINT", "export:selftest.py#APP_MANIFEST", "export:selftest.py#APP_MANIFEST_NESTED", "export:selftest.py#COMMANDS", "export:selftest.py#Checks.check", "export:selftest.py#Checks.note", "export:selftest.py#HERE", "export:selftest.py#REAL_LUA", "export:selftest.py#run", "export:selftest.py#steamcmd_run_refused"]
+
+[[waive]]
+adr = "ADR-015"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: _redability.py is a mutation check script for fixes checks, not ported"
+pattern = "error:_redability.py#*, export:_redability.py#*"
+items = ["error:_redability.py#(module):raise SystemExit(main())", 'error:_redability.py#refuse:raise urllib.error.URLError(f"the driver runs offline: {url}', "export:_redability.py#CHECKS", "export:_redability.py#HERE", "export:_redability.py#MUTATIONS", "export:_redability.py#REFUSED", "export:_redability.py#main", "export:_redability.py#run_fixes_checks"]
+
+[[waive]]
+adr = "ADR-016"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: fixes_check.py is a check script for the per-game fixes, not ported"
+pattern = "error:fixes_check.py#*, export:fixes_check.py#*"
+items = ['error:fixes_check.py#_boom:raise _urlerr.HTTPError(asked.full_url, 500, "Server Error",', 'error:fixes_check.py#_busy:raise _urlerr.HTTPError(asked.full_url, 429, "Too Many Reque', 'error:fixes_check.py#_forbidden:raise _urlerr.HTTPError( asked.full_url, 403, "Forbidden", {', 'error:fixes_check.py#_forbidden_html:raise _urlerr.HTTPError(asked.full_url, 403, "Forbidden", {}', 'error:fixes_check.py#_no_catalogue:raise AssertionError("the catalogue was read for a request")', 'error:fixes_check.py#_refused:raise _urlerr.HTTPError(asked.full_url, 401, "Unauthorized",', 'error:fixes_check.py#angry:raise gamefixes.Unreachable("no token")', 'error:fixes_check.py#boom:raise AssertionError("_get was called by a dry run")', 'error:fixes_check.py#boom:raise RuntimeError("the patch failed")', 'error:fixes_check.py#boom:raise urllib.error.HTTPError( "https://generator.ryuu.lol/fi', 'error:fixes_check.py#boom:raise urllib.error.HTTPError( "https://generator.ryuu.lol/fi~2', 'error:fixes_check.py#broken:raise gamefixes.Unreachable("the service is down")', "error:fixes_check.py#load_info:raise Stop", 'error:fixes_check.py#spy:raise AssertionError(f"_get reached for {url}")', 'error:fixes_check.py#stub:raise AssertionError(f"the archive was requested anyway: {ur', "export:fixes_check.py#LINK_CF", "export:fixes_check.py#LINK_HV", "export:fixes_check.py#RAISED", "export:fixes_check.py#REAL_FIXES_2161700", "export:fixes_check.py#REAL_FIXES_LUA_ONLY", "export:fixes_check.py#REAL_LISTINGS", "export:fixes_check.py#RYUU_CATALOGUE", "export:fixes_check.py#RYUU_DEPOT_FIRST_LUA", "export:fixes_check.py#does_not_raise"]
+
+[[waive]]
+adr = "ADR-017"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: buildinfo_check.py is a check script for download tuning and the build record, not ported"
+pattern = "error:buildinfo_check.py#*, export:buildinfo_check.py#*"
+items = ["error:buildinfo_check.py#(module):raise SystemExit(1 if bad else 0)", 'error:buildinfo_check.py#_recorded_fixes:raise RuntimeError(f"{_FIXES_BODY} parsed to no fixes; re-re', 'error:buildinfo_check.py#refuse_refresh:raise lta.LoginFailed("revoked")', 'error:buildinfo_check.py#refusing_download:raise gf.Unreachable("the token is empty or expired")', "export:buildinfo_check.py#CRACK_MANIFEST", "export:buildinfo_check.py#HERE", "export:buildinfo_check.py#WRONG_MANIFEST"]
+
+[[waive]]
+adr = "ADR-018"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: exe_smoke.py is a packaged exe smoke check script, not ported"
+pattern = "error:exe_smoke.py#*, export:exe_smoke.py#*"
+items = ["error:exe_smoke.py#(module):raise SystemExit(main())", "export:exe_smoke.py#DEFAULT_EXE", "export:exe_smoke.py#HERE", "export:exe_smoke.py#PAGE", "export:exe_smoke.py#URL_FILE", "export:exe_smoke.py#main"]
+
+[[waive]]
+adr = "ADR-019"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: zaku_scratch.py is a temporary directory helper for the check suites, not ported"
+pattern = "error:zaku_scratch.py#*, export:zaku_scratch.py#*"
+items = ["error:zaku_scratch.py#(module):raise SystemExit(1 if stray else 0)", "export:zaku_scratch.py#RESIDUE_PREFIXES", "export:zaku_scratch.py#leftovers", "export:zaku_scratch.py#scratch"]
+
+[[waive]]
+adr = "ADR-020"
+date = "2026-12-17"
+reason = "out-of-scope per RUST-MIGRATION.md: BROWSER and LOCALAPPDATA are read by the windowed launcher zaku_app.py; TEMP, TMP and TMPDIR by the check helpers zaku_scratch.py and _redability.py"
+items = ["env:BROWSER", "env:LOCALAPPDATA", "env:TEMP", "env:TMP", "env:TMPDIR"]

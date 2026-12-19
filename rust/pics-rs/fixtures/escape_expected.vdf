@@ -1,0 +1,12 @@
+AppID 7 "Quote \" and back\\slash\nnew\tline"
+{
+	"common"
+	{
+		"name"		"Quote \" and back\\slash\nnew\tline"
+		"type"		"Game"
+	}
+	"config"
+	{
+		"installdir"		"escape"
+	}
+}

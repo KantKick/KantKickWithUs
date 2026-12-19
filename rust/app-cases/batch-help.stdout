@@ -1,0 +1,87 @@
+usage: zaku batch [-h] [--folder FOLDER] [--branch BRANCH] [--out OUT]
+                  [--include-shared] [--validate] [--dry-run]
+                  [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                  [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                  [--steam-home STEAM_HOME] [--json] [--quiet]
+                  [--max-running MAX_RUNNING] [--cellid CELLID] [--lancache]
+                  [--max-downloads N] [--via {depots,app}]
+                  [--max-threads MAX_THREADS] [--os OS] [--osarch OSARCH]
+                  [--all-platforms] [--all-languages] [--all-archs]
+                  [--manifest-only] [--verify-all]
+                  [--branch-password BRANCH_PASSWORD]
+                  [--beta-password BETA_PASSWORD] [--fix] [--api-emulator]
+                  [--steamless] [--game-fixes] [--package-token PACKAGE_TOKEN]
+                  [app] list
+
+positional arguments:
+  app                   an app id, or a game name to look up
+  list                  a file of app ids or names, one per line, or - for
+                        standard input
+
+options:
+  -h, --help            show this help message and exit
+  --folder FOLDER       a directory the game is installed in; proved from
+                        rather than searched for
+  --branch BRANCH       branch to fetch (default: public)
+  --out OUT             where downloads go (default: rec-home[..]zakuro-depots)
+  --include-shared      also fetch shared config depots (ids under 1000),
+                        which are not needed to run the game
+  --validate            re-check every file against its manifest (slow)
+  --dry-run             work out the plan and stop
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --cellid CELLID       CDN cell to fetch from. Omit for the one Steam
+                        suggests; set it to pick a nearer edge, which is the
+                        one download setting that can change the speed
+                        materially on a fast line
+  --lancache            use a LAN cache if one is configured. No effect on a
+                        first fetch -- it only has something to serve on a re-
+                        download
+  --max-downloads N     same knob as --max-threads, under the name the flag
+                        has on the binary. Whichever is given, this command
+                        says which it used
+  --via {depots,app}    which driver to use: DepotDownloader by manifest
+                        (default), or SteamCMD by licence
+  --max-threads MAX_THREADS
+                        parallel file fetches inside DepotDownloader, passed
+                        as its -max-downloads
+  --os OS               target OS (windows, linux, ...)
+  --osarch OSARCH       target architecture
+  --all-platforms       every platform depot. Prefer this or --os over naming
+                        depot ids by hand
+  --all-languages       every language depot, not just the default
+  --all-archs           every architecture variant
+  --manifest-only       write the manifest listings and no content -- the
+                        archival listing of what a build contains
+  --verify-all          verify every file, not only the depots named
+  --branch-password BRANCH_PASSWORD
+                        private branch password
+  --beta-password BETA_PASSWORD
+                        beta branch password
+  --fix                 patch each game after it is downloaded: answer its
+                        Steamworks API, and unpack it if it is SteamStub
+                        packed. Needs --api-emulator or --steamless to change
+                        anything; without either it is still detected and
+                        reported
+  --api-emulator        with --fix: deploy gbe_fork for the Steamworks API
+  --steamless           with --fix: remove SteamStub packing with Steamless
+  --game-fixes          after the patch, apply this title's published fix from
+                        lua.tools if it has one. Off by default: a fix
+                        overwrites the files the patch just wrote, which is
+                        the point of a fix and also not something to do
+                        unasked. Fetching one needs ZY_FIXES_TOKEN; asking
+                        whether one exists needs nothing
+  --package-token PACKAGE_TOKEN
+                        package access token

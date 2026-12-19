@@ -1,0 +1,13 @@
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"AccountID64"		"76561198012345678"
+			}
+		}
+	}
+}

@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "appid": 77,
+  "fix_id": "unicode/café",
+  "title": "Ünïcode",
+  "applied_at": "t",
+  "source": "s",
+  "manifests": [],
+  "files": [
+    {
+      "relative_path": "файл.txt",
+      "action": "added",
+      "hash_after": "hash"
+    }
+  ]
+}

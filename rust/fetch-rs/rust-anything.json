@@ -1,0 +1,235 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "fetch.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "fetch-rs",
+  "exports": [
+    {
+      "name": "build",
+      "file": "fetch.py",
+      "line": 255,
+      "params": [
+        {
+          "name": "package",
+          "ts_type": "provider_mod.Package",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "ts_type": "Options",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "app_info",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "plan_mod.Plan",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fetch_manifest",
+      "file": "fetch.py",
+      "line": 291,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "out",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"auto\""
+        },
+        {
+          "name": "app_id",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summarise",
+      "file": "fetch.py",
+      "line": 975,
+      "params": [
+        {
+          "name": "outcomes",
+          "ts_type": "Outcome[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "human",
+      "file": "fetch.py",
+      "line": 1018,
+      "params": [
+        {
+          "name": "count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "thread_limit",
+      "file": "fetch.py",
+      "line": 1054,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Options",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_raw_depots",
+      "file": "fetch.py",
+      "line": 1691,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "manifest_listing",
+      "file": "fetch.py",
+      "line": 394,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "run_one",
+      "file": "fetch.py",
+      "line": 571,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "env_connections",
+      "file": "fetch.py",
+      "line": 1042,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "log_event",
+      "file": "fetch.py",
+      "line": 1165,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "run_raw",
+      "file": "fetch.py",
+      "line": 1735,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "Options",
+      "file": "fetch.py",
+      "line": 82,
+      "reason": "class: decorated with `@dataclass`, public class attribute `allow_suspect`, public class attribute `branch`, public class attribute `config_vdf`, public class attribute `connections`, public class attribute `depotdownloader`, public class attribute `depotkey`, public class attribute `dry_run`, public class attribute `emit`, public class attribute `entitlement_mode`, public class attribute `exclude`, public class attribute `extra`, public class attribute `include_language`, public class attribute `include_shared`, public class attribute `keep_going`, public class attribute `keys_file`, public class attribute `library`, public class attribute `log_run`, public class attribute `manifest_source`, public class attribute `max_threads`, public class attribute `only`, public class attribute `os_target`, public class attribute `out`, public class attribute `password`, public class attribute `provider`, public class attribute `steam_root`, public class attribute `use_app_info`, public class attribute `use_config_vdf`, public class attribute `use_keydb`, public class attribute `use_manifesthub`, public class attribute `username`, public class attribute `validate`"
+    },
+    {
+      "name": "Outcome",
+      "file": "fetch.py",
+      "line": 146,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `bytes_on_disk`, public class attribute `cancelled`, public class attribute `depots_blocked`, public class attribute `depots_failed`, public class attribute `depots_ok`, public class attribute `depots_suspect`, public class attribute `dest`, public class attribute `downloader_state_removed`, public class attribute `error`, public class attribute `files`, public class attribute `name`, public class attribute `note`, public class attribute `ok`, public class attribute `package_source`, public class attribute `run_log`, public class attribute `would_fetch`"
+    },
+    {
+      "name": "free_bytes",
+      "file": "fetch.py",
+      "line": 1031,
+      "reason": "reads live disk free space, which changes between record and diff"
+    },
+    {
+      "name": "run_log",
+      "file": "fetch.py",
+      "line": 1138,
+      "reason": "stamps the wall-clock time into the file name, which changes between record and diff"
+    },
+    {
+      "name": "resolve_appid",
+      "file": "fetch.py",
+      "line": 187,
+      "reason": "uses Steam's store endpoint to resolve names and raises SystemExit on unknown names; stays in Python"
+    },
+    {
+      "name": "fetch_package",
+      "file": "fetch.py",
+      "line": 206,
+      "reason": "calls package providers that may make network requests and logs warnings; stays in Python"
+    },
+    {
+      "name": "run",
+      "file": "fetch.py",
+      "line": 949,
+      "reason": "runs a batch through run_one, which calls its emit callback and providers; stays in Python"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

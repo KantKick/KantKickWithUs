@@ -1,0 +1,8 @@
+﻿// leading comment
+"AppState"
+{
+    // comment inside
+    "appid" "107"
+    "name" "Bom Game"
+    "installdir" "BomDir"
+}

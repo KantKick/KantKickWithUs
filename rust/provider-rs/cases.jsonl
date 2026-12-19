@@ -1,0 +1,221 @@
+{"fn": "get", "args": [{"$undefined": true}], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true}
+{"fn": "get", "args": ["日本語のテキストΣΊΣΥΦΟΣ"], "error": "ProviderUnavailable: unknown provider '日本語のテキストσίσυφος'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキスト"], "error": "ProviderUnavailable: unknown provider '日本語のテキスト'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true}
+{"fn": "get", "args": [".leading"], "error": "ProviderUnavailable: unknown provider '.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["😀"], "error": "ProviderUnavailable: unknown provider '😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..bhello world"], "error": "ProviderUnavailable: unknown provider 'a..bhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [""], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true}
+{"fn": "get", "args": ["ab"], "error": "ProviderUnavailable: unknown provider 'ab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["key_name-1"], "error": "ProviderUnavailable: unknown provider 'key_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["é"], "error": "ProviderUnavailable: unknown provider 'é'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded  "], "error": "ProviderUnavailable: unknown provider 'padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLOa:b:c"], "error": "ProviderUnavailable: unknown provider 'helloa:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLO"], "error": "ProviderUnavailable: unknown provider 'hello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["trailing."], "error": "ProviderUnavailable: unknown provider 'trailing.'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tstab\tseparated"], "error": "ProviderUnavailable: unknown provider 'src/a/b.tstab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀cemoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider 'a😀b😀cemoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello"], "error": "ProviderUnavailable: unknown provider 'hello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["tab\tseparated"], "error": "ProviderUnavailable: unknown provider 'tab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["abc"], "error": "ProviderUnavailable: unknown provider 'abc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["key_name-1abc"], "error": "ProviderUnavailable: unknown provider 'key_name-1abc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} items"], "error": "ProviderUnavailable: unknown provider '{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbul{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'i̇stanbul{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["emoji 👍🏽 mixa.b.c"], "error": "ProviderUnavailable: unknown provider 'emoji 👍🏽 mixa.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣ"], "error": "ProviderUnavailable: unknown provider 'σίσυφος'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.json"], "error": "ProviderUnavailable: unknown provider './x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a:b:c"], "error": "ProviderUnavailable: unknown provider 'a:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["éHello World"], "error": "ProviderUnavailable: unknown provider 'éhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [":"], "error": "ProviderUnavailable: unknown provider ':'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straße.leading"], "error": "ProviderUnavailable: unknown provider 'straße.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["trailing.:"], "error": "ProviderUnavailable: unknown provider 'trailing.:'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ünïcödé"], "error": "ProviderUnavailable: unknown provider 'ünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straßeünïcödé"], "error": "ProviderUnavailable: unknown provider 'straßeünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["emoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider 'emoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.ca😀b😀c"], "error": "ProviderUnavailable: unknown provider 'a.b.ca😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a"], "error": "ProviderUnavailable: unknown provider 'a'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello world"], "error": "ProviderUnavailable: unknown provider 'hello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀c"], "error": "ProviderUnavailable: unknown provider 'a😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2.leading"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbul"], "error": "ProviderUnavailable: unknown provider 'i̇stanbul'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.path"], "error": "ProviderUnavailable: unknown provider 'ns:key.path'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.ts"], "error": "ProviderUnavailable: unknown provider 'src/a/b.ts'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbula😀b😀c"], "error": "ProviderUnavailable: unknown provider 'i̇stanbula😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣünïcödé"], "error": "ProviderUnavailable: unknown provider 'σίσυφοσünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["trailing.ab"], "error": "ProviderUnavailable: unknown provider 'trailing.ab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..ba😀b😀c"], "error": "ProviderUnavailable: unknown provider 'a..ba😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["tab\tseparatedline1\nline2"], "error": "ProviderUnavailable: unknown provider 'tab\\tseparatedline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello World"], "error": "ProviderUnavailable: unknown provider 'hello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bom"], "error": "ProviderUnavailable: unknown provider '\\ufeffbom'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2a:b:c"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2a:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..b"], "error": "ProviderUnavailable: unknown provider 'a..b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tstrailing."], "error": "ProviderUnavailable: unknown provider 'src/a/b.tstrailing.'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.c:"], "error": "ProviderUnavailable: unknown provider 'a.b.c:'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straße"], "error": "ProviderUnavailable: unknown provider 'straße'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["😀HELLO"], "error": "ProviderUnavailable: unknown provider '😀hello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキストa..b"], "error": "ProviderUnavailable: unknown provider '日本語のテキストa..b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} items﻿bom"], "error": "ProviderUnavailable: unknown provider '{name} has {count} items\\ufeffbom'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキストline1\nline2"], "error": "ProviderUnavailable: unknown provider '日本語のテキストline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbultab\tseparated"], "error": "ProviderUnavailable: unknown provider 'i̇stanbultab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.c"], "error": "ProviderUnavailable: unknown provider 'a.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [":ab"], "error": "ProviderUnavailable: unknown provider ':ab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["abé"], "error": "ProviderUnavailable: unknown provider 'abé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded  Hello World"], "error": "ProviderUnavailable: unknown provider 'padded  hello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀ca"], "error": "ProviderUnavailable: unknown provider 'a😀b😀ca'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worlda😀b😀c"], "error": "ProviderUnavailable: unknown provider 'hello worlda😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbulkey_name-1"], "error": "ProviderUnavailable: unknown provider 'i̇stanbulkey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a﻿bom"], "error": "ProviderUnavailable: unknown provider 'a\\ufeffbom'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLOkey_name-1"], "error": "ProviderUnavailable: unknown provider 'hellokey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ab😀"], "error": "ProviderUnavailable: unknown provider 'ab😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [".leadinga😀b😀c"], "error": "ProviderUnavailable: unknown provider '.leadinga😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿boma:b:c"], "error": "ProviderUnavailable: unknown provider '\\ufeffboma:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀c﻿bom"], "error": "ProviderUnavailable: unknown provider 'a😀b😀c\\ufeffbom'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキストa.b.c"], "error": "ProviderUnavailable: unknown provider '日本語のテキストa.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLOtab\tseparated"], "error": "ProviderUnavailable: unknown provider 'hellotab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキスト😀"], "error": "ProviderUnavailable: unknown provider '日本語のテキスト😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣ.leading"], "error": "ProviderUnavailable: unknown provider 'σίσυφοσ.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2HELLO"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2hello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["trailing.ns:key.path"], "error": "ProviderUnavailable: unknown provider 'trailing.ns:key.path'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["é{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'é{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json"], "error": "ProviderUnavailable: unknown provider 'σίσυφος./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} items日本語のテキスト"], "error": "ProviderUnavailable: unknown provider '{name} has {count} items日本語のテキスト'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ünïcödéa"], "error": "ProviderUnavailable: unknown provider 'ünïcödéa'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["helloline1\nline2"], "error": "ProviderUnavailable: unknown provider 'helloline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ünïcödéhello"], "error": "ProviderUnavailable: unknown provider 'ünïcödéhello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} itemsünïcödé"], "error": "ProviderUnavailable: unknown provider '{name} has {count} itemsünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["aİstanbul"], "error": "ProviderUnavailable: unknown provider 'ai̇stanbul'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀ca..b"], "error": "ProviderUnavailable: unknown provider 'a😀b😀ca..b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["helloünïcödé"], "error": "ProviderUnavailable: unknown provider 'helloünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded  :"], "error": "ProviderUnavailable: unknown provider 'padded  :'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..bhello"], "error": "ProviderUnavailable: unknown provider 'a..bhello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["astraße"], "error": "ProviderUnavailable: unknown provider 'astraße'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ünïcödéabc"], "error": "ProviderUnavailable: unknown provider 'ünïcödéabc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["éé"], "error": "ProviderUnavailable: unknown provider 'éé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["éline1\nline2"], "error": "ProviderUnavailable: unknown provider 'éline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straßea:b:c"], "error": "ProviderUnavailable: unknown provider 'straßea:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [":hello"], "error": "ProviderUnavailable: unknown provider ':hello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀cns:key.path"], "error": "ProviderUnavailable: unknown provider 'a😀b😀cns:key.path'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.patha.b.c"], "error": "ProviderUnavailable: unknown provider 'ns:key.patha.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["abline1\nline2"], "error": "ProviderUnavailable: unknown provider 'abline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.cé"], "error": "ProviderUnavailable: unknown provider 'a.b.cé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.ts{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'src/a/b.ts{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a:b:ca😀b😀c"], "error": "ProviderUnavailable: unknown provider 'a:b:ca😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["😀trailing."], "error": "ProviderUnavailable: unknown provider '😀trailing.'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bomhello world"], "error": "ProviderUnavailable: unknown provider '\\ufeffbomhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded  a:b:c"], "error": "ProviderUnavailable: unknown provider 'padded  a:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキストa😀b😀c"], "error": "ProviderUnavailable: unknown provider '日本語のテキストa😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worldünïcödé"], "error": "ProviderUnavailable: unknown provider 'hello worldünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキスト  padded  "], "error": "ProviderUnavailable: unknown provider '日本語のテキスト  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.jsona..b"], "error": "ProviderUnavailable: unknown provider './x/**/*.jsona..b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["abckey_name-1"], "error": "ProviderUnavailable: unknown provider 'abckey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straßeHello World"], "error": "ProviderUnavailable: unknown provider 'straßehello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["emoji 👍🏽 mixhello world"], "error": "ProviderUnavailable: unknown provider 'emoji 👍🏽 mixhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["helloa"], "error": "ProviderUnavailable: unknown provider 'helloa'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["key_name-1./x/**/*.json"], "error": "ProviderUnavailable: unknown provider 'key_name-1./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worldns:key.path"], "error": "ProviderUnavailable: unknown provider 'hello worldns:key.path'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [".leadingab"], "error": "ProviderUnavailable: unknown provider '.leadingab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.json./x/**/*.json"], "error": "ProviderUnavailable: unknown provider './x/**/*.json./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello World./x/**/*.json"], "error": "ProviderUnavailable: unknown provider 'hello world./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} itemsa"], "error": "ProviderUnavailable: unknown provider '{name} has {count} itemsa'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2  padded  "], "error": "ProviderUnavailable: unknown provider 'line1\\nline2  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bomhello"], "error": "ProviderUnavailable: unknown provider '\\ufeffbomhello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..bemoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider 'a..bemoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLOhello world"], "error": "ProviderUnavailable: unknown provider 'hellohello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worldünïcödé"], "error": "ProviderUnavailable: unknown provider 'hello worldünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["aemoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider 'aemoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["😀  padded  "], "error": "ProviderUnavailable: unknown provider '😀  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["emoji 👍🏽 mixab"], "error": "ProviderUnavailable: unknown provider 'emoji 👍🏽 mixab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straßea"], "error": "ProviderUnavailable: unknown provider 'straßea'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣhello"], "error": "ProviderUnavailable: unknown provider 'σίσυφοσhello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded    padded  "], "error": "ProviderUnavailable: unknown provider 'padded    padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2emoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2emoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.json.leading"], "error": "ProviderUnavailable: unknown provider './x/**/*.json.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worldab"], "error": "ProviderUnavailable: unknown provider 'hello worldab'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.jsonhello world"], "error": "ProviderUnavailable: unknown provider './x/**/*.jsonhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀ca:b:c"], "error": "ProviderUnavailable: unknown provider 'a😀b😀ca:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["éa"], "error": "ProviderUnavailable: unknown provider 'éa'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [":ünïcödé"], "error": "ProviderUnavailable: unknown provider ':ünïcödé'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["  padded  日本語のテキスト"], "error": "ProviderUnavailable: unknown provider 'padded  日本語のテキスト'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.path😀"], "error": "ProviderUnavailable: unknown provider 'ns:key.path😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worldline1\nline2"], "error": "ProviderUnavailable: unknown provider 'hello worldline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["😀😀"], "error": "ProviderUnavailable: unknown provider '😀😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["key_name-1a😀b😀c"], "error": "ProviderUnavailable: unknown provider 'key_name-1a😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worldabc"], "error": "ProviderUnavailable: unknown provider 'hello worldabc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["aa..b"], "error": "ProviderUnavailable: unknown provider 'aa..b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.pathline1\nline2"], "error": "ProviderUnavailable: unknown provider 'ns:key.pathline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["tab\tseparatedabc"], "error": "ProviderUnavailable: unknown provider 'tab\\tseparatedabc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["akey_name-1"], "error": "ProviderUnavailable: unknown provider 'akey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["İstanbula.b.c"], "error": "ProviderUnavailable: unknown provider 'i̇stanbula.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tshello world"], "error": "ProviderUnavailable: unknown provider 'src/a/b.tshello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.jsontab\tseparated"], "error": "ProviderUnavailable: unknown provider './x/**/*.jsontab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bom﻿bom"], "error": "ProviderUnavailable: unknown provider '\\ufeffbom\\ufeffbom'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..bHello World"], "error": "ProviderUnavailable: unknown provider 'a..bhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["emoji 👍🏽 mixtab\tseparated"], "error": "ProviderUnavailable: unknown provider 'emoji 👍🏽 mixtab\\tseparated'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣ  padded  "], "error": "ProviderUnavailable: unknown provider 'σίσυφος  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["abca:b:c"], "error": "ProviderUnavailable: unknown provider 'abca:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ΣΊΣΥΦΟΣ😀"], "error": "ProviderUnavailable: unknown provider 'σίσυφος😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["tab\tseparated{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'tab\\tseparated{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} itemsabc"], "error": "ProviderUnavailable: unknown provider '{name} has {count} itemsabc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.cHELLO"], "error": "ProviderUnavailable: unknown provider 'a.b.chello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a:b:c  padded  "], "error": "ProviderUnavailable: unknown provider 'a:b:c  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tsHello World"], "error": "ProviderUnavailable: unknown provider 'src/a/b.tshello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} itemsline1\nline2"], "error": "ProviderUnavailable: unknown provider '{name} has {count} itemsline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worlda.b.c"], "error": "ProviderUnavailable: unknown provider 'hello worlda.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello./x/**/*.json"], "error": "ProviderUnavailable: unknown provider 'hello./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello worldhello world"], "error": "ProviderUnavailable: unknown provider 'hello worldhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [".leadingkey_name-1"], "error": "ProviderUnavailable: unknown provider '.leadingkey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [".leading  padded  "], "error": "ProviderUnavailable: unknown provider '.leading  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["key_name-1😀"], "error": "ProviderUnavailable: unknown provider 'key_name-1😀'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLO:"], "error": "ProviderUnavailable: unknown provider 'hello:'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a.b.chello"], "error": "ProviderUnavailable: unknown provider 'a.b.chello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["HELLOa.b.c"], "error": "ProviderUnavailable: unknown provider 'helloa.b.c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hellotrailing."], "error": "ProviderUnavailable: unknown provider 'hellotrailing.'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [":emoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider ':emoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀cline1\nline2"], "error": "ProviderUnavailable: unknown provider 'a😀b😀cline1\\nline2'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worldhello world"], "error": "ProviderUnavailable: unknown provider 'hello worldhello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["line1\nline2a😀b😀c"], "error": "ProviderUnavailable: unknown provider 'line1\\nline2a😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.path./x/**/*.json"], "error": "ProviderUnavailable: unknown provider 'ns:key.path./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["absrc/a/b.ts"], "error": "ProviderUnavailable: unknown provider 'absrc/a/b.ts'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bom{name} has {count} items"], "error": "ProviderUnavailable: unknown provider '\\ufeffbom{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["straßeHELLO"], "error": "ProviderUnavailable: unknown provider 'straßehello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["{name} has {count} itemskey_name-1"], "error": "ProviderUnavailable: unknown provider '{name} has {count} itemskey_name-1'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["aa:b:c"], "error": "ProviderUnavailable: unknown provider 'aa:b:c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ünïcödéa😀b😀c"], "error": "ProviderUnavailable: unknown provider 'ünïcödéa😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.jsonemoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider './x/**/*.jsonemoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a  padded  "], "error": "ProviderUnavailable: unknown provider 'a  padded'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worldtrailing."], "error": "ProviderUnavailable: unknown provider 'hello worldtrailing.'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ns:key.path{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'ns:key.path{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["helloa😀b😀c"], "error": "ProviderUnavailable: unknown provider 'helloa😀b😀c'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["﻿bom:"], "error": "ProviderUnavailable: unknown provider '\\ufeffbom:'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b😀cHello World"], "error": "ProviderUnavailable: unknown provider 'a😀b😀chello world'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["hello.leading"], "error": "ProviderUnavailable: unknown provider 'hello.leading'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tshello"], "error": "ProviderUnavailable: unknown provider 'src/a/b.tshello'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": [".leading./x/**/*.json"], "error": "ProviderUnavailable: unknown provider '.leading./x/**/*.json'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["Hello Worlda"], "error": "ProviderUnavailable: unknown provider 'hello worlda'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["src/a/b.tsİstanbul"], "error": "ProviderUnavailable: unknown provider 'src/a/b.tsi̇stanbul'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["trailing.{name} has {count} items"], "error": "ProviderUnavailable: unknown provider 'trailing.{name} has {count} items'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a..bİstanbul"], "error": "ProviderUnavailable: unknown provider 'a..bi̇stanbul'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語のテキストemoji 👍🏽 mix"], "error": "ProviderUnavailable: unknown provider '日本語のテキストemoji 👍🏽 mix'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["./x/**/*.jsonns:key.path"], "error": "ProviderUnavailable: unknown provider './x/**/*.jsonns:key.path'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["héllo wörld"], "error": "ProviderUnavailable: unknown provider 'héllo wörld'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["👍🏽 thumbs"], "error": "ProviderUnavailable: unknown provider '👍🏽 thumbs'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["日本語"], "error": "ProviderUnavailable: unknown provider '日本語'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["ılık ırmak"], "error": "ProviderUnavailable: unknown provider 'ılık ırmak'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["👨‍👩‍👧 family"], "error": "ProviderUnavailable: unknown provider '👨\\u200d👩\\u200d👧 family'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a b"], "error": "ProviderUnavailable: unknown provider 'a\\xa0b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a😀b"], "error": "ProviderUnavailable: unknown provider 'a😀b'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a²b x½ y①"], "error": "ProviderUnavailable: unknown provider 'a²b x½ y①'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["aⅠb Ⅻ"], "error": "ProviderUnavailable: unknown provider 'aⅰb ⅻ'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["a𐐀b 𝐀bc"], "error": "ProviderUnavailable: unknown provider 'a𐐨b 𝐀bc'; known: local, ryuu, hubcap", "post": true}
+{"fn": "get", "args": ["कि ٣٤"], "error": "ProviderUnavailable: unknown provider 'कि ٣٤'; known: local, ryuu, hubcap", "post": true}
+{"fn": "list_providers", "args": [], "ok": [{"name": "ryuu", "configured": true, "quota": ""}, {"name": "hubcap", "configured": true, "quota": ""}, {"name": "local", "configured": false, "quota": ""}], "post": true}
+{"fn": "get", "args": ["local"], "ok": {"$object": "Local", "attrs": {"root": ""}}, "post": true,"from":{"source":"inputs","line":1,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": ["ryuu"], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true,"from":{"source":"inputs","line":2,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": ["hubcap"], "ok": {"$object": "Hubcap", "attrs": {"key": "smm_477daefde7885ce55c2512447337f47420f9252cbbf55e6a81ebd2be8372e3c5481dabc2519f95fd4c584bacb1bc0f73"}}, "post": true,"from":{"source":"inputs","line":3,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": [" RYUU "], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true,"from":{"source":"inputs","line":4,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": ["LOCAL"], "ok": {"$object": "Local", "attrs": {"root": ""}}, "post": true,"from":{"source":"inputs","line":5,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": ["Hubcap"], "ok": {"$object": "Hubcap", "attrs": {"key": "smm_477daefde7885ce55c2512447337f47420f9252cbbf55e6a81ebd2be8372e3c5481dabc2519f95fd4c584bacb1bc0f73"}}, "post": true,"from":{"source":"inputs","line":6,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": ["\tLocal\n"], "ok": {"$object": "Local", "attrs": {"root": ""}}, "post": true,"from":{"source":"inputs","line":7,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": [null], "ok": {"$object": "Ryuu", "attrs": {"key": "oZmguYDMol6esaN0"}}, "post": true,"from":{"source":"inputs","line":8,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}
+{"fn": "get", "args": [" local "], "ok": {"$object": "Local", "attrs": {"root": ""}}, "post": true,"from":{"source":"inputs","line":9,"file":"C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/provider-rs/inputs.jsonl"}}

@@ -1,0 +1,91 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "fakestack.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "fakestack-rs",
+  "exports": [
+    {
+      "name": "stack",
+      "file": "fakestack.py",
+      "line": 498,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "FakeStack",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "app_plan",
+      "file": "fakestack.py",
+      "line": 503,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"Test Game\""
+        },
+        {
+          "name": "installdir",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "depots",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "buildid",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"1234\""
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "fakestack.py",
+      "line": 533,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "FakeStack",
+      "file": "fakestack.py",
+      "line": 439,
+      "reason": "class: decorated with `@dataclass`, public class attribute `depotdownloader`, public class attribute `root`, public class attribute `steamcmd`, special method `__post_init__`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

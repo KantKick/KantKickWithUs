@@ -1,0 +1,43 @@
+"appinfo"
+{
+	"appid"		"480"
+	"common"
+	{
+		"name"		"Spacewar"
+		"type"		"Game"
+		"oslist"		"windows"
+	}
+	"config"
+	{
+		"installdir"		"Spacewar"
+	}
+	"depots"
+	{
+		"branches"
+		{
+			"public"
+			{
+				"buildid"		"12345"
+				"timeupdated"		"1700000000"
+				"description"		"Public"
+			}
+		}
+		"1"
+		{
+			"name"		"Spacewar Content"
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"111"
+					"size"		"222"
+					"download"		"333"
+				}
+			}
+		}
+	}
+}

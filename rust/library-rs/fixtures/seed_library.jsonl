@@ -1,0 +1,9 @@
+{"version": 72, "appid": 440, "name": "Team Fortress 2", "dest": "C:/games/tf2", "branch": "public", "fetched_at": "2025-01-02T03:04:05+00:00", "tool_version": "0.9.0", "size_on_disk": 123456789, "transferred": 98765432, "key_origins": {"lua": 2, "provider": 1}, "depots": [{"depot": 441, "manifest": 1001, "size_on_disk": 500, "built": "10/06/2026 13:55:17", "name": "Base", "source": "from lua"}, {"depot": 442, "manifest": 1002, "size_on_disk": 0, "built": "", "name": "", "source": ""}], "buildid": 777, "build_source": "appinfo", "fix": {"fix_id": "old", "state": "applied", "detail": "", "applied_at": "2025-01-02T03:04:05+00:00"}, "status": {"exists": true, "state": "ok", "note": "", "at": "2025-01-02T03:04:05+00:00"}}
+
+{"version": 1, "appid": 0, "name": "Zero App", "key_origins": {"lua": "3", "weird": true}, "depots": [{"x": 1}, "nope", 7], "buildid": "0"}
+not json at all
+[1, 2, 3]
+{"appid": -5, "name": "Negative", "dest": null, "branch": null, "fetched_at": 123, "tool_version": false, "size_on_disk": "42", "transferred": " 7 ", "key_origins": {"k": "9"}, "depots": null, "buildid": "10", "build_source": "legacy"}
+"hello"
+{"appid": 440, "name": "Team Fortress 2 \u2014 2025", "dest": "C:/games/tf2-new", "branch": "public", "fetched_at": "2025-06-01T00:00:00Z", "tool_version": "1.0.0", "size_on_disk": 200, "transferred": 100, "key_origins": {"lua": 1}, "depots": [{"depot": 441, "manifest": 2001, "size_on_disk": 500, "built": "", "name": "Base", "source": "appinfo"}], "buildid": 0, "build_source": "none"}
+{}

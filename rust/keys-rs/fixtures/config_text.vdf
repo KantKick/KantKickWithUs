@@ -1,0 +1,26 @@
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"depots"
+				{
+					"2001"		{ "DecryptionKey" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }
+					"2002"		{ "DecryptionKey" "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" }
+					"12345678901"	{ "DecryptionKey" "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+					"20x3"		{ "DecryptionKey" "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" }
+					"2004"		{ "DecryptionKey" "short" }
+					"2005"		{ "Other" "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }
+				}
+				"Depots"
+				{
+					"2006"		{ "DecryptionKey" "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+				}
+			}
+		}
+	}
+	"2007"		{ "DecryptionKey" "1111111111111111111111111111111111111111111111111111111111111111" }
+}

@@ -1,0 +1,312 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "engines.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "engines-rs",
+  "exports": [
+    {
+      "name": "steamless_dir",
+      "file": "engines.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "flag",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gbe_dir",
+      "file": "engines.py",
+      "line": 98,
+      "params": [
+        {
+          "name": "flag",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_dir",
+      "file": "engines.py",
+      "line": 104,
+      "params": [
+        {
+          "name": "flag",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loader_dir",
+      "file": "engines.py",
+      "line": 110,
+      "params": [
+        {
+          "name": "flag",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "steamless_ready",
+      "file": "engines.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Missing | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "steamless_runnable",
+      "file": "engines.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "cli",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Missing | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "gbe_ready",
+      "file": "engines.py",
+      "line": 167,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Missing | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_ready",
+      "file": "engines.py",
+      "line": 202,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "native",
+          "ts_type": "pypath | string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Missing | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loader_ready",
+      "file": "engines.py",
+      "line": 308,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Missing | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_gaps",
+      "file": "engines.py",
+      "line": 416,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "arch",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"x86\""
+        },
+        {
+          "name": "system",
+          "ts_type": "pypath | string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_unforwarded",
+      "file": "engines.py",
+      "line": 434,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "arch",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"x86\""
+        },
+        {
+          "name": "native",
+          "ts_type": "pypath | string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proxy_unmeasurable",
+      "file": "engines.py",
+      "line": 465,
+      "params": [
+        {
+          "name": "directory",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "arch",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"x86\""
+        },
+        {
+          "name": "native",
+          "ts_type": "pypath | string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe",
+      "file": "engines.py",
+      "line": 560,
+      "params": [],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Missing",
+      "file": "engines.py",
+      "line": 61,
+      "reason": "class: decorated with `@dataclass`, public class attribute `directory`, public class attribute `name`, public class attribute `wanted`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

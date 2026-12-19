@@ -1,0 +1,556 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "cdn.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "cdn-rs",
+  "exports": [
+    {
+      "name": "aes_decrypt",
+      "file": "cdn.py",
+      "line": 216,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "iv",
+          "ts_type": "pybytes",
+          "optional": true,
+          "rest": false,
+          "default": "b\"\""
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "unpad",
+      "file": "cdn.py",
+      "line": 457,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "key_from_hex",
+      "file": "cdn.py",
+      "line": 474,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "decrypt_filename",
+      "file": "cdn.py",
+      "line": 485,
+      "params": [
+        {
+          "name": "blob",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_retry_after",
+      "file": "cdn.py",
+      "line": 535,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cap",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "RETRY_AFTER_CAP"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "http_get",
+      "file": "cdn.py",
+      "line": 556,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "MIRROR_TIMEOUT"
+        },
+        {
+          "name": "headers",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "retry_after",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cache_dir",
+      "file": "cdn.py",
+      "line": 718,
+      "params": [
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "manifest_name",
+      "file": "cdn.py",
+      "line": 722,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "has_magic",
+      "file": "cdn.py",
+      "line": 726,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fetch_manifest",
+      "file": "cdn.py",
+      "line": 740,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "mirrors",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "MANIFEST_MIRRORS"
+        },
+        {
+          "name": "cache",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        },
+        {
+          "name": "outcome",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "app_id",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "outcome"
+      ]
+    },
+    {
+      "name": "cached_manifest",
+      "file": "cdn.py",
+      "line": 839,
+      "params": [
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cache_manifest",
+      "file": "cdn.py",
+      "line": 867,
+      "params": [
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "decompress",
+      "file": "cdn.py",
+      "line": 942,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_manifest",
+      "file": "cdn.py",
+      "line": 1247,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key_hex",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "census_entry",
+      "file": "cdn.py",
+      "line": 1415,
+      "params": [
+        {
+          "name": "target",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "entry",
+          "ts_type": "FileEntry",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "verify",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tally",
+      "file": "cdn.py",
+      "line": 1480,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key_hex",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dest",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "verify",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True"
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "inspect",
+      "file": "cdn.py",
+      "line": 1547,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key_hex",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "out",
+          "ts_type": "pypath | string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "sections",
+      "file": "cdn.py",
+      "line": 135,
+      "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "read_manifest",
+      "file": "cdn.py",
+      "line": 1320,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "Refused",
+      "file": "cdn.py",
+      "line": 129,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Chunk",
+      "file": "cdn.py",
+      "line": 885,
+      "reason": "class: decorated with `@dataclass`, public class attribute `compressed`, public class attribute `crc`, public class attribute `offset`, public class attribute `sha`, public class attribute `size`"
+    },
+    {
+      "name": "FileEntry",
+      "file": "cdn.py",
+      "line": 907,
+      "reason": "class: `@property` method `chunk_shas`, `@property` method `on_disk`, decorated with `@dataclass`, public class attribute `chunks`, public class attribute `name_sha`, public class attribute `path`, public class attribute `sha`, public class attribute `size`"
+    },
+    {
+      "name": "DepotResult",
+      "file": "cdn.py",
+      "line": 990,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bytes_on_disk`, public class attribute `depot_id`, public class attribute `error`, public class attribute `files`, public class attribute `manifest_id`, public class attribute `manifest_source`, public class attribute `ok`, public class attribute `pending`, public class attribute `refused`, public class attribute `seconds`, public class attribute `skipped_files`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

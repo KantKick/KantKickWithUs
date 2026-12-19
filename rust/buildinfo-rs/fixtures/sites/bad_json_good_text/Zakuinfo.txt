@@ -1,0 +1,26 @@
+Handmade Game -- fetched by zakuro-cli 0.4.2
+
+  Fetched       2024-02-03T04:05:06+00:00
+  App id        777
+  Branch        beta
+  Steam build   555   <- what the store points at now, NOT this folder's identity; see below
+
+  Build identity -- depot and manifest ids. These are what this
+  folder holds, and they are stable: asking for the same manifest
+  id again is how you get the same bytes. A Steam buildid is not,
+  because it moves whenever a new build ships.
+
+    depot    manifest  built                  size
+          123   88787727931606958  10/06/2026 13:55:17  1.50 GiB
+                          from manifest
+                          Base Game
+    (no more)
+
+  On disk       1.50 GiB (1073741824 bytes)
+  Transferred   1500.00 KiB (1536000 bytes over the network)
+  Depot keys    2 from lua, 1 from provider
+
+  Re-fetch or verify exactly this build with
+    zaku verify 777 --folder "C:/games/handmade"
+  which reads this file and checks the manifests recorded
+  here, rather than whatever the store ships today.

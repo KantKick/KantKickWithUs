@@ -1,0 +1,6 @@
+{
+  "tool": "zaku",
+  "hashes": {
+    "../outside.txt": "sha256:abc"
+  }
+}

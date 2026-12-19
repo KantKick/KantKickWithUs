@@ -1,0 +1,15 @@
+usage: zaku onlinefix [-h] [--name TITLE] [--search TEXT] [--keep PATH]
+                      [--dry-run] [--json]
+                      [game]
+
+positional arguments:
+  game           the game directory to install into
+
+options:
+  -h, --help     show this help message and exit
+  --name TITLE   title to search for. Default: the folder's own name, which is
+                 right when it was named after the game
+  --search TEXT  only search, and list the ranked matches
+  --keep PATH    copy the downloaded archive here before it is deleted
+  --dry-run      unpack and list what would be written, then stop
+  --json

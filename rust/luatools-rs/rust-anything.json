@@ -1,0 +1,108 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "luatools.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "luatools-rs",
+  "exports": [
+    {
+      "name": "parse_lua",
+      "file": "luatools.py",
+      "line": 441,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "LuaPlan",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_lua",
+      "file": "luatools.py",
+      "line": 638,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "LuaPlan",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "from_manifest_name",
+      "file": "luatools.py",
+      "line": 679,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "DepotKey",
+      "file": "luatools.py",
+      "line": 238,
+      "reason": "class: decorated with `@dataclass`, public class attribute `depot_id`, public class attribute `encrypted`, public class attribute `flag`, public class attribute `key`"
+    },
+    {
+      "name": "Resolved",
+      "file": "luatools.py",
+      "line": 264,
+      "reason": "class: `@property` method `fetchable`, decorated with `@dataclass`, public class attribute `depot_id`, public class attribute `manifest_id`, public class attribute `superseded`, public class attribute `why`"
+    },
+    {
+      "name": "LuaPlan",
+      "file": "luatools.py",
+      "line": 287,
+      "reason": "class: `@property` method `encrypted_depots`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `depots`, public class attribute `disabled_depots`, public class attribute `disabled_keys`, public class attribute `hashes`, public class attribute `keys`, public class attribute `names`, public class attribute `sizes`, public class attribute `source`, public class attribute `tokens`, public class attribute `unknown`, public class attribute `unpinned`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

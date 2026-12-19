@@ -1,0 +1,20 @@
+{"fn": "summarise", "args": [[]]}
+{"fn": "summarise", "args": [true]}
+{"fn": "summarise", "args": [null]}
+{"fn": "summarise", "args": [{"a": "b"}]}
+{"fn": "summarise", "args": [["x"]]}
+{"fn": "many", "args": [[]]}
+{"fn": "many", "args": [[], null], "kwargs": {"emit": null, "max_running": 1}}
+{"fn": "many", "args": [["no/such/a"]]}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 1}}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]]}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 2}}
+{"fn": "many", "args": [["no/such/a"], true]}
+{"fn": "many", "args": [["no/such/a"], {"a": "b"}]}
+{"fn": "many", "args": [["no/such/a"], 0]}
+{"fn": "many", "args": [[1]]}
+{"fn": "many", "args": [true]}
+{"fn": "many", "args": [null]}
+{"fn": "many", "args": [["no/such/a"]], "kwargs": {"emit": null}}
+{"fn": "many", "args": [["no/such/a"]], "kwargs": {"emit": "x"}}
+{"fn": "many", "args": [["no/such/a", "no/such/b"]], "kwargs": {"max_running": 1, "emit": "x"}}

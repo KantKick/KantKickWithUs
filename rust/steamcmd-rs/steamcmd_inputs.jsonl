@@ -1,0 +1,20 @@
+{"fn": "truncate", "args": ["abcdefghij", 4]}
+{"fn": "truncate", "args": ["abcdefghij", 5]}
+{"fn": "truncate", "args": ["abcdefghij", 0]}
+{"fn": "truncate", "args": ["abcdefghij", 1]}
+{"fn": "truncate", "args": ["abcde", 5]}
+{"fn": "truncate", "args": ["ééééé", 3]}
+{"fn": "truncate", "args": ["abc", -3]}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 0]}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 480]}
+{"fn": "extract_blocks", "args": ["AppID 480 \"Spacewar\"\n{\n  \"common\"\n  {\n    \"name\" \"Spacewar\"\n  }\n}\n", 10]}
+{"fn": "extract_blocks", "args": ["before\nAppID 10 \"One\"\n{\n  \"x\" { \"y\" \"z\" }\n}\nAppID 20 \"Two\"\n{\n  \"a\" { }\n}\nafter\n", 0]}
+{"fn": "extract_blocks", "args": ["  AppID 42\n{\n  \"a\" { }\n}\n", 42]}
+{"fn": "extract_blocks", "args": ["AppID 7 \"Unclosed\"\n{\n  \"x\" { \"y\" \"z\" }\n", 0]}
+{"fn": "extract_blocks", "args": ["AppID 5\n{\n  \"name\" \"quoted } brace\"\n  \"nested\" { \"a\" \"b\" }\n}\n", 0]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree"}]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/sub"}]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/sub/deep"}]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/root.txt"}]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/tree/empty.txt"}]}
+{"fn": "dir_size", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/steamcmd-rs/fixtures/does-not-exist"}]}

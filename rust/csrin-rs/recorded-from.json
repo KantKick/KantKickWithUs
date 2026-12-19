@@ -1,0 +1,61 @@
+{
+  "unit": "csrin.py",
+  "files": 4,
+  "fingerprint": "7b86283c4a3a4321",
+  "file_sha256": {
+    "csrin.py": "d06925211406a23f60210727ceebbc9ec4820ded4819bf913acdf93c81f6035b",
+    "fixauth.py": "f84236236c999c1d46fdf44ab420713d01d3859385d704d9aa21ee0340277600",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "luatoolsauth.py": "f133f45e86cd7ef7d7873fc0090e7c16eba438a193ce8968da45660e51dc7b9c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1130,
+  "cases_hash": "86491773dfd79f24",
+  "coverage": {
+    "lines": 350,
+    "reached": 249,
+    "files": [
+      {
+        "file": "csrin.py",
+        "lines": 350,
+        "reached": 249,
+        "missed": "96-98, 111-112, 125-126, 141-144, 156-157, 347, 350, 379, 453-458, 463-469, 499-522, 527, 540-545, 551-553, 559-568, 573, 575-580, 582-601, 605"
+      }
+    ]
+  },
+  "generated": 1130,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs",
+      "--count",
+      "40",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/csrin-rs/csrin_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

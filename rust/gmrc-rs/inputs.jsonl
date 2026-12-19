@@ -1,0 +1,15 @@
+{"fn": "manifest_url", "args": [1, 2, "abc"]}
+{"fn": "manifest_url", "args": [1, 2, "abc", "https://example.test"]}
+{"fn": "request_code", "args": [1, -1]}
+{"fn": "request_code", "args": [1, 2147483647]}
+{"fn": "request_code", "args": [1, 0]}
+{"fn": "request_code", "args": [1, 1]}
+{"fn": "request_code", "args": [-5]}
+{"fn": "fetch_manifest", "args": [658621, 2378265908064537538, "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\gmrc-rs\\fixtures\\out"]}
+{"fn": "fetch_manifest", "args": [658621, 2378265908064537538, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\gmrc-rs\\fixtures\\out"}]}
+{"fn": "fetch_manifest", "args": [1, 2, "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\gmrc-rs\\fixtures\\wrong"]}
+{"fn": "fetch_manifest", "args": [1, 2, "C:/nonexistent-out-xyz"]}
+{"fn": "fetch_manifest", "args": [1, 2, ""]}
+{"fn": "fetch_manifest", "args": [1, 2, 123]}
+{"fn": "fetch_manifest", "args": [1, 2, []]}
+{"fn": "fetch_manifest", "args": [1, 2, "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\gmrc-rs\\fixtures\\out", -1]}

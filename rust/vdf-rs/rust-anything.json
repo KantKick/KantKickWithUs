@@ -1,0 +1,123 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "vdf.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "vdf-rs",
+  "exports": [
+    {
+      "name": "loads",
+      "file": "vdf.py",
+      "line": 172,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loads_blocks",
+      "file": "vdf.py",
+      "line": 183,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, Record<string, unknown>>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "as_int",
+      "file": "vdf.py",
+      "line": 237,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "default",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "as_dict",
+      "file": "vdf.py",
+      "line": 256,
+      "params": [
+        {
+          "name": "tree",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loads_binary",
+      "file": "vdf.py",
+      "line": 261,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "get",
+      "file": "vdf.py",
+      "line": 220,
+      "reason": "takes `*args`"
+    },
+    {
+      "name": "VdfError",
+      "file": "vdf.py",
+      "line": 47,
+      "reason": "class: inherits from ValueError"
+    }
+  ],
+  "allocator": "rusty_alloc"
+}

@@ -1,0 +1,59 @@
+{
+  "unit": "entitlement.py",
+  "files": 4,
+  "fingerprint": "8fd9c0d96d1c2d45",
+  "file_sha256": {
+    "entitlement.py": "3dcbd113623bd583c30708698c56a22c1eddf10fc41d1ad212bbc7ba2e669a52",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "safepath.py": "9965b4cb80ecf91ef6274af926a51baa018035adf450d8fd2b3c33edc628b641",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 428,
+  "cases_hash": "62f984ae49ab9c67",
+  "coverage": {
+    "lines": 363,
+    "reached": 120,
+    "files": [
+      {
+        "file": "entitlement.py",
+        "lines": 363,
+        "reached": 120,
+        "missed": "98-100, 130, 135-136, 164-171, 173-177, 179-191, 193-200, 266-276, 279-282, 290-300, 302, 304, 308-318, 320, 322, 337-343, 363-370, 375-383, 385-390, 403-407, 417-419, 421, 423-428, 430-431, 433-442, 444-447, 449, 451-464, 466-472, 474-481, 483, 485, 487, 491-495, 497-500, 502-505, 508, 517-526, 544-554, 556-560, 577-578, 580-582, 584-589, 591-596, 599-604, 606-609, 611"
+      }
+    ]
+  },
+  "generated": 428,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/entitlement-rs",
+      "--inputs",
+      "rust/entitlement-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

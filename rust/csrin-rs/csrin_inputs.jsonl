@@ -1,0 +1,121 @@
+{"fn": "forum_url", "args": []}
+{"fn": "forum_url", "args": ["20"]}
+{"fn": "forum_url", "args": ["20", 1]}
+{"fn": "forum_url", "args": ["", 2]}
+{"fn": "forum_url", "args": ["0", 0]}
+{"fn": "forum_url", "args": ["a b&c=1", -1]}
+{"fn": "forum_url", "args": ["форум", 3]}
+{"fn": "search_url", "args": ["Far Cry"]}
+{"fn": "search_url", "args": ["Far Cry", "22", 0]}
+{"fn": "search_url", "args": ["a&b=c+ d?", "20", 2]}
+{"fn": "search_url", "args": ["", "", 0]}
+{"fn": "search_url", "args": ["игра", "", 1]}
+{"fn": "topic_url", "args": ["123456", 0]}
+{"fn": "topic_url", "args": ["123456", 50]}
+{"fn": "topic_url", "args": [123456, 0]}
+{"fn": "topic_url", "args": [true, 0]}
+{"fn": "topic_url", "args": [null, 0]}
+{"fn": "topic_url", "args": [["a"], 0]}
+{"fn": "topic_url", "args": ["", -5]}
+{"fn": "absolute", "args": ["viewtopic.php?t=1&sid=abc"]}
+{"fn": "absolute", "args": ["viewtopic.php?t=1&sid=abc", "https://cs.rin.ru/forum/viewforum.php?f=22"]}
+{"fn": "absolute", "args": ["/forum/viewtopic.php?t=2&start=25", "https://cs.rin.ru/forum/"]}
+{"fn": "absolute", "args": ["https://example.com/x?sid=1&a=2&sid=3"]}
+{"fn": "absolute", "args": ["//example.com/x"]}
+{"fn": "absolute", "args": ["", "https://cs.rin.ru/forum/"]}
+{"fn": "absolute", "args": ["  a b?x=1  ", "https://cs.rin.ru/forum/"]}
+{"fn": "absolute", "args": ["a%20b?q=1&q=2", "https://example.com/base/page"]}
+{"fn": "absolute", "args": ["x", null]}
+{"fn": "absolute", "args": ["viewtopic.php?t=5", "https://cs.rin.ru/forum/viewforum.php?f=22"]}
+{"fn": "topic_id_of", "args": ["12345"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?f=22&t=12345&sid=zz"]}
+{"fn": "topic_id_of", "args": ["viewtopic.php?t=12345"]}
+{"fn": "topic_id_of", "args": ["  https://cs.rin.ru/forum/viewtopic.php?t=99  "]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=abc"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=12x"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewforum.php?f=22"]}
+{"fn": "topic_id_of", "args": [""]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=%31%32"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=1&t=2"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t="]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=²"]}
+{"fn": "topic_id_of", "args": ["https://cs.rin.ru/forum/viewtopic.php?t=١٢"]}
+{"fn": "text_of", "args": ["<b>Hello</b> &amp; <i>world</i>"]}
+{"fn": "text_of", "args": ["  a\n b\tc  "]}
+{"fn": "text_of", "args": ["<a href=\"x\">one</a><br/>two"]}
+{"fn": "text_of", "args": ["&nbsp;&#x27;&quot;&lt;&gt;&#39;"]}
+{"fn": "text_of", "args": ["<p>a &amp; b &UnknownEntity; c</p>"]}
+{"fn": "text_of", "args": ["plain text"]}
+{"fn": "text_of", "args": [""]}
+{"fn": "text_of", "args": ["<div>a<!-- c -->b</div>"]}
+{"fn": "text_of", "args": ["<span>&copy; 2026</span>"]}
+{"fn": "text_of", "args": ["<b>unclosed"]}
+{"fn": "anchors", "args": ["<a href=\"viewtopic.php?t=1&sid=abc\" class=\"topictitle\">Topic <b>One</b></a>"]}
+{"fn": "anchors", "args": ["<A HREF=\"one\" CLASS=\"TopTitle\">One</A><a href=\"two\">Two</a>"]}
+{"fn": "anchors", "args": ["<a name=\"x\">no href</a><a href=\"\">empty</a>"]}
+{"fn": "anchors", "args": ["<a href=\"one\" class=\"topictitle\" class=\"other\">Last class</a>"]}
+{"fn": "anchors", "args": ["<a\nhref=\"multi\nline\"\nclass=\"foo\"> Body </a>"]}
+{"fn": "anchors", "args": ["<a href=\"a&amp;b\">x &amp; y</a>"]}
+{"fn": "anchors", "args": ["<a href=\"x\" class=\"TOPIC TITLE\">Hi</a>"]}
+{"fn": "anchors", "args": ["<a href=\"x\" class=\"ΤΟΠ\">Greek</a>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?f=22&t=123&sid=abc\" class=\"topictitle\">Game <b>Name</b></a></dt><dd class=\"posts\">5</dd><dd class=\"views\">1,234</dd></dl><dl class=\"row-item\"><dt><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=456\" class=\"topictitle\">Other</a></dt><dd class=\"posts\">1.2</dd><dd class=\"views\">9</dd></dl>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?f=22&t=123&sid=abc\" class=\"topictitle\">Game <b>Name</b></a></dt><dd class=\"posts\">5</dd><dd class=\"views\">1,234</dd></dl><dl class=\"row-item\"><dt><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=456\" class=\"topictitle\">Other</a></dt><dd class=\"posts\">1.2</dd><dd class=\"views\">9</dd></dl>", "https://cs.rin.ru/forum/viewforum.php?f=22"]}
+{"fn": "topic_rows", "args": ["<a href=\"viewtopic.php?t=789\" class=\"topictitle\">Search Row</a>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=1\" class=\"topictitle\">A</a></dt><dd class=\"posts\">10</dd><dd class=\"views\">20</dd></dl><dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=1\" class=\"topictitle\">B</a></dt><dd class=\"posts\">30</dd><dd class=\"views\">40</dd></dl>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt>No anchor</dt></dl><dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=x\" class=\"topictitle\">Bad id</a></dt></dl>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=9\" class=\"TITLE toptitle\">T</a></dt><dd class=\"POSTS\">١٢</dd><dd class=\"views\">3,4</dd></dl>"]}
+{"fn": "topic_rows", "args": ["<dl class=\"row-item\"><dt><a href=\"viewtopic.php?t=5\" class=\"topictitle\">T</a></dt></dl>", "https://example.com/forum/page"]}
+{"fn": "topic_rows", "args": [""]}
+{"fn": "thread_title", "args": ["<h2>Game <b>Title</b></h2>"]}
+{"fn": "thread_title", "args": ["<H2 class=x>One &amp; Two</H2><h2>Second</h2>"]}
+{"fn": "thread_title", "args": ["no title"]}
+{"fn": "thread_title", "args": ["<h2></h2>"]}
+{"fn": "thread_title", "args": ["<h2><span> spaced </span></h2>"]}
+{"fn": "downloads_of", "args": ["<div id=\"p100\"></div><a href=\"download/file.php?id=55&sid=abc\">fix.zip</a><div id=\"p200\"></div><a href=\"./download/file.php?id=55\">dup</a><a href=\"/forum/download/file.php?id=56\">  </a><a href=\"download/file.php?id=57\">name &amp; more</a><a href=\"download/file.php?mode=view&id=58\">view</a>"]}
+{"fn": "downloads_of", "args": ["<div id=\"p100\"></div><a href=\"download/file.php?id=55&sid=abc\">fix.zip</a><div id=\"p200\"></div><a href=\"./download/file.php?id=55\">dup</a><a href=\"/forum/download/file.php?id=56\">  </a><a href=\"download/file.php?id=57\">name &amp; more</a><a href=\"download/file.php?mode=view&id=58\">view</a>", "https://cs.rin.ru/forum/viewtopic.php?t=1"]}
+{"fn": "downloads_of", "args": ["<a href=\"download/file.php\">no id</a>"]}
+{"fn": "downloads_of", "args": ["<a href=\"x/download/file.php?id=1\">A</a><a href=\"download/file.php?id=1\">B</a>"]}
+{"fn": "downloads_of", "args": ["<a href=\"download/file.php?id=7\"><b>File</b></a>"]}
+{"fn": "downloads_of", "args": [""]}
+{"fn": "links_of", "args": ["<div id=\"p300\"></div><a href=\"https://pixeldrain.com/u/abc\">Mirror <b>1</b></a><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2\">internal</a><a href=\"https://sub.rin.ru/x\">rin</a><a href=\"https://pixeldrain.com/u/abc\">dup</a><a href=\"https://example.com/ucp.php\">ucp</a><a href=\"HTTP://Example.COM/x?sid=1\"> Example </a><a href=\"ftp://example.com/a\">ftp</a><a href=\"//example.com/proto\">proto</a><a href=\"relative\">rel</a>"]}
+{"fn": "links_of", "args": ["<div id=\"p300\"></div><a href=\"https://pixeldrain.com/u/abc\">Mirror <b>1</b></a><a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2\">internal</a><a href=\"https://sub.rin.ru/x\">rin</a><a href=\"https://pixeldrain.com/u/abc\">dup</a><a href=\"https://example.com/ucp.php\">ucp</a><a href=\"HTTP://Example.COM/x?sid=1\"> Example </a><a href=\"ftp://example.com/a\">ftp</a><a href=\"//example.com/proto\">proto</a><a href=\"relative\">rel</a>", "https://cs.rin.ru/forum/viewtopic.php?t=10"]}
+{"fn": "links_of", "args": ["<a href=\"https://example.com/path\">   </a>"]}
+{"fn": "links_of", "args": ["<a href=\"https://example.com/faq.php\">faq</a>"]}
+{"fn": "links_of", "args": ["<a href=\"https://other.org/x\">x</a>", "https://example.com/page"]}
+{"fn": "links_of", "args": [""]}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=1&start=0\">1</a><a href=\"viewtopic.php?t=1&start=25\">2</a><a href=\"viewtopic.php?t=1&start=100\">5</a>"]}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=1\">only</a>"]}
+{"fn": "page_count", "args": ["<a href=\"viewforum.php?start=999\">x</a>"]}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?start=abc\">x</a><a href=\"viewtopic.php?start=50\">x</a>"]}
+{"fn": "page_count", "args": ["<a href=\"https://cs.rin.ru/forum/viewtopic.php?t=2&start=50\">x</a>"]}
+{"fn": "page_count", "args": ["<a href=\"viewtopic.php?t=2&start=²\">x</a>"]}
+{"fn": "page_count", "args": [""]}
+{"fn": "is_login_wall", "args": ["<html>You must be logged in</html>"]}
+{"fn": "is_login_wall", "args": ["clean page"]}
+{"fn": "is_login_wall", "args": ["nothing", 401]}
+{"fn": "is_login_wall", "args": ["nothing", 403]}
+{"fn": "is_login_wall", "args": ["nothing", 500]}
+{"fn": "is_login_wall", "args": ["YOU NEED TO BE LOGGED IN"]}
+{"fn": "is_login_wall", "args": ["Information\n\n  You are not logged in"]}
+{"fn": "is_login_wall", "args": ["not authorised to read this forum", 200]}
+{"fn": "safe_name", "args": ["fix.zip"]}
+{"fn": "safe_name", "args": ["..\\..\\Start Menu"]}
+{"fn": "safe_name", "args": ["a/b\\c:d*e?f\"g<h>i|j"]}
+{"fn": "safe_name", "args": ["\u0000\u0001\u001fname.txt"]}
+{"fn": "safe_name", "args": ["  .hidden.  "]}
+{"fn": "safe_name", "args": [""]}
+{"fn": "safe_name", "args": ["...  "]}
+{"fn": "safe_name", "args": ["", "fallback.bin"]}
+{"fn": "safe_name", "args": ["dir/", "fallback"]}
+{"fn": "safe_name", "args": ["игра.zip"]}
+{"fn": "safe_name", "args": ["a/b/c"]}
+{"fn": "decode", "args": [{"$bytes": [104, 101, 108, 108, 111]}]}
+{"fn": "decode", "args": [{"$bytes": [239, 240, 232, 226, 229, 242]}]}
+{"fn": "decode", "args": [{"$bytes": [239, 240, 232, 226, 229, 242]}, "windows-1251"]}
+{"fn": "decode", "args": [{"$bytes": [255, 254]}, ""]}
+{"fn": "decode", "args": [{"$bytes": [99, 97, 102, 195, 169]}, "latin-1"]}
+{"fn": "decode", "args": [{"$bytes": [152]}]}
+{"fn": "decode", "args": [{"$bytes": [152]}, "cp1251"]}
+{"fn": "decode", "args": [{"$bytes": [195, 40]}, "ascii"]}
+{"fn": "decode", "args": [{"$bytes": []}]}
+{"fn": "decode", "args": [{"$bytes": [65, 66]}, "bogus-codec"]}

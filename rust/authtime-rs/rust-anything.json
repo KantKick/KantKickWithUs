@@ -1,0 +1,75 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "authtime.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "authtime-rs",
+  "exports": [
+    {
+      "name": "when",
+      "file": "authtime.py",
+      "line": 75,
+      "params": [
+        {
+          "name": "year",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "month",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "day",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "datetime.datetime",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "signing_time",
+      "file": "authtime.py",
+      "line": 233,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "datetime.datetime | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "authtime.py",
+      "line": 267,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Malformed",
+      "file": "authtime.py",
+      "line": 71,
+      "reason": "class: inherits from Exception"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

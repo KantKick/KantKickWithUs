@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "appid": " 77 ",
+  "fix_id": 12345,
+  "title": false,
+  "applied_at": null,
+  "source": [
+    "a",
+    1
+  ],
+  "manifests": [
+    "3",
+    "x",
+    0,
+    3,
+    2.9,
+    true
+  ],
+  "files": [
+    {
+      "relative_path": "f.bin",
+      "action": null,
+      "hash_after": 12.5
+    },
+    "not a dict",
+    null,
+    {
+      "relative_path": 5,
+      "action": [
+        "x"
+      ]
+    }
+  ]
+}

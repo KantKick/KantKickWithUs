@@ -1,0 +1,65 @@
+{
+  "unit": "plan.py",
+  "files": 12,
+  "fingerprint": "cda067f720faf8ab",
+  "file_sha256": {
+    "appinfo.py": "a1290af2b36f840710b92342cb9a46b64444a3356362025f418140ff4adbddd6",
+    "depotkeys.py": "319c1973b93b894711fef3b2b910be8f1a037f0a76009da510fa26ba8425009d",
+    "fixauth.py": "f84236236c999c1d46fdf44ab420713d01d3859385d704d9aa21ee0340277600",
+    "keys.py": "da2b63dd61d0a90295e368e00df101a480b02f9cdae4a5fdeea2668944472ef5",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "luatools.py": "372f341101cb4e7101425476d50f4ec5a3c26c44598c76b07dbca248a6cc62d7",
+    "luatoolsauth.py": "f133f45e86cd7ef7d7873fc0090e7c16eba438a193ce8968da45660e51dc7b9c",
+    "manifest.py": "fe94ef516c02e4f233ac5982133c78fe14771952e268fb8521835093e7afb5cc",
+    "plan.py": "1c872ced81e971a113323693cbe22d3c8b62413edbb11b4358e1908d8f83257f",
+    "provider.py": "7fb9fafd6b658b93999851694fd925bee8de9c778b71ef426ea9d36f1cd11862",
+    "steamapi.py": "d295ad72f8142e3ca285b43c4df34885a917ae012b60a888f63b85f23ac7015c",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 1072,
+  "cases_hash": "a0ab5c31d9880df2",
+  "coverage": {
+    "lines": 451,
+    "reached": 141,
+    "files": [
+      {
+        "file": "plan.py",
+        "lines": 451,
+        "reached": 141,
+        "missed": "175-179, 191, 195, 198-213, 230-233, 237, 248, 252, 256, 259-275, 277-278, 280-284, 287-300, 312, 335-341, 365-369, 376-382, 384-391, 393, 421, 425, 440, 477-497, 518-520, 522-524, 527-528, 536-541, 563-565, 567-581, 594-600, 644-646, 649-650, 696-698, 700-707, 716-717, 719-729, 731-732, 734-739, 743-746, 748-758, 760-761, 763-774, 776-777, 781-785, 796-799, 803-810, 818-823, 825, 827-829, 831, 833, 844-845, 859-861, 863-866, 872-873, 877-879, 893-896, 898-900, 903-916, 918, 920-923, 935-938, 950, 955-961"
+      }
+    ]
+  },
+  "generated": 1072,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/plan-rs"
+    ],
+    "cwd": "../.."
+  }
+}

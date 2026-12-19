@@ -1,0 +1,27 @@
+usage: zaku auth [-h] [--cookie VALUE] [--key KEY] [--code CODE]
+                 [--token TOKEN] [--service NAME] [--json]
+                 [{status,ryuu,luatools,csrin,logout}]
+
+positional arguments:
+  {status,ryuu,luatools,csrin,logout}
+
+options:
+  -h, --help            show this help message and exit
+  --cookie VALUE        the session cookie to store, for `zaku auth ryuu`.
+                        Never echoed back
+  --key KEY             an API key to store, for `zaku auth ryuu --key`. Sent
+                        as X-Auth-Key for a fix archive; the cookie is the
+                        credential proven to work there. Never echoed back
+  --code CODE           the 6-character code `[..]login` gives you, for `zaku
+                        auth luatools`. Single-use and valid for five minutes;
+                        exchanging it stores a session that renews itself.
+                        Never echoed back
+  --token TOKEN         a lua.tools access token you already have, for `zaku
+                        auth luatools --token`. Stored beside the session and
+                        used until the service refuses it -- it carries no
+                        refresh token, which is the difference between this
+                        and `--code`. Never echoed back
+  --service NAME        with `logout`, remove only this service's credential.
+                        Omitted removes every stored credential, including the
+                        upload token, which no service name covers
+  --json

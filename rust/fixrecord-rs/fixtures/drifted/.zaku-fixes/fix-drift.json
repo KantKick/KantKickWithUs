@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "appid": 200,
+  "fix_id": "fix-drift",
+  "title": "Drift Game",
+  "applied_at": "2026-02-01T00:00:00+00:00",
+  "source": "x.zip",
+  "manifests": [
+    5
+  ],
+  "files": [
+    {
+      "relative_path": "game.exe",
+      "action": "modified",
+      "hash_after": "sha256:0682c5f2076f099c34cfdd15a9e063849ed437a49677e6fcc5b4198c76575be5"
+    }
+  ]
+}

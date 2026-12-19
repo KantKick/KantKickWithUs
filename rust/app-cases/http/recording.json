@@ -1,0 +1,55 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "zaku",
+  "run": [
+    "python",
+    "zaku_webapp.py",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "{port}",
+    "--token",
+    "test-token",
+    "--out",
+    "rec-home/depots"
+  ],
+  "normalize": [
+    "timestamps"
+  ],
+  "normalizers": {
+    "elapsed": "[0-9]+s",
+    "slashes": "[\\\\/]+"
+  },
+  "timeout_secs": 30,
+  "http": {
+    "fresh": [
+      "rec-home",
+      "rec-config",
+      "game"
+    ]
+  },
+  "recorded": [
+    "check-folder-empty",
+    "check-folder-game",
+    "check-folder-missing",
+    "credential-clear-unknown",
+    "credential-empty",
+    "credential-unknown",
+    "fixes-badsource",
+    "fixes-noargs",
+    "head-root",
+    "jobs",
+    "library",
+    "not-found",
+    "post-status",
+    "ryuu-bad-kind",
+    "ryuu-branch-no-name",
+    "ryuu-missing-game",
+    "static-missing",
+    "status",
+    "status-badtoken",
+    "status-noauth",
+    "targets",
+    "targets-empty"
+  ]
+}

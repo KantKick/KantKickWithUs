@@ -736,7 +736,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.game:
             games = listings(cookie)
             if args.json:
-                print(__import__("json").dumps(
+                print(json.dumps(
                     {"games": [g.to_dict() for g in games]}, indent=1))
             else:
                 log.note(f"{len(games)} game(s) with a fix on Ryuu")
@@ -746,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         game = for_appid(args.game, cookie)
         if args.json:
-            print(__import__("json").dumps(game.to_dict(), indent=1))
+            print(json.dumps(game.to_dict(), indent=1))
         else:
             log.note(f"{game.name} (app {game.appid}): {len(game.fixes)} fix(es)")
             for fix in game.fixes:

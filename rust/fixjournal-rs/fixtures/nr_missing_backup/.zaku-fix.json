@@ -1,0 +1,8 @@
+{
+  "tool": "zaku",
+  "backups": [
+    {
+      "name": "x.dll"
+    }
+  ]
+}

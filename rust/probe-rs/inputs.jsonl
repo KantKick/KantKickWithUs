@@ -1,0 +1,115 @@
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps\\common\\GameOne"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib2\\steamapps\\common\\GameThree"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\not_a_dir.txt"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\does-not-exist"}]}
+{"fn": "find_steamapps", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures"}]}
+{"fn": "find_steamapps", "args": [{"$path": "."}]}
+{"fn": "find_steamapps", "args": [{"$path": "steamapps"}]}
+{"fn": "find_steamapps", "args": [{"$path": "SteamApps"}]}
+{"fn": "read_installed", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}]}
+{"fn": "read_installed", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}]}
+{"fn": "read_installed", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib"}]}
+{"fn": "read_installed", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-steamapps"}]}
+{"fn": "read_installed", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\not_a_dir.txt"}]}
+{"fn": "unreadable", "args": [[]]}
+{"fn": "unreadable", "args": [[{"$object": "InstalledApp", "attrs": {"appid": 1, "name": "", "installdir": "", "state_flags": 0, "buildid": 0, "size_on_disk": 0, "last_updated": 0, "last_played": 0, "depots": {}, "depot_details": {}, "shared_depots": {}, "source": "", "body_read": true}}, {"$object": "InstalledApp", "attrs": {"appid": 2, "name": "", "installdir": "", "state_flags": 0, "buildid": 0, "size_on_disk": 0, "last_updated": 0, "last_played": 0, "depots": {}, "depot_details": {}, "shared_depots": {}, "source": "", "body_read": false}}, {"$object": "InstalledApp", "attrs": {"appid": 3, "name": "", "installdir": "", "state_flags": 0, "buildid": 0, "size_on_disk": 0, "last_updated": 0, "last_played": 0, "depots": {}, "depot_details": {}, "shared_depots": {}, "source": "", "body_read": false}}, {"$object": "InstalledApp", "attrs": {"appid": 4, "name": "", "installdir": "", "state_flags": 0, "buildid": 0, "size_on_disk": 0, "last_updated": 0, "last_played": 0, "depots": {}, "depot_details": {}, "shared_depots": {}, "source": "", "body_read": true}}]]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "Other"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "other"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "  Other  "]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "GameOne"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, " gameone "]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "GameTwo"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "GameCase"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "GameThree"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, ""]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps"}, "missing"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "Other"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "other"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "  Other  "]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "GameOne"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, " gameone "]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "GameTwo"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "GameCase"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "GameThree"]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, ""]}
+{"fn": "manifest_for_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}, "missing"]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_txt"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_conflict"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_settings"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_ini"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_invalid_id"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_exe"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_marker_only"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_empty"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\not_a_dir.txt"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\does-not-exist"}]}
+{"fn": "probe_folder", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_txt"]}
+{"fn": "probe_folder", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_txt", "321"]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_marker_only"}, "999"]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\root_txt"}, "abc"]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps\\common\\GameOne"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps\\common\\GameFour"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib2\\steamapps\\common\\GameThree"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib2\\steamapps\\common"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib2\\steamapps"}]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib2\\steamapps\\common\\GameThree"}, "300"]}
+{"fn": "probe_folder", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\single\\steamapps\\common\\GameFour"}, "401"]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\SteamApps"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib\\steamapps\\common\\GameOne"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\lib"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\SteamApps"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures"}]}
+{"fn": "steam_root", "args": [{"$path": "."}]}
+{"fn": "steam_root", "args": [{"$path": "steamapps"}]}
+{"fn": "steam_root", "args": [{"$path": "C:\\Games\\Steam\\steamapps"}]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 3768760]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 500]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, -5]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 601]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 999]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 3768760]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 500]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, -5]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 601]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 999]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 3768760]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 500]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, -5]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 601]}
+{"fn": "find_stplugin", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 999]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 3768760]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 500]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, -5]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 601]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 602]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 603]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 604]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}, 999]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 3768760]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 500]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, -5]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 601]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 602]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 603]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 604]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}, 999]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 3768760]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 500]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, -5]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 601]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 602]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 603]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 604]}
+{"fn": "stplugin_plan", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}, 999]}
+{"fn": "stplugin_plan", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home", 3768760]}
+{"fn": "stplugin_plan", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home", 601]}
+{"fn": "cached_manifest_paths", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}]}
+{"fn": "depotcache_manifests", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home"}]}
+{"fn": "cached_manifest_paths", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}]}
+{"fn": "depotcache_manifests", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\home2"}]}
+{"fn": "cached_manifest_paths", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}]}
+{"fn": "depotcache_manifests", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\probe-rs\\fixtures\\missing-home"}]}

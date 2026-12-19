@@ -1,0 +1,79 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "zaku",
+  "commands": [
+    "app",
+    "archive",
+    "auth",
+    "auto",
+    "autopatch",
+    "batch",
+    "config",
+    "crack",
+    "csrin",
+    "depots",
+    "describe",
+    "download",
+    "entitlement",
+    "fix",
+    "fixapply",
+    "fixes",
+    "get",
+    "getraw",
+    "harvest",
+    "info",
+    "library",
+    "licenses",
+    "luatools",
+    "onlinefix",
+    "owned",
+    "plan",
+    "probe",
+    "provider",
+    "scan",
+    "search",
+    "tools",
+    "tui",
+    "upload",
+    "verify",
+    "web"
+  ],
+  "units": [
+    {
+      "name": "luatools",
+      "crate": "luatools-rs",
+      "path": "../luatools-rs",
+      "commands": [
+        "describe"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_LUATOOLS"
+    },
+    {
+      "name": "upload",
+      "crate": "upload-rs",
+      "path": "../upload-rs",
+      "commands": [
+        "upload"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_UPLOAD"
+    },
+    {
+      "name": "fixrecord",
+      "crate": "fixrecord-rs",
+      "path": "../fixrecord-rs",
+      "commands": [
+        "fixes"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_FIXRECORD"
+    },
+    {
+      "name": "prep",
+      "crate": "prep-rs",
+      "path": "../prep-rs",
+      "commands": [
+        "scan"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PREP"
+    }
+  ]
+}

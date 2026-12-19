@@ -1,0 +1,12 @@
+usage: zaku describe [-h] [--json] [--quiet] [--max-running MAX_RUNNING] file
+
+positional arguments:
+  file
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)

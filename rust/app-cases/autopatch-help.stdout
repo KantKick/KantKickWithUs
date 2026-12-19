@@ -1,0 +1,58 @@
+usage: zaku autopatch [-h] [--appid N] [--patcher WHO] [--zakuro-dir DIR]
+                      [--backend {,rune}]
+                      [--rune-profile {,regular,steakclient,steamclient}]
+                      [--rune-drm {,steamless,steamstub}]
+                      [--rune-mode {,crack,crackonly,both}]
+                      [--force-interfaces] [--restore] [--force]
+                      [--max-running N] [--dry-run] [--to-zip ZIP] [--quiet]
+                      [--json]
+                      [game ...]
+
+positional arguments:
+  game                  one or more game directories
+
+options:
+  -h, --help            show this help message and exit
+  --appid N             the Steam app id, for a game that ships no
+                        steam_appid.txt of its own
+  --patcher WHO         who swaps the DLL. `zaku` is this tool; `zakuro-tool`
+                        delegates the deploy to zakuro-tool and then repairs
+                        what it leaves -- it alone produces a game that does
+                        not start, because it copies the emulator's whole
+                        steam_settings template and writes it at the game root
+                        only. Default zaku
+  --zakuro-dir DIR      where zakuro-tool is; else $ZAKURO_TOOL, then the
+                        usual documents folders, then PATH
+  --force-interfaces    always write steam_settings[..]steam_interfaces.txt, even
+                        where the game's steam_api.dll is new enough for the
+                        emulator's own defaults
+  --restore             undo, from the journal
+  --force               patch even though another patcher's work is here
+  --max-running N       games at a time (default 2)
+  --dry-run             say what would be written, and stop
+  --to-zip ZIP          write a crack for this game WITHOUT touching it: the
+                        Steamworks DLLs, the executables and the app id are
+                        copied to a scratch directory, the copy is patched,
+                        the copy is zipped and the copy is deleted. For a game
+                        you are not allowed to write to. From RUNEAutoCracker,
+                        which has this mode and `zaku crack` did not
+  --quiet               print the outcome only, not the per-file narration
+  --json                machine-readable on stdout; everything else on stderr
+
+RUNE:
+  which RUNE profile to deploy. Needs --patcher zakuro-tool --backend rune.
+  The payload is the vendored, hash-pinned copy; nothing is fetched
+
+  --backend {,rune}     `rune` deploys RUNE from the vendored payload instead
+                        of gbe_fork
+  --rune-profile {,regular,steakclient,steamclient}
+                        RUNE's emulator profile (default: regular, which is
+                        RUNE's name for the steam_api*.dll layout; steakclient
+                        deploys winmm.dll and needs a 64-bit game; steamclient
+                        patches SHELL32 in place)
+  --rune-drm {,steamless,steamstub}
+                        how to remove SteamStub (default: steamless, which is
+                        a local pass over the file; steamstub deploys RUNE's
+                        proxy patcher instead)
+  --rune-mode {,crack,crackonly,both}
+                        RUNE's own output mode (default: its setting, crack)

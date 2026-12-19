@@ -1,0 +1,17 @@
+"InstallConfigStore"
+{
+    "Software"
+    {
+        "Valve"
+        {
+            "Steam"
+            {
+                "depots"
+                {
+                    "100" { "DecryptionKey" "aa11" }
+                    "abc" { "DecryptionKey" "bb22" }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,59 @@
+{
+  "unit": "onlinefix.py",
+  "files": 2,
+  "fingerprint": "b0ee58e2abd1e717",
+  "file_sha256": {
+    "onlinefix.py": "f031c784c4d728d1fff39b93341266d9a586bc3a98222a1d3d9a543a5d3ccb8f",
+    "safepath.py": "9965b4cb80ecf91ef6274af926a51baa018035adf450d8fd2b3c33edc628b641"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 828,
+  "cases_hash": "73025c29c67846f9",
+  "coverage": {
+    "lines": 363,
+    "reached": 127,
+    "files": [
+      {
+        "file": "onlinefix.py",
+        "lines": 363,
+        "reached": 127,
+        "missed": "86-87, 104-108, 126-132, 137-140, 157, 164-179, 234-236, 238-240, 280-281, 295, 297-318, 320-323, 329-356, 363-373, 378-389, 391-398, 409-412, 414-434, 444-458, 464-494, 503-507, 509-518, 526, 528-537, 539-542, 544-548, 552"
+      }
+    ]
+  },
+  "generated": 828,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs",
+      "--count",
+      "60",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/onlinefix-rs/onlinefix_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

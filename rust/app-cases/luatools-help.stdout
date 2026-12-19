@@ -1,0 +1,80 @@
+usage: zaku luatools [-h] [--steam-user STEAM_USER] [--steam-pass STEAM_PASS]
+                     [--steamcmd STEAMCMD] [--depotdownloader DEPOTDOWNLOADER]
+                     [--steam-home STEAM_HOME] [--json] [--quiet]
+                     [--max-running MAX_RUNNING] [--cellid CELLID]
+                     [--lancache] [--max-downloads N]
+                     [--manifest-source {mirror,archive,cdn,auto}] [--os OS]
+                     [--all-platforms] [--app APP] [--out OUT]
+                     [--branch BRANCH] [--public] [--login]
+                     [--config-vdf PATH] [--no-config-vdf] [--keep-going]
+                     [--validate] [--max-threads MAX_THREADS] [--dry-run]
+                     package
+
+positional arguments:
+  package               the <appid>.zip LuaTools serves, or an unpacked
+                        folder, a .lua or a .manifest
+
+options:
+  -h, --help            show this help message and exit
+  --steam-user STEAM_USER
+                        Steam username; blank means anonymous
+  --steam-pass STEAM_PASS
+                        Steam password; leave blank to let Steam Guard prompt
+  --steamcmd STEAMCMD   path to steamcmd
+  --depotdownloader DEPOTDOWNLOADER
+                        path to DepotDownloader
+  --steam-home STEAM_HOME
+                        where steamcmd keeps its own library metadata
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --cellid CELLID       CDN cell to fetch from. Omit for the one Steam
+                        suggests; set it to pick a nearer edge, which is the
+                        one download setting that can change the speed
+                        materially on a fast line
+  --lancache            use a LAN cache if one is configured. No effect on a
+                        first fetch -- it only has something to serve on a re-
+                        download
+  --max-downloads N     same knob as --max-threads, under the name the flag
+                        has on the binary. Whichever is given, this command
+                        says which it used
+  --manifest-source {mirror,archive,cdn,auto}
+                        where to fetch a manifest the package does not carry:
+                        'mirror' (one HTTPS GET, no fallback), 'archive' (the
+                        Internet Archive's snapshot of ManifestHub -- a second
+                        host with no key, keyed by app id), 'cdn' (a request
+                        code from a third-party service, then the manifest
+                        from Valve's own content host), or 'auto' (the default
+                        -- the mirror, then the archive, then the content
+                        host, and each later one only when the one before it
+                        said it did not have that build rather than that it
+                        could not answer)
+  --os OS               keep only the depots whose name says they hold content
+                        for this platform (windows, linux, macos). Empty keeps
+                        everything, which is what it did until this flag
+                        existed -- so `fixes --fetch` fetched whatever the lua
+                        pinned, including a `[(linux, 64-bit)]` depot, at the
+                        cost of bandwidth, disk and one of the service's 25
+                        fetches a day. A depot whose name carries no platform
+                        word is KEPT; only one the name positively places
+                        elsewhere is dropped
+  --all-platforms       keep every platform's depots, whatever --os says
+  --app APP             app id, when the package has no lua that names one
+  --out OUT             where downloads go (default: rec-home[..]zakuro-depots)
+  --branch BRANCH       branch to read the current manifest from, with
+                        --public
+  --public              ask steamcmd what the app currently ships and prefer
+                        that over a commented pin; needs steamcmd and network
+  --login               download as the logged-in account instead of
+                        anonymously; for depots needing an entitlement rather
+                        than only a key
+  --config-vdf PATH     a Steam config[..]config.vdf to read depot keys from
+                        (default: looked for in the usual places)
+  --no-config-vdf       use only the keys in the lua
+  --keep-going          carry on with the next depot after one fails
+  --validate            re-check every file even on a fresh destination
+  --max-threads MAX_THREADS
+                        concurrent chunk downloads per depot
+  --dry-run             work out the plan and stop

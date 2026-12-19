@@ -1,0 +1,242 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "fixjournal.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "fixjournal-rs",
+  "exports": [
+    {
+      "name": "tool_version",
+      "file": "fixjournal.py",
+      "line": 43,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "hash_file",
+      "file": "fixjournal.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "state",
+      "file": "fixjournal.py",
+      "line": 148,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "path_for",
+      "file": "fixjournal.py",
+      "line": 207,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read",
+      "file": "fixjournal.py",
+      "line": 212,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write",
+      "file": "fixjournal.py",
+      "line": 229,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "note_replacement",
+      "file": "fixjournal.py",
+      "line": 280,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "backup",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "replacements",
+      "file": "fixjournal.py",
+      "line": 301,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "forget",
+      "file": "fixjournal.py",
+      "line": 325,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "join_and",
+      "file": "fixjournal.py",
+      "line": 341,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "foreign_findings",
+      "file": "fixjournal.py",
+      "line": 438,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tool_dir",
+          "ts_type": "pypath | string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "record",
+      "file": "fixjournal.py",
+      "line": 254,
+      "reason": "takes `**kwargs`"
+    },
+    {
+      "name": "zakuro_store_path",
+      "file": "fixjournal.py",
+      "line": 418,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    }
+  ],
+  "allocator": "rusty_alloc"
+}

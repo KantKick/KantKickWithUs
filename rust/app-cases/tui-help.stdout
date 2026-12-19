@@ -1,0 +1,22 @@
+usage: zaku tui [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                [--out OUT] [--no-colour] [--textual] [--render-once]
+                [--size SIZE] [--view {,sources,fixes,runs,creds}]
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --out OUT             where downloads started from the interface should go
+  --no-colour, --no-color
+                        no colour at all: an ascii box and no gradient, which
+                        is also what a console without VT gets regardless
+  --textual             the widget front end: real scrolling, mouse and a live
+                        log. Needs the `textual` package installed
+  --render-once         print one frame and exit, for a pipe or a check
+  --size SIZE           COLSxROWS to lay the frame out for, with --render-once
+  --view {,sources,fixes,runs,creds}
+                        which view to draw, with --render-once: the page's
+                        tabs, which the terminal cycles with tab

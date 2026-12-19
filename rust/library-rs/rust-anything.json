@@ -1,0 +1,196 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "library.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "library-rs",
+  "exports": [
+    {
+      "name": "path",
+      "file": "library.py",
+      "line": 69,
+      "params": [],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "append",
+      "file": "library.py",
+      "line": 170,
+      "params": [
+        {
+          "name": "entry",
+          "ts_type": "Entry",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_all",
+      "file": "library.py",
+      "line": 204,
+      "params": [],
+      "returns": "Entry[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "latest",
+      "file": "library.py",
+      "line": 229,
+      "params": [],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "history",
+      "file": "library.py",
+      "line": 238,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Entry[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "note_fix",
+      "file": "library.py",
+      "line": 243,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fix_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "state",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "detail",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "applied_at",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "note_status",
+      "file": "library.py",
+      "line": 271,
+      "params": [
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "exists",
+          "ts_type": "boolean | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "state",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "note",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "at",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "pypath",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "data_dir",
+      "file": "library.py",
+      "line": 62,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "Entry",
+      "file": "library.py",
+      "line": 74,
+      "reason": "class: `@classmethod` method `from_buildinfo`, `@classmethod` method `from_dict`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `branch`, public class attribute `build_source`, public class attribute `buildid`, public class attribute `depots`, public class attribute `dest`, public class attribute `fetched_at`, public class attribute `fix`, public class attribute `key_origins`, public class attribute `name`, public class attribute `size_on_disk`, public class attribute `status`, public class attribute `tool_version`, public class attribute `transferred`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

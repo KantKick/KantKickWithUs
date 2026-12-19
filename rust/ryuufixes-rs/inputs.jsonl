@@ -1,0 +1,214 @@
+{"fn": "parse_catalogue", "args": [[{"appid": " 3768760 ", "name": "  007 First Light  ", "fixes": [{"href": " https://generator.ryuu.lol/fixes/007.zip ", "filename": " 007.first.light.zip ", "size": " 210.5 MB ", "badges": [" Bypass ", "", 5, null, " Fix "], "extra_steps": "  Install the patch first  "}, {"href": "https://generator.ryuu.lol/fixes/rare.rar", "filename": "rare.RAR"}, {"href": "h", "filename": "f.zip", "extra_steps": "   ", "badges": "ab"}]}, {"appid": 440, "name": 123, "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": 5, "badges": {"k": 1}}]}, {"appid": " 77 ", "name": null, "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": true, "badges": []}]}, {"appid": "88", "name": "Empty fixes", "fixes": []}, {"appid": "99", "name": "Null fix", "fixes": [null]}, {"appid": "11", "fixes": ["x"]}, {"appid": "12", "fixes": [{}]}, {"appid": "13", "fixes": [{"href": "  ", "filename": "f.zip"}]}, {"appid": "14", "fixes": [{"href": "h", "filename": "  "}]}, {"appid": "15", "fixes": [{"href": 5, "filename": "f.zip"}]}, {"appid": "16", "fixes": [{"href": "h", "filename": "f.zip", "badges": 5}]}, {"appid": "17", "fixes": [{"href": "h", "filename": "f.zip", "badges": []}]}, {"appid": "18", "fixes": [{"href": "h", "filename": "f.zip", "badges": null}]}, {"appid": "19", "fixes": [{"href": "h", "filename": "f.zip", "badges": false}]}, {"appid": "20", "fixes": [{"href": "h", "filename": "f.zip", "badges": true}]}, {"appid": "21", "fixes": [{"href": "h", "filename": "f.zip", "badges": {"x": 1, "y": 2}}]}, {"appid": "22", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": "   "}]}, {"appid": "23", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": " note "}]}, {"appid": "24", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": 5}]}, {"appid": "25", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": null}]}, {"appid": "26", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": []}]}, {"appid": "27", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": [0]}]}]]}
+{"fn": "parse_catalogue", "args": [[]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "1", "name": "üñî", "fixes": [{"href": "ü", "filename": "f.zip", "size": "  1 KB  "}]}]]}
+{"fn": "parse_catalogue", "args": [{}]}
+{"fn": "parse_catalogue", "args": [{"appid": "1", "fixes": []}]}
+{"fn": "parse_catalogue", "args": ["x"]}
+{"fn": "parse_catalogue", "args": [""]}
+{"fn": "parse_catalogue", "args": [5]}
+{"fn": "parse_catalogue", "args": [0]}
+{"fn": "parse_catalogue", "args": [null]}
+{"fn": "parse_catalogue", "args": [true]}
+{"fn": "parse_catalogue", "args": [1.5]}
+{"fn": "parse_catalogue", "args": [{"$tuple": []}]}
+{"fn": "parse_catalogue", "args": [{"$bytes": [1, 2]}]}
+{"fn": "parse_catalogue", "args": [{"$set": []}]}
+{"fn": "parse_catalogue", "args": [{"$dict": []}]}
+{"fn": "parse_catalogue", "args": [{"$path": "x"}]}
+{"fn": "parse_catalogue", "args": [{"$object": "RyuuFix", "attrs": {"filename": "f.zip"}}]}
+{"fn": "parse_catalogue", "args": [[null]]}
+{"fn": "parse_catalogue", "args": [[1]]}
+{"fn": "parse_catalogue", "args": [["x"]]}
+{"fn": "parse_catalogue", "args": [[[]]]}
+{"fn": "parse_catalogue", "args": [[{}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "", "fixes": []}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "   ", "name": "n", "fixes": []}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "1", "fixes": {}}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "1"}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "1", "fixes": "nope"}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "1", "fixes": []}, "bad"]]}
+{"fn": "parse_catalogue", "args": [[{"appid": "١٢", "fixes": []}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [null]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [1]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": ["x"]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [[]]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "", "filename": "f.zip"}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": ""}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "  ", "filename": "  "}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": 5, "filename": "f.zip"}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h"}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"filename": "f.zip"}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": 5}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": null}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": true}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": {"x": 1, "y": 2}}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": {"$tuple": ["a", 5]}}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "badges": {"$set": ["a"]}}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": ["n"]}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": {"a": 1}}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "extra_steps": 0}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip", "size": 12}]}]]}
+{"fn": "parse_catalogue", "args": [[{"appid": " 9 ", "name": " n ", "fixes": [{"href": "h", "filename": "f.zip"}, {"href": "", "filename": "g.zip"}]}]]}
+{"fn": "request_url", "args": ["game", "123", ""]}
+{"fn": "request_url", "args": ["update", 123, ""]}
+{"fn": "request_url", "args": ["branch", " 123 ", "beta"]}
+{"fn": "request_url", "args": ["game", " 123 ", ""]}
+{"fn": "request_url", "args": ["game", "١٢٣", ""]}
+{"fn": "request_url", "args": ["game", 0, ""]}
+{"fn": "request_url", "args": ["game", -5, ""]}
+{"fn": "request_url", "args": ["game", true, ""]}
+{"fn": "request_url", "args": ["game", null, ""]}
+{"fn": "request_url", "args": ["game", 1.5, ""]}
+{"fn": "request_url", "args": ["game", ["1"], ""]}
+{"fn": "request_url", "args": ["game", {"a": 1}, ""]}
+{"fn": "request_url", "args": ["game", "12a", ""]}
+{"fn": "request_url", "args": ["game", "", ""]}
+{"fn": "request_url", "args": ["game", "  ", ""]}
+{"fn": "request_url", "args": ["game", "123\n", ""]}
+{"fn": "request_url", "args": ["game", {"$int": "10000000000000000000000000"}, ""]}
+{"fn": "request_url", "args": ["update", "200", "public"]}
+{"fn": "request_url", "args": ["update", "200", "  "]}
+{"fn": "request_url", "args": ["branch", "200", "beta branch"]}
+{"fn": "request_url", "args": ["branch", "200", "  beta branch  "]}
+{"fn": "request_url", "args": ["branch", "200", "a&b=c?d/e"]}
+{"fn": "request_url", "args": ["branch", "200", "üñî+%"]}
+{"fn": "request_url", "args": ["branch", "200", "a/b.c_d-e~f"]}
+{"fn": "request_url", "args": ["branch", "200", "  "]}
+{"fn": "request_url", "args": ["branch", "200", ""]}
+{"fn": "request_url", "args": ["branch", "200", "x"]}
+{"fn": "request_url", "args": ["", "200", ""]}
+{"fn": "request_url", "args": ["Game", "200", ""]}
+{"fn": "request_url", "args": ["fork", "200", "beta"]}
+{"fn": "request_url", "args": ["requests", "200", ""]}
+{"fn": "request_url", "args": ["update ", "200", ""]}
+{"fn": "request_url", "args": ["branch", "200\u0000", ""]}
+{"fn": "request_url", "args": ["game", "5"]}
+{"fn": "request_url", "args": ["update", "5"]}
+{"fn": "listings", "args": []}
+{"fn": "listings", "args": [""]}
+{"fn": "listings", "args": ["cookie-value"]}
+{"fn": "listings", "args": ["  spaced  "]}
+{"fn": "listings", "args": ["üñî"]}
+{"fn": "for_appid", "args": ["100"]}
+{"fn": "for_appid", "args": [100]}
+{"fn": "for_appid", "args": [" 100 "]}
+{"fn": "for_appid", "args": ["200"]}
+{"fn": "for_appid", "args": [" 200 "]}
+{"fn": "for_appid", "args": ["300"]}
+{"fn": "for_appid", "args": ["999"]}
+{"fn": "for_appid", "args": [" 300 "]}
+{"fn": "for_appid", "args": ["abc"]}
+{"fn": "for_appid", "args": [""]}
+{"fn": "for_appid", "args": ["  "]}
+{"fn": "for_appid", "args": [1.5]}
+{"fn": "for_appid", "args": [true]}
+{"fn": "for_appid", "args": [null]}
+{"fn": "for_appid", "args": ["001"]}
+{"fn": "for_appid", "args": [["1"]]}
+{"fn": "for_appid", "args": [{"a": 1}]}
+{"fn": "for_appid", "args": ["100", "cookie"]}
+{"fn": "for_appid", "args": ["999", ""]}
+{"fn": "check", "args": ["", ""]}
+{"fn": "check", "args": ["   ", ""]}
+{"fn": "check", "args": ["", "   "]}
+{"fn": "check", "args": ["good-cookie", ""]}
+{"fn": "check", "args": ["", "good-key"]}
+{"fn": "check", "args": ["good-cookie", "good-key"]}
+{"fn": "check", "args": ["down-cookie", ""]}
+{"fn": "check", "args": ["", "down-key"]}
+{"fn": "check", "args": ["timeout-cookie", ""]}
+{"fn": "check", "args": ["oserr-cookie", ""]}
+{"fn": "check", "args": ["html-cookie", ""]}
+{"fn": "check", "args": ["bad401-cookie", ""]}
+{"fn": "check", "args": ["ok200err-cookie", ""]}
+{"fn": "check", "args": ["ok200-cookie", ""]}
+{"fn": "check", "args": ["err500-cookie", ""]}
+{"fn": "check", "args": ["list404-cookie", ""]}
+{"fn": "check", "args": ["list500-cookie", ""]}
+{"fn": "check", "args": ["badjson-cookie", ""]}
+{"fn": "check", "args": ["utf8-cookie", ""]}
+{"fn": "check", "args": ["white-cookie", ""]}
+{"fn": "check", "args": ["nul-cookie", ""]}
+{"fn": "check", "args": ["num-cookie", ""]}
+{"fn": "check", "args": ["ok200-cookie", "good-key"]}
+{"fn": "check", "args": ["html-key", ""]}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": ""}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "cookie", "key": ""}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "cookie", "key": "test-key"}}
+{"fn": "request", "args": ["update", "200"], "kwargs": {"branch": "public", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["branch", "200"], "kwargs": {"branch": "beta", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["branch", "200"], "kwargs": {"branch": "β & =?/", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "400"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "500"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "429"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "502"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "١٢٣"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", " 200 "], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", 200], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", ""], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "abc"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["branch", "200"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["branch", "200"], "kwargs": {"branch": "  ", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["", "200"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["fork", "200"], "kwargs": {"branch": "", "cookie": "", "key": "test-key"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-401"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "cookie", "key": "bad-401"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-err"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-json"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-empty"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-list"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-err-empty"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "bad-ws"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "down"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "timeout"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "", "cookie": "", "key": "oserr"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"key": "test-key"}}
+{"fn": "request", "args": ["game", "200"], "kwargs": {"branch": "b", "key": "test-key", "cookie": "c"}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/a.zip", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/drydir", "", true], "kwargs": {"dest_is_dir": true}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dryslash/", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dryback\\", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/existing_dir", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "X.RAR", "url": "https://generator.ryuu.lol/fixes/X.RAR"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/x.zip", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.RaR", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/x.zip", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.rar ", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/x.zip", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/no_name", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/existing_dir", "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "nocreds.zip", "url": "https://generator.ryuu.lol/fixes/nocreds.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/nocreds.zip"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/cookie/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "b.zip", "url": "https://generator.ryuu.lol/fixes/b.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/key/b.zip"], "kwargs": {"key": "good-key"}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "c.zip", "url": "https://generator.ryuu.lol/fixes/c.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/both/c.zip", "good-cookie"], "kwargs": {"key": "good-key"}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "c.zip", "url": "https://generator.ryuu.lol/fixes/c.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/realdir", "good-cookie"], "kwargs": {"dest_is_dir": true}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "d.zip", "url": "https://generator.ryuu.lol/fixes/nolen/d.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/nolen/d.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "e.zip", "url": "https://generator.ryuu.lol/fixes/badlen/e.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/badlen/e.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "f.zip", "url": "https://generator.ryuu.lol/fixes/trunc/f.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/trunc/f.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "g.zip", "url": "https://generator.ryuu.lol/fixes/html/g.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/html/g.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "h.zip", "url": "https://generator.ryuu.lol/fixes/empty/h.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/empty/h.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "i.zip", "url": "https://generator.ryuu.lol/fixes/badzip/i.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/badzip/i.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "j.zip", "url": "https://generator.ryuu.lol/fixes/401json/j.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/401j/j.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "k.zip", "url": "https://generator.ryuu.lol/fixes/401json/k.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/401k/k.zip"], "kwargs": {"key": "good-key"}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "l.zip", "url": "https://generator.ryuu.lol/fixes/401html/l.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/401l/l.zip"], "kwargs": {"key": "good-key"}}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "m.zip", "url": "https://generator.ryuu.lol/fixes/404/m.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/404/m.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "n.zip", "url": "https://generator.ryuu.lol/fixes/500/n.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/500/n.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "o.zip", "url": "https://generator.ryuu.lol/fixes/403/o.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/403/o.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "p.zip", "url": "https://generator.ryuu.lol/fixes/down/p.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/down/p.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "q.zip", "url": "https://generator.ryuu.lol/fixes/timeout/q.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/timeout/q.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "r.zip", "url": "https://generator.ryuu.lol/fixes/oserror/r.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/oserror/r.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "rel.zip", "url": "https://generator.ryuu.lol/fixes/rel.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/rel.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "üñî.zip", "url": "https://generator.ryuu.lol/fixes/uni/üñî.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/uni/üñî.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "zz.zip", "url": "not-a-url"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/badurl/zz.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "zz.zip", "url": "ftp://x/y/zz.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/badurl/zz.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"filename": "a.zip"}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/dict/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [null, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/none/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": ["x", "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/str/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [[1], "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/list/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": 5, "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/int/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": ["a.zip"], "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/listname/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": null, "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/real/nonename/a.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, null, "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, 123, "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, {"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/dry/path/a.zip"}, "", true]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/afile.txt/sub/x.zip", "good-cookie"]}
+{"fn": "fetch", "args": [{"$object": "RyuuFix", "attrs": {"filename": "a.zip", "url": "https://generator.ryuu.lol/fixes/a.zip"}}, "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/ryuufixes-rs/fixtures/work/existing_dir", "good-cookie"], "kwargs": {"dest_is_dir": true}}

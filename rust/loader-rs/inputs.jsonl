@@ -1,0 +1,5 @@
+{"fn": "build", "args": ["x86"]}
+{"fn": "vcvarsall", "args": []}
+{"fn": "report", "args": []}
+{"fn": "build", "args": ["x86"], "kwargs": {"bogus": 1}}
+{"fn": "vcvarsall", "args": ["x"]}

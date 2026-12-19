@@ -1,0 +1,130 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "manifest.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "manifest-rs",
+  "exports": [
+    {
+      "name": "unwrap_zip",
+      "file": "manifest.py",
+      "line": 175,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read_from_bytes",
+      "file": "manifest.py",
+      "line": 201,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"<bytes>\""
+        }
+      ],
+      "returns": "ManifestInfo | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read",
+      "file": "manifest.py",
+      "line": 229,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ManifestInfo | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "matches",
+      "file": "manifest.py",
+      "line": 268,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "name_matches",
+      "file": "manifest.py",
+      "line": 281,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ManifestInfo",
+      "file": "manifest.py",
+      "line": 67,
+      "reason": "class: decorated with `@dataclass`, public class attribute `depot_id`, public class attribute `filenames_encrypted`, public class attribute `manifest_id`, public class attribute `size_on_disk`, public class attribute `source`, public class attribute `zipped`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

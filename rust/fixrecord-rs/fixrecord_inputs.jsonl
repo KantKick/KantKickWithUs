@@ -1,0 +1,228 @@
+{"fn": "safe_key", "args": [""]}
+{"fn": "safe_key", "args": ["   "]}
+{"fn": "safe_key", "args": ["a/b"]}
+{"fn": "safe_key", "args": ["online-fix:5e01e852-1234"]}
+{"fn": "safe_key", "args": ["a761a38f-38c1-4f0e"]}
+{"fn": "safe_key", "args": ["..__.."]}
+{"fn": "safe_key", "args": ["..."]}
+{"fn": "safe_key", "args": ["fix.bak"]}
+{"fn": "safe_key", "args": ["café"]}
+{"fn": "safe_key", "args": ["café"]}
+{"fn": "safe_key", "args": ["日本語"]}
+{"fn": "safe_key", "args": ["😀 emoji"]}
+{"fn": "safe_key", "args": ["line\nbreak"]}
+{"fn": "safe_key", "args": ["tab\there"]}
+{"fn": "safe_key", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"fn": "safe_key", "args": [" x "]}
+{"fn": "safe_key", "args": [" nbsp "]}
+{"fn": "safe_key", "args": ["A-Z_09.x"]}
+{"fn": "safe_key", "args": ["ẹ́"]}
+{"fn": "safe_key", "args": ["a\\b"]}
+{"fn": "safe_key", "args": ["a:b"]}
+{"fn": "safe_key", "args": ["a*b?"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\"}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"}]}
+{"fn": "dir_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"]}
+{"fn": "dir_for", "args": ["C:/game/Title"]}
+{"fn": "dir_for", "args": ["C:/game/Title/"]}
+{"fn": "dir_for", "args": ["relative/game"]}
+{"fn": "dir_for", "args": ["C:/game/../other"]}
+{"fn": "dir_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}]}
+{"fn": "dir_for", "args": [null]}
+{"fn": "dir_for", "args": [5]}
+{"fn": "dir_for", "args": [{}]}
+{"fn": "dir_for", "args": [[]]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "fix-one"]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "fix-one"]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "online-fix:5e01/é"]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "online-fix:5e01/é"]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, ""]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", ""]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "a/b"]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "a/b"]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "café"]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "café"]}
+{"fn": "path_for", "args": ["C:/game/Title", "fix/x"]}
+{"fn": "path_for", "args": [null, "x"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"]}
+{"fn": "list_all", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."}]}
+{"fn": "list_all", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."]}
+{"fn": "applied", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."}]}
+{"fn": "applied", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\."]}
+{"fn": "list_all", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "list_all", "args": [null]}
+{"fn": "list_all", "args": [5]}
+{"fn": "applied", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "applied", "args": [{}]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "fix-one"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}, "fix-drift"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted", "fix-drift"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}, "fix-gone"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone", "fix-gone"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}, "fix-partly"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly", "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy"}, "legacy"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\legacy", "legacy"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce"}, "coerce"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\coerce", "coerce"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}, "fix-empty"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty", "fix-empty"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "broken"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "broken"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "list"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "list"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "nofix"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "nofix"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "zero"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "zero"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "bad bytes"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "bad bytes"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "upper"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "upper"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "UPPER"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "UPPER"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid"}, "notjson"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\invalid", "notjson"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many"}, "a-fix"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\many", "a-fix"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode"}, "online-fix:5e01/é"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\unicode", "online-fix:5e01/é"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record"}, "escape"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\outside_record", "escape"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked"}, "x"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\blocked", "x"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "unknown"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, ""]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", ""]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}, "x"]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir", "x"]}
+{"fn": "read", "args": ["C:/nonexistent-game-dir", "x"]}
+{"fn": "read", "args": [null, "x"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}, "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\drifted"}, "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\gone"}, "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\empty"}, "unknown"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}, "fix-one"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}, "fix-partly"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\missing-dir"}, "unknown"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, {"$object": "Record", "attrs": {"appid": 100, "fix_id": "fix-one", "title": "My Game", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "sha256:561910d04683886f53ccd37a58e2b928094308822c0029470fe8bcc76cfa98c0"}}, {"$object": "Entry", "attrs": {"relative_path": "sub\\b.txt", "action": "modified", "hash_after": "sha256:94c2838b04e0940d8b53318a5846f89b75d926abd0c862f810431410c4cddd4e"}}], "manifests": [20, 10]}}]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\partly"}, {"$object": "Record", "attrs": {"appid": 400, "fix_id": "fix-partly", "title": "Partly", "applied_at": "t", "source": "p", "files": [{"$object": "Entry", "attrs": {"relative_path": "keep.txt", "action": "added", "hash_after": "sha256:6ca7ea2feefc88ecb5ed6356ed963f47dc9137f82526fdd25d618ea626d0803f"}}, {"$object": "Entry", "attrs": {"relative_path": "missing.txt", "action": "added", "hash_after": "sha256:ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d"}}, {"$object": "Entry", "attrs": {"relative_path": "changed.txt", "action": "modified", "hash_after": "sha256:34a780ad578b997db55b260beb60b501f3e04d30ba1a51fcf43cd8dd1241780d"}}], "manifests": [7]}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "empty-files", "title": "", "applied_at": "", "source": "", "files": [], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "all-gone", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "nope.dll", "action": "added", "hash_after": "abc"}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "outside", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "../outside.txt", "action": "added", "hash_after": "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "abs", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic\\a.dll", "action": "added", "hash_after": "sha256:561910d04683886f53ccd37a58e2b928094308822c0029470fe8bcc76cfa98c0"}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "bare", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "561910D04683886F53CCD37A58E2B928094308822C0029470FE8BCC76CFA98C0"}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "empty-hash", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": ""}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "spaces", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "  sha256:561910d04683886f53ccd37a58e2b928094308822c0029470fe8bcc76cfa98c0 "}}], "manifests": []}}]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures"}, {"$object": "Record", "attrs": {"appid": 0, "fix_id": "dir-entry", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "basic", "action": "added", "hash_after": ""}}], "manifests": []}}]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, {"$object": "Record", "attrs": {"fix_id": ""}}]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic"}, {"$object": "Record", "attrs": {"appid": 0, "fix_id": "weird-hash", "title": "", "applied_at": "", "source": "", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": 5}}], "manifests": []}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": null}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", {"$object": "Record", "attrs": {"fix_id": "x"}}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", null]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", 5]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\basic", []]}
+{"fn": "state", "args": [null, {"$object": "Record", "attrs": {"appid": 0, "fix_id": "x", "title": "", "applied_at": "", "source": "", "files": [], "manifests": []}}]}
+{"fn": "state", "args": [5, {"$object": "Record", "attrs": {"appid": 0, "fix_id": "x", "title": "", "applied_at": "", "source": "", "files": [], "manifests": []}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 1, "fix_id": "abcdef1234567890", "title": "Title Here", "applied_at": "2026-01-01", "source": "s", "files": [], "manifests": []}}, "state": "applied", "present": 2, "drifted": 0, "missing": 0}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 2, "fix_id": "abcdef1234567890", "title": "", "applied_at": "2026-01-01", "source": "s", "files": [], "manifests": [5, 2, 5]}}, "state": "drifted", "present": 2, "drifted": 1, "missing": 0}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 3, "fix_id": "short", "title": "Name", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "a", "action": "", "hash_after": ""}}, {"$object": "Entry", "attrs": {"relative_path": "b", "action": "", "hash_after": ""}}], "manifests": [9]}}, "state": "gone", "present": 0, "drifted": 0, "missing": 2}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 4, "fix_id": "", "title": "", "applied_at": "t", "source": "s", "files": [], "manifests": []}}, "state": "partly-gone", "present": 1, "drifted": 1, "missing": 1}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 5, "fix_id": "onlysix", "title": "", "applied_at": "t", "source": "s", "files": [], "manifests": [1]}}, "state": "", "present": 0, "drifted": 0, "missing": 0}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 6, "fix_id": "x", "title": "T", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "a", "action": "added", "hash_after": "h"}}, {"$object": "Entry", "attrs": {"relative_path": "b", "action": "", "hash_after": ""}}], "manifests": [100]}}, "state": "other", "present": 3, "drifted": 2, "missing": 1}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 3, "fix_id": "short", "title": "Name", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "a", "action": "", "hash_after": ""}}, {"$object": "Entry", "attrs": {"relative_path": "b", "action": "", "hash_after": ""}}], "manifests": [9]}}, "state": "applied", "present": 2, "drifted": 0, "missing": 0}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 1, "fix_id": "f", "title": "T", "applied_at": "t", "source": "s", "files": [], "manifests": [1, 2, 3]}}, "state": "gone", "present": 0, "drifted": 0, "missing": 1}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {}}}}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": null}, "state": "applied", "present": 0, "drifted": 0, "missing": 0}}]}
+{"fn": "describe_one", "args": [{}]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": null}]}
+{"fn": "describe_one", "args": [null]}
+{"fn": "describe_one", "args": [5]}
+{"fn": "describe_one", "args": [{"$object": "Applied", "attrs": {"record": {"$object": "Record", "attrs": {"appid": 1, "fix_id": "abcdef1234567890", "title": "Title Here", "applied_at": "2026-01-01", "source": "s", "files": [], "manifests": []}}}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic"}, {"$object": "Record", "attrs": {"appid": 10, "fix_id": "write-one", "title": "Write Game", "applied_at": "2026-01-01T00:00:00+00:00", "source": "w.zip", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "aa"}}, {"$object": "Entry", "attrs": {"relative_path": "sub\\b.txt", "action": "modified", "hash_after": "bb"}}], "manifests": [3, 1, 3]}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic"}, {"$object": "Record", "attrs": {"appid": 0, "fix_id": "", "title": "", "applied_at": "", "source": "", "files": [], "manifests": []}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic"}, {"$object": "Record", "attrs": {"appid": 77, "fix_id": "unicode/café", "title": "Ünïcode", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "файл.txt", "action": "added", "hash_after": "hash"}}], "manifests": []}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic"}, {"$object": "Record", "attrs": {"appid": "x", "fix_id": "appid-str", "title": "T", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "", "action": "", "hash_after": ""}}], "manifests": [5]}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_unicode", {"$object": "Record", "attrs": {"appid": 77, "fix_id": "unicode/café", "title": "Ünïcode", "applied_at": "t", "source": "s", "files": [{"$object": "Entry", "attrs": {"relative_path": "файл.txt", "action": "added", "hash_after": "hash"}}], "manifests": []}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_unicode", {"$object": "Record", "attrs": {"appid": 0, "fix_id": "", "title": "", "applied_at": "", "source": "", "files": [], "manifests": []}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic"}, {"$object": "Record", "attrs": {"fix_id": ""}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_error", {"$object": "Record", "attrs": {"appid": 10, "fix_id": "write-one", "title": "Write Game", "applied_at": "2026-01-01T00:00:00+00:00", "source": "w.zip", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "aa"}}, {"$object": "Entry", "attrs": {"relative_path": "sub\\b.txt", "action": "modified", "hash_after": "bb"}}], "manifests": [3, 1, 3]}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\..\\write_outside", {"$object": "Record", "attrs": {"appid": 10, "fix_id": "write-one", "title": "Write Game", "applied_at": "2026-01-01T00:00:00+00:00", "source": "w.zip", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "aa"}}, {"$object": "Entry", "attrs": {"relative_path": "sub\\b.txt", "action": "modified", "hash_after": "bb"}}], "manifests": [3, 1, 3]}}]}
+{"fn": "write", "args": [null, {"$object": "Record", "attrs": {"appid": 10, "fix_id": "write-one", "title": "Write Game", "applied_at": "2026-01-01T00:00:00+00:00", "source": "w.zip", "files": [{"$object": "Entry", "attrs": {"relative_path": "a.dll", "action": "added", "hash_after": "aa"}}, {"$object": "Entry", "attrs": {"relative_path": "sub\\b.txt", "action": "modified", "hash_after": "bb"}}], "manifests": [3, 1, 3]}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic", null]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic", {}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixrecord-rs\\fixtures\\write_basic", {"$object": "Record", "attrs": null}]}

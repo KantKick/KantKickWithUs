@@ -1,0 +1,315 @@
+{
+  "tool": "zaku",
+  "root": "rec-home[..]depots",
+  "suggested_root": "rec-home[..]depots",
+  "root_refused": false,
+  "auth": true,
+  "os_choices": [
+    "windows",
+    "linux",
+    "macos"
+  ],
+  "providers": [
+    {
+      "name": "ryuu",
+      "configured": false,
+      "quota": ""
+    },
+    {
+      "name": "hubcap",
+      "configured": false,
+      "quota": ""
+    },
+    {
+      "name": "local",
+      "configured": false,
+      "quota": ""
+    }
+  ],
+  "fix_sources": [
+    {
+      "id": "lua",
+      "label": "lua.tools",
+      "option": ""
+    },
+    {
+      "id": "ryuu",
+      "label": "Ryuu",
+      "option": "ryuu"
+    },
+    {
+      "id": "hvauto",
+      "label": "HVAuto",
+      "option": "hvauto"
+    },
+    {
+      "id": "crakfiles",
+      "label": "CrakFiles",
+      "option": "crakfiles"
+    }
+  ],
+  "credentials": [
+    {
+      "id": "lua",
+      "label": "lua.tools token",
+      "about": "the fix archive, and the lua pinning the build it was cut for",
+      "env": "ZY_FIXES_TOKEN",
+      "from_env": false,
+      "ready": false
+    },
+    {
+      "id": "ryuu_cookie",
+      "label": "Ryuu session cookie",
+      "about": "a fix archive from Ryuu -- the credential measured to work there",
+      "env": "",
+      "from_env": false,
+      "ready": false
+    },
+    {
+      "id": "ryuu_key",
+      "label": "Ryuu API key",
+      "about": "sent as X-Auth-Key; the archive's own 401 names it",
+      "env": "ZY_RYUU_KEY",
+      "from_env": false,
+      "ready": false
+    },
+    {
+      "id": "hubcap",
+      "label": "Hubcap API key",
+      "about": "manifest downloads through the hubcap provider",
+      "env": "ZY_HUBCAP_KEY",
+      "from_env": false,
+      "ready": false
+    },
+    {
+      "id": "upload",
+      "label": "FilesYard API key",
+      "about": "sending an archive to FilesYard, the one upload host with no anonymous upload. The other hosts take the same key where they take one at all",
+      "env": "ZAKU_UPLOAD_TOKEN",
+      "from_env": false,
+      "ready": false
+    }
+  ],
+  "upload_hosts": [
+    {
+      "key": "fileditch",
+      "name": "FileDitch",
+      "url": "https:[..]new.fileditch.com",
+      "max_bytes": 161061273600,
+      "max_token_bytes": 268435456000,
+      "how": "a raw PUT of the file, no envelope",
+      "note": "anonymous, no account, 150 GB. Blocks executables by content, which an archive is not",
+      "needs_key": false,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "0807",
+      "name": "0807",
+      "url": "https:[..]0807.st",
+      "max_bytes": 2147483648,
+      "max_token_bytes": 53687091200,
+      "how": "one multipart POST with a proof-of-work attached",
+      "note": "anonymous, 2 GB per POST; a partner token skips the proof-of-work and raises the limit",
+      "needs_key": false,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "dropdrive",
+      "name": "DropDrive",
+      "url": "https:[..]dropdrive.rip",
+      "max_bytes": 214748364800,
+      "max_token_bytes": 214748364800,
+      "how": "a session, one POST per part, then a complete call",
+      "note": "anonymous uploads are allowed and need a proof-of-work; an account token skips it",
+      "needs_key": false,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "vikingfile",
+      "name": "VikingFile",
+      "url": "https:[..]vikingfile.com",
+      "max_bytes": 0,
+      "max_token_bytes": 0,
+      "how": "a presigned part plan, one PUT per part, then a complete call",
+      "note": "anonymous, and the API publishes no size limit: `get-upload-url` planned a declared 20 GB as twenty parts of 1 GiB. PolyUploader's table lists 10 GB for an anonymous upload; the endpoint here did not, so nothing is refused locally",
+      "needs_key": false,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "filesyard",
+      "name": "FilesYard",
+      "url": "https:[..]filesyard.com",
+      "max_bytes": 0,
+      "max_token_bytes": 0,
+      "how": "an upload session, one PUT per part straight to storage, then a complete call",
+      "note": "an account key in X-API-KEY and no anonymous upload. One POST carries 95 MB, which is not an archive, so this takes the big-file flow instead: 64 MB parts, sent one at a time, straight to storage",
+      "needs_key": true,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "origrid",
+      "name": "Origrid",
+      "url": "https:[..]origrid.io",
+      "max_bytes": 0,
+      "max_token_bytes": 0,
+      "how": "an upload session, one PUT per presigned part straight to storage, then a complete call",
+      "note": "an account key from the console's API & Webhooks page, sent as `Authorization: Bearer` or `X-API-Key`, and no anonymous upload. Its own description is the reason the parts matter: the bytes go straight to storage and never through its API",
+      "needs_key": true,
+      "implemented": true,
+      "why": ""
+    },
+    {
+      "key": "mocha",
+      "name": "Mocha",
+      "url": "https:[..]mocha.my",
+      "max_bytes": 0,
+      "max_token_bytes": 0,
+      "how": "unknown",
+      "note": "",
+      "needs_key": false,
+      "implemented": false,
+      "why": "its API docs are rendered in the browser rather than served, and its upload endpoint ([..]api[..]files[..]transfers) answers 401 without an account. There is no published request body to implement against, and a guessed one is a request that cannot work."
+    }
+  ],
+  "kinds": [
+    {
+      "id": "archive",
+      "verb": "archive",
+      "about": "pack the whole patched folder to send it on",
+      "options": [
+        "dry_run",
+        "extras",
+        "format",
+        "tag",
+        "tools_list",
+        "zip_path"
+      ]
+    },
+    {
+      "id": "auto",
+      "verb": "auto",
+      "about": "download, patch and fix, in that order",
+      "options": [
+        "allow_in_steam_library",
+        "api_emulator",
+        "branch",
+        "dry_run",
+        "game_fixes",
+        "include_language",
+        "os",
+        "out",
+        "provider",
+        "steamless"
+      ]
+    },
+    {
+      "id": "crack",
+      "verb": "crack",
+      "about": "package the patch as a zip",
+      "options": [
+        "dry_run",
+        "zip_path"
+      ]
+    },
+    {
+      "id": "fix",
+      "verb": "fix",
+      "about": "patch it so it runs without Steam",
+      "options": [
+        "api_emulator",
+        "appid",
+        "dry_run",
+        "force",
+        "no_steamless",
+        "restore"
+      ]
+    },
+    {
+      "id": "fixapply",
+      "verb": "fixapply",
+      "about": "apply a fix archive to a game folder. One-way, and recorded",
+      "options": [
+        "appid",
+        "dry_run",
+        "fix_id",
+        "fix_title",
+        "force",
+        "from"
+      ]
+    },
+    {
+      "id": "fixes",
+      "verb": "fixes",
+      "about": "ask one of the four fix catalogues about a title",
+      "options": [
+        "crakfiles",
+        "dry_run",
+        "fetch",
+        "hvauto",
+        "out",
+        "ryuu",
+        "slot"
+      ]
+    },
+    {
+      "id": "getraw",
+      "verb": "getraw",
+      "about": "download explicit depot:manifest pairs (no lua needed)",
+      "options": [
+        "app_id",
+        "depotkey",
+        "dry_run",
+        "keep_going",
+        "keys_file",
+        "out"
+      ]
+    },
+    {
+      "id": "luatools",
+      "verb": "luatools",
+      "about": "download a package's depots",
+      "options": [
+        "dry_run",
+        "out",
+        "validate"
+      ]
+    },
+    {
+      "id": "scan",
+      "verb": "scan",
+      "about": "report what a game needs",
+      "options": [
+        "json",
+        "quiet"
+      ]
+    },
+    {
+      "id": "upload",
+      "verb": "upload",
+      "about": "send an archive to the public hosts, and print the links",
+      "options": [
+        "dry_run",
+        "to"
+      ]
+    },
+    {
+      "id": "verify",
+      "verb": "verify",
+      "about": "re-check a download against its manifest",
+      "options": [
+        "dry_run",
+        "out",
+        "validate"
+      ]
+    }
+  ],
+  "running": 0,
+  "queued": 0,
+  "max_running": 2,
+  "rate": 0
+}

@@ -1,0 +1,202 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "upload.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "upload-rs",
+  "exports": [
+    {
+      "name": "leading_zero_bits",
+      "file": "upload.py",
+      "line": 490,
+      "params": [
+        {
+          "name": "digest",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "solve",
+      "file": "upload.py",
+      "line": 502,
+      "params": [
+        {
+          "name": "prefix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bits",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "separator",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\".\""
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "available",
+      "file": "upload.py",
+      "line": 671,
+      "params": [],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "find",
+      "file": "upload.py",
+      "line": 676,
+      "params": [
+        {
+          "name": "want",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Host",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wanted",
+      "file": "upload.py",
+      "line": 695,
+      "params": [
+        {
+          "name": "hosts",
+          "ts_type": "string | string[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Host[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_token",
+      "file": "upload.py",
+      "line": 1357,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opener",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "20",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "liveness",
+      "file": "upload.py",
+      "line": 1556,
+      "params": [
+        {
+          "name": "hosts",
+          "ts_type": "string | string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "timeout",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "STATUS_TIMEOUT",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Liveness[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "send",
+      "file": "upload.py",
+      "line": 1287,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "Refused",
+      "file": "upload.py",
+      "line": 106,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Host",
+      "file": "upload.py",
+      "line": 580,
+      "reason": "class: decorated with `@dataclass`, public class attribute `auth`, public class attribute `how`, public class attribute `implemented`, public class attribute `key`, public class attribute `max_bytes`, public class attribute `name`, public class attribute `needs_key`, public class attribute `note`, public class attribute `token_bytes`, public class attribute `url`, public class attribute `why`"
+    },
+    {
+      "name": "Sent",
+      "file": "upload.py",
+      "line": 722,
+      "reason": "class: decorated with `@dataclass`, public class attribute `deletion`, public class attribute `error`, public class attribute `host`, public class attribute `name`, public class attribute `notes`, public class attribute `ok`, public class attribute `size`, public class attribute `url`"
+    },
+    {
+      "name": "Liveness",
+      "file": "upload.py",
+      "line": 1493,
+      "reason": "class: decorated with `@dataclass`, public class attribute `age`, public class attribute `checked`, public class attribute `feed`, public class attribute `key`, public class attribute `name`, public class attribute `reason`, public class attribute `response_ms`, public class attribute `state`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,7 @@
+usage: zaku config [-h] [--init] [--json]
+
+options:
+  -h, --help  show this help message and exit
+  --init      write a commented starting point, refusing to overwrite an
+              existing file
+  --json      machine-readable on stdout; everything else on stderr

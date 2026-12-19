@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "appid": 500,
+  "fix_id": "fix-empty",
+  "title": "Empty Game",
+  "applied_at": "2026-05-05",
+  "source": "e.zip",
+  "manifests": [],
+  "files": []
+}

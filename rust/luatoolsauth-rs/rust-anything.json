@@ -1,0 +1,135 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "luatoolsauth.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "luatoolsauth-rs",
+  "exports": [
+    {
+      "name": "check_token",
+      "file": "luatoolsauth.py",
+      "line": 177,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalise_code",
+      "file": "luatoolsauth.py",
+      "line": 220,
+      "params": [
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "redeem_code",
+      "file": "luatoolsauth.py",
+      "line": 236,
+      "params": [
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verify_magic_token",
+      "file": "luatoolsauth.py",
+      "line": 310,
+      "params": [
+        {
+          "name": "token",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Session",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "refresh",
+      "file": "luatoolsauth.py",
+      "line": 332,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "Session",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Session",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sign_in",
+      "file": "luatoolsauth.py",
+      "line": 370,
+      "params": [
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Session",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "LoginFailed",
+      "file": "luatoolsauth.py",
+      "line": 87,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Session",
+      "file": "luatoolsauth.py",
+      "line": 92,
+      "reason": "class: decorated with `@dataclass`, public class attribute `access`, public class attribute `display_name`, public class attribute `email`, public class attribute `expires_at`, public class attribute `extra`, public class attribute `refresh`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

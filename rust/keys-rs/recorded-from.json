@@ -1,0 +1,51 @@
+{
+  "unit": "keys.py",
+  "files": 5,
+  "fingerprint": "996c372ff1f7c8d8",
+  "file_sha256": {
+    "depotkeys.py": "319c1973b93b894711fef3b2b910be8f1a037f0a76009da510fa26ba8425009d",
+    "keys.py": "da2b63dd61d0a90295e368e00df101a480b02f9cdae4a5fdeea2668944472ef5",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "luatools.py": "372f341101cb4e7101425476d50f4ec5a3c26c44598c76b07dbca248a6cc62d7",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 98,
+  "cases_hash": "3641ddc0308bc1ba",
+  "coverage": {
+    "lines": 350,
+    "reached": 240,
+    "files": [
+      {
+        "file": "keys.py",
+        "lines": 350,
+        "reached": 240,
+        "missed": "173-177, 194, 200, 204-205, 208-220, 228-234, 236, 238-251, 312-314, 323-325, 339, 353, 383-385, 387-402, 404-409, 411, 446-449, 467-469, 471-475, 477-484, 486-491, 513, 588, 603, 651, 655-656"
+      }
+    ]
+  },
+  "generated": 98,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  }
+}

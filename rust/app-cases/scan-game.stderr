@@ -1,0 +1,8 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- scanning --------------------------------------------------
+  .. game: 1 executable(s), 1 unreadable -- nothing
+  game.exe (); not a readable PE -- no MZ signature: not a PE file
+  a fix would do:
+    unpack SteamStub from 0 executable(s) via [REPO][..]vendor[..]steamless (packed: none of them; the rest decline without a subprocess)
+    nothing to deploy: no steam_api DLL to replace, and no executable imports a DLL a proxy could be loaded through
+    write steam_settings[..] and steam_interfaces.txt

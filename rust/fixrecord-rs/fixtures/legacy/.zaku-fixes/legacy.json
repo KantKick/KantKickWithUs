@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "appid": "123",
+  "fix_id": "legacy",
+  "title": "Legacy",
+  "applied_at": "2025-01-01",
+  "source": "s",
+  "files": [
+    {
+      "relative_path": "old.dll",
+      "action": "added",
+      "hash_after": "  CBA06B5736FAF67E54B07B561EAE94395E774C517A7D910A54369E1263CCFBD4 "
+    },
+    {
+      "relative_path": "none.dll",
+      "action": "added",
+      "hash_after": ""
+    }
+  ]
+}

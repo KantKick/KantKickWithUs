@@ -1,0 +1,159 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "gamefixes.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "gamefixes-rs",
+  "exports": [
+    {
+      "name": "parse_catalogue",
+      "file": "gamefixes.py",
+      "line": 283,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Catalogue",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_fixes",
+      "file": "gamefixes.py",
+      "line": 299,
+      "params": [
+        {
+          "name": "body",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Fix[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "describe",
+      "file": "gamefixes.py",
+      "line": 565,
+      "params": [
+        {
+          "name": "fix",
+          "ts_type": "Fix",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "env_token",
+      "file": "gamefixes.py",
+      "line": 92,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "is_guest",
+      "file": "gamefixes.py",
+      "line": 115,
+      "reason": "reads the environment through env_token, which stays in Python"
+    },
+    {
+      "name": "listings",
+      "file": "gamefixes.py",
+      "line": 401,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "fixes",
+      "file": "gamefixes.py",
+      "line": 418,
+      "reason": "performs HTTP requests through urllib; offline fixtures and Python glue are needed"
+    },
+    {
+      "name": "find_game",
+      "file": "gamefixes.py",
+      "line": 437,
+      "reason": "reads the process-global listings cache, which stays in Python"
+    },
+    {
+      "name": "resolve",
+      "file": "gamefixes.py",
+      "line": 476,
+      "reason": "reads the process-global listings cache and network responses"
+    },
+    {
+      "name": "download",
+      "file": "gamefixes.py",
+      "line": 504,
+      "reason": "reads the environment token, makes HTTP requests and writes files; kept under the offline fixture rules"
+    },
+    {
+      "name": "main",
+      "file": "gamefixes.py",
+      "line": 590,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Unreachable",
+      "file": "gamefixes.py",
+      "line": 88,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Tag",
+      "file": "gamefixes.py",
+      "line": 123,
+      "reason": "class: decorated with `@dataclass`, public class attribute `color`, public class attribute `id`, public class attribute `name`, public class attribute `slug`"
+    },
+    {
+      "name": "Game",
+      "file": "gamefixes.py",
+      "line": 137,
+      "reason": "class: `@property` method `appid_int`, `@property` method `slugs`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `fix_count`, public class attribute `header_image`, public class attribute `name`, public class attribute `tags`"
+    },
+    {
+      "name": "Fix",
+      "file": "gamefixes.py",
+      "line": 172,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `created_at`, public class attribute `description`, public class attribute `fix_filename`, public class attribute `has_fix`, public class attribute `has_manifest`, public class attribute `id`, public class attribute `manifest_filename`, public class attribute `tags`, public class attribute `title`"
+    },
+    {
+      "name": "Catalogue",
+      "file": "gamefixes.py",
+      "line": 230,
+      "reason": "class: decorated with `@dataclass`, public class attribute `games`, public class attribute `tags`"
+    },
+    {
+      "name": "Resolved",
+      "file": "gamefixes.py",
+      "line": 457,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `in_catalogue`, public class attribute `name`, public class attribute `note`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/api/status"
+
+[request.headers]
+Authorization = "Bearer nope"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:[..]cdn.cloudflare.steamstatic.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+content-type = "text[..]plain; charset=utf-8"
+www-authenticate = 'Bearer realm="zaku"'

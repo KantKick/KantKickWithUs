@@ -1,0 +1,57 @@
+{"fn": "normalise_code", "args": ["abc123"]}
+{"fn": "normalise_code", "args": [" abc 123 "]}
+{"fn": "normalise_code", "args": ["ab c12 3"]}
+{"fn": "normalise_code", "args": ["abcdef"]}
+{"fn": "normalise_code", "args": ["ABC123"]}
+{"fn": "normalise_code", "args": ["abcde"]}
+{"fn": "normalise_code", "args": ["abcdefg"]}
+{"fn": "normalise_code", "args": [""]}
+{"fn": "normalise_code", "args": ["   "]}
+{"fn": "normalise_code", "args": ["abc\t123"]}
+{"fn": "normalise_code", "args": ["ßßß"]}
+{"fn": "normalise_code", "args": ["ıabcde"]}
+{"fn": "normalise_code", "args": ["İabcde"]}
+{"fn": "normalise_code", "args": ["ﬁabcde"]}
+{"fn": "normalise_code", "args": ["a b c d e f"]}
+{"fn": "normalise_code", "args": ["abc 123"]}
+{"fn": "normalise_code", "args": ["abc\u00a0123"]}
+{"fn": "normalise_code", "args": ["abc123\n"]}
+{"fn": "normalise_code", "args": ["abc123\u3000"]}
+{"fn": "normalise_code", "args": ["ａｂｃ１２３"]}
+{"fn": "check_token", "args": [""]}
+{"fn": "check_token", "args": ["   "]}
+{"fn": "check_token", "args": ["\t\n"]}
+{"fn": "check_token", "args": ["\u00a0\t\n"]}
+{"fn": "check_token", "args": ["\u3000"]}
+{"fn": "redeem_code", "args": [""]}
+{"fn": "redeem_code", "args": ["   "]}
+{"fn": "redeem_code", "args": ["abc"]}
+{"fn": "redeem_code", "args": ["abcde"]}
+{"fn": "redeem_code", "args": ["abcdefg"]}
+{"fn": "redeem_code", "args": ["abc 12"]}
+{"fn": "redeem_code", "args": ["ßß"]}
+{"fn": "redeem_code", "args": ["a b c"]}
+{"fn": "redeem_code", "args": ["1234567"]}
+{"fn": "verify_magic_token", "args": [""]}
+{"fn": "verify_magic_token", "args": ["   "]}
+{"fn": "verify_magic_token", "args": ["\t\n"]}
+{"fn": "verify_magic_token", "args": ["\u00a0"]}
+{"fn": "sign_in", "args": [""]}
+{"fn": "sign_in", "args": ["   "]}
+{"fn": "sign_in", "args": ["abc"]}
+{"fn": "sign_in", "args": ["abcdefg"]}
+{"fn": "sign_in", "args": ["abc 12"]}
+{"fn": "sign_in", "args": ["ßß"]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": ""}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": 0}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": false}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": null}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": []}}]}
+{"fn": "refresh", "args": [{"$object": "Session", "attrs": {"refresh": {}}}]}
+{"fn": "refresh", "args": [null]}
+{"fn": "refresh", "args": [{}]}
+{"fn": "refresh", "args": [{"refresh": ""}]}
+{"fn": "refresh", "args": ["x"]}
+{"fn": "refresh", "args": [[]]}
+{"fn": "refresh", "args": [0]}

@@ -1,0 +1,59 @@
+{
+  "unit": "checkpoint.py",
+  "files": 2,
+  "fingerprint": "0247d07b21268580",
+  "file_sha256": {
+    "checkpoint.py": "865227d34ecbc5e60e9a6c096e89aeb67643d5e46451002a946e737e9e1d3dc4",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 78,
+  "cases_hash": "d4ddf350340465af",
+  "coverage": {
+    "lines": 94,
+    "reached": 94,
+    "files": [
+      {
+        "file": "checkpoint.py",
+        "lines": 94,
+        "reached": 94,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 78,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\checkpoint-rs",
+      "--count",
+      "0",
+      "--inputs",
+      "C:\\Users\\Mfree\\AppData\\Local\\Temp\\opencode\\checkpoint-inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

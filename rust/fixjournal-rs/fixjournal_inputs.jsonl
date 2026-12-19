@@ -1,0 +1,206 @@
+{"fn": "tool_version", "args": []}
+{"fn": "hash_file", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified/a.dll"}]}
+{"fn": "hash_file", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified\\a.dll"]}
+{"fn": "hash_file", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified/sub/b.txt"}]}
+{"fn": "hash_file", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified/missing.dll"}]}
+{"fn": "hash_file", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"}]}
+{"fn": "hash_file", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "hash_file", "args": [null]}
+{"fn": "hash_file", "args": [5]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"}]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"]}
+{"fn": "path_for", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"}]}
+{"fn": "path_for", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"]}
+{"fn": "path_for", "args": ["C:/game/Title"]}
+{"fn": "path_for", "args": ["relative/game"]}
+{"fn": "path_for", "args": [null]}
+{"fn": "path_for", "args": [5]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nohash"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nohash"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\strver"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\strver"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\changed"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\changed"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\gone"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\gone"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_created"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_created"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_hash"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_hash"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign_num"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign_num"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\listjson"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\listjson"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_dup"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_dup"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_missing_backup"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_missing_backup"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"]}
+{"fn": "read", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic"}]}
+{"fn": "read", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic"]}
+{"fn": "read", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "read", "args": [null]}
+{"fn": "read", "args": [5]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nohash"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nohash"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\strver"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\strver"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\changed"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\changed"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\gone"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\gone"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_created"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_created"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_hash"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\outside_hash"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign_num"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign_num"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\listjson"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\listjson"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"]}
+{"fn": "state", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic"}]}
+{"fn": "state", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic"]}
+{"fn": "state", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "state", "args": [null]}
+{"fn": "state", "args": [5]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\verified"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_bad"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\replace_odd"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\legacy"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\corrupt"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\dirjournal"]}
+{"fn": "replacements", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"}]}
+{"fn": "replacements", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\foreign"]}
+{"fn": "replacements", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "replacements", "args": [null]}
+{"fn": "replacements", "args": [5]}
+{"fn": "join_and", "args": [[]]}
+{"fn": "join_and", "args": [["a"]]}
+{"fn": "join_and", "args": [["a", "a"]]}
+{"fn": "join_and", "args": [["b", "a", "a"]]}
+{"fn": "join_and", "args": [["c", "a", "b"]]}
+{"fn": "join_and", "args": [["z", "y", "x", "w"]]}
+{"fn": "join_and", "args": [["é", "a", "é"]]}
+{"fn": "join_and", "args": [["", "a", ""]]}
+{"fn": "join_and", "args": [["one", "two"]]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_clean"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_clean"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_unicode ß"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_unicode ß"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\.hidden"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\.hidden"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_file_target"}]}
+{"fn": "foreign_findings", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_file_target"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\toolstore"}]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}, "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\toolstore"]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_unicode ß"}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\toolstore"}]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\.hidden"}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\toolstore"}]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_clean"}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\toolstore"}]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\missing-tool-dir"}]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}, ""]}
+{"fn": "foreign_findings", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_all"}, null]}
+{"fn": "foreign_findings", "args": ["C:/nonexistent-game-dir"]}
+{"fn": "foreign_findings", "args": [null]}
+{"fn": "foreign_findings", "args": [5]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic"}, "new.dll", "new.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_basic", "new.dll", "new.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_new"}, "first.dll", "first.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_dup"}, "a.dll", "a.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_dup"}, "c.dll", "c.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_missing_backup"}, "x.dll", "x.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\nr_bad_replaced"}, "a.dll", "a.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}, "only.dll", "only.dll.zaku.bak"]}
+{"fn": "note_replacement", "args": [null, "a", "b"]}
+{"fn": "note_replacement", "args": [5, "a", "b"]}
+{"fn": "forget", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"}]}
+{"fn": "forget", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"]}
+{"fn": "forget", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_missing"}]}
+{"fn": "forget", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_legacy_missing"}]}
+{"fn": "forget", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\absent"}]}
+{"fn": "forget", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\ff_file_target"}]}
+{"fn": "forget", "args": [null]}
+{"fn": "forget", "args": [5]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic"}, {"created": ["a.dll", "b.dll"], "replaced": ["b.dll"], "backups": [{"name": "b.dll", "backup": "b.dll.zaku.bak"}], "hashes": {"a.dll": "sha256:old"}}]}
+{"fn": "write", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_basic", {"created": ["a.dll"]}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_unicode"}, {"title": "Ünïcode 😀    \u0000\u001f \b\f\n\r\t \"quote\" \\slash/", "nested": {"z": [1, 2.5, true, false, null], "a": {"k": "v"}}, "created": ["файл.txt"]}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_float"}, {"f": 1.5, "g": 1e+20, "h": 1e-05, "i": 0.1, "j": -0.0, "k": 1000000000000000.0}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_bigint"}, {"big": {"$int": "123456789012345678901234567890"}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_new"}, {"created": []}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"t": {"$tuple": ["a", 1]}, "n": {"$num": "NaN"}, "inf": {"$num": "Infinity"}, "ninf": {"$num": "-Infinity"}, "neg0": {"$num": "-0"}, "u": {"$utf16": [55296, 97]}, "c": {"$codepoints": [128512, 233]}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"s": {"$set": [1, 2]}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"p": {"$path": "C:/x"}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"b": {"$bytes": "AA=="}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"created": 5}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"created": ["../outside.txt"]}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"backups": [{"backup": "a.dll"}]}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"backups": [{"name": "a.dll"}]}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, {"hashes": {"a.dll": "sha256:x"}}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_error/file.txt"}, {"created": []}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\fg_basic"}, {"created": []}]}
+{"fn": "write", "args": [null, {"created": []}]}
+{"fn": "write", "args": [5, {"created": []}]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, null]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, 5]}
+{"fn": "write", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\fixjournal-rs\\fixtures\\w_markers"}, []]}

@@ -1,0 +1,189 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "plan.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-rs",
+  "exports": [
+    {
+      "name": "human_size",
+      "file": "plan.py",
+      "line": 304,
+      "params": [
+        {
+          "name": "count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "os_matches",
+      "file": "plan.py",
+      "line": 344,
+      "params": [
+        {
+          "name": "oslist",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "os_evidence_of",
+      "file": "plan.py",
+      "line": 396,
+      "params": [
+        {
+          "name": "oslist",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "platform_from_listing",
+      "file": "plan.py",
+      "line": 544,
+      "params": [
+        {
+          "name": "paths",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "classify",
+      "file": "plan.py",
+      "line": 603,
+      "params": [
+        {
+          "name": "depot_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "oslist",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pinned",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "language",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        },
+        {
+          "name": "content_below",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "listing_paths",
+      "file": "plan.py",
+      "line": 584,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "build_plan",
+      "file": "plan.py",
+      "line": 669,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "DepotPlan",
+      "file": "plan.py",
+      "line": 133,
+      "reason": "class: `@property` method `fetchable`, `@property` method `needs_key`, decorated with `@dataclass`, public class attribute `depot_id`, public class attribute `filenames_encrypted`, public class attribute `key_origin`, public class attribute `key_state`, public class attribute `manifest_id`, public class attribute `os_evidence`, public class attribute `os_match`, public class attribute `reason`, public class attribute `role`, public class attribute `sidecar`, public class attribute `size_on_disk`, public class attribute `skipped_reason`, public class attribute `skipped`, public class attribute `superseded`"
+    },
+    {
+      "name": "Plan",
+      "file": "plan.py",
+      "line": 218,
+      "reason": "class: `@property` method `blocked`, `@property` method `fetchable`, `@property` method `suspect`, `@property` method `total_size`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `branch`, public class attribute `depots`, public class attribute `installdir`, public class attribute `name`, public class attribute `notes`, public class attribute `os_target`, public class attribute `source`, public class attribute `tokens`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

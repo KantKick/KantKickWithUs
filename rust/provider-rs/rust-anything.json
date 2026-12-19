@@ -1,0 +1,93 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "provider.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "provider-rs",
+  "exports": [
+    {
+      "name": "get",
+      "file": "provider.py",
+      "line": 663,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Provider",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "list_providers",
+      "file": "provider.py",
+      "line": 697,
+      "params": [],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "env_ryuu_key",
+      "file": "provider.py",
+      "line": 77,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "env_hubcap_key",
+      "file": "provider.py",
+      "line": 81,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "Package",
+      "file": "provider.py",
+      "line": 86,
+      "reason": "class: decorated with `@dataclass`, public class attribute `appid`, public class attribute `keys_file`, public class attribute `lua`, public class attribute `manifests`, public class attribute `name`, public class attribute `notes`, public class attribute `source`, public class attribute `warnings`, public class attribute `workdir`"
+    },
+    {
+      "name": "Provider",
+      "file": "provider.py",
+      "line": 186,
+      "reason": "class: inherits from Protocol, public class attribute `name`"
+    },
+    {
+      "name": "ProviderUnavailable",
+      "file": "provider.py",
+      "line": 192,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Ryuu",
+      "file": "provider.py",
+      "line": 366,
+      "reason": "class: public attribute `key`, public class attribute `name`"
+    },
+    {
+      "name": "Hubcap",
+      "file": "provider.py",
+      "line": 455,
+      "reason": "class: public attribute `key`, public class attribute `name`"
+    },
+    {
+      "name": "Local",
+      "file": "provider.py",
+      "line": 571,
+      "reason": "class: public attribute `root`, public class attribute `name`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,11 @@
+{
+  "filehosts": [
+    {"id": "fh-ditch", "url": "https://new.fileditch.com", "slug": "fileditch"},
+    {"id": "fh-0807", "url": "https://0807.st", "slug": "0807st"},
+    {"id": "fh-yard", "url": "https://filesyard.com", "slug": "filesyard"}
+  ],
+  "logs": [
+    {"filehost_id": "fh-ditch", "checked_at": "2020-01-01T00:00:00Z", "status": "ONLINE", "response_time_ms": 12},
+    {"filehost_id": "fh-0807", "checked_at": "", "status": ""}
+  ]
+}

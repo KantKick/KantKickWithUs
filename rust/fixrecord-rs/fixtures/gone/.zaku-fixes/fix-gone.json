@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "appid": 300,
+  "fix_id": "fix-gone",
+  "title": "",
+  "applied_at": "2026-03-01T00:00:00+00:00",
+  "source": "",
+  "manifests": [],
+  "files": [
+    {
+      "relative_path": "gone.dll",
+      "action": "added",
+      "hash_after": "sha256:283bb9deef02e6843abfb538efa1eca70801bd8a701c3f98191e123496339247"
+    },
+    {
+      "relative_path": "also/missing.bin",
+      "action": "added",
+      "hash_after": ""
+    }
+  ]
+}

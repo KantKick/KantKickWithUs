@@ -1,0 +1,63 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "gamedirs.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "gamedirs-rs",
+  "exports": [
+    {
+      "name": "read_list",
+      "file": "gamedirs.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Listed[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "under",
+      "file": "gamedirs.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "root",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Listed[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "resolve",
+      "file": "gamedirs.py",
+      "line": 119,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "Listed",
+      "file": "gamedirs.py",
+      "line": 36,
+      "reason": "class: public attribute `origin`, public attribute `path`, special method `__str__`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

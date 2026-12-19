@@ -1,0 +1,35 @@
+usage: zaku archive [-h] [--json] [--quiet] [--max-running MAX_RUNNING]
+                    [--zip PATH] [--format {,7z,rar}] [--add PATH] [--tag TAG]
+                    [--tools] [--upload HOSTS] [--upload-token TOKEN]
+                    [--dry-run]
+                    [game ...]
+
+positional arguments:
+  game                  one or more game directories that have been patched
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable result on stdout; everything else
+                        stays on stderr
+  --quiet               less output
+  --max-running MAX_RUNNING
+                        how many downloads at once (default: 2)
+  --zip PATH            where to write the archive (default: `<Game Name>
+                        [ZAKURO].<ext>` beside the game)
+  --format {,7z,rar}    which archiver to use. A filter, not a hint: asking
+                        for one that is not installed is refused rather than
+                        silently using the other. Default: 7-Zip, then WinRAR
+  --add PATH            a file or folder to copy into the game folder before
+                        packing, so it travels inside the archive. Repeat it,
+                        up to 5 times. The copies stay in the folder
+                        afterwards, so a second run is a no-op.
+  --tag TAG             the tag on the default name, replacing the [ZAKURO] in
+                        `<Game Name> [ZAKURO].<ext>`. Ignored when --zip names
+                        the output.
+  --tools               list the archivers and whether they are installed
+  --upload HOSTS        send the archive once it is packed: a comma-separated
+                        list, or `all` for every host. Same uploader as `zaku
+                        upload`, so the same limits and refusals
+  --upload-token TOKEN  login token for the upload; $ZAKU_UPLOAD_TOKEN
+                        otherwise
+  --dry-run             say what would be packed and where, and stop

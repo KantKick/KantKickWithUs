@@ -1,0 +1,14 @@
+{
+  "backups": [
+    {
+      "backup": "first.dll.zaku.bak",
+      "name": "first.dll"
+    }
+  ],
+  "hashes": {},
+  "replaced": [
+    "first.dll"
+  ],
+  "tool": "zaku",
+  "tool_version": 2
+}

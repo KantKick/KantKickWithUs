@@ -1,0 +1,98 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "jobs.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "jobs-rs",
+  "exports": [
+    {
+      "name": "bind",
+      "file": "jobs.py",
+      "line": 705,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "Job",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Job",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "current",
+      "file": "jobs.py",
+      "line": 715,
+      "params": [],
+      "returns": "Job | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "stream",
+      "file": "jobs.py",
+      "line": 656,
+      "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "stream_jobs",
+      "file": "jobs.py",
+      "line": 679,
+      "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "unbind",
+      "file": "jobs.py",
+      "line": 711,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "report",
+      "file": "jobs.py",
+      "line": 719,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "checkpoint",
+      "file": "jobs.py",
+      "line": 732,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "bind_progress",
+      "file": "jobs.py",
+      "line": 764,
+      "reason": "returns a Python wrapper around parallel.Progress; thread-local/class glue kept in the original"
+    },
+    {
+      "name": "JobCancelled",
+      "file": "jobs.py",
+      "line": 226,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "Job",
+      "file": "jobs.py",
+      "line": 231,
+      "reason": "class: `@property` method `cancelled`, `@property` method `eta`, `@property` method `fraction`, `@property` method `rate`, `@property` method `seconds`, decorated with `@dataclass`, public class attribute `appid`, public class attribute `done`, public class attribute `error`, public class attribute `finished`, public class attribute `id`, public class attribute `index`, public class attribute `log`, public class attribute `payload`, public class attribute `phase`, public class attribute `result`, public class attribute `revision`, public class attribute `started`, public class attribute `state`, public class attribute `title`, public class attribute `total`"
+    },
+    {
+      "name": "JobManager",
+      "file": "jobs.py",
+      "line": 482,
+      "reason": "class: public attribute `max_running`, public attribute `revision`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

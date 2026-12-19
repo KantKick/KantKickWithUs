@@ -1,0 +1,226 @@
+{"fn": "read_apps", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/fixtures/apps.txt"]}
+{"fn": "read_apps", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/fixtures/apps_crlf.txt"]}
+{"fn": "read_apps", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/fixtures/apps_exotic.txt"]}
+{"fn": "read_apps", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/fixtures/apps_empty.txt"]}
+{"fn": "read_apps", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/fixtures/apps_bytes.txt"]}
+{"fn": "read_apps", "args": [123]}
+{"fn": "read_apps", "args": [null]}
+{"fn": "human", "args": [0]}
+{"fn": "human", "args": [1]}
+{"fn": "human", "args": [-1]}
+{"fn": "human", "args": [-5]}
+{"fn": "human", "args": [999]}
+{"fn": "human", "args": [1000]}
+{"fn": "human", "args": [1023]}
+{"fn": "human", "args": [1024]}
+{"fn": "human", "args": [1025]}
+{"fn": "human", "args": [1152]}
+{"fn": "human", "args": [1536]}
+{"fn": "human", "args": [2047]}
+{"fn": "human", "args": [100000]}
+{"fn": "human", "args": [1024000]}
+{"fn": "human", "args": [1048575]}
+{"fn": "human", "args": [1048576]}
+{"fn": "human", "args": [1048577]}
+{"fn": "human", "args": [1572864]}
+{"fn": "human", "args": [1073741823]}
+{"fn": "human", "args": [1073741824]}
+{"fn": "human", "args": [1099511627775]}
+{"fn": "human", "args": [1099511627776]}
+{"fn": "human", "args": [1125899906842624]}
+{"fn": "human", "args": [9223372036854775807]}
+{"fn": "human", "args": [-9223372036854775808]}
+{"fn": "bar", "args": [0.0, 18]}
+{"fn": "bar", "args": [0.5, 18]}
+{"fn": "bar", "args": [1.0, 18]}
+{"fn": "bar", "args": [0.25, 18]}
+{"fn": "bar", "args": [0.0555, 18]}
+{"fn": "bar", "args": [0.1, 18]}
+{"fn": "bar", "args": [0.999, 18]}
+{"fn": "bar", "args": [0.9999, 18]}
+{"fn": "bar", "args": [0.3333333333333333, 18]}
+{"fn": "bar", "args": [0.0001, 18]}
+{"fn": "bar", "args": [0.0, 0]}
+{"fn": "bar", "args": [0.0, 1]}
+{"fn": "bar", "args": [0.5, 1]}
+{"fn": "bar", "args": [1.0, 1]}
+{"fn": "bar", "args": [0.5, 2]}
+{"fn": "bar", "args": [0.5, 5]}
+{"fn": "bar", "args": [0.5, 19]}
+{"fn": "bar", "args": [0.5, 80]}
+{"fn": "bar", "args": [-0.0, 18]}
+{"fn": "bar", "args": [-0.0, 5]}
+{"fn": "bar", "args": [-0.0001, 18]}
+{"fn": "bar", "args": [-1.0, 18]}
+{"fn": "bar", "args": [-1.0, 5]}
+{"fn": "bar", "args": [-1.0, 0]}
+{"fn": "bar", "args": [-1.0, -3]}
+{"fn": "bar", "args": [-1.0, 4]}
+{"fn": "bar", "args": [-1.0, 19]}
+{"fn": "bar", "args": [-100.0, 4]}
+{"fn": "bar", "args": [1.0001, 18]}
+{"fn": "bar", "args": [2.0, 10]}
+{"fn": "bar", "args": [-2.0, 10]}
+{"fn": "bar", "args": [1, 5]}
+{"fn": "bar", "args": [0, 5]}
+{"fn": "bar", "args": [{"$num": "NaN"}, 18]}
+{"fn": "bar", "args": [{"$num": "NaN"}, 0]}
+{"fn": "bar", "args": [{"$num": "NaN"}, -3]}
+{"fn": "bar", "args": [{"$num": "Infinity"}, 18]}
+{"fn": "bar", "args": [{"$num": "-Infinity"}, 18]}
+{"fn": "bar", "args": [{"$num": "-Infinity"}, 5]}
+{"fn": "bar", "args": [{"$num": "-Infinity"}, -5]}
+{"fn": "bar", "args": [{"$num": "Infinity"}, -5]}
+{"fn": "bar", "args": [0.0]}
+{"fn": "bar", "args": [0.5]}
+{"fn": "bar", "args": [1.0]}
+{"fn": "bar", "args": [-1.0]}
+{"fn": "bar", "args": [{"$num": "NaN"}]}
+{"fn": "render_table", "args": [[], 80]}
+{"fn": "render_table", "args": [[], 0]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title"}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "building the plan", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "scanning", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "fetching the package", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "resolving depot keys", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "asking Steam for depot keys", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "would download", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 12 depot(s)", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 1234 (public)", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "verifying", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "app_update", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "3 depot(s) on public", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "done", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "fixing", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "checking for another patcher", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "detecting what needs fixing", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "checking the engines", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "unpacking steamless.exe", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "removing SteamStub by proxy", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "re-detecting", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "applying gbe_fork", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "deploying the proxy", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "restoring", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "7 files for appid 620", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "dry run: no zip was written", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "patching", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "custom phase", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "unpacking ", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "unpacking", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 1 (beta) extra", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading x depot(s) trailing", "done": 3, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 123 (public)", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 99 (public)", "done": 10, "total": 5}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 1 (public)", "done": -5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 5, "total": 0}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 5, "total": -10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 1.5, "total": 3.0}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 0, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "downloading 3 depot(s)", "done": 10, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 123 (public)", "done": 0, "total": 0}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 123 (public)", "done": 1, "total": 3}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "phase": "depot 123 (public)", "done": 2, "total": 3}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "b", "index": 2, "title": "A very long game title that is definitely longer than thirty-two characters", "state": "running", "payload": {"name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {"name": ""}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {"name": null}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {"name": 0}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {"name": 123}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": {"name": "line1\nline2"}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "result": "2 depot(s), 1.00 GiB in 12s", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "result": "", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "cancelled", "phase": "depot 1 (public)", "done": 5, "total": 10}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "abcdefghijklmno", "phase": "some phase"}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "done": 1, "total": 2, "phase": "depot 1 (public)"}}], 0]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "done": 1, "total": 2, "phase": "depot 1 (public)"}}], -5]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "done": 1, "total": 2, "phase": "depot 1 (public)"}}], 120]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "j1", "index": 1, "title": "Queued", "state": "queued", "phase": "waiting", "payload": {}}}, {"$object": "Job", "attrs": {"id": "j2", "index": 2, "title": "Running", "state": "running", "phase": "downloading 1 depot(s)", "done": 1, "total": 4, "payload": {"name": "Running Game"}}}, {"$object": "Job", "attrs": {"id": "j3", "index": 3, "title": "Done", "state": "done", "result": "finished", "payload": {"name": "Done Game"}}}, {"$object": "Job", "attrs": {"id": "j4", "index": 4, "title": "Failed", "state": "failed", "error": "bad refusal", "payload": {"name": "Failed Game"}}}, {"$object": "Job", "attrs": {"id": "j5", "index": 5, "title": "Stopped", "state": "cancelled", "payload": {"name": "Stopped Game"}}}, {"$object": "Job", "attrs": {"id": "j6", "index": 6, "title": "running", "state": "running", "phase": "depot 5 (public)", "done": -1, "total": 4, "payload": {"name": ""}}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "payload": []}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": 5}}], 80]}
+{"fn": "render_table", "args": [[{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": 5}}], 80]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "appid": 620, "state": "running", "phase": "depot 123 (public)", "done": 5, "total": 10, "started": 0.0, "finished": 0.0, "payload": {"name": "Portal 2"}}}, "portal"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "appid": 620, "state": "done", "phase": "done", "done": 1234, "total": 2000, "started": 100.0, "finished": 105.0, "result": "2 depot(s)", "log": ["l1", "l2"], "payload": {"name": "Portal 2", "dest": "C:/Games/Portal 2", "depots": [1, 2, 3]}}}, "portal"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "appid": 0, "state": "failed", "done": 99, "started": 100.0, "finished": 0.0, "error": "refused: no license", "result": "", "log": ["line 0", "line 1", "line 2", "line 3", "line 4", "line 5", "line 6", "line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 14"], "payload": {"name": "Failed Game", "dest": "C:/Games/Failed", "depots": [5, 6], "fix_state": "failed", "fix_detail": "patched", "fix_reason": "boom", "detected": "steamstub", "unpacked": ["a.exe"], "emulated": ["steam_api64.dll"], "fixes_found": 3, "fixes_applied": ["f1", "f2"], "fixes_reason": ""}}}, "failed"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "appid": 7, "state": "cancelled", "done": 1, "started": 0.0, "finished": 0.0, "log": ["one"], "payload": {"name": "Stopped"}}}, ""]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "queued"}}, "q"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "weird", "started": 10, "finished": 25, "payload": {"name": "Weird"}}}, "w"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "started": 10, "finished": 25}}, "int-seconds"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "started": 100.5, "finished": 0}}, "pinned-seconds"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "started": 0}}, "zero-start"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "started": "bad"}}, "done-no-seconds"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {}}}, "empty-payload"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": null, "dest": null, "fix_state": null, "fix_detail": null, "fix_reason": null, "detected": null, "fixes_reason": null}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": false, "dest": false, "fix_state": false, "fix_detail": false, "fix_reason": false, "detected": false, "fixes_reason": false}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": 0, "dest": 0, "fix_state": 0, "fix_detail": 0, "fix_reason": 0, "detected": 0, "fixes_reason": 0}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": 0.0, "dest": 0.0, "fix_state": 0.0, "fix_detail": 0.0, "fix_reason": 0.0, "detected": 0.0, "fixes_reason": 0.0}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": [], "dest": [], "fix_state": [], "fix_detail": [], "fix_reason": [], "detected": [], "fixes_reason": []}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": [1, 2], "dest": [1, 2], "fix_state": [1, 2], "fix_detail": [1, 2], "fix_reason": [1, 2], "detected": [1, 2], "fixes_reason": [1, 2]}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": {}, "dest": {}, "fix_state": {}, "fix_detail": {}, "fix_reason": {}, "detected": {}, "fixes_reason": {}}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": {"a": 1}, "dest": {"a": 1}, "fix_state": {"a": 1}, "fix_detail": {"a": 1}, "fix_reason": {"a": 1}, "detected": {"a": 1}, "fixes_reason": {"a": 1}}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": 5, "dest": 5, "fix_state": 5, "fix_detail": 5, "fix_reason": 5, "detected": 5, "fixes_reason": 5}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": 1.5, "dest": 1.5, "fix_state": 1.5, "fix_detail": 1.5, "fix_reason": 1.5, "detected": 1.5, "fixes_reason": 1.5}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": true, "dest": true, "fix_state": true, "fix_detail": true, "fix_reason": true, "detected": true, "fixes_reason": true}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "text", "dest": "text", "fix_state": "text", "fix_detail": "text", "fix_reason": "text", "detected": "text", "fixes_reason": "text"}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "straße", "dest": "straße", "fix_state": "straße", "fix_detail": "straße", "fix_reason": "straße", "detected": "straße", "fixes_reason": "straße"}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "😀", "dest": "😀", "fix_state": "😀", "fix_detail": "😀", "fix_reason": "😀", "detected": "😀", "fixes_reason": "😀"}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "'quote'", "dest": "'quote'", "fix_state": "'quote'", "fix_detail": "'quote'", "fix_reason": "'quote'", "detected": "'quote'", "fixes_reason": "'quote'"}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "both ' and \"", "dest": "both ' and \"", "fix_state": "both ' and \"", "fix_detail": "both ' and \"", "fix_reason": "both ' and \"", "detected": "both ' and \"", "fixes_reason": "both ' and \""}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"name": "line\nbreak", "dest": "line\nbreak", "fix_state": "line\nbreak", "fix_detail": "line\nbreak", "fix_reason": "line\nbreak", "detected": "line\nbreak", "fixes_reason": "line\nbreak"}}}, "str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": 0}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": 1}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": -1}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": 2.9}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": -2.9}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": true}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": false}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "12"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": " 7 "}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "+4"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "-3"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "1_000"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "０９"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "abc"}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": ""}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": 5.5}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": null}}}, "found"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": [], "unpacked": [], "emulated": [], "fixes_applied": []}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": [1], "unpacked": [1], "emulated": [1], "fixes_applied": [1]}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": [1, 2], "unpacked": [1, 2], "emulated": [1, 2], "fixes_applied": [1, 2]}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": "ab", "unpacked": "ab", "emulated": "ab", "fixes_applied": "ab"}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": null, "unpacked": null, "emulated": null, "fixes_applied": null}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": 0, "unpacked": 0, "emulated": 0, "fixes_applied": 0}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": {"k": 1}, "unpacked": {"k": 1}, "emulated": {"k": 1}, "fixes_applied": {"k": 1}}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": {"k": 1, "j": 2}, "unpacked": {"k": 1, "j": 2}, "emulated": {"k": 1, "j": 2}, "fixes_applied": {"k": 1, "j": 2}}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": true, "unpacked": true, "emulated": true, "fixes_applied": true}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"depots": 5, "unpacked": 5, "emulated": 5, "fixes_applied": 5}}}, "seq"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": []}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": ["a"]}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": "abcdefghijklmnop"}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "error": "e", "log": {"$tuple": ["a", "b", "a", "b", "a", "b", "a", "b", "a", "b", "a", "b", "a", "b", "a", "b"]}}}, "log"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "failed", "log": null}}, "log-none"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": null}}, "payload-none"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": "text"}}, "payload-str"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": "abc"}}}, "bad-int"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "done", "payload": {"fixes_found": [1]}}}, "bad-int2"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "a", "index": 1, "title": "My Title", "state": "running", "started": "bad"}}, "bad-seconds"]}
+{"fn": "outcome_for", "args": [{"$object": "Job", "attrs": {"id": "x", "index": 1, "title": "Only"}}, "minimal"]}
+{"fn": "outcome_for", "args": [{"state": "done", "payload": {}}, "dict-job"]}
+{"fn": "outcome_for", "args": [5, "num-job"]}
+{"fn": "summarise", "args": [[]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "failed"}}, {"$object": "Outcome", "attrs": {"state": "cancelled"}}, {"$object": "Outcome", "attrs": {"state": "queued"}}, {"$object": "Outcome", "attrs": {"state": "running"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "weird"}}, {"$object": "Outcome", "attrs": {"state": ""}}, {"$object": "Outcome", "attrs": {"state": "DONE"}}, {"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "weird"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "done"}}, {"$object": "Outcome", "attrs": {"state": "queued"}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": "failed"}}]]}
+{"fn": "summarise", "args": [[{}]]}
+{"fn": "summarise", "args": [[null]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": ["x"]}}]]}
+{"fn": "summarise", "args": [[{"$object": "Outcome", "attrs": {"state": 5}}]]}
+{"fn": "summarise", "args": [[5]]}
+{"fn": "summarise", "args": [[{"$object": "Job", "attrs": {"state": "done"}}]]}

@@ -1,0 +1,145 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "verify_depot.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "verify-depot-rs",
+  "exports": [
+    {
+      "name": "check_depot",
+      "file": "verify_depot.py",
+      "line": 69,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "depot",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest_id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key_hex",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "source",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Result",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "report",
+      "file": "verify_depot.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "result",
+          "ts_type": "Result",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "prints": true
+    },
+    {
+      "name": "from_package",
+      "file": "verify_depot.py",
+      "line": 129,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "appid",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Result[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "prints": true
+    },
+    {
+      "name": "from_fixture",
+      "file": "verify_depot.py",
+      "line": 172,
+      "params": [
+        {
+          "name": "dest",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Result[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "main",
+      "file": "verify_depot.py",
+      "line": 182,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Result",
+      "file": "verify_depot.py",
+      "line": 49,
+      "reason": "class: `@property` method `ok`, decorated with `@dataclass`, public class attribute `bytes`, public class attribute `correct`, public class attribute `depot`, public class attribute `manifest`, public class attribute `missing`, public class attribute `present`, public class attribute `source`, public class attribute `total`, public class attribute `why`, public class attribute `wrong`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

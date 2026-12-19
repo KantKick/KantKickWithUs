@@ -1,0 +1,51 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "attribution.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "attribution-rs",
+  "exports": [
+    {
+      "name": "credit_text",
+      "file": "attribution.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "version",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write",
+      "file": "attribution.py",
+      "line": 66,
+      "params": [
+        {
+          "name": "game_dir",
+          "ts_type": "pypath | string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

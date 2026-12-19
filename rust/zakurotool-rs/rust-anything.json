@@ -1,0 +1,123 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "zakurotool.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "zakurotool-rs",
+  "exports": [
+    {
+      "name": "launcher_in",
+      "file": "zakurotool.py",
+      "line": 151,
+      "params": [
+        {
+          "name": "folder",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pypath | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "interpreter",
+      "file": "zakurotool.py",
+      "line": 199,
+      "params": [
+        {
+          "name": "folder",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "find",
+      "file": "zakurotool.py",
+      "line": 106,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "argv_for",
+      "file": "zakurotool.py",
+      "line": 225,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "patch",
+      "file": "zakurotool.py",
+      "line": 239,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "rune_backend_args",
+      "file": "zakurotool.py",
+      "line": 305,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "verify_rune",
+      "file": "zakurotool.py",
+      "line": 380,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "note_rune_config_created",
+      "file": "zakurotool.py",
+      "line": 440,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "fixjournal_note_created",
+      "file": "zakurotool.py",
+      "line": 481,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "adopt_originals",
+      "file": "zakurotool.py",
+      "line": 488,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "fixjournal_note",
+      "file": "zakurotool.py",
+      "line": 567,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "scrub_foreign_settings",
+      "file": "zakurotool.py",
+      "line": 573,
+      "reason": "calls its parameter `emit`: a callable"
+    },
+    {
+      "name": "Missing",
+      "file": "zakurotool.py",
+      "line": 93,
+      "reason": "class: inherits from Exception, public attribute `searched`"
+    },
+    {
+      "name": "Result",
+      "file": "zakurotool.py",
+      "line": 180,
+      "reason": "class: public attribute `adopted`, public attribute `code`, public attribute `message`, public attribute `ok`, public attribute `output`, public attribute `report`, public attribute `scrubbed`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

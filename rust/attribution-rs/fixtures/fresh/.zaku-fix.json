@@ -1,0 +1,10 @@
+{
+  "created": [
+    "Zakuinfo.txt"
+  ],
+  "hashes": {
+    "Zakuinfo.txt": "sha256:ede7bdb5ef16610b776de0026481d2350c08d0728f24d2c34e45e4040f0db4cb"
+  },
+  "tool": "zaku",
+  "tool_version": 2
+}

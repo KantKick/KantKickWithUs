@@ -1,0 +1,428 @@
+{"fn": "platform_kind", "args": [], "ok": "windows", "post": true}
+{"fn": "steam_roots", "args": [], "ok": [], "post": true}
+{"fn": "find_steam_root", "args": [], "ok": null, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "/"}], "ok": {"$path": "\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": ""}], "ok": {"$path": "config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "dir/"}], "ok": {"$path": "dir\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "notes.txt"}], "ok": {"$path": "notes.txt\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": {"$path": "\\tmp\\report.tar.gz\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": {"$path": "my docs\\ünïcödé 文件.md\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "."}], "ok": {"$path": "config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "a/../b/./c.txt"}], "ok": {"$path": "a\\..\\b\\c.txt\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": "src/main.py"}], "ok": {"$path": "src\\main.py\\config\\config.vdf"}, "post": true}
+{"fn": "config_vdf", "args": [{"$path": ".hidden"}], "ok": {"$path": ".hidden\\config\\config.vdf"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": ""}], "ok": {"$path": "config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "/"}], "ok": {"$path": "\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": ".hidden"}], "ok": {"$path": ".hidden\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": {"$path": "my docs\\ünïcödé 文件.md\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "."}], "ok": {"$path": "config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "src/main.py"}], "ok": {"$path": "src\\main.py\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "dir/"}], "ok": {"$path": "dir\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": {"$path": "\\tmp\\report.tar.gz\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "notes.txt"}], "ok": {"$path": "notes.txt\\config\\stplug-in"}, "post": true}
+{"fn": "stplug_in", "args": [{"$path": "a/../b/./c.txt"}], "ok": {"$path": "a\\..\\b\\c.txt\\config\\stplug-in"}, "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": ""}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "src/main.py"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": ""}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "/"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "/"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "src/main.py"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "src/main.py"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "dir/"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": ""}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "src/main.py"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "/"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "src/main.py"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "notes.txt"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "dir/"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "."}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": ".hidden"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "dir/"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "/"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": ".hidden"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "/"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "."}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "dir/"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "."}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "notes.txt"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": ".hidden"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "src/main.py"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": ".hidden"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": ".hidden"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": ""}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": ""}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "."}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "notes.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "."}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "."}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": ""}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "notes.txt"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": ".hidden"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "src/main.py"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "notes.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "dir/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "notes.txt"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "dir/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": ""}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": ".hidden"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "notes.txt"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": ""}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "."}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "dir/"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": ".hidden"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "."}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": "src/main.py"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": ""}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{}, {"$path": "notes.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "."}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "dir/"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": {"b": "c"}}, {"$path": "dir/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "/"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "/"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [null, {"$path": "a/../b/./c.txt"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [true, {"$path": "/tmp/report.tar.gz"}], "error": "AttributeError: 'bool' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [["a", 1], {"$path": ".hidden"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[], {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": ["x", {"$path": "notes.txt"}], "error": "AttributeError: 'str' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [0, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'int' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"a": "b"}, {"$path": "src/main.py"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true}
+{"fn": "write_stplug_in", "args": [[3, 1, 2], {"$path": "my docs/ünïcödé 文件.md"}], "error": "AttributeError: 'list' object has no attribute 'lua'", "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": ".hidden"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "src/main.py"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "dir/"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "a/../b/./c.txt"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "."}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "notes.txt"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": "/"}], "ok": {}, "post": true}
+{"fn": "depot_key_slots", "args": [{"$path": ""}], "ok": {}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "notes.txt"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "dir/"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "a/../b/./c.txt"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "/"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "my docs/ünïcödé 文件.md"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": ".hidden"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "/tmp/report.tar.gz"}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "."}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": ""}], "ok": {"$set": []}, "post": true}
+{"fn": "existing_keys", "args": [{"$path": "src/main.py"}], "ok": {"$set": []}, "post": true}
+{"fn": "status", "args": [], "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true}
+{"fn": "available", "args": [], "ok": false, "post": true}
+{"fn": "install", "args": [], "kwargs": {}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true}
+{"fn": "install", "args": [], "kwargs": {"force": true}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true}
+{"fn": "install", "args": [], "kwargs": {"force": false}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true}
+{"fn": "install", "args": [], "kwargs": {}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true}
+{"fn": "remove", "args": [], "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found"], "note": ""}}, "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "hello日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "line1\nline2"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "a..b"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items日本語のテキスト"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "ns:key.path"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": false}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "hello world"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"steam_root": "key_name-1"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "😀"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true, "steam_root": "ünïcödé"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "a.b.c"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": ".leading"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "tab\tseparated"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "ns:key.path"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": true, "steam_root": ".leading"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "  padded  "}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": true, "steam_root": "trailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "a.b.cé"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"steam_root": "./x/**/*.json"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "ns:key.pathé"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true, "steam_root": "trailing.straße"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": ":line1\nline2"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "helloa:b:c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": ".leading"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "a.b.ca😀b😀c"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "İstanbul"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "﻿bom"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "a:b:cab"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "HELLO"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"steam_root": "İstanbulline1\nline2"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "tab\tseparated"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": "😀"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": "src/a/b.ts"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "a.b.c"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": ""}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": true, "steam_root": "a.b.c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "😀"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "HELLO"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "é"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "abc"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "tab\tseparatedhello"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "a:b:c"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": true}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "src/a/b.ts"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "abc"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "./x/**/*.json"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "ΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"steam_root": "a"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "éΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "tab\tseparated"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"steam_root": "ns:key.path"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "é"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "./x/**/*.json"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "emoji 👍🏽 mix"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"steam_root": ".leading"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "Hello World"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "ns:key.path"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": "a😀b😀c:"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a😀b😀c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "a..b"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "a:b:c"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"steam_root": "a..b"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "ab"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "﻿bom"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "ΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "﻿bomkey_name-1"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": "ns:key.path"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "trailing."}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"steam_root": "straße"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "a😀b😀cab"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "emoji 👍🏽 mixemoji 👍🏽 mix"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "ab"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "İstanbulhello"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "key_name-1"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "é"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "trailing."}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "HELLOé"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"steam_root": "﻿boma..b"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "{name} has {count} items"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "trailing."}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": ":"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "hello world"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "İstanbul"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "trailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "a😀b😀c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "trailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": false, "steam_root": "﻿bom"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "é"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"steam_root": "{name} has {count} items"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "😀"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "ab"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"steam_root": "ünïcödé"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "line1\nline2"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "ns:key.path"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": ".leadinghello"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "ab"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true, "steam_root": "{name} has {count} items"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "  padded  src/a/b.ts"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "ünïcödé"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": ":{name} has {count} items"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": ":"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "ünïcödé"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "  padded  "}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "emoji 👍🏽 mix"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "﻿bom日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "ΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"steam_root": "./x/**/*.json"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "é"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"steam_root": "tab\tseparated"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": ""}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": false, "steam_root": "﻿bom"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"steam_root": "a😀b😀c"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "İstanbul"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "tab\tseparatedhello"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true, "steam_root": "a..b"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": false, "steam_root": "ΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "trailing."}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "Hello World"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": false, "steam_root": "HELLO"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a..b"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"steam_root": "😀"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "a:b:c"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": true, "steam_root": "ab"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "﻿bom"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": ":"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a😀b😀ca"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "İstanbul"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": false, "steam_root": "Hello World"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"steam_root": "./x/**/*.json"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "abc"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "😀"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": ":"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"steam_root": "trailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "a:b:c"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": ""}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": false, "steam_root": "line1\nline2"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "{name} has {count} itemsstraße"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "a.b.c"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"steam_root": "a..b"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": true, "steam_root": "a😀b😀c"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"steam_root": "a:b:c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "HELLO"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": false, "steam_root": "abc"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"steam_root": "😀"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "😀tab\tseparated"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "İstanbul"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [null], "kwargs": {"install_missing": true, "steam_root": "hello world"}, "error": "AttributeError: 'NoneType' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "Hello Worldhello"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"steam_root": "日本語のテキスト"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": false, "steam_root": "  padded  "}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"steam_root": "a"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"install_missing": true, "steam_root": "hello"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "a😀b😀cİstanbul"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "hello"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "a:b:c"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": false, "steam_root": "trailing."}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "./x/**/*.json"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": true, "steam_root": "﻿bomtrailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "line1\nline2"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": {"b": "c"}}], "kwargs": {"install_missing": false, "steam_root": "hello"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"install_missing": true, "steam_root": "hello world"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [0], "kwargs": {"install_missing": false, "steam_root": "abc"}, "error": "AttributeError: 'int' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": ["x"], "kwargs": {"steam_root": ":"}, "error": "AttributeError: 'str' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [true], "kwargs": {"steam_root": "﻿bom"}, "error": "AttributeError: 'bool' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[]], "kwargs": {"install_missing": false, "steam_root": "é"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [["a", 1]], "kwargs": {"install_missing": true, "steam_root": "😀"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"a": "b"}], "kwargs": {"install_missing": true, "steam_root": "key_name-1trailing."}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "kwargs": {"install_missing": false, "steam_root": "hello日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "kwargs": {"install_missing": false, "steam_root": "hello日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [[3, 1, 2]], "kwargs": {"install_missing": false, "steam_root": "hello日本語のテキスト"}, "error": "AttributeError: 'list' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"steam_root": "hello日本語のテキスト"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "héllo wörld"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "👍🏽 thumbs"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "日本語"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": ""}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "é"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "İstanbul"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "straße"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "ılık ırmak"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "👨‍👩‍👧 family"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a b"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "ΣΊΣΥΦΟΣ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a😀b"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "﻿bom"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a²b x½ y①"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "aⅠb Ⅻ"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "a𐐀b 𝐀bc"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "कि ٣٤"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true}
+{"fn": "platform_kind", "args": [], "ok": "windows", "post": true,"from":{"source":"inputs","line":1,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "steam_roots", "args": [], "ok": [], "post": true,"from":{"source":"inputs","line":2,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "find_steam_root", "args": [], "ok": null, "post": true,"from":{"source":"inputs","line":3,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "status", "args": [], "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "available", "args": [], "ok": false, "post": true,"from":{"source":"inputs","line":5,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "install", "args": [], "kwargs": {"force": false}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "install", "args": [], "kwargs": {"force": true}, "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found; pass ZY_STEAM_ROOT"], "note": ""}}, "post": true,"from":{"source":"inputs","line":7,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "remove", "args": [], "ok": {"$object": "Status", "attrs": {"kind": "windows", "steam_root": "", "installed": false, "files": [], "problems": ["no Steam install found; pass ZY_STEAM_ROOT", "no Steam install found"], "note": ""}}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":10,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":12,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":14,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":16,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_empty"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_empty\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":19,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_empty"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_empty\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":20,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\missing-dir"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\missing-dir\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\missing-dir"}], "ok": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\missing-dir\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":22,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "."}], "ok": {"$path": "config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":23,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "."}], "ok": {"$path": "config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":24,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "config_vdf", "args": [{"$path": "root_slots"}], "ok": {"$path": "root_slots\\config\\config.vdf"}, "post": true,"from":{"source":"inputs","line":25,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "stplug_in", "args": [{"$path": "root_slots"}], "ok": {"$path": "root_slots\\config\\stplug-in"}, "post": true,"from":{"source":"inputs","line":26,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}], "ok": {"100": "aa11", "200": "bb22"}, "post": true,"from":{"source":"inputs","line":27,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}], "ok": {"$set": [100, 200]}, "post": true,"from":{"source":"inputs","line":28,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird"}], "ok": {"100": "aa11", "abc": "bb22"}, "post": true,"from":{"source":"inputs","line":29,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird"}], "error": "ValueError: invalid literal for int() with base 10: 'abc'", "post": true,"from":{"source":"inputs","line":30,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other"}], "ok": {}, "post": true,"from":{"source":"inputs","line":31,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other"}], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":32,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}], "ok": {}, "post": true,"from":{"source":"inputs","line":33,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":34,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing"}], "ok": {}, "post": true,"from":{"source":"inputs","line":35,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing"}], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":36,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "depot_key_slots", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_flat"}], "ok": {}, "post": true,"from":{"source":"inputs","line":37,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "existing_keys", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_flat"}], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":38,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":39,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_b.lua"}, "manifests": {}, "appid": 501, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_1"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":40,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":41,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_c.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":42,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"$object": "Package", "attrs": {"lua": null, "manifests": {}, "appid": 1, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":43,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [{"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "appid": 500}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'dict' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":44,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "write_stplug_in", "args": [null, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\write_0"}], "error": "AttributeError: 'NoneType' object has no attribute 'lua'", "post": true,"from":{"source":"inputs","line":45,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":46,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_b.lua"}, "manifests": {}, "appid": 700, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":47,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_c.lua"}, "manifests": {}, "appid": 800, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":48,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_key.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":49,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\empty.lua"}, "manifests": {}, "appid": 1, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":50,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\bad.lua"}, "manifests": {}, "appid": 900, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":51,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\with_name.lua"}, "manifests": {}, "appid": 1000, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":52,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": null, "manifests": {}, "appid": 1, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":53,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"lua": null, "appid": 1}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":54,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":55,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_weird"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":56,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":57,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_missing"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":58,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_other"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":59,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\does-not-exist"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":60,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": false, "steam_root": ""}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":61,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_a.lua"}, "manifests": {}, "appid": 500, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": true, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_bad"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":62,"file":"rust/entitlement-rs/inputs.jsonl"}}
+{"fn": "ensure", "args": [{"$object": "Package", "attrs": {"lua": {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\lua\\pkg_b.lua"}, "manifests": {}, "appid": 700, "name": "", "source": "", "keys_file": null, "notes": [], "warnings": [], "workdir": null}}], "kwargs": {"install_missing": true, "steam_root": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\entitlement-rs\\fixtures\\root_slots"}, "error": "AttributeError: 'dict' object has no attribute 'depot_manifests'", "post": true,"from":{"source":"inputs","line":63,"file":"rust/entitlement-rs/inputs.jsonl"}}

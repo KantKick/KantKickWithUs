@@ -1,0 +1,68 @@
+{
+  "unit": "batch.py",
+  "files": 9,
+  "fingerprint": "b73ae840276ebee0",
+  "file_sha256": {
+    "appinfo.py": "a1290af2b36f840710b92342cb9a46b64444a3356362025f418140ff4adbddd6",
+    "batch.py": "937787d82d0821ecef9ded7bbb623515350f9d802ffb86abaf74ca7d2a83a413",
+    "depotdownloader.py": "793c89c0a621b427b457a15583d9ff3e33702574af33cc1cd290983dd7e9abe7",
+    "jobs.py": "da93a64072a4af71dddba797e2fab41dc26ff176aad648d558fd7e3501416ae2",
+    "log.py": "eb14214b1c6176d97db2c04fb4d2c946137b61e58ae962adac9e076a4d5e9808",
+    "parallel.py": "b224f0d7f5f38d219bdb8ab626501285f16827e8c5314a3d433e8da29d03bb50",
+    "steamcmd.py": "2e29a97306a97f136ea70ac8b3b20341b3fa373739d712856f3744dd105fe416",
+    "tools.py": "526267832a29363c3d74aba00926f69cb19fbd2a2863ea2dc9334ff013cabe7d",
+    "vdf.py": "9a0d25dc0a756d26d58185fc7f6390d3ce608a1b2e0c126ffd208732460cfb46"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": "UTC",
+    "pinned": true
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": null
+  },
+  "cases": 226,
+  "cases_hash": "a70caebcdf7d7005",
+  "coverage": {
+    "lines": 451,
+    "reached": 165,
+    "files": [
+      {
+        "file": "batch.py",
+        "lines": 451,
+        "reached": 165,
+        "missed": "75-76, 81-82, 97, 188, 237-257, 273-281, 284-286, 293-299, 301-304, 306-308, 310-311, 313-314, 316, 338-340, 350-351, 353-355, 362, 364-366, 371-375, 378-379, 381-391, 415-422, 424-428, 433-436, 441-445, 448-456, 459-461, 465-466, 468-469, 471-473, 475-483, 485-487, 489-494, 499-504, 506-507, 509-511, 513-518, 520-525, 538, 600-603, 606-609, 611, 614-618, 621-628, 631-635, 649-650, 652-655, 657-669, 674-677, 679-682, 684, 686, 738-749, 751-757, 759-765, 767-771, 777-786, 791-799, 810-818"
+      }
+    ]
+  },
+  "generated": 226,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python",
+    "version": "Python 3.14.3"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs",
+      "--count",
+      "0",
+      "--pin-clock",
+      "--inputs",
+      "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/batch-rs/batch_inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

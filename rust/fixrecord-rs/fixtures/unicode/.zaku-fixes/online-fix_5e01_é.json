@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "appid": "١٢",
+  "fix_id": "online-fix:5e01/é",
+  "title": "Ünïcode",
+  "applied_at": "2026-07-07",
+  "source": "ü.zip",
+  "manifests": [
+    9,
+    9
+  ],
+  "files": [
+    {
+      "relative_path": "файл ты.bin",
+      "action": "added",
+      "hash_after": "sha256:4522d63e25c1108f68dbc46657f9fc3e4ec5ac31aa7564e90bb41b78d977b344"
+    }
+  ]
+}

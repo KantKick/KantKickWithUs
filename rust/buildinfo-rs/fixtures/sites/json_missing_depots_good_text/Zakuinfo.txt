@@ -1,0 +1,9 @@
+Other Text Game -- fetched by zakuro-cli 9.9.9
+
+  Fetched       2020-01-01T00:00:00+00:00
+  App id        321
+  Branch        other
+  Steam build   654   <- what the store points at now, NOT this folder's identity; see below
+
+    depot    manifest  built                  size
+          456   12345678  01/01/2020 00:00:00  1.00 KiB

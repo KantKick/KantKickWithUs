@@ -1,0 +1,197 @@
+{"fn": "checked_url", "args": ["https://filesyard.com"]}
+{"fn": "checked_url", "args": ["https://filesyard.com/api"]}
+{"fn": "checked_url", "args": ["HTTPS://FILESYARD.COM/api"]}
+{"fn": "checked_url", "args": ["https://filesyard.com:443/x"]}
+{"fn": "checked_url", "args": ["https://user:pw@filesyard.com/x"]}
+{"fn": "checked_url", "args": ["https://sub.filesyard.com/bucket/part"]}
+{"fn": "checked_url", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part"]}
+{"fn": "checked_url", "args": ["https://x.y.filesyard.com/p?q=1"]}
+{"fn": "checked_url", "args": ["https://filesyard.com/api/upload"]}
+{"fn": "checked_url", "args": ["http://filesyard.com/x"]}
+{"fn": "checked_url", "args": ["ftp://filesyard.com/x"]}
+{"fn": "checked_url", "args": ["//filesyard.com/x"]}
+{"fn": "checked_url", "args": ["https://evil.com/x"]}
+{"fn": "checked_url", "args": ["https://filesyard.com.evil/x"]}
+{"fn": "checked_url", "args": ["https://evilfilesyard.com/x"]}
+{"fn": "checked_url", "args": ["https://foo.r2.cloudflarestorage.com.evil/x"]}
+{"fn": "checked_url", "args": ["https://filesyard.com@evil.com/x"]}
+{"fn": "checked_url", "args": ["https://filesyard.com./x"]}
+{"fn": "checked_url", "args": ["https://[::1]/x"]}
+{"fn": "checked_url", "args": ["https://[bad/x"]}
+{"fn": "checked_url", "args": ["https://127.0.0.1/x"]}
+{"fn": "checked_url", "args": [""]}
+{"fn": "checked_url", "args": ["   "]}
+{"fn": "checked_url", "args": ["filesyard.com"]}
+{"fn": "checked_url", "args": ["https://filesyard.com/ünicode"]}
+{"fn": "checked_url", "args": [null]}
+{"fn": "checked_url", "args": [123]}
+{"fn": "checked_url", "args": [true]}
+{"fn": "checked_url", "args": [["a"]]}
+{"fn": "checked_url", "args": [{"a": 1}]}
+{"fn": "checked_url", "args": [{"$bytes": [104, 116, 116, 112, 115, 58, 47, 47, 102, 105, 108, 101, 115, 121, 97, 114, 100, 46, 99, 111, 109, 47, 120]}]}
+{"fn": "checked_url", "args": [{"$bytes": []}]}
+{"fn": "checked_url", "args": [{"$bytes": [104, 116, 116, 112, 115, 58, 47, 47, 101, 118, 105, 108, 46, 99, 111, 109, 47, 120]}]}
+{"fn": "md5_hex", "args": ["\"5eb63bbbe01eeed093cb22bb8f5acdc3\""]}
+{"fn": "md5_hex", "args": ["\"5EB63BBBE01EEED093CB22BB8F5ACDC3\""]}
+{"fn": "md5_hex", "args": ["5eb63bbbe01eeed093cb22bb8f5acdc3"]}
+{"fn": "md5_hex", "args": ["  \"5EB63BBBE01EEED093CB22BB8F5ACDC3\"  \n\t"]}
+{"fn": "md5_hex", "args": ["5EB63BBBE01EEED093CB22BB8F5ACDC3"]}
+{"fn": "md5_hex", "args": ["\"5eb63bbbe01eeed093cb22bb8f5acdc3"]}
+{"fn": "md5_hex", "args": ["5eb63bbbe01eeed093cb22bb8f5acdc3\""]}
+{"fn": "md5_hex", "args": ["\"5eb63bbbe01eeed093cb22bb8f5acdc3\"\""]}
+{"fn": "md5_hex", "args": ["not-a-md5"]}
+{"fn": "md5_hex", "args": ["\"5eb63bbbe01eeed093cb22bb8f5acdc\""]}
+{"fn": "md5_hex", "args": ["\"5eb63bbbe01eeed093cb22bb8f5acdc3g\""]}
+{"fn": "md5_hex", "args": ["\"\"\"\""]}
+{"fn": "md5_hex", "args": [""]}
+{"fn": "md5_hex", "args": ["   "]}
+{"fn": "md5_hex", "args": [null]}
+{"fn": "md5_hex", "args": [0]}
+{"fn": "md5_hex", "args": [0.0]}
+{"fn": "md5_hex", "args": [false]}
+{"fn": "md5_hex", "args": [[]]}
+{"fn": "md5_hex", "args": [{}]}
+{"fn": "md5_hex", "args": [[1]]}
+{"fn": "md5_hex", "args": [{"a": 1}]}
+{"fn": "md5_hex", "args": [5]}
+{"fn": "md5_hex", "args": [1.5]}
+{"fn": "md5_hex", "args": [true]}
+{"fn": "md5_hex", "args": [{"$bytes": [34, 53, 101, 98, 54, 51, 98, 98, 98, 101, 48, 49, 101, 101, 101, 100, 48, 57, 51, 99, 98, 50, 50, 98, 98, 56, 102, 53, 97, 99, 100, 99, 51, 34]}]}
+{"fn": "md5_hex", "args": [{"$bytes": []}]}
+{"fn": "md5_hex", "args": [{"$num": "NaN"}]}
+{"fn": "md5_hex", "args": [{"$int": "123456789012345678901234567890"}]}
+{"fn": "human", "args": [0]}
+{"fn": "human", "args": [1]}
+{"fn": "human", "args": [-1]}
+{"fn": "human", "args": [2]}
+{"fn": "human", "args": [3]}
+{"fn": "human", "args": [10]}
+{"fn": "human", "args": [42]}
+{"fn": "human", "args": [100]}
+{"fn": "human", "args": [1000]}
+{"fn": "human", "args": [1023]}
+{"fn": "human", "args": [1024]}
+{"fn": "human", "args": [1536]}
+{"fn": "human", "args": [1048575]}
+{"fn": "human", "args": [1048576]}
+{"fn": "human", "args": [1073741824]}
+{"fn": "human", "args": [1099511627776]}
+{"fn": "human", "args": [1125899906842624]}
+{"fn": "human", "args": [1.5]}
+{"fn": "human", "args": [0.5]}
+{"fn": "human", "args": [-2.5]}
+{"fn": "human", "args": [-1024]}
+{"fn": "human", "args": [-1024.5]}
+{"fn": "human", "args": [0.1]}
+{"fn": "human", "args": [0.30000000000000004]}
+{"fn": "human", "args": [1099511627776]}
+{"fn": "human", "args": [1125899906842624]}
+{"fn": "human", "args": [1000000]}
+{"fn": "human", "args": [{"$num": "NaN"}]}
+{"fn": "human", "args": [{"$num": "Infinity"}]}
+{"fn": "human", "args": [{"$num": "-Infinity"}]}
+{"fn": "human", "args": [{"$num": "-0"}]}
+{"fn": "human", "args": [1e+21]}
+{"fn": "human", "args": [1e-07]}
+{"fn": "human", "args": [1e+300]}
+{"fn": "human", "args": [1e-300]}
+{"fn": "human", "args": [{"$int": "1000000000000000000000000000000"}]}
+{"fn": "human", "args": [true]}
+{"fn": "human", "args": [false]}
+{"fn": "human", "args": ["x"]}
+{"fn": "human", "args": [""]}
+{"fn": "human", "args": [null]}
+{"fn": "human", "args": [[]]}
+{"fn": "human", "args": [{}]}
+{"fn": "human", "args": [[1]]}
+{"fn": "human", "args": [{"a": 1}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-noetag", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-emptyetag", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-badetag", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-unquoted", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-redirect", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-500", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/storage-404", {"$bytes": [104, 101, 108, 108, 111, 32, 119, 111, 114, 108, 100]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", {"$bytes": []}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", {"$bytes": [0, 1, 255]}]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", "abc"]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", [1, 2]]}
+{"fn": "put_part", "args": ["https://foo.r2.cloudflarestorage.com/bucket/part1", {"$bytes": [120]}], "kwargs": {"timeout": 5}}
+{"fn": "put_part", "args": ["not-a-url", {"$bytes": [120]}]}
+{"fn": "put_part", "args": [123, {"$bytes": [120]}]}
+{"fn": "put_part", "args": [null, {"$bytes": [120]}]}
+{"fn": "api", "args": ["GET", "/upload/big/start", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/upload/big/1/parts", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/upload/big/1/complete", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/redirect", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/retry429", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/retry500", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/retry503", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/error400", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/error401", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/error418", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/error403-nojson", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-status403", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-status403-none", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-status201", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-empty", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-nojson", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-list", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-nan", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-resultnull", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-resultstr", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/ok-unicode", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/urlerror", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/timeout", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/connection", "fake-key-1"]}
+{"fn": "api", "args": ["GET", "/oserror", "fake-key-1"]}
+{"fn": "api", "args": ["POST", "/upload/big/start", "fake-key-2", {"name": "big.bin", "size": 12345}]}
+{"fn": "api", "args": ["POST", "/upload/big/start", "fake-key-2", {"name": "big ü.bin", "size": 12345, "fld_id": 7}]}
+{"fn": "api", "args": ["POST", "/upload/big/1/complete", "fake-key-3", {"parts": [{"part_number": 1, "etag": "\"5eb63bbbe01eeed093cb22bb8f5acdc3\""}]}], "kwargs": {"json_body": true}}
+{"fn": "api", "args": ["POST", "/upload/big/1/complete", "fake-key-3", {"parts": []}], "kwargs": {"json_body": true}}
+{"fn": "api", "args": ["POST", "/upload/big/start", null, {"name": "x", "size": 1}]}
+{"fn": "api", "args": ["POST", "/upload/big/start", "fake-key", {"name": "x", "size": 1}], "kwargs": {"timeout": 7}}
+{"fn": "api", "args": ["GET", "/upload/big/1", "fake-key", null]}
+{"fn": "api", "args": ["GET", "/upload/big/1", "fake-key", "", false, true]}
+{"fn": "api", "args": ["GET", "/upload/big/1", "fake-key", {"a": "b c", "n": 2}, false, true]}
+{"fn": "api", "args": ["POST", "/upload/big/1/complete", "fake-key", [1, 2], false, 7, true]}
+{"fn": "api", "args": [123, "/x", "fake-key"]}
+{"fn": "api", "args": ["GET", 123, "fake-key"]}
+{"fn": "api", "args": ["GET", null, "fake-key"]}
+{"fn": "api", "args": ["GET", "/ok-default", 123]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[3, "\"e90c8e1edb39b713d0675837a44d40d7\""], [1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "4229D691B07B13341DA53F17AB9F2416"], [2, "e7c52a655c23270552b9bf9ea01b1483"], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", [], 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/empty.bin", {}, 4, 0]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/text.txt", {"$dict": [[1, "\"a925576942e94b2ef57a066101b48876\""]]}, 10, 10]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/big.bin", {"$dict": [[1, "\"e6899eaaf06fd702f3ed3f988eb19362\""]]}, 100000, 768]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"4101bef8794fed986e95dfb54850c68b\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "not-md5"]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, null]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, 5]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"1": "\"4229d691b07b13341da53f17ab9f2416\""}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", "ab", 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", [1, 2], 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], ["a", "x"]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/missing.bin", {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work", {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/bad\u0000name", {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [null, {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [123, {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [true, {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [["x"], {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [{"a": 1}, {}, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", null, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", 123, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", true, 4, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""]]}, 0.5, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11.0]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, {"$num": "NaN"}]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"5eb63bbbe01eeed093cb22bb8f5acdc3\""]]}, -2, 11]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""]]}, 4, "11"]}
+{"fn": "verify_stored_parts", "args": ["C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin", {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""]]}, {"$num": "NaN"}, 11]}
+{"fn": "verify_stored_parts", "args": [{"$path": "C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku/rust/filesyard-upload-rs/fixtures/work/data.bin"}, {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11]}
+{"fn": "verify_stored_parts", "args": [{"$bytes": [67, 58, 47, 85, 115, 101, 114, 115, 47, 77, 102, 114, 101, 101, 47, 79, 110, 101, 68, 114, 105, 118, 101, 47, 68, 101, 115, 107, 116, 111, 112, 47, 115, 112, 97, 99, 101, 98, 117, 110, 110, 121, 47, 122, 97, 107, 117, 47, 114, 117, 115, 116, 47, 102, 105, 108, 101, 115, 121, 97, 114, 100, 45, 117, 112, 108, 111, 97, 100, 45, 114, 115, 47, 102, 105, 120, 116, 117, 114, 101, 115, 47, 119, 111, 114, 107, 47, 100, 97, 116, 97, 46, 98, 105, 110]}, {"$dict": [[1, "\"4229d691b07b13341da53f17ab9f2416\""], [2, "\"e7c52a655c23270552b9bf9ea01b1483\""], [3, "\"e90c8e1edb39b713d0675837a44d40d7\""]]}, 4, 11]}

@@ -1,0 +1,109 @@
+{"fn": "library_roots", "args": [""]}
+{"fn": "library_roots", "args": ["   "]}
+{"fn": "library_roots", "args": ["C:/Games/SteamLibrary"]}
+{"fn": "library_roots", "args": ["  C:/Games/SteamLibrary  "]}
+{"fn": "library_roots", "args": ["C:/Games/SteamLibrary/steamapps"]}
+{"fn": "library_roots", "args": ["C:\\Games\\SteamLibrary\\steamapps\\"]}
+{"fn": "library_roots", "args": ["~/.steam/steam"]}
+{"fn": "library_roots", "args": ["~/.steam/steam/steamapps"]}
+{"fn": "library_roots", "args": ["steamapps"]}
+{"fn": "library_roots", "args": ["."]}
+{"fn": "library_roots", "args": ["a/../b/./c.txt"]}
+{"fn": "library_roots", "args": ["C:"]}
+{"fn": "library_roots", "args": ["/"]}
+{"fn": "library_roots", "args": ["\\\\server\\share"]}
+{"fn": "library_roots", "args": ["C:\\Games\\Lib\\..\\Lib2"]}
+{"fn": "library_roots", "args": ["~foo/bar"]}
+{"fn": "library_roots", "args": ["straße/İstanbul/日本"]}
+{"fn": "library_roots", "args": ["C:\\Games\\Lib "]}
+{"fn": "libraryfolders_path", "args": [{"$path": "C:/Games/SteamLibrary"}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "/tmp/x"}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "steamapps"}]}
+{"fn": "libraryfolders_path", "args": [{"$path": ""}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "C:"}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "."}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "~/.steam/steam"}]}
+{"fn": "libraryfolders_path", "args": [{"$path": "/"}]}
+{"fn": "acf_path", "args": [{"$path": "C:/Games/Lib"}, 440]}
+{"fn": "acf_path", "args": [{"$path": "steamapps"}, 0]}
+{"fn": "acf_path", "args": [{"$path": ""}, -1]}
+{"fn": "acf_path", "args": [{"$path": "C:"}, 730]}
+{"fn": "acf_path", "args": [{"$path": "C:/Games/Lib"}, 9223372036854775807]}
+{"fn": "acf_path", "args": [{"$path": "/tmp/lib"}, -9223372036854775808]}
+{"fn": "dumps", "args": [{}]}
+{"fn": "dumps", "args": [{"appid": "440", "name": "Team Fortress 2"}]}
+{"fn": "dumps", "args": [{"AppState": {"appid": "440", "InstalledDepots": {"440": {"manifest": "123", "size": "0"}}, "name": "He said \"hi\" \\o/"}}]}
+{"fn": "dumps", "args": [{"a": true, "b": false, "c": 1, "d": 0, "e": -5, "f": [], "g": [1, 2], "h": null, "i": "", "j": 1.5, "k": 1e+20, "l": -0.0}]}
+{"fn": "dumps", "args": [{"x": {"y": {"z": {"w": "deep"}}}}]}
+{"fn": "dumps", "args": [{"quote\"key": "back\\slash", "emoji": "🐰"}]}
+{"fn": "dumps", "args": [{"n": {"$num": "NaN"}}]}
+{"fn": "dumps", "args": [{"n": {"$num": "Infinity"}}]}
+{"fn": "dumps", "args": [[1, 2]]}
+{"fn": "dumps", "args": ["x"]}
+{"fn": "dumps", "args": [null]}
+{"fn": "dumps", "args": [1]}
+{"fn": "dumps", "args": [true]}
+{"fn": "dumps", "args": [1.5]}
+{"fn": "build_acf", "args": [440, "Team Fortress 2", "Team Fortress 2", "12345", {"440": 1234567890, "441": 42}, 123456, "76561197960265728"]}
+{"fn": "build_acf", "args": [440, "Team Fortress 2", "Team Fortress 2", "12345", {}, 0, ""]}
+{"fn": "build_acf", "args": [10, "", "", "", {"2": 1, "10": 2}, -1, "0"]}
+{"fn": "build_acf", "args": [0, "He said \"hi\"", "dir\\sub", "abc", {"1": 0}, 0, "76561190000000000"]}
+{"fn": "build_acf", "args": [-5, "Name", "Dir", "0", {"440": 1}, 42, "0"]}
+{"fn": "build_acf", "args": [9223372036854775807, "N", "D", "B", {"9223372036854775807": 9223372036854775807}, 9223372036854775807, "76561197960265728"]}
+{"fn": "build_acf", "args": [1, "N", "D", "B", {"b": 1, "a": 2}, 1, "0"]}
+{"fn": "build_acf", "args": [1, "N", "D", "B", {"x": "y"}, 1, "0"]}
+{"fn": "build_acf", "args": [1, "N", "D", "B", {"10": 1, "2": 2, "1": 3}, 1, "0"]}
+{"fn": "write_acf", "args": [440, "Team Fortress 2", "Team Fortress 2", "12345", {"440": 0, "441": 0}, 1, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\refuse"}, "0"]}
+{"fn": "write_acf", "args": [440, "Team Fortress 2", "Team Fortress 2", "12345", {"440": 1234567890}, 123456, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_ok"}, "76561197960265728"]}
+{"fn": "write_acf", "args": [440, "Quote \" and \\ slash", "dir", "", {"440": 123, "441": 0}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_partial"}, "0"]}
+{"fn": "write_acf", "args": [441, "Empty", "Empty", "0", {}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_empty"}, ""]}
+{"fn": "write_acf", "args": [442, "List", "List", "0", [], 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_list"}, "0"]}
+{"fn": "write_acf", "args": [443, "None", "None", "0", null, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_none"}, "0"]}
+{"fn": "write_acf", "args": [444, "X", "X", "0", {"x": 0}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\refuse_x"}, "0"]}
+{"fn": "write_acf", "args": [445, "X", "X", "0", {"x": "y"}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_x"}, "0"]}
+{"fn": "write_acf", "args": [446, "X", "X", "0", {"1": [1]}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\write_y"}, "0"]}
+{"fn": "write_acf", "args": [447, "Blocked", "Blocked", "0", {}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\blocked"}, "0"]}
+{"fn": "write_acf", "args": [440, "Replay", "Replay", "0", {}, 0, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\replay_block"}, "0"]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\registered"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\registered"}, 441]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\gap"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\gap"}, 441]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\writable"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\newfolder"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\notdict"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\baddvdf"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\appsnotdict"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\dupepath"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\unicodekeys"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\foldernotdict"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\unreadable"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\blocked"}, 440]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\fresh_0"}, 0]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\fresh_neg"}, -1]}
+{"fn": "ensure_library_has_app", "args": [{"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\fresh_big"}, 9223372036854775807]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_text.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_text_10.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_none.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_nested.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_nondict_value.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_bom.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_crlf.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_bad.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_empty.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_dir"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_invalid_utf8.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_binary.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_binary_uint64.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_binary_int32.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\config_binary_empty.vdf"]}
+{"fn": "last_owner", "args": ["C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\configs\\no_such_config.vdf"]}
+{"fn": "last_owner", "args": [""]}
+{"fn": "emit_library", "args": [{}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [[], {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": ["x", {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [null, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [1, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [true, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [1.5, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [{"fetchable": []}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}
+{"fn": "emit_library", "args": [{"appid": 1}, {"$path": "C:\\Users\\Mfree\\OneDrive\\Desktop\\spacebunny\\zaku\\rust\\acf-rs\\fixtures\\libs\\emit"}, "", ""]}

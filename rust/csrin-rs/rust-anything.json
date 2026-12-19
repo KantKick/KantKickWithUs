@@ -1,0 +1,447 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "csrin.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "csrin-rs",
+  "exports": [
+    {
+      "name": "forum_url",
+      "file": "csrin.py",
+      "line": 162,
+      "params": [
+        {
+          "name": "forum_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "page",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "search_url",
+      "file": "csrin.py",
+      "line": 173,
+      "params": [
+        {
+          "name": "term",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "forum_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "page",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "topic_url",
+      "file": "csrin.py",
+      "line": 196,
+      "params": [
+        {
+          "name": "topic_id",
+          "ts_type": "string | int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "start",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "absolute",
+      "file": "csrin.py",
+      "line": 204,
+      "params": [
+        {
+          "name": "href",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "BASE + \"/\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "topic_id_of",
+      "file": "csrin.py",
+      "line": 221,
+      "params": [
+        {
+          "name": "url",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "text_of",
+      "file": "csrin.py",
+      "line": 245,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "anchors",
+      "file": "csrin.py",
+      "line": 251,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "topic_rows",
+      "file": "csrin.py",
+      "line": 278,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "BASE + \"/\""
+        }
+      ],
+      "returns": "Topic[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "thread_title",
+      "file": "csrin.py",
+      "line": 313,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "downloads_of",
+      "file": "csrin.py",
+      "line": 332,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "BASE + \"/\""
+        }
+      ],
+      "returns": "Download[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "links_of",
+      "file": "csrin.py",
+      "line": 364,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page_url",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "BASE + \"/\""
+        }
+      ],
+      "returns": "Link[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "page_count",
+      "file": "csrin.py",
+      "line": 396,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_login_wall",
+      "file": "csrin.py",
+      "line": 410,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "status",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "200"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "safe_name",
+      "file": "csrin.py",
+      "line": 424,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"download\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "decode",
+      "file": "csrin.py",
+      "line": 472,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "charset",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "opener",
+      "file": "csrin.py",
+      "line": 445,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "request",
+      "file": "csrin.py",
+      "line": 461,
+      "reason": "constructs a urllib.request.Request object"
+    },
+    {
+      "name": "fetch",
+      "file": "csrin.py",
+      "line": 489,
+      "reason": "performs HTTP requests with cookies, retries and backoff"
+    },
+    {
+      "name": "cookie",
+      "file": "csrin.py",
+      "line": 525,
+      "reason": "reads the stored cs.rin.ru credential through fixauth"
+    },
+    {
+      "name": "search",
+      "file": "csrin.py",
+      "line": 532,
+      "reason": "fetches the board over the network through fetch()"
+    },
+    {
+      "name": "forum",
+      "file": "csrin.py",
+      "line": 548,
+      "reason": "fetches a forum listing over the network through fetch()"
+    },
+    {
+      "name": "thread",
+      "file": "csrin.py",
+      "line": 556,
+      "reason": "fetches a topic page over the network through fetch()"
+    },
+    {
+      "name": "main",
+      "file": "csrin.py",
+      "line": 571,
+      "reason": "a command-line entry point: it stays in Python, and `app front-door` takes the command line over when the whole app moves"
+    },
+    {
+      "name": "Refused",
+      "file": "csrin.py",
+      "line": 80,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Topic",
+      "file": "csrin.py",
+      "line": 85,
+      "reason": "class: decorated with `@dataclass`, public class attribute `forum_id`, public class attribute `replies`, public class attribute `title`, public class attribute `topic_id`, public class attribute `url`, public class attribute `views`"
+    },
+    {
+      "name": "Download",
+      "file": "csrin.py",
+      "line": 102,
+      "reason": "class: decorated with `@dataclass`, public class attribute `attachment_id`, public class attribute `name`, public class attribute `post_id`, public class attribute `url`"
+    },
+    {
+      "name": "Link",
+      "file": "csrin.py",
+      "line": 116,
+      "reason": "class: decorated with `@dataclass`, public class attribute `host`, public class attribute `label`, public class attribute `post_id`, public class attribute `url`"
+    },
+    {
+      "name": "Thread",
+      "file": "csrin.py",
+      "line": 130,
+      "reason": "class: decorated with `@dataclass`, public class attribute `downloads`, public class attribute `links`, public class attribute `pages`, public class attribute `title`, public class attribute `topic_id`, public class attribute `url`"
+    },
+    {
+      "name": "Search",
+      "file": "csrin.py",
+      "line": 148,
+      "reason": "class: decorated with `@dataclass`, public class attribute `term`, public class attribute `topics`, public class attribute `url`"
+    }
+  ],
+  "allocator": "rusty_alloc",
+  "end_state": "scaffold"
+}

@@ -1,0 +1,2 @@
+MyGame -- fetched by zakuro-cli 0.1.0
+app id: 778
