@@ -345,40 +345,105 @@ pub mod support {
         | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
     }
 
-    fn py_str_result<F>(run: F) -> Result<String, String>
-    where
-        F: FnOnce(Python<'_>) -> PyResult<Bound<'_, PyAny>>,
-    {
-        Python::attach(|py| run(py).and_then(|obj| obj.str()?.extract::<String>()))
-            .map_err(|e| e.to_string())
+    #[cfg(windows)]
+    fn normalize_path(spec: &str) -> String {
+        let rooted = spec.starts_with('/') || spec.starts_with('\\');
+        let mut parts: Vec<&str> = Vec::new();
+        for seg in spec.split(['/', '\\']) {
+            if seg.is_empty() {
+                continue;
+            }
+            if seg == "." {
+                continue;
+            }
+            parts.push(seg);
+        }
+        if rooted {
+            if parts.is_empty() {
+                "\\".to_string()
+            } else {
+                format!("\\{}", parts.join("\\"))
+            }
+        } else if parts.is_empty() {
+            ".".to_string()
+        } else {
+            parts.join("\\")
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn normalize_path(spec: &str) -> String {
+        if spec.is_empty() {
+            ".".to_string()
+        } else {
+            spec.to_string()
+        }
     }
 
     pub fn py_expanduser(spec: &str) -> Result<String, String> {
-        py_str_result(|py| {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .call_method0("expanduser")
-        })
+        let expanded = if let Some(rest) = spec.strip_prefix('~') {
+            if rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\') {
+                let home = std::env::var("USERPROFILE")
+                    .or_else(|_| std::env::var("HOME"))
+                    .or_else(|_| {
+                        let drive = std::env::var("HOMEDRIVE").unwrap_or_default();
+                        let path = std::env::var("HOMEPATH").unwrap_or_default();
+                        Ok(format!("{drive}{path}"))
+                    })
+                    .map_err(|e: std::env::VarError| e.to_string())?;
+                if rest.is_empty() {
+                    home
+                } else {
+                    let rest = rest.trim_start_matches(['/', '\\']);
+                    format!("{}/{}", home.trim_end_matches(['/', '\\']), rest)
+                }
+            } else {
+                spec.to_string()
+            }
+        } else {
+            spec.to_string()
+        };
+        Ok(normalize_path(&expanded))
     }
 
     pub fn py_path_join(base: &str, parts: &[&str]) -> Result<String, String> {
-        py_str_result(|py| {
-            let args = pyo3::types::PyTuple::new(py, parts.iter().map(|p| p.to_string()))?;
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((base,))?
-                .call_method1("joinpath", args)
-        })
+        let mut s = base.to_string();
+        for part in parts {
+            if !s.is_empty() && !s.ends_with('/') && !s.ends_with('\\') {
+                s.push('/');
+            }
+            s.push_str(part);
+        }
+        Ok(normalize_path(&s))
     }
 
     pub fn py_path_with_suffix(spec: &str, suffix: &str) -> Result<String, String> {
-        py_str_result(|py| {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .call_method1("with_suffix", (suffix,))
-        })
+        let n = normalize_path(spec);
+        let p = std::path::Path::new(&n);
+        if suffix.is_empty() {
+            // remove suffix
+            let stem = p
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let parent = p
+                .parent()
+                .map(|x| x.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if parent.is_empty() || parent == "." {
+                if stem.is_empty() {
+                    Ok(".".to_string())
+                } else {
+                    Ok(stem)
+                }
+            } else {
+                Ok(format!("{}\\{}", parent, stem))
+            }
+        } else {
+            let new_ext = suffix.trim_start_matches('.');
+            let new_path = p.with_extension(new_ext);
+            Ok(normalize_path(&new_path.to_string_lossy()))
+        }
     }
 
     fn py_exc_message(e: &PyErr) -> String {
@@ -452,62 +517,26 @@ pub mod support {
     }
 
     pub fn py_normalize(path: &str) -> String {
-        py_str_result(|py| py.import("pathlib")?.getattr("Path")?.call1((path,)))
-            .unwrap_or_else(|_| path.to_string())
+        normalize_path(path)
     }
 
     pub fn py_inside(root: &str, candidate: &str) -> bool {
-        Python::attach(|py| -> PyResult<bool> {
-            let locals = pyo3::types::PyDict::new(py);
-            py.run(
-                cr#"
-import os
-from pathlib import Path
-
-def _resolve(p):
-    path = Path(p)
-    try:
-        return path.resolve()
-    except (OSError, RuntimeError):
-        return Path(os.path.normcase(os.path.normpath(os.path.abspath(path))))
-
-def check(root, candidate):
-    p = Path(candidate)
-    under = p if p.is_absolute() else Path(root) / p
-    base = _resolve(root)
-    target = _resolve(under)
-    return target == base or base in target.parents
-"#,
-                Some(&locals),
-                None,
-            )?;
-            let check = locals.get_item("check")?.unwrap();
-            check.call1((root, candidate))?.extract::<bool>()
-        })
-        .unwrap_or(false)
+        let rb = normalize_path(root);
+        let cb = normalize_path(candidate);
+        if rb == cb {
+            return true;
+        }
+        let sep = if rb.contains('\\') { '\\' } else { '/' };
+        cb.starts_with(&format!("{}{}", rb, sep))
     }
 
     pub fn py_require(root: &str, candidate: &str, what: &str) -> Result<String, String> {
-        let under = Python::attach(|py| -> PyResult<String> {
-            let locals = pyo3::types::PyDict::new(py);
-            py.run(
-                cr#"
-from pathlib import Path
-
-def under(root, candidate):
-    p = Path(candidate)
-    return str(p if p.is_absolute() else Path(root) / p)
-"#,
-                Some(&locals),
-                None,
-            )?;
-            locals
-                .get_item("under")?
-                .unwrap()
-                .call1((root, candidate))?
-                .extract::<String>()
-        })
-        .map_err(|e| format!("Outside: {e}"))?;
+        let under = if std::path::Path::new(candidate).is_absolute() {
+            candidate.to_string()
+        } else {
+            format!("{}/{}", root, candidate)
+        };
+        let under = normalize_path(&under);
         if py_inside(root, &under) {
             return Ok(under);
         }

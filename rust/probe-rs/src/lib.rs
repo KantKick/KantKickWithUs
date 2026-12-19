@@ -335,7 +335,6 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
 }
 
 pub mod support {
-    use pyo3::prelude::*;
     use serde_json::{Map, Value, json};
 
     pub fn is_py_space(c: char) -> bool {
@@ -344,110 +343,160 @@ pub mod support {
         | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
     }
 
-    fn py_call_str<F>(run: F) -> Result<String, String>
-    where
-        F: FnOnce(Python<'_>) -> PyResult<Bound<'_, PyAny>>,
-    {
-        Python::attach(|py| run(py).and_then(|obj| obj.str()?.extract::<String>()))
-            .map_err(|e| e.to_string())
+    #[cfg(windows)]
+    fn normalize_path(spec: &str) -> String {
+        let rooted = spec.starts_with('/') || spec.starts_with('\\');
+        let mut parts: Vec<&str> = Vec::new();
+        for seg in spec.split(['/', '\\']) {
+            if seg.is_empty() {
+                continue;
+            }
+            if seg == "." {
+                continue;
+            }
+            parts.push(seg);
+        }
+        if rooted {
+            if parts.is_empty() {
+                "\\".to_string()
+            } else {
+                format!("\\{}", parts.join("\\"))
+            }
+        } else if parts.is_empty() {
+            ".".to_string()
+        } else {
+            parts.join("\\")
+        }
     }
 
+    #[cfg(not(windows))]
+    fn normalize_path(spec: &str) -> String {
+        if spec.is_empty() {
+            ".".to_string()
+        } else {
+            spec.to_string()
+        }
+    }
+
+    #[allow(clippy::collapsible_if)]
     pub fn py_expanduser(spec: &str) -> Result<String, String> {
-        py_call_str(|py| {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .call_method0("expanduser")
-        })
+        let expanded = if let Some(rest) = spec.strip_prefix('~') {
+            if rest.is_empty() || rest.starts_with('/') || rest.starts_with('\\') {
+                let home = std::env::var("USERPROFILE")
+                    .or_else(|_| std::env::var("HOME"))
+                    .or_else(|_| {
+                        let drive = std::env::var("HOMEDRIVE").unwrap_or_default();
+                        let path = std::env::var("HOMEPATH").unwrap_or_default();
+                        Ok(format!("{drive}{path}"))
+                    })
+                    .map_err(|e: std::env::VarError| e.to_string())?;
+                if rest.is_empty() {
+                    home
+                } else {
+                    let rest = rest.trim_start_matches(['/', '\\']);
+                    format!("{}/{}", home.trim_end_matches(['/', '\\']), rest)
+                }
+            } else {
+                spec.to_string()
+            }
+        } else {
+            spec.to_string()
+        };
+        Ok(normalize_path(&expanded))
     }
 
     pub fn py_path_str(spec: &str) -> Result<String, String> {
-        py_call_str(|py| py.import("pathlib")?.getattr("Path")?.call1((spec,)))
+        Ok(normalize_path(spec))
     }
 
     pub fn py_path_join(base: &str, parts: &[&str]) -> Result<String, String> {
-        py_call_str(|py| {
-            let args = pyo3::types::PyTuple::new(py, parts.iter().map(|p| p.to_string()))?;
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((base,))?
-                .call_method1("joinpath", args)
-        })
+        let mut s = base.to_string();
+        for part in parts {
+            if !s.is_empty() && !s.ends_with('/') && !s.ends_with('\\') {
+                s.push('/');
+            }
+            s.push_str(part);
+        }
+        Ok(normalize_path(&s))
     }
 
     pub fn py_path_name(spec: &str) -> String {
-        Python::attach(|py| -> PyResult<String> {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .getattr("name")?
-                .extract::<String>()
-        })
-        .unwrap_or_default()
+        let n = normalize_path(spec);
+        std::path::Path::new(&n)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 
     pub fn py_path_stem(spec: &str) -> String {
-        Python::attach(|py| -> PyResult<String> {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .getattr("stem")?
-                .extract::<String>()
-        })
-        .unwrap_or_default()
+        let n = normalize_path(spec);
+        std::path::Path::new(&n)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 
     pub fn py_path_parent(spec: &str) -> String {
-        py_call_str(|py| {
-            py.import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .getattr("parent")
-        })
-        .unwrap_or_default()
+        let n = normalize_path(spec);
+        if n == "\\" || n == "." {
+            return n;
+        }
+        std::path::Path::new(&n)
+            .parent()
+            .map(|p| {
+                let s = p.to_string_lossy().into_owned();
+                if s.is_empty() { ".".to_string() } else { s }
+            })
+            .unwrap_or_else(|| ".".to_string())
     }
 
     pub fn py_path_parents(spec: &str, count: usize) -> Vec<String> {
-        Python::attach(|py| -> PyResult<Vec<String>> {
-            let parents = py
-                .import("pathlib")?
-                .getattr("Path")?
-                .call1((spec,))?
-                .getattr("parents")?;
-            let mut out = Vec::new();
-            for i in 0..count {
-                match parents.get_item(i) {
-                    Ok(p) => out.push(p.str()?.extract::<String>()?),
-                    Err(_) => break,
-                }
-            }
-            Ok(out)
-        })
-        .unwrap_or_default()
+        let n = normalize_path(spec);
+        if n == "\\" || n == "." {
+            return Vec::new();
+        }
+        let parts: Vec<&str> = n.split('\\').collect();
+        let mut out = Vec::new();
+        for i in (1..parts.len()).rev() {
+            out.push(parts[..i].join("\\"));
+        }
+        out.push(".".to_string());
+        out.truncate(count);
+        out
     }
 
     pub fn py_read_text(path: &str, replace: bool) -> Result<String, String> {
-        Python::attach(|py| -> PyResult<String> {
-            let kwargs = pyo3::types::PyDict::new(py);
-            kwargs.set_item("encoding", "utf-8")?;
-            kwargs.set_item("errors", if replace { "replace" } else { "ignore" })?;
-            let handle = py
-                .import("builtins")?
-                .getattr("open")?
-                .call((path,), Some(&kwargs))?;
-            let text = handle.call_method0("read");
-            let _ = handle.call_method0("close");
-            text.and_then(|t| t.extract::<String>())
-        })
-        .map_err(|e| {
-            let msg = Python::attach(|py| {
-                e.value(py)
-                    .str()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default()
-            });
-            if msg.is_empty() { e.to_string() } else { msg }
-        })
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        if replace {
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        } else {
+            match String::from_utf8(bytes.clone()) {
+                Ok(s) => Ok(s),
+                Err(_) => {
+                    let mut out = String::new();
+                    let mut i = 0usize;
+                    while i < bytes.len() {
+                        match std::str::from_utf8(&bytes[i..]) {
+                            Ok(s) => {
+                                out.push_str(s);
+                                break;
+                            }
+                            Err(e) => {
+                                let valid = e.valid_up_to();
+                                if valid > 0 {
+                                    out.push_str(
+                                        std::str::from_utf8(&bytes[i..i + valid]).unwrap_or(""),
+                                    );
+                                    i += valid;
+                                }
+                                i += 1;
+                            }
+                        }
+                    }
+                    Ok(out)
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ KeyValues
