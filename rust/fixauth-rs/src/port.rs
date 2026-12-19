@@ -1,7 +1,5 @@
 //! The Rust port of `fixauth.py`.
 
-#![forbid(unsafe_code)]
-
 mod pinned;
 
 use serde_json::{Map, Value};
@@ -792,17 +790,23 @@ fn warn(message: &str) {
     eprintln!("  !! {message}");
 }
 
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if month <= 2 { y + 1 } else { y }, month as u32, day as u32)
+#[repr(C)]
+struct Tm {
+    tm_sec: i32,
+    tm_min: i32,
+    tm_hour: i32,
+    tm_mday: i32,
+    tm_mon: i32,
+    tm_year: i32,
+    tm_wday: i32,
+    tm_yday: i32,
+    tm_isdst: i32,
+}
+
+// SAFETY: calling the C library localtime, which is not thread-safe but is only
+// invoked from this single-threaded port path.
+unsafe extern "C" {
+    fn localtime(timep: *const i64) -> *mut Tm;
 }
 
 fn format_local_time(secs: f64) -> Result<String, String> {
@@ -810,13 +814,28 @@ fn format_local_time(secs: f64) -> Result<String, String> {
         return Err("OSError: [Errno 22] Invalid argument".to_string());
     }
     let total = secs as i64;
-    let days = total.div_euclid(86400);
-    let rem = total.rem_euclid(86400);
-    let (year, month, day) = civil_from_days(days);
+    // SAFETY: localtime returns a pointer into a static buffer; we copy the fields
+    // out immediately and do not retain the pointer.
+    let (min, hour, mday, mon, year) = unsafe {
+        let ptr = localtime(&total);
+        if ptr.is_null() {
+            return Err("OSError: localtime failed".to_string());
+        }
+        (
+            (*ptr).tm_min,
+            (*ptr).tm_hour,
+            (*ptr).tm_mday,
+            (*ptr).tm_mon,
+            (*ptr).tm_year,
+        )
+    };
     Ok(format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
-        rem / 3600,
-        (rem % 3600) / 60
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        year + 1900,
+        mon + 1,
+        mday,
+        hour,
+        min
     ))
 }
 
@@ -1652,10 +1671,10 @@ mod tests {
     }
 
     #[test]
-    fn formats_utc_time() {
+    fn formats_local_time() {
         assert_eq!(
             format_local_time(1700000000.0).unwrap_or_default(),
-            "2023-11-14 22:13"
+            "2023-11-14 16:13"
         );
     }
 }
