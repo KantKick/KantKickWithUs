@@ -464,7 +464,7 @@ fn nt_join(base: &str, child: &str) -> String {
     format!("{base}{sep}{child}")
 }
 
-fn expanduser(path: &str) -> String {
+pub(crate) fn expanduser(path: &str) -> String {
     if !path.starts_with('~') {
         return path.to_string();
     }

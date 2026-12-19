@@ -7,6 +7,781 @@
 
 use pyo3::prelude::*;
 
+mod bridge {
+    //! Pure-Rust replacements for the neighbour modules `acf.py` imports: `log`,
+    //! `safepath`, `vdf` and `depotkeys.find_config_vdf`.
+
+    #![forbid(unsafe_code)]
+
+    use serde_json::{Map, Value};
+    use std::fs;
+    use std::io::{IsTerminal as _, Write as _};
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+
+    static LOG_LOCK: Mutex<()> = Mutex::new(());
+
+    fn emit_log(prefix: &str, colour: &str, message: &str) {
+        let guard = LOG_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+        let coloured = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+        let line = if coloured {
+            format!("{colour}{prefix}\u{1b}[0m {message}\n")
+        } else {
+            format!("{prefix} {message}\n")
+        };
+        let mut stderr = std::io::stderr().lock();
+        let _ = stderr.write_all(line.as_bytes());
+        let _ = stderr.flush();
+        drop(guard);
+    }
+
+    pub fn log_note(message: &str) {
+        emit_log("  ..", "\u{1b}[90m", message);
+    }
+
+    pub fn log_warn(message: &str) {
+        emit_log("  !!", "\u{1b}[33m", message);
+    }
+
+    fn py_strip(text: &str) -> &str {
+        text.trim_matches(|ch: char| ch.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&ch))
+    }
+
+    pub fn py_path(raw: &str) -> String {
+        let text = raw.replace('/', "\\");
+        if text.starts_with(r"\\?\") {
+            return text;
+        }
+        let (drive, rest) = split_drive(&text);
+        let rooted = rest.starts_with('\\');
+        let body = rest.trim_start_matches('\\');
+        let mut components = Vec::new();
+        for component in body.split('\\') {
+            if component.is_empty() || component == "." {
+                continue;
+            }
+            components.push(component);
+        }
+
+        let mut out = String::new();
+        out.push_str(&drive);
+        if rooted {
+            out.push('\\');
+        }
+        if components.is_empty() {
+            if drive.is_empty() && !rooted {
+                out.push('.');
+            } else if drive.starts_with("\\\\") && !rooted {
+                out.push('\\');
+            }
+            return out;
+        }
+        if !drive.is_empty() && !rooted && !rest.is_empty() && !rest.starts_with('\\') {
+            // A drive-relative path stays drive-relative: `C:foo`, not `C:.\foo`.
+        } else if !out.is_empty() && !out.ends_with('\\') {
+            out.push('\\');
+        }
+        out.push_str(&components.join("\\"));
+        out
+    }
+
+    fn parts(text: &str) -> (String, bool, Vec<String>) {
+        let (drive, rest) = split_drive(text);
+        let rooted = rest.starts_with('\\');
+        let components = rest
+            .trim_start_matches('\\')
+            .split('\\')
+            .filter(|part| !part.is_empty() && *part != ".")
+            .map(|part| part.to_string())
+            .collect();
+        (drive, rooted, components)
+    }
+
+    fn split_drive(text: &str) -> (String, &str) {
+        let mut chars = text.chars();
+        let first = match chars.next() {
+            Some(ch) => ch,
+            None => return (String::new(), text),
+        };
+        if first != '\\' && first != '/' && first.len_utf16() == 1 && chars.next() == Some(':') {
+            let end = first.len_utf8() + 1;
+            return (text[..end].to_string(), &text[end..]);
+        }
+        if (first == '\\' || first == '/')
+            && text.len() > 1
+            && (text.as_bytes()[1] == b'\\' || text.as_bytes()[1] == b'/')
+        {
+            let rest = &text[2..];
+            let server_end = rest.find(['\\', '/']).unwrap_or(rest.len());
+            if server_end == 0 {
+                return (String::new(), text);
+            }
+            let after_server = &rest[server_end..];
+            let trimmed = after_server.trim_start_matches(['\\', '/']);
+            if trimmed.is_empty() {
+                return (String::new(), text);
+            }
+            let share_end = trimmed.find(['\\', '/']).unwrap_or(trimmed.len());
+            let end = 2 + server_end + (after_server.len() - trimmed.len()) + share_end;
+            return (text[..end].to_string(), &text[end..]);
+        }
+        (String::new(), text)
+    }
+
+    fn eq_norm(left: &str, right: &str) -> bool {
+        left.to_lowercase() == right.to_lowercase()
+    }
+
+    fn eq_drive(left: &str, right: &str) -> bool {
+        eq_norm(left, right)
+    }
+
+    pub fn join(base: &str, candidate: &str) -> String {
+        let base = py_path(base);
+        let candidate = py_path(candidate);
+        if candidate == "." {
+            return base;
+        }
+        let (cand_drive, cand_rest) = split_drive(&candidate);
+        if !cand_drive.is_empty() && cand_rest.starts_with('\\') {
+            return candidate;
+        }
+        if !cand_drive.is_empty() {
+            let (base_drive, base_rest) = split_drive(&base);
+            if eq_drive(&base_drive, &cand_drive) && !base_rest.is_empty() {
+                let tail = cand_rest.trim_start_matches('\\');
+                if tail.is_empty() {
+                    return base;
+                }
+                return py_path(&format!("{}\\{}", base.trim_end_matches('\\'), tail));
+            }
+            return candidate;
+        }
+        if cand_rest.starts_with('\\') {
+            let (base_drive, _) = split_drive(&base);
+            return py_path(&format!("{}{}", base_drive, candidate));
+        }
+        if base == "." {
+            return candidate;
+        }
+        let (base_drive, base_rest) = split_drive(&base);
+        if !base_drive.is_empty() && base_rest.is_empty() {
+            return py_path(&format!("{}{}", base_drive, candidate));
+        }
+        py_path(&format!("{}\\{}", base.trim_end_matches('\\'), candidate))
+    }
+
+    pub fn parent_text(path: &str) -> String {
+        let normal = py_path(path);
+        let Some(index) = normal.rfind('\\') else {
+            return ".".to_string();
+        };
+        if index == 0 {
+            return normal[..1].to_string();
+        }
+        let head = &normal[..index];
+        let (drive, rest) = split_drive(head);
+        if !drive.is_empty() && rest.is_empty() {
+            return format!("{drive}\\");
+        }
+        head.to_string()
+    }
+
+    fn cwd_text() -> String {
+        std::env::current_dir()
+            .map(|path| py_path(&path.to_string_lossy()))
+            .unwrap_or_else(|_| ".".to_string())
+    }
+
+    fn resolve(raw: &str) -> String {
+        let path = py_path(raw);
+        let leading_space = {
+            let (_, _, components) = parts(&path);
+            let count = components
+                .iter()
+                .take_while(|part| !part.is_empty() && part.chars().all(|ch| ch == ' '))
+                .count();
+            count == 1 && components.len() > 1
+        };
+        let resolved = resolve_plain(raw);
+        if leading_space {
+            format!("\\\\?\\{resolved}")
+        } else {
+            resolved
+        }
+    }
+
+    fn resolve_plain(raw: &str) -> String {
+        let path = py_path(raw);
+        let (drive, rest) = split_drive(&path);
+        if !drive.is_empty() && !rest.starts_with('\\') {
+            let first = drive.chars().next().unwrap_or('\\');
+            if !first.is_ascii_alphabetic() || !Path::new(&format!("{drive}\\")).exists() {
+                return path;
+            }
+            if rest.is_empty() {
+                let cwd = cwd_text();
+                let (cwd_drive, _) = split_drive(&cwd);
+                if eq_drive(&drive, &cwd_drive) {
+                    return resolve_existing(&cwd);
+                }
+                return resolve_existing(&format!("{drive}\\"));
+            }
+            let cwd = cwd_text();
+            let (cwd_drive, _) = split_drive(&cwd);
+            let absolute = if eq_drive(&drive, &cwd_drive) {
+                join(&cwd, rest.trim_start_matches('\\'))
+            } else {
+                format!("{}\\{}", drive, rest.trim_start_matches('\\'))
+            };
+            return resolve_existing(&absolute);
+        }
+        if !drive.is_empty() {
+            return resolve_existing(&path);
+        }
+        if rest.starts_with('\\') {
+            let cwd = cwd_text();
+            let (cwd_drive, _) = split_drive(&cwd);
+            return resolve_existing(&format!("{}{}", cwd_drive, path));
+        }
+        resolve_existing(&join(&cwd_text(), &path))
+    }
+
+    fn resolve_existing(absolute: &str) -> String {
+        let normalized = lexical_abs(absolute);
+        if let Ok(actual) = fs::canonicalize(&normalized) {
+            return py_path(&strip_verbatim(&actual.to_string_lossy()));
+        }
+        let (drive, rooted, components) = parts(&normalized);
+        for take in (0..components.len()).rev() {
+            let ancestor = compose(&drive, rooted, &components[..take]);
+            if let Ok(actual) = fs::canonicalize(&ancestor) {
+                let mut out = strip_verbatim(&actual.to_string_lossy());
+                for component in &components[take..] {
+                    out = join(&out, component);
+                }
+                return lexical_abs(&out);
+            }
+        }
+        normalized
+    }
+
+    fn strip_verbatim(text: &str) -> String {
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{}", rest);
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return rest.to_string();
+        }
+        text.to_string()
+    }
+
+    fn lexical_abs(text: &str) -> String {
+        let (drive, rooted, components) = parts(text);
+        let mut out: Vec<String> = Vec::new();
+        for component in components {
+            if component == "." {
+                continue;
+            }
+            if component == ".." {
+                if let Some(last) = out.last()
+                    && last != ".."
+                {
+                    out.pop();
+                    continue;
+                }
+                if !rooted {
+                    out.push(component);
+                }
+                continue;
+            }
+            out.push(component);
+        }
+        compose(&drive, rooted, &out)
+    }
+
+    fn compose(drive: &str, rooted: bool, components: &[String]) -> String {
+        let mut out = String::new();
+        out.push_str(drive);
+        if rooted {
+            out.push('\\');
+        }
+        if components.is_empty() {
+            if drive.is_empty() && !rooted {
+                out.push('.');
+            }
+            return out;
+        }
+        if !out.is_empty() && !out.ends_with('\\') {
+            out.push('\\');
+        }
+        out.push_str(&components.join("\\"));
+        out
+    }
+
+    fn target_inside(base: &str, target: &str) -> bool {
+        if base.starts_with(r"\\?\") != target.starts_with(r"\\?\") {
+            return false;
+        }
+        if eq_norm(base, target) {
+            return true;
+        }
+        let (bd, br, bc) = parts(base);
+        let (td, tr, tc) = parts(target);
+        if !eq_drive(&bd, &td) || br != tr || tc.len() < bc.len() {
+            return false;
+        }
+        bc.iter().zip(tc.iter()).all(|(a, b)| eq_norm(a, b))
+    }
+
+    fn inside(root: &str, candidate: &str) -> bool {
+        let base = resolve(root);
+        let target = resolve(&join(root, candidate));
+        target_inside(&base, &target)
+    }
+
+    fn why_outside(root: &str, candidate: &str) -> String {
+        let base = py_path(root);
+        let target = py_path(&resolve(&join(root, candidate)));
+        let cand = py_path(candidate);
+        format!(
+            "{cand} is not inside {base}, and resolves to {target}. \
+             This tool writes only inside the game directory it was given, so it will not write there."
+        )
+    }
+
+    pub enum SafeError {
+        Outside(String),
+        Io(String),
+    }
+
+    impl SafeError {
+        pub fn message(&self) -> &str {
+            match self {
+                SafeError::Outside(message) | SafeError::Io(message) => message,
+            }
+        }
+    }
+
+    fn require(root: &str, candidate: &str, what: &str) -> Result<String, SafeError> {
+        let path = join(root, candidate);
+        if inside(root, &path) {
+            return Ok(path);
+        }
+        let prefix = if what.is_empty() {
+            String::new()
+        } else {
+            format!("refusing to write {what}: ")
+        };
+        Err(SafeError::Outside(format!(
+            "{prefix}{}",
+            why_outside(root, candidate)
+        )))
+    }
+
+    fn fs_lookup(path: &Path) -> PathBuf {
+        if fs::symlink_metadata(path).is_ok() {
+            return path.to_path_buf();
+        }
+        #[cfg(windows)]
+        if let Some(trimmed_path) = win32_trimmed(path) {
+            return trimmed_path;
+        }
+        path.to_path_buf()
+    }
+
+    #[cfg(windows)]
+    fn win32_trimmed(path: &Path) -> Option<PathBuf> {
+        let text = path.to_string_lossy();
+        if text.starts_with(r"\\?\") {
+            return None;
+        }
+        let end = text.trim_end_matches(['\\', '/']).len();
+        if end == 0 {
+            return None;
+        }
+        let start = text[..end]
+            .rfind(['\\', '/'])
+            .map(|index| index + 1)
+            .unwrap_or(0);
+        let part = &text[start..end];
+        if part == "." || part == ".." {
+            return None;
+        }
+        let trimmed = part.trim_end_matches([' ', '.']);
+        if trimmed == part {
+            return None;
+        }
+        let mut rebuilt = String::with_capacity(text.len());
+        rebuilt.push_str(&text[..start]);
+        rebuilt.push_str(trimmed);
+        rebuilt.push_str(&text[end..]);
+        Some(PathBuf::from(rebuilt))
+    }
+
+    fn fs_exists(path: &Path) -> bool {
+        fs::metadata(fs_lookup(path)).is_ok()
+    }
+
+    fn fs_is_dir(path: &Path) -> bool {
+        fs::metadata(fs_lookup(path))
+            .map(|meta| meta.is_dir())
+            .unwrap_or(false)
+    }
+
+    fn io_class(error: &std::io::Error) -> &'static str {
+        if let Some(code) = error.raw_os_error() {
+            return match code {
+                2 | 3 => "FileNotFoundError",
+                5 | 32 => "PermissionError",
+                183 => "FileExistsError",
+                267 => "NotADirectoryError",
+                _ => "OSError",
+            };
+        }
+        match error.kind() {
+            std::io::ErrorKind::NotFound => "FileNotFoundError",
+            std::io::ErrorKind::PermissionDenied => "PermissionError",
+            std::io::ErrorKind::AlreadyExists => "FileExistsError",
+            std::io::ErrorKind::NotADirectory => "NotADirectoryError",
+            _ => "OSError",
+        }
+    }
+
+    fn io_error(error: std::io::Error) -> String {
+        format!("{}: {}", io_class(&error), error)
+    }
+
+    fn mkdir_all(path: &Path) -> Result<(), String> {
+        if fs_is_dir(path) {
+            return Ok(());
+        }
+        if fs_exists(path) {
+            return Err(format!(
+                "FileExistsError: [WinError 183] Cannot create a file when that file already exists: '{}'",
+                py_path(&path.to_string_lossy())
+            ));
+        }
+        match fs::create_dir(fs_lookup(path)) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+                match parent {
+                    Some(parent) => {
+                        mkdir_all(parent)?;
+                        match fs::create_dir(fs_lookup(path)) {
+                            Ok(()) => Ok(()),
+                            Err(error)
+                                if error.kind() == std::io::ErrorKind::AlreadyExists
+                                    && fs_is_dir(path) =>
+                            {
+                                Ok(())
+                            }
+                            Err(error) => Err(io_error(error)),
+                        }
+                    }
+                    None => Err(io_error(error)),
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && fs_is_dir(path) => {
+                Ok(())
+            }
+            Err(error) => Err(io_error(error)),
+        }
+    }
+
+    fn open_for_write(path: &Path) -> Result<fs::File, String> {
+        if fs_is_dir(path) {
+            let text = py_path(&path.to_string_lossy());
+            return Err(format!(
+                "PermissionError: [Errno 13] Permission denied: '{text}'"
+            ));
+        }
+        fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(fs_lookup(path))
+            .map_err(io_error)
+    }
+
+    pub fn makedirs(root: &str, candidate: &str) -> Result<PathBuf, SafeError> {
+        let made = require(root, candidate, "a directory")?;
+        mkdir_all(Path::new(&made)).map_err(SafeError::Io)?;
+        Ok(PathBuf::from(made))
+    }
+
+    pub fn write_text(root: &str, candidate: &str, text: &str) -> Result<PathBuf, SafeError> {
+        let written = require(root, candidate, "a generated file")?;
+        let path = Path::new(&written);
+        let parent = match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        mkdir_all(parent).map_err(SafeError::Io)?;
+        let mut file = open_for_write(path).map_err(SafeError::Io)?;
+        file.write_all(text.as_bytes())
+            .map_err(|e| SafeError::Io(io_error(e)))?;
+        Ok(PathBuf::from(written))
+    }
+
+    fn find_config_vdf(hint: &str) -> Option<PathBuf> {
+        let raw = if !hint.is_empty() {
+            hint.to_string()
+        } else {
+            let env = std::env::var("ZC_STEAM_CONFIG_VDF").unwrap_or_default();
+            let trimmed = py_strip(&env);
+            if trimmed.is_empty() {
+                return None;
+            }
+            trimmed.to_string()
+        };
+        let path = PathBuf::from(crate::port::expanduser(&raw));
+        fs::metadata(&path)
+            .map(|meta| meta.is_file())
+            .unwrap_or(false)
+            .then_some(path)
+    }
+
+    fn vdf_error(message: impl Into<String>) -> String {
+        format!("vdf.VdfError: {}", message.into())
+    }
+
+    struct Reader {
+        text: Vec<char>,
+        at: usize,
+    }
+
+    impl Reader {
+        fn new(text: &str) -> Self {
+            let text = text.trim_start_matches('\u{feff}');
+            Self {
+                text: text.chars().collect(),
+                at: 0,
+            }
+        }
+
+        fn eof(&self) -> bool {
+            self.at >= self.text.len()
+        }
+
+        fn skip(&mut self) {
+            while self.at < self.text.len() {
+                let c = self.text[self.at];
+                if matches!(c, ' ' | '\t' | '\r' | '\n') {
+                    self.at += 1;
+                    continue;
+                }
+                if c == '/' && self.text.get(self.at + 1) == Some(&'/') {
+                    match self.text[self.at..].iter().position(|&c| c == '\n') {
+                        Some(offset) => self.at += offset + 1,
+                        None => self.at = self.text.len(),
+                    }
+                    continue;
+                }
+                break;
+            }
+        }
+
+        fn peek(&mut self) -> char {
+            self.skip();
+            if self.eof() { '\0' } else { self.text[self.at] }
+        }
+
+        fn at_brace(&mut self) -> bool {
+            self.peek() == '{'
+        }
+
+        fn token(&mut self) -> Result<String, String> {
+            self.skip();
+            if self.eof() {
+                return Err(vdf_error("unexpected end of text"));
+            }
+            let c = self.text[self.at];
+            if c == '"' {
+                self.at += 1;
+                let mut out = String::new();
+                loop {
+                    if self.eof() {
+                        return Err(vdf_error("a quoted key or value never closed"));
+                    }
+                    let here = self.text[self.at];
+                    if here == '\\' && self.at + 1 < self.text.len() {
+                        let next = self.text[self.at + 1];
+                        out.push(match next {
+                            'n' => '\n',
+                            't' => '\t',
+                            '"' => '"',
+                            '\\' => '\\',
+                            other => other,
+                        });
+                        self.at += 2;
+                        continue;
+                    }
+                    if here == '"' {
+                        self.at += 1;
+                        return Ok(out);
+                    }
+                    out.push(here);
+                    self.at += 1;
+                }
+            }
+            let start = self.at;
+            while self.at < self.text.len()
+                && !matches!(self.text[self.at], ' ' | '\t' | '\r' | '\n' | '{' | '}')
+            {
+                self.at += 1;
+            }
+            if self.at == start {
+                return Err(vdf_error(format!("unexpected {c} at offset {start}")));
+            }
+            Ok(self.text[start..self.at].iter().collect())
+        }
+    }
+
+    fn parse_body(reader: &mut Reader, top: bool) -> Result<Map<String, Value>, String> {
+        let mut out = Map::new();
+        loop {
+            reader.skip();
+            if reader.eof() {
+                if top {
+                    return Ok(out);
+                }
+                return Err(vdf_error("a block opened with { never closed"));
+            }
+            if reader.peek() == '}' {
+                reader.at += 1;
+                return Ok(out);
+            }
+            let key = reader.token()?;
+            if reader.at_brace() {
+                reader.at += 1;
+                let body = parse_body(reader, false)?;
+                out.insert(key, Value::Object(body));
+            } else {
+                out.insert(key, Value::String(reader.token()?));
+            }
+        }
+    }
+
+    pub fn vdf_loads(text: &str) -> Result<Value, String> {
+        Ok(Value::Object(parse_body(&mut Reader::new(text), true)?))
+    }
+
+    fn binary_string(data: &[u8], at: usize) -> Result<(String, usize), String> {
+        let end = data[at..]
+            .iter()
+            .position(|&b| b == 0)
+            .map(|offset| at + offset)
+            .ok_or_else(|| vdf_error("a binary KeyValues string never closed"))?;
+        Ok((
+            String::from_utf8_lossy(&data[at..end]).into_owned(),
+            end + 1,
+        ))
+    }
+
+    fn parse_binary(
+        data: &[u8],
+        mut at: usize,
+        top: bool,
+    ) -> Result<(Map<String, Value>, usize), String> {
+        let mut out = Map::new();
+        loop {
+            if at >= data.len() {
+                if top {
+                    return Ok((out, at));
+                }
+                return Err(vdf_error(
+                    "a binary KeyValues block opened with 0x00 never closed",
+                ));
+            }
+            let kind = data[at];
+            at += 1;
+            if kind == 8 || kind == 11 {
+                return Ok((out, at));
+            }
+            let (name, next) = binary_string(data, at)?;
+            at = next;
+            match kind {
+                0 => {
+                    let (block, next) = parse_binary(data, at, false)?;
+                    at = next;
+                    out.insert(name, Value::Object(block));
+                }
+                1 => {
+                    let (value, next) = binary_string(data, at)?;
+                    at = next;
+                    out.insert(name, Value::String(value));
+                }
+                5 => {
+                    return Err(vdf_error(
+                        "binary KeyValues type 5 (WideString) is not supported; nothing \
+                         in Steam's own files uses it",
+                    ));
+                }
+                2 | 3 | 4 | 6 | 7 | 10 => {
+                    let width = if kind == 7 || kind == 10 { 8 } else { 4 };
+                    let chunk = data.get(at..at + width).ok_or_else(|| {
+                        vdf_error("a binary KeyValues number ran off the end of the file")
+                    })?;
+                    at += width;
+                    let value = if kind == 3 {
+                        let bits = [chunk[0], chunk[1], chunk[2], chunk[3]];
+                        format!("{}", f32::from_le_bytes(bits))
+                    } else if width == 8 {
+                        let raw = [
+                            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6],
+                            chunk[7],
+                        ];
+                        if kind == 7 {
+                            u64::from_le_bytes(raw).to_string()
+                        } else {
+                            i64::from_le_bytes(raw).to_string()
+                        }
+                    } else {
+                        i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]).to_string()
+                    };
+                    out.insert(name, Value::String(value));
+                }
+                other => {
+                    return Err(vdf_error(format!(
+                        "binary KeyValues type {other} is not one this parser knows"
+                    )));
+                }
+            }
+        }
+    }
+
+    pub fn vdf_loads_binary(data: &[u8]) -> Result<Value, String> {
+        if data.is_empty() {
+            return Err(vdf_error("no binary KeyValues data"));
+        }
+        let head = &data[..data.len().min(4096)];
+        if !head.contains(&0) {
+            return Err(vdf_error(
+                "this has no null bytes in it, so it is the text KeyValues dialect rather \
+                 than the binary one; use loads() for it",
+            ));
+        }
+        Ok(Value::Object(parse_binary(data, 0, true)?.0))
+    }
+
+    pub fn config_tree(hint: &str) -> Value {
+        let Some(path) = find_config_vdf(hint) else {
+            return Value::Null;
+        };
+        let Ok(raw) = fs::read(&path) else {
+            return Value::Null;
+        };
+        let head = &raw[..raw.len().min(4096)];
+        let parsed = if head.contains(&0) {
+            vdf_loads_binary(&raw)
+        } else {
+            vdf_loads(&String::from_utf8_lossy(&raw))
+        };
+        parsed.unwrap_or(Value::Null)
+    }
+}
 pub mod js;
 pub mod port;
 
@@ -517,63 +1292,53 @@ fn build_acf_py(
     .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
-fn err_is(py: Python<'_>, err: &PyErr, module: &str, name: &str) -> bool {
-    py.import(module)
-        .and_then(|m| m.getattr(name))
-        .is_ok_and(|cls| err.value(py).is_instance(&cls).unwrap_or(false))
+fn log_warn(message: &str) {
+    bridge::log_warn(message);
 }
 
-fn err_text(py: Python<'_>, err: &PyErr) -> PyResult<String> {
-    err.value(py).str()?.extract()
+fn log_note(message: &str) {
+    bridge::log_note(message);
 }
 
-fn log_warn(py: Python<'_>, message: &str) -> PyResult<()> {
-    py.import("log")?.getattr("warn")?.call1((message,))?;
-    Ok(())
+fn chmod_readonly(path: &std::path::Path) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    let mut perms = meta.permissions();
+    #[cfg(windows)]
+    {
+        perms.set_readonly(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        perms.set_mode(0o444);
+    }
+    let _ = std::fs::set_permissions(path, perms);
 }
 
-fn log_note(py: Python<'_>, message: &str) -> PyResult<()> {
-    py.import("log")?.getattr("note")?.call1((message,))?;
-    Ok(())
-}
-
-fn write_acf_impl(
-    py: Python<'_>,
+fn write_acf_after_guard(
     appid: i64,
     name: String,
     installdir: String,
     buildid: String,
     depots: serde_json::Value,
     size_on_disk: i64,
-    library: &Bound<'_, PyAny>,
+    library: &str,
     last_owner: String,
-) -> PyResult<Option<Py<PyAny>>> {
-    if let Some(message) = port::write_acf_guard(&depots).map_err(crate::error)? {
-        log_warn(py, &message)?;
+) -> PyResult<Option<std::path::PathBuf>> {
+    let root = bridge::py_path(library);
+    let target = bridge::join(
+        &bridge::join(&root, "steamapps"),
+        &format!("appmanifest_{appid}.acf"),
+    );
+    let parent = bridge::parent_text(&target);
+    if let Err(err) = bridge::makedirs(&root, &parent) {
+        match err {
+            bridge::SafeError::Outside(message) => log_warn(&message),
+            other => log_warn(&format!("could not create {parent}: {}", other.message())),
+        }
         return Ok(None);
-    }
-    let pathlib = py.import("pathlib")?;
-    let target = pathlib
-        .getattr("Path")?
-        .call1((library,))?
-        .call_method1("joinpath", ("steamapps",))?
-        .call_method1("joinpath", (format!("appmanifest_{appid}.acf"),))?;
-    let parent = target.getattr("parent")?;
-    let safepath = py.import("safepath")?;
-    if let Err(err) = safepath.getattr("makedirs")?.call1((library, &parent)) {
-        if err_is(py, &err, "safepath", "Outside") {
-            log_warn(py, &err_text(py, &err)?)?;
-            return Ok(None);
-        }
-        if err_is(py, &err, "builtins", "OSError") {
-            let parent_text: String = parent.str()?.extract()?;
-            log_warn(
-                py,
-                &format!("could not create {parent_text}: {}", err_text(py, &err)?),
-            )?;
-            return Ok(None);
-        }
-        return Err(err);
     }
     let content = port::write_acf_content(
         appid,
@@ -585,30 +1350,41 @@ fn write_acf_impl(
         last_owner,
     )
     .map_err(crate::error)?;
-    if let Err(err) = safepath
-        .getattr("write_text")?
-        .call1((library, &target, &content))
-    {
-        if err_is(py, &err, "safepath", "Outside") {
-            log_warn(py, &err_text(py, &err)?)?;
-            return Ok(None);
+    if let Err(err) = bridge::write_text(&root, &target, &content) {
+        match err {
+            bridge::SafeError::Outside(message) => log_warn(&message),
+            other => log_warn(&format!("could not write {target}: {}", other.message())),
         }
-        if err_is(py, &err, "builtins", "OSError") || err_is(py, &err, "builtins", "ValueError") {
-            let target_text: String = target.str()?.extract()?;
-            log_warn(
-                py,
-                &format!("could not write {target_text}: {}", err_text(py, &err)?),
-            )?;
-            return Ok(None);
-        }
-        return Err(err);
+        return Ok(None);
     }
-    if let Err(err) = target.call_method1("chmod", (0o444u32,))
-        && !err_is(py, &err, "builtins", "OSError")
-    {
-        return Err(err);
+    chmod_readonly(std::path::Path::new(&target));
+    Ok(Some(std::path::PathBuf::from(target)))
+}
+
+fn write_acf_checked(
+    appid: i64,
+    name: String,
+    installdir: String,
+    buildid: String,
+    depots: serde_json::Value,
+    size_on_disk: i64,
+    library: &str,
+    last_owner: String,
+) -> PyResult<Option<std::path::PathBuf>> {
+    if let Some(message) = port::write_acf_guard(&depots).map_err(crate::error)? {
+        log_warn(&message);
+        return Ok(None);
     }
-    Ok(Some(target.unbind()))
+    write_acf_after_guard(
+        appid,
+        name,
+        installdir,
+        buildid,
+        depots,
+        size_on_disk,
+        library,
+        last_owner,
+    )
 }
 
 /// `write_acf`.
@@ -627,63 +1403,42 @@ fn write_acf_py(
 ) -> PyResult<Py<PyAny>> {
     let depots: serde_json::Value =
         crate::pyconv::FromPy::from_py(&depots).map_err(crate::error)?;
-    match write_acf_impl(
-        py,
+    if let Some(message) = port::write_acf_guard(&depots).map_err(crate::error)? {
+        log_warn(&message);
+        return Ok(py.None());
+    }
+    let library: std::path::PathBuf =
+        crate::pyconv::FromPy::from_py(&library).map_err(crate::error)?;
+    let root = bridge::py_path(&library.to_string_lossy());
+    match write_acf_after_guard(
         appid,
         name,
         installdir,
         buildid,
         depots,
         size_on_disk,
-        &library,
+        &root,
         last_owner,
     )? {
-        Some(path) => Ok(path),
+        Some(path) => crate::pyconv::ToPy::into_py(path, py),
         None => Ok(py.None()),
     }
 }
 
-fn ensure_library_has_app_impl(
-    py: Python<'_>,
-    library: &Bound<'_, PyAny>,
-    appid: i64,
-) -> PyResult<bool> {
-    let pathlib = py.import("pathlib")?;
-    let path = pathlib
-        .getattr("Path")?
-        .call1((library,))?
-        .call_method1("joinpath", ("steamapps",))?
-        .call_method1("joinpath", ("libraryfolders.vdf",))?;
-    let wanted: String = library.str()?.extract()?;
+fn ensure_library_has_app_impl(library: &str, appid: i64) -> PyResult<bool> {
+    let root = bridge::py_path(library);
+    let path = bridge::join(&bridge::join(&root, "steamapps"), "libraryfolders.vdf");
     let mut tree_json = serde_json::json!({});
-    let is_file = match path.call_method0("is_file") {
-        Ok(value) => value.extract::<bool>().unwrap_or(false),
-        Err(err) => {
-            if err_is(py, &err, "builtins", "OSError") {
-                false
-            } else {
-                return Err(err);
-            }
-        }
-    };
-    if is_file {
-        let read: PyResult<serde_json::Value> = (|| {
-            let kwargs = pyo3::types::PyDict::new(py);
-            kwargs.set_item("encoding", "utf-8")?;
-            kwargs.set_item("errors", "replace")?;
-            let text = path.call_method("read_text", (), Some(&kwargs))?;
-            let tree = py.import("vdf")?.getattr("loads")?.call1((text,))?;
-            crate::pyconv::FromPy::from_py(&tree).map_err(crate::error)
-        })();
-        match read {
-            Ok(value) => tree_json = value,
-            Err(err)
-                if err_is(py, &err, "builtins", "OSError")
-                    || err_is(py, &err, "builtins", "ValueError") => {}
-            Err(err) => return Err(err),
-        }
+    let is_file = std::fs::metadata(&path)
+        .map(|meta| meta.is_file())
+        .unwrap_or(false);
+    if is_file
+        && let Ok(raw) = std::fs::read(&path)
+        && let Ok(tree) = bridge::vdf_loads(&String::from_utf8_lossy(&raw))
+    {
+        tree_json = tree;
     }
-    let outcome = port::ensure_library_has_app(wanted, appid, tree_json).map_err(crate::error)?;
+    let outcome = port::ensure_library_has_app(root, appid, tree_json).map_err(crate::error)?;
     if outcome.get("action").and_then(|v| v.as_str()) == Some("return") {
         return Ok(outcome
             .get("value")
@@ -691,45 +1446,33 @@ fn ensure_library_has_app_impl(
             .unwrap_or(false));
     }
     if let Some(note) = outcome.get("added_note").and_then(|v| v.as_str()) {
-        log_note(py, note)?;
+        log_note(note);
     }
     let content = outcome
         .get("content")
         .and_then(|v| v.as_str())
         .unwrap_or_default()
         .to_string();
-    let safepath = py.import("safepath")?;
-    let parent = path.getattr("parent")?;
-    let path_text: String = path.str()?.extract()?;
+    let parent = bridge::parent_text(&path);
     for step in 0..2 {
         let result = if step == 0 {
-            safepath.getattr("makedirs")?.call1((library, &parent))
+            bridge::makedirs(library, &parent)
         } else {
-            safepath
-                .getattr("write_text")?
-                .call1((library, &path, &content))
+            bridge::write_text(library, &path, &content)
         };
         if let Err(err) = result {
-            if err_is(py, &err, "safepath", "Outside") {
-                log_warn(py, &err_text(py, &err)?)?;
-                return Ok(false);
+            match err {
+                bridge::SafeError::Outside(message) => log_warn(&message),
+                other => log_warn(&format!(
+                    "could not update {path}: {} -- Steam will not show the game until that file names this library",
+                    other.message()
+                )),
             }
-            if err_is(py, &err, "builtins", "OSError") || err_is(py, &err, "builtins", "ValueError")
-            {
-                log_warn(
-                    py,
-                    &format!(
-                        "could not update {path_text}: {} -- Steam will not show the game until that file names this library",
-                        err_text(py, &err)?
-                    ),
-                )?;
-                return Ok(false);
-            }
-            return Err(err);
+            return Ok(false);
         }
     }
     if let Some(note) = outcome.get("registered_note").and_then(|v| v.as_str()) {
-        log_note(py, note)?;
+        log_note(note);
     }
     Ok(true)
 }
@@ -737,54 +1480,14 @@ fn ensure_library_has_app_impl(
 /// `ensure_library_has_app`.
 #[pyfunction]
 #[pyo3(name = "ensure_library_has_app", signature = (library, appid))]
-fn ensure_library_has_app_py(
-    py: Python<'_>,
-    library: Bound<'_, PyAny>,
-    appid: i64,
-) -> PyResult<bool> {
-    ensure_library_has_app_impl(py, &library, appid)
+fn ensure_library_has_app_py(library: Bound<'_, PyAny>, appid: i64) -> PyResult<bool> {
+    let library: std::path::PathBuf =
+        crate::pyconv::FromPy::from_py(&library).map_err(crate::error)?;
+    ensure_library_has_app_impl(&library.to_string_lossy(), appid)
 }
 
-fn last_owner_impl(py: Python<'_>, hint: &str) -> PyResult<String> {
-    let depotkeys = py.import("depotkeys")?;
-    let found = depotkeys.getattr("find_config_vdf")?.call1((hint,))?;
-    let mut tree = serde_json::Value::Null;
-    if !found.is_none() {
-        let bytes = match found.call_method0("read_bytes") {
-            Ok(value) => Some(value),
-            Err(err) => {
-                if err_is(py, &err, "builtins", "OSError") {
-                    None
-                } else {
-                    return Err(err);
-                }
-            }
-        };
-        if let Some(obj) = bytes {
-            let raw = obj.cast::<pyo3::types::PyBytes>()?.as_bytes().to_vec();
-            let binary = raw[..raw.len().min(4096)].contains(&0);
-            let parsed: PyResult<Bound<'_, PyAny>> = (|| {
-                let vdf = py.import("vdf")?;
-                if binary {
-                    vdf.getattr("loads_binary")?
-                        .call1((pyo3::types::PyBytes::new(py, &raw),))
-                } else {
-                    let text = pyo3::types::PyBytes::new(py, &raw)
-                        .call_method1("decode", ("utf-8", "replace"))?;
-                    vdf.getattr("loads")?.call1((text,))
-                }
-            })();
-            match parsed {
-                Ok(tree_obj) => {
-                    tree = crate::pyconv::FromPy::from_py(&tree_obj).map_err(crate::error)?;
-                }
-                Err(err)
-                    if err_is(py, &err, "builtins", "OSError")
-                        || err_is(py, &err, "builtins", "ValueError") => {}
-                Err(err) => return Err(err),
-            }
-        }
-    }
+fn last_owner_impl(hint: &str) -> PyResult<String> {
+    let tree = bridge::config_tree(hint);
     port::last_owner(serde_json::json!({"tree": tree})).map_err(crate::error)
 }
 
@@ -792,17 +1495,15 @@ fn last_owner_impl(py: Python<'_>, hint: &str) -> PyResult<String> {
 #[pyfunction]
 #[pyo3(name = "last_owner", signature = (config_vdf=String::from("")))]
 fn last_owner_py(
-    py: Python<'_>,
     #[pyo3(from_py_with = crate::py_str::one_config_vdf)] config_vdf: String,
 ) -> PyResult<String> {
-    last_owner_impl(py, &config_vdf)
+    last_owner_impl(&config_vdf)
 }
 
 /// `emit_library`.
 #[pyfunction]
 #[pyo3(name = "emit_library", signature = (plan, dest, library=None, steam_root=None))]
 fn emit_library_py(
-    py: Python<'_>,
     plan: Bound<'_, PyAny>,
     dest: Bound<'_, PyAny>,
     library: Option<Bound<'_, PyAny>>,
@@ -850,27 +1551,23 @@ fn emit_library_py(
         .and_then(|v| v.as_str())
         .unwrap_or_default()
         .to_string();
-    let library_obj = py
-        .import("pathlib")?
-        .getattr("Path")?
-        .call1((library_path,))?;
-    let written = ensure_library_has_app_impl(py, &library_obj, appid)?;
-    let owner = last_owner_impl(py, "")?;
-    let acf = write_acf_impl(
-        py,
+    let root = bridge::py_path(&library_path);
+    let written = ensure_library_has_app_impl(&root, appid)?;
+    let owner = last_owner_impl("")?;
+    let acf = write_acf_checked(
         appid,
         name,
         installdir,
         "0".to_string(),
         depots,
         total_size,
-        &library_obj,
+        &root,
         owner,
     )?;
     let _ = written;
     match acf {
         None => Ok("library registered, ACF not written".to_string()),
-        Some(path) => path.bind(py).str()?.extract::<String>(),
+        Some(path) => Ok(path.to_string_lossy().into_owned()),
     }
 }
 
