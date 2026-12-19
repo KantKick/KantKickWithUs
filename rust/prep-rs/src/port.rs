@@ -1366,21 +1366,6 @@ fn path_of(value: &Value) -> String {
     }
 }
 
-fn exe_attr_flag(exe: &Value, name: &str) -> bool {
-    exe.get("attrs")
-        .and_then(Value::as_object)
-        .and_then(|attrs| attrs.get(name))
-        .map(|value| match value {
-            Value::Bool(flag) => *flag,
-            Value::String(text) => !text.is_empty(),
-            Value::Array(items) => !items.is_empty(),
-            Value::Number(n) => n.as_i64().unwrap_or(0) != 0,
-            Value::Null => false,
-            Value::Object(map) => !map.is_empty(),
-        })
-        .unwrap_or(false)
-}
-
 fn exe_attr_text(exe: &Value, name: &str) -> String {
     exe.get("attrs")
         .and_then(Value::as_object)
@@ -1466,74 +1451,6 @@ fn exe_describe(exe: &Value) -> String {
         bits.push("nothing needed".to_string());
     }
     bits.join("; ")
-}
-
-fn scan_facts(
-    scan: &Value,
-) -> Result<
-    (
-        Vec<String>,
-        bool,
-        bool,
-        bool,
-        bool,
-        usize,
-        Vec<String>,
-        Vec<String>,
-        Vec<String>,
-    ),
-    String,
-> {
-    let attrs = scan_attrs_all(scan)?;
-    let exes = attr_list(&attrs, "exes");
-    let api_files = attr_list(&attrs, "api_files");
-    let client_files = attr_list(&attrs, "client_files");
-    let mut packed = Vec::new();
-    let mut needs_api = false;
-    let mut needs_client = false;
-    let mut bind_only = 0usize;
-    for exe in exes {
-        if !exe_attr_text(exe, "variant").is_empty() {
-            packed.push(exe_attr_text(exe, "path"));
-        }
-        if !exe_attr_names(exe, "api_dlls").is_empty() {
-            needs_api = true;
-        }
-        if !exe_attr_names(exe, "client_dlls").is_empty() {
-            needs_client = true;
-        }
-        let bind = exe
-            .get("attrs")
-            .and_then(Value::as_object)
-            .and_then(|a| a.get("bind"))
-            .is_some_and(Value::is_boolean)
-            && exe
-                .get("attrs")
-                .and_then(Value::as_object)
-                .and_then(|a| a.get("bind"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-        if bind && exe_attr_text(exe, "variant").is_empty() {
-            bind_only += 1;
-        }
-    }
-    let api: Vec<String> = api_files.iter().map(path_of).collect();
-    let client: Vec<String> = client_files.iter().map(path_of).collect();
-    let wants_api = needs_api || !api.is_empty();
-    let wants_client = needs_client || !client.is_empty();
-    let loaded = !api.is_empty() && !needs_api;
-    let unreadable = attrs.get("unreadable").and_then(Value::as_i64).unwrap_or(0) as usize;
-    Ok((
-        packed,
-        wants_api,
-        wants_client,
-        needs_api,
-        needs_client,
-        unreadable,
-        api,
-        client,
-        vec![loaded.to_string()],
-    ))
 }
 
 /// Port of `Scan.verdict` (`prep.py:953`).

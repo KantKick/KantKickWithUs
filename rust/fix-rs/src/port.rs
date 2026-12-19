@@ -2,6 +2,7 @@
 //! time.
 
 #![forbid(unsafe_code)]
+#![allow(dead_code)]
 
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -1033,13 +1034,16 @@ fn finish_game(
     reason: &str,
 ) -> Result<Value, String> {
     let mut log: Vec<String> = full_log.to_vec();
-    if state == "patched" && ok && !opts.restore && (!emulated.is_empty() || !unpacked.is_empty()) {
-        if let Err(error) = attribution_rs::port::write(Value::String(root.to_string())) {
-            log.push(format!(
-                "  ! could not write a {} credit: {error}",
-                "Zakuinfo.txt"
-            ));
-        }
+    if state == "patched"
+        && ok
+        && !opts.restore
+        && (!emulated.is_empty() || !unpacked.is_empty())
+        && let Err(error) = attribution_rs::port::write(Value::String(root.to_string()))
+    {
+        log.push(format!(
+            "  ! could not write a {} credit: {error}",
+            "Zakuinfo.txt"
+        ));
     }
     let has_journal = match fixjournal_rs::port::read(Value::String(root.to_string())) {
         Ok(Value::Object(map)) => !map.is_empty(),

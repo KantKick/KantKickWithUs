@@ -6,12 +6,13 @@
 //! back into the Python original.
 
 #![forbid(unsafe_code)]
+#![allow(dead_code)]
 
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Stdio}; // SPAWNS: the original runs Steamless.CLI.exe via subprocess.run
 use std::time::{Duration, Instant};
 
 const BACKUP_SUFFIX: &str = ".steamstub.bak";
@@ -465,7 +466,7 @@ fn run_steamless(
     let mut argv: Vec<String> = vec![cli.to_string()];
     argv.extend(FLAGS.iter().map(|flag| (*flag).to_string()));
     argv.push(target.to_string());
-    let mut command = Command::new(cli);
+    let mut command = Command::new(cli); // SPAWNS: runs Steamless.CLI.exe like the original subprocess.run
     command.args(&argv[1..]);
     command.current_dir(engine_dir);
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -651,7 +652,7 @@ pub fn unpack_native(exe_path: &str, engine: &str, log: &mut Vec<String>) -> Res
     let before_variant = attr_str(before_attrs, "variant");
     journal_record(
         &parent,
-        &[backup_name.clone()],
+        std::slice::from_ref(&backup_name),
         &[(
             "steamstub",
             json!({
@@ -754,7 +755,7 @@ pub fn unpack_directory(
             .and_then(|map| map.get("attrs"))
             .and_then(Value::as_object)
             .and_then(|attrs| attrs.get("path"))
-            .map(|value| path_text(value))
+            .map(path_text)
             .transpose()?
             .unwrap_or_default();
         results.push(unpack(Value::String(path), engine.clone(), emit.clone())?);

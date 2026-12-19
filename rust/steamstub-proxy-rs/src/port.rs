@@ -1,6 +1,7 @@
 //! The Rust port of `steamstub_proxy.py`.
 
 #![forbid(unsafe_code)]
+#![allow(dead_code)]
 
 use serde_json::{Map, Value};
 use std::fs;
