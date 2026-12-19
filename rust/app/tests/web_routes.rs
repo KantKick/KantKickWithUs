@@ -208,6 +208,10 @@ fn credential_route_stores_fixauth_shape_and_clears() {
     assert!(saved["stored"].is_number());
     let raw = fs::read_to_string(&token_file).unwrap();
     assert!(raw.contains("\n \""), "credential file must use indent=1: {raw:?}");
+    #[cfg(windows)]
+    assert!(raw.contains("\r\n \""), "fixauth text mode writes CRLF on Windows: {raw:?}");
+    #[cfg(not(windows))]
+    assert!(!raw.contains('\r'), "fixauth text mode keeps LF on unix: {raw:?}");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -422,6 +426,13 @@ fn library_post_route_validates_and_appends() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 1);
     let entry: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+    assert!(
+        lines[0].starts_with(
+            r#"{"appid": 0, "branch": "", "build_source": "none", "buildid": 0, "depots": [], "dest": "game", "fetched_at": ""#
+        ),
+        "library.append writes Python json.dumps(sort_keys=True) layout: {}",
+        lines[0]
+    );
     assert_eq!(entry["version"], serde_json::json!(1));
     assert_eq!(entry["appid"], serde_json::json!(0));
     assert_eq!(entry["name"], serde_json::json!("game"));

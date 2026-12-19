@@ -9,7 +9,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::data::{CREDENTIAL_NAMES, CREDENTIALS, EXIT_NEEDS_ATTENTION, fix_sources_json, kinds_json, now_rfc3339, py_repr, upload_hosts};
@@ -120,28 +119,12 @@ impl Server {
         2
     }
 
-    pub fn auth_dir_path(&self) -> PathBuf {
+    fn auth_dir_arg(&self) -> Value {
         if self.auth_dir.as_os_str().is_empty() {
-            home_dir().join(".local").join("share").join("zaku")
+            Value::Null
         } else {
-            self.auth_dir.clone()
+            Value::String(self.auth_dir.to_string_lossy().into_owned())
         }
-    }
-
-    fn read_auth_json(&self, file: &str) -> Option<Value> {
-        let path = self.auth_dir_path().join(file);
-        let text = fs::read_to_string(path).ok()?;
-        serde_json::from_str::<Value>(&text).ok()
-    }
-
-    fn file_value(&self, file: &str) -> String {
-        self.file_key(file, "value")
-    }
-
-    fn file_key(&self, file: &str, key: &str) -> String {
-        self.read_auth_json(file)
-            .and_then(|v| v.get(key).and_then(Value::as_str).map(|s| s.trim().to_string()))
-            .unwrap_or_default()
     }
 
     pub fn status(&self) -> Value {
@@ -179,7 +162,7 @@ impl Server {
         if !env.is_empty() {
             return env;
         }
-        self.file_value("ryuu-key")
+        fixauth_rs::port::load_ryuu_key(self.auth_dir_arg()).unwrap_or_default()
     }
 
     pub fn hubcap_key(&self) -> String {
@@ -187,7 +170,7 @@ impl Server {
         if !env.is_empty() {
             return env;
         }
-        self.file_value("hubcap-key")
+        fixauth_rs::port::load_hubcap_key(self.auth_dir_arg()).unwrap_or_default()
     }
 
     pub fn upload_token(&self) -> String {
@@ -195,28 +178,36 @@ impl Server {
         if !env.is_empty() {
             return env;
         }
-        self.file_value("upload-token")
+        fixauth_rs::port::load_upload_token(self.auth_dir_arg()).unwrap_or_default()
     }
 
-    fn lua_pasted(&self) -> String {
-        // `fixauth.store_lua_token` stores the pasted token under `token`, not `value`.
-        self.file_key("luatools-token.json", "token")
+    fn session_attr(marker: &Value, key: &str) -> String {
+        marker
+            .get("attrs")
+            .and_then(|attrs| attrs.get(key))
+            .and_then(Value::as_str)
+            .map(py_strip)
+            .unwrap_or_default()
     }
 
     fn lua_session_access(&self) -> String {
-        self.read_auth_json("luatools-session.json")
-            .and_then(|v| v.get("access").and_then(Value::as_str).map(|s| s.to_string()))
-            .unwrap_or_default()
+        let marker = fixauth_rs::port::load_lua(self.auth_dir_arg()).unwrap_or(Value::Null);
+        Self::session_attr(&marker, "access")
     }
 
     pub fn credential_ready(&self, service: &str) -> bool {
         match service {
             "lua" => {
                 !env_trimmed("ZY_FIXES_TOKEN").is_empty()
-                    || !self.lua_pasted().is_empty()
+                    || !fixauth_rs::port::load_lua_token(self.auth_dir_arg())
+                        .unwrap_or_default()
+                        .is_empty()
                     || !self.lua_session_access().is_empty()
             }
-            "ryuu_cookie" => !self.file_value("ryuu-session").is_empty(),
+            "ryuu_cookie" => {
+                let marker = fixauth_rs::port::load(self.auth_dir_arg()).unwrap_or(Value::Null);
+                !Self::session_attr(&marker, "value").is_empty()
+            }
             "ryuu_key" => !self.ryuu_key().is_empty(),
             "hubcap" => !self.hubcap_key().is_empty(),
             "upload" => !self.upload_token().is_empty(),
@@ -266,63 +257,49 @@ impl Server {
         if !CREDENTIALS.iter().any(|(id, _, _, _)| *id == service) {
             return Err(self.unknown_credential(service));
         }
-        let pasted = value.trim();
+        let pasted = py_strip(value);
         if pasted.is_empty() {
             return Err("no value given".to_string());
         }
-        let dir = self.auth_dir_path();
-        let payload = match service {
-            "lua" => json!({"token": pasted, "stored": unix_now()}),
-            "ryuu_cookie" => json!({"value": pasted, "origin": "ryuu", "stored": unix_now(), "expires": 0.0}),
-            _ => json!({"value": pasted, "stored": unix_now()}),
-        };
-        let file = match service {
-            "lua" => "luatools-token.json",
-            "ryuu_cookie" => "ryuu-session",
-            "ryuu_key" => "ryuu-key",
-            "hubcap" => "hubcap-key",
-            "upload" => "upload-token",
+        let dir = self.auth_dir_arg();
+        let written = match service {
+            "lua" => fixauth_rs::port::store_lua_token(pasted, dir).map(|_| ()),
+            "ryuu_cookie" => {
+                fixauth_rs::port::store(pasted, "ryuu".to_string(), dir, 0.0).map(|_| ())
+            }
+            "ryuu_key" => fixauth_rs::port::store_ryuu_key(pasted, dir).map(|_| ()),
+            "hubcap" => fixauth_rs::port::store_hubcap_key(pasted, dir).map(|_| ()),
+            "upload" => fixauth_rs::port::store_upload_token(pasted, dir).map(|_| ()),
             _ => return Err(self.unknown_credential(service)),
         };
-        if let Err(exc) = fs::create_dir_all(&dir) {
-            return Err(format!("could not write {}: {exc}", dir.join(file).display()));
-        }
-        if let Err(exc) = write_credential(&dir.join(file), &payload) {
-            return Err(format!("could not write {}: {exc}", dir.join(file).display()));
-        }
+        written.map_err(|exc| strip_exception(&exc))?;
         Ok(json!({"stored": true, "service": service, "credentials": self.credentials()}))
     }
 
     pub fn clear_credential(&self, service: &str) -> Result<Value, String> {
-        let file = match service {
-            "lua" => "luatools-token.json",
-            "ryuu_cookie" => "ryuu-session",
-            "ryuu_key" => "ryuu-key",
-            "hubcap" => "hubcap-key",
-            "upload" => "upload-token",
+        let dir = self.auth_dir_arg();
+        let outcome = match service {
+            "lua" => fixauth_rs::port::drop_lua_token(dir),
+            "ryuu_cookie" => fixauth_rs::port::logout(dir),
+            "ryuu_key" => fixauth_rs::port::drop_ryuu_key(dir),
+            "hubcap" => fixauth_rs::port::drop_hubcap_key(dir),
+            "upload" => fixauth_rs::port::drop_upload_token(dir),
             _ => return Err(self.unknown_credential(service)),
         };
-        let path = self.auth_dir_path().join(file);
-        let removed = match fs::remove_file(&path) {
-            Ok(()) => true,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
-            Err(e) => return Err(format!("{} could not be removed: {e}", path.display())),
-        };
+        let removed = outcome.map_err(|exc| strip_exception(&exc))?;
         Ok(json!({"removed": removed, "service": service, "credentials": self.credentials()}))
     }
 
     // -- library ---------------------------------------------------------
 
-    pub fn library_dir(&self) -> PathBuf {
-        let override_dir = env_trimmed("ZAKURO_LIBRARY_DIR");
-        if !override_dir.is_empty() {
-            return PathBuf::from(expanduser(&override_dir));
-        }
-        home_dir().join(".local").join("share").join("zaku")
-    }
-
     pub fn library_file(&self) -> PathBuf {
-        self.library_dir().join("library.jsonl")
+        library_rs::port::path().unwrap_or_else(|_| {
+            home_dir()
+                .join(".local")
+                .join("share")
+                .join("zaku")
+                .join("library.jsonl")
+        })
     }
 
     pub fn library_entries(&self) -> Vec<Value> {
@@ -392,39 +369,25 @@ impl Server {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let entry = json!({
-            "version": 1,
-            "appid": 0,
-            "name": name,
-            "dest": expanded,
-            "branch": "",
-            "fetched_at": now_rfc3339(),
-            "tool_version": "added by hand",
-            "size_on_disk": 0,
-            "transferred": 0,
-            "key_origins": {},
-            "depots": [],
-            "buildid": 0,
-            "build_source": "none",
-            "fix": {},
-            "status": {},
+            "$object": "Entry",
+            "attrs": {
+                "appid": 0,
+                "name": name,
+                "dest": expanded,
+                "branch": "",
+                "fetched_at": now_rfc3339(),
+                "tool_version": "added by hand",
+                "size_on_disk": 0,
+                "transferred": 0,
+                "key_origins": {},
+                "depots": [],
+                "buildid": 0,
+                "build_source": "none",
+                "fix": {},
+                "status": {},
+            }
         });
-        let file = self.library_file();
-        if let Some(parent) = file.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        use std::io::Write;
-        let mut f = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&file)
-            .map_err(|e| format!("could not write {}: {e}", file.display()))?;
-        writeln!(f, "{}", serde_json::to_string(&entry).unwrap_or_default())
-            .map_err(|e| format!("could not write {}: {e}", file.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(&file, fs::Permissions::from_mode(0o600));
-        }
+        library_rs::port::append(entry).map_err(|exc| strip_exception(&exc))?;
         Ok(json!({"added": name, "dest": expanded}))
     }
 
@@ -468,28 +431,29 @@ impl Server {
     }
 }
 
-/// `fixauth`'s credential files: `json.dumps(payload, indent=1)` and mode 0600.
-fn write_credential(path: &Path, payload: &Value) -> std::io::Result<()> {
-    let mut out = Vec::new();
-    let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    payload
-        .serialize(&mut serializer)
-        .map_err(std::io::Error::other)?;
-    fs::write(path, out)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
-    }
-    Ok(())
+/// Python `str.strip()`: whitespace plus the ASCII separators `1c`..`1f`.
+fn py_strip(text: &str) -> String {
+    text.trim_matches(|ch: char| ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}'))
+        .to_string()
 }
 
-fn unix_now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs_f64())
-        .unwrap_or(0.0)
+/// Port errors carry the Python class name; routes return `str(exc)`.
+fn strip_exception(message: &str) -> String {
+    for prefix in [
+        "ValueError: ",
+        "OSError: ",
+        "PermissionError: ",
+        "FileNotFoundError: ",
+        "TypeError: ",
+        "AttributeError: ",
+        "UnicodeEncodeError: ",
+        "LookupError: ",
+    ] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            return rest.to_string();
+        }
+    }
+    message.to_string()
 }
 
 /// The exit-message suffix `_work` appends when a run exits 1.
