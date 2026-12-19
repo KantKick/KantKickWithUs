@@ -38,6 +38,15 @@ impl crate::pyconv::ToPy for Span {
     }
 }
 
+#[cfg(not(feature = "python-module"))]
+impl crate::pyconv::ToPy for Span {
+    fn to_py(&self, _py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
+        Err(pyo3::exceptions::PyRuntimeError::new_err(
+            "Span needs the Python parallel class",
+        ))
+    }
+}
+
 /// Port of `retry_delay` (`parallel.py:90`).
 pub fn retry_delay(tries: i64) -> Result<f64, String> {
     let exp = tries.saturating_sub(1).max(0);

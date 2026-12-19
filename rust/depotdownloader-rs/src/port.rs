@@ -571,7 +571,7 @@ fn read_credentials() -> (String, String) {
     }
 }
 
-struct VersionInfo {
+pub struct VersionInfo {
     raw: String,
     fork: bool,
     known: bool,
@@ -1168,7 +1168,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const PROBE_TIMEOUT_SECS: u64 = 25;
 const STUCK_TIMEOUT_SECS: u64 = 120;
 const CANCEL_POLL_MS: u64 = 250;
 const REQUIRED_DOTNET: i64 = 9;
@@ -1277,9 +1276,7 @@ pub fn locate(explicit: &str) -> Result<PathBuf, String> {
             return Ok(found);
         }
     }
-    Err(format!(
-        "DepotDownloaderMissing: DepotDownloader not found. Install it with `zaku steamcmd install --with-depotdownloader`, or point --depotdownloader / ZC_DEPOTDOWNLOADER at the binary."
-    ))
+    Err("DepotDownloaderMissing: DepotDownloader not found. Install it with `zaku steamcmd install --with-depotdownloader`, or point --depotdownloader / ZC_DEPOTDOWNLOADER at the binary.".to_string())
 }
 
 /// Port of `locate_any` (`depotdownloader.py:654`): the argv prefix to run.
@@ -1344,14 +1341,14 @@ fn probe_flags(prefix: &[String]) -> Vec<String> {
         if !path.is_file() {
             continue;
         }
-        if let Ok(value) = flags_in_binary(path) {
-            if let Some(items) = value.as_array() {
-                for item in items {
-                    if let Some(text) = item.as_str()
-                        && !found.iter().any(|f| f == text)
-                    {
-                        found.push(text.to_string());
-                    }
+        if let Ok(value) = flags_in_binary(path)
+            && let Some(items) = value.as_array()
+        {
+            for item in items {
+                if let Some(text) = item.as_str()
+                    && !found.iter().any(|f| f == text)
+                {
+                    found.push(text.to_string());
                 }
             }
         }
@@ -1447,8 +1444,8 @@ pub fn installed_version(exe: Option<Vec<String>>) -> String {
     if first.is_empty() {
         return String::new();
     }
-    let token = first.split_whitespace().next().unwrap_or("").to_string();
-    token
+
+    first.split_whitespace().next().unwrap_or("").to_string()
 }
 
 /// Port of `write_keys_file` (`depotdownloader.py:797`).
@@ -1605,14 +1602,12 @@ pub fn run_child(
     let stopped = Arc::new(AtomicBool::new(false));
     let stalled = Arc::new(AtomicBool::new(false));
     let last_activity = Arc::new(Mutex::new(Instant::now()));
-    let cancelled = Arc::new(AtomicBool::new(false));
     let watchdog = {
         let shared = Arc::clone(&shared);
         let stopped = Arc::clone(&stopped);
         let stalled = Arc::clone(&stalled);
         let last_activity = Arc::clone(&last_activity);
         std::thread::spawn(move || {
-            let _ = &cancelled;
             while !stopped.load(Ordering::Relaxed) {
                 let quiet = last_activity
                     .lock()
@@ -1678,7 +1673,6 @@ pub fn run_child(
         callback(size);
     }
     let was_cancelled = code != 0 && cancel.is_some_and(|probe| probe());
-    let _ = &cancelled;
     let was_stalled = stalled.load(Ordering::Relaxed);
     Ok((lines, code, size, was_cancelled, was_stalled))
 }
@@ -2090,6 +2084,7 @@ fn github_asset(api: &str) -> Result<(String, String, String), String> {
         .build();
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
+        .proxy(ureq::Proxy::try_from_env())
         .tls_config(tls)
         .build();
     let agent: ureq::Agent = config.into();
@@ -2148,6 +2143,7 @@ fn fetch_to(url: &str, dest: &Path) -> Result<(), String> {
         .build();
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(300)))
+        .proxy(ureq::Proxy::try_from_env())
         .tls_config(tls)
         .build();
     let agent: ureq::Agent = config.into();
@@ -2162,13 +2158,13 @@ fn fetch_to(url: &str, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn copy_tree_files(staging: &Path, target: &Path, counts: &mut Vec<PathBuf>) -> Result<(), String> {
+fn copy_tree_files(staging: &Path, counts: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = std::fs::read_dir(staging).map_err(|err| format!("OSError: {err}"))?;
     let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
     paths.sort();
     for path in paths {
         if path.is_dir() {
-            copy_tree_files(&path, target, counts)?;
+            copy_tree_files(&path, counts)?;
             continue;
         }
         let low = path
@@ -2213,7 +2209,7 @@ pub fn install(target: Option<PathBuf>, fork: bool) -> Result<PathBuf, String> {
     let staging = work.join("unpacked");
     extract_archive(&archive, &staging)?;
     let mut files: Vec<PathBuf> = Vec::new();
-    copy_tree_files(&staging, &target, &mut files)?;
+    copy_tree_files(&staging, &mut files)?;
     let mut core: Vec<PathBuf> = Vec::new();
     let mut deps: Vec<PathBuf> = Vec::new();
     for path in &files {

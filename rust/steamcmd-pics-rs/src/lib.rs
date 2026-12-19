@@ -334,6 +334,7 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
+#[cfg(feature = "python-module")]
 fn python_find_spec(name: &str) -> bool {
     Python::attach(|py| -> PyResult<bool> {
         let util = py.import("importlib.util")?;

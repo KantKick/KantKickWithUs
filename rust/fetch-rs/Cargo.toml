@@ -14,11 +14,7 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 rusty_alloc-api = "2.6"
-cdn-rs = { path = "../cdn-rs", default-features = false }
-gmrc-rs = { path = "../gmrc-rs", default-features = false }
-jobs-rs = { path = "../jobs-rs", default-features = false }
-keys-rs = { path = "../keys-rs", default-features = false }
-steamapi-rs = { path = "../steamapi-rs", default-features = false }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 [features]
 default = ["python-module", "global-allocator"]

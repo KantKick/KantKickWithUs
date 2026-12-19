@@ -1065,6 +1065,7 @@ pub fn single(
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(TIMEOUT)))
             .http_status_as_error(false)
+            .proxy(ureq::Proxy::try_from_env())
             .tls_config(tls)
             .build();
         let agent: ureq::Agent = config.into();

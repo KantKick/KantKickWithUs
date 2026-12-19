@@ -469,105 +469,82 @@ pub fn py_path_str(spec: &str) -> Result<String, String> {
     Python::attach(|py| py_path_str_impl(py, spec))
 }
 
-fn log_line(py: Python<'_>, level: &str, message: &str) {
-    if let Ok(log) = py.import("log") {
-        let _ = log.getattr(level).and_then(|f| f.call1((message,)));
-    }
+fn log_msg(level: &str, message: &str) {
+    let mark = if level == "warn" { "!!" } else { ".." };
+    eprintln!("  {mark} {message}");
 }
 
-fn http_get_py(
-    py: Python<'_>,
-    url: &str,
-    timeout: i64,
-    agent: Option<&str>,
-    retry_after: bool,
-) -> Option<Vec<u8>> {
-    let urllib = py.import("urllib.request").ok()?;
-    let errors = py.import("urllib.error").ok()?;
-    let http_error = errors.getattr("HTTPError").ok()?;
+fn rust_http(url: &str, timeout: i64, agent: Option<&str>, retry_after: bool) -> Option<Vec<u8>> {
+    use std::time::Duration;
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(timeout.max(1) as u64)))
+        .http_status_as_error(false)
+        .proxy(ureq::Proxy::try_from_env())
+        .tls_config(tls)
+        .build();
+    let client: ureq::Agent = config.into();
     let mut waited = false;
     loop {
-        let result = (|| -> PyResult<Option<Vec<u8>>> {
-            let headers = pyo3::types::PyDict::new(py);
-            headers.set_item("User-Agent", agent.unwrap_or(port::USER_AGENT))?;
-            let kwargs = pyo3::types::PyDict::new(py);
-            kwargs.set_item("headers", &headers)?;
-            let request = urllib.getattr("Request")?.call((url,), Some(&kwargs))?;
-            let open_kw = pyo3::types::PyDict::new(py);
-            open_kw.set_item("timeout", timeout)?;
-            let response = urllib
-                .getattr("urlopen")?
-                .call((&request,), Some(&open_kw))?;
-            let body = response
-                .call_method0("read")?
-                .cast_into::<pyo3::types::PyBytes>()?
-                .as_bytes()
-                .to_vec();
-            let _ = response.call_method0("close");
-            Ok(Some(body))
-        })();
-        match result {
-            Ok(body) => return body,
-            Err(error) => {
-                if error.value(py).is_instance(&http_error).unwrap_or(false) {
-                    let code: i64 = error
-                        .value(py)
-                        .getattr("code")
-                        .ok()
-                        .and_then(|c| c.extract::<i64>().ok())
-                        .unwrap_or(0);
-                    if code == 404 || code == 410 {
-                        log_line(py, "note", &format!("{url} -> HTTP {code}"));
-                        return Some(Vec::new());
-                    }
-                    let mut wait = 0i64;
-                    if retry_after && !waited && code == 429 {
-                        let text: Option<String> = error
-                            .value(py)
-                            .getattr("headers")
-                            .ok()
-                            .and_then(|h| h.get_item("Retry-After").ok())
-                            .and_then(|v| v.extract::<String>().ok());
-                        if let Some(text) = text {
-                            let text = text.trim();
-                            if !text.is_empty()
-                                && text.chars().all(|c| c.is_ascii_digit())
-                                && let Ok(n) = text.parse::<i64>()
-                            {
-                                wait = n.min(5);
-                            }
+        let field = client.get(url).header("User-Agent", agent_ua(agent)).call();
+        match field {
+            Ok(mut response) => {
+                let status = response.status().as_u16();
+                if status == 404 || status == 410 {
+                    log_msg("note", &format!("{url} -> HTTP {status}"));
+                    return Some(Vec::new());
+                }
+                if !(200..300).contains(&status) {
+                    if retry_after && !waited && status == 429 {
+                        let header = response
+                            .headers()
+                            .get("Retry-After")
+                            .and_then(|value| value.to_str().ok())
+                            .map(|value| value.to_string());
+                        let wait = header
+                            .as_deref()
+                            .map(str::trim)
+                            .and_then(|text| text.parse::<i64>().ok())
+                            .map(|n| n.min(5))
+                            .unwrap_or(0);
+                        if wait > 0 {
+                            waited = true;
+                            log_msg(
+                                "note",
+                                &format!("{url} -> HTTP 429, waiting {wait}s as it asked"),
+                            );
+                            std::thread::sleep(Duration::from_secs(wait as u64));
+                            continue;
                         }
                     }
-                    if wait > 0 {
-                        waited = true;
-                        log_line(
-                            py,
-                            "note",
-                            &format!("{url} -> HTTP 429, waiting {wait}s as it asked"),
-                        );
-                        if let Ok(time) = py.import("time") {
-                            let _ = time.getattr("sleep").and_then(|f| f.call1((wait,)));
-                        }
-                        continue;
+                    log_msg("warn", &format!("{url} -> HTTP {status}"));
+                    return None;
+                }
+                match response.body_mut().read_to_vec() {
+                    Ok(body) => return Some(body),
+                    Err(err) => {
+                        log_msg("warn", &format!("{url} -> {err}"));
+                        return None;
                     }
-                    log_line(py, "warn", &format!("{url} -> HTTP {code}"));
-                    return None;
                 }
-                if error
-                    .value(py)
-                    .is_instance_of::<pyo3::exceptions::PyOSError>()
-                {
-                    log_line(py, "warn", &format!("{url} -> {error}"));
-                    return None;
-                }
+            }
+            Err(err) => {
+                log_msg("warn", &format!("{url} -> {err}"));
                 return None;
             }
         }
     }
 }
 
+fn agent_ua(agent: Option<&str>) -> &str {
+    agent.unwrap_or(port::USER_AGENT)
+}
+
 fn python_http(url: &str, timeout: i64, agent: Option<&str>, retry_after: bool) -> Option<Vec<u8>> {
-    Python::attach(|py| http_get_py(py, url, timeout, agent, retry_after))
+    let _ = (url, timeout, agent, retry_after);
+    rust_http(url, timeout, agent, retry_after)
 }
 
 #[cfg(feature = "python-module")]

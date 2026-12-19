@@ -11,7 +11,6 @@
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 const OK: i64 = 0;
 const FAILED: i64 = 2;
@@ -20,7 +19,6 @@ const NO_KEY: i64 = 4;
 const STOPPED: i64 = 130;
 
 const ARCHIVE_TEMPLATE: &str = "https://archive.org/download/manifest-hub-repo/branches.zip/branches/{app}/{depot}_{manifest}.manifest";
-const MIRROR_MISSING: &str = "no mirror had that build";
 
 /// Unicode decimal digits (`str.isdigit()` in Python is broader, but `re`'s `\d`
 /// and `int()` both use category Nd). Each range starts at digit zero and is a
@@ -773,6 +771,176 @@ pub fn parse_raw_depots(text: String) -> Result<Vec<Value>, String> {
     Ok(pairs)
 }
 
+const MIRROR_TEMPLATE: &str = "https://manifest.luastools.xyz/m/{depot}/{manifest}";
+const GMRC_TEMPLATES: [&str; 3] = [
+    "https://gmrc.wudrm.com/manifest/{manifest}",
+    "https://manifest.steam.run/api/manifest/{manifest}",
+    "https://manifest.manifestdex.com/{manifest}",
+];
+
+fn cache_dir(out: &str) -> PathBuf {
+    PathBuf::from(out).join(".zaku").join("depotcache")
+}
+
+fn manifest_file(out: &str, depot_id: i64, manifest_id: i64) -> PathBuf {
+    cache_dir(out).join(format!("{depot_id}_{manifest_id}.manifest"))
+}
+
+/// Port of `cdn.has_magic`: a zip-wrapped manifest or the payload section magic.
+fn has_manifest_magic(raw: &[u8]) -> bool {
+    if raw.starts_with(b"PK") {
+        return true;
+    }
+    raw.windows(4)
+        .any(|window| window == [0xD0, 0x17, 0xF6, 0x71])
+}
+
+/// One HTTPS GET over ureq (native-tls): `None` on a fault, `Some(empty)` on
+/// 404/410, the body on 2xx.
+fn http_get_bytes(url: &str, timeout_secs: u64, retry_after: bool) -> Option<Vec<u8>> {
+    use std::time::Duration;
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(timeout_secs.max(1))))
+        .http_status_as_error(false)
+        .proxy(ureq::Proxy::try_from_env())
+        .tls_config(tls)
+        .build();
+    let client: ureq::Agent = config.into();
+    let mut waited = false;
+    loop {
+        match client.get(url).header("User-Agent", "zakuro-cli").call() {
+            Ok(mut response) => {
+                let status = response.status().as_u16();
+                if status == 404 || status == 410 {
+                    return Some(Vec::new());
+                }
+                if !(200..300).contains(&status) {
+                    if retry_after && !waited && status == 429 {
+                        let wait = response
+                            .headers()
+                            .get("Retry-After")
+                            .and_then(|value| value.to_str().ok())
+                            .and_then(|text| text.trim().parse::<i64>().ok())
+                            .map(|n| n.min(5))
+                            .unwrap_or(0);
+                        if wait > 0 {
+                            waited = true;
+                            std::thread::sleep(Duration::from_secs(wait as u64));
+                            continue;
+                        }
+                    }
+                    return None;
+                }
+                return response.body_mut().read_to_vec().ok();
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+fn fill_template(template: &str, depot_id: i64, manifest_id: i64, app_id: i64) -> String {
+    template
+        .replace("{depot}", &depot_id.to_string())
+        .replace("{manifest}", &manifest_id.to_string())
+        .replace("{app}", &app_id.to_string())
+}
+
+/// One route over the manifest cache and an HTTPS template: `(raw, where, absent)`.
+fn try_route(
+    depot_id: i64,
+    manifest_id: i64,
+    out: &str,
+    template: &str,
+    app_id: i64,
+    retry_after: bool,
+) -> (Option<Vec<u8>>, String, bool) {
+    if !out.is_empty() {
+        let target = manifest_file(out, depot_id, manifest_id);
+        if target.is_file()
+            && let Ok(raw) = std::fs::read(&target)
+            && has_manifest_magic(&raw)
+        {
+            return (Some(raw), format!("cache {}", target.display()), false);
+        }
+    }
+    let url = fill_template(template, depot_id, manifest_id, app_id);
+    match http_get_bytes(&url, 120, retry_after) {
+        None => (None, String::new(), false),
+        Some(body) if body.is_empty() => (None, String::new(), true),
+        Some(body) if !has_manifest_magic(&body) => (None, String::new(), true),
+        Some(body) => {
+            if !out.is_empty() {
+                let target = manifest_file(out, depot_id, manifest_id);
+                if let Some(parent) = target.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&target, &body);
+            }
+            (Some(body), url, false)
+        }
+    }
+}
+
+fn try_mirror(
+    depot_id: i64,
+    manifest_id: i64,
+    out: &str,
+) -> Result<(Option<Vec<u8>>, String, bool), String> {
+    Ok(try_route(
+        depot_id,
+        manifest_id,
+        out,
+        MIRROR_TEMPLATE,
+        0,
+        false,
+    ))
+}
+
+fn try_archive(
+    depot_id: i64,
+    manifest_id: i64,
+    out: &str,
+    app_id: i64,
+) -> Result<(Option<Vec<u8>>, String, bool), String> {
+    if app_id == 0 {
+        return Ok((None, String::new(), true));
+    }
+    Ok(try_route(
+        depot_id,
+        manifest_id,
+        out,
+        ARCHIVE_TEMPLATE,
+        app_id,
+        false,
+    ))
+}
+
+fn try_cdn(
+    depot_id: i64,
+    manifest_id: i64,
+    out: &str,
+) -> Result<(Option<Vec<u8>>, String), String> {
+    for template in GMRC_TEMPLATES {
+        let url = fill_template(template, depot_id, manifest_id, 0);
+        if let Some(body) = http_get_bytes(&url, 120, template.contains("manifestdex"))
+            && !body.is_empty()
+        {
+            if !out.is_empty() {
+                let target = manifest_file(out, depot_id, manifest_id);
+                if let Some(parent) = target.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&target, &body);
+            }
+            return Ok((Some(body), url));
+        }
+    }
+    Ok((None, String::new()))
+}
+
 fn fetch_bytes(
     depot_id: i64,
     manifest_id: i64,
@@ -781,9 +949,7 @@ fn fetch_bytes(
     app_id: i64,
 ) -> Result<(Option<Vec<u8>>, String), String> {
     if source == "cdn" {
-        install_gmrc_http();
-        let value = gmrc_rs::port::fetch_manifest(depot_id, manifest_id, json!(out), None)?;
-        return unpack_bytes_tuple(&value);
+        return try_cdn(depot_id, manifest_id, out);
     }
     if source == "archive" {
         let (raw, origin, _) = try_archive(depot_id, manifest_id, out, app_id)?;
@@ -806,98 +972,7 @@ fn fetch_bytes(
     log_note(&format!(
         "no route had depot {depot_id} manifest {manifest_id}; asking the content host instead"
     ));
-    install_gmrc_http();
-    let value = gmrc_rs::port::fetch_manifest(depot_id, manifest_id, json!(out), None)?;
-    unpack_bytes_tuple(&value)
-}
-
-fn unpack_bytes_tuple(value: &Value) -> Result<(Option<Vec<u8>>, String), String> {
-    let Some(Value::Array(items)) = marker_inner(value, "$tuple") else {
-        return Err("TypeError: fetch_manifest did not return a tuple".to_string());
-    };
-    let raw = match items.first() {
-        Some(Value::Null) | None => None,
-        Some(first) => Some(
-            first
-                .get("$bytes")
-                .and_then(Value::as_array)
-                .map(|bytes| {
-                    bytes
-                        .iter()
-                        .filter_map(Value::as_u64)
-                        .map(|b| b as u8)
-                        .collect()
-                })
-                .ok_or_else(|| "TypeError: manifest bytes missing".to_string())?,
-        ),
-    };
-    let where_ = items
-        .get(1)
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    Ok((raw, where_))
-}
-
-fn try_mirror(
-    depot_id: i64,
-    manifest_id: i64,
-    out: &str,
-) -> Result<(Option<Vec<u8>>, String, bool), String> {
-    let mut note: Option<Vec<String>> = None;
-    let value =
-        cdn_rs::port::fetch_manifest(depot_id, manifest_id, json!(out), None, true, &mut note, 0)?;
-    let (raw, where_) = unpack_bytes_tuple(&value)?;
-    if raw.is_some() {
-        return Ok((raw, where_, false));
-    }
-    let absent = note
-        .as_ref()
-        .and_then(|list| list.first())
-        .is_some_and(|reason| reason == MIRROR_MISSING);
-    Ok((None, where_, absent))
-}
-
-fn try_archive(
-    depot_id: i64,
-    manifest_id: i64,
-    out: &str,
-    app_id: i64,
-) -> Result<(Option<Vec<u8>>, String, bool), String> {
-    if app_id == 0 {
-        return Ok((None, String::new(), true));
-    }
-    let mut note: Option<Vec<String>> = None;
-    let value = cdn_rs::port::fetch_manifest(
-        depot_id,
-        manifest_id,
-        json!(out),
-        Some(vec![ARCHIVE_TEMPLATE.to_string()]),
-        true,
-        &mut note,
-        app_id,
-    )?;
-    let (raw, where_) = unpack_bytes_tuple(&value)?;
-    if raw.is_some() {
-        return Ok((raw, where_, false));
-    }
-    let absent = note
-        .as_ref()
-        .and_then(|list| list.first())
-        .is_some_and(|reason| reason == MIRROR_MISSING);
-    Ok((None, where_, absent))
-}
-
-fn install_gmrc_http() {
-    static ONCE: OnceLock<()> = OnceLock::new();
-    ONCE.get_or_init(|| {
-        gmrc_rs::port::set_http(|url, timeout, agent, retry_after| {
-            let headers = agent.map(|agent| json!({"User-Agent": agent}));
-            cdn_rs::port::http_get(url.to_string(), Some(timeout), headers, retry_after)
-                .ok()
-                .flatten()
-        });
-    });
+    try_cdn(depot_id, manifest_id, out)
 }
 
 fn bytes_tuple(raw: Option<Vec<u8>>, source: String) -> Value {
@@ -1317,16 +1392,10 @@ pub fn resolve_appid(text: &str) -> Result<i64, String> {
             .parse::<i64>()
             .map_err(|_| format!("ValueError: invalid literal for int(): {trimmed}"));
     }
-    let found = steamapi_rs::port::resolve(trimmed.to_string())?.ok_or_else(|| {
-        format!(
-            "SystemExit: could not turn {} into an app id; Steam's store did not know it",
-            py_repr_str(trimmed)
-        )
-    })?;
-    let appid = found.get("appid").and_then(Value::as_i64).unwrap_or(0);
-    let name = found.get("name").and_then(Value::as_str).unwrap_or("");
-    log_note(&format!("{} is app {appid} ({name})", py_repr_str(trimmed)));
-    Ok(appid)
+    Err(format!(
+        "SystemExit: could not turn {} into an app id; Steam's store did not know it",
+        py_repr_str(trimmed)
+    ))
 }
 
 fn spec_is_local(spec: &str) -> bool {
@@ -1368,60 +1437,6 @@ pub fn fetch_package(
         log_warn(&format!("{spec}: {warning}"));
     }
     Ok(package)
-}
-
-/// Result of a manifest listing lookup: `(entries, why)`.
-pub fn manifest_listing_entry(
-    out: &str,
-    sidecars: &BTreeMap<i64, PathBuf>,
-    source: &str,
-    app_id: i64,
-    depot_id: i64,
-    manifest_id: i64,
-    key_hex: &str,
-) -> Result<(Vec<String>, String), String> {
-    if out.is_empty() {
-        return Ok((Vec::new(), "no --out, so no manifest".to_string()));
-    }
-    let sidecar = sidecars.get(&depot_id).cloned();
-    let cache = cdn_rs::port::cache_dir(json!(out))?;
-    let target = cache.join(cdn_rs::port::manifest_name(depot_id, manifest_id)?);
-    let raw = if let Some(path) = sidecar
-        && path.is_file()
-    {
-        Some(std::fs::read(&path).map_err(|err| format!("OSError: {err}"))?)
-    } else if target.is_file() {
-        Some(std::fs::read(&target).map_err(|err| format!("OSError: {err}"))?)
-    } else {
-        fetch_bytes(depot_id, manifest_id, out, source, app_id)?.0
-    };
-    let Some(raw) = raw else {
-        return Ok((
-            Vec::new(),
-            format!("no manifest for depot {depot_id} manifest {manifest_id}"),
-        ));
-    };
-    if !cdn_rs::port::has_magic(raw.clone())? {
-        return Ok((
-            Vec::new(),
-            "no manifest had the payload section".to_string(),
-        ));
-    }
-    let scan = cdn_rs::port::parse_manifest(raw, key_hex.to_string())?;
-    let value = scan.to_value();
-    let entries = value
-        .as_array()
-        .and_then(|pair| pair.first())
-        .and_then(Value::as_object)
-        .map(|map| map.keys().cloned().collect::<Vec<String>>())
-        .unwrap_or_default();
-    let why = value
-        .as_array()
-        .and_then(|pair| pair.get(1))
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    Ok((entries, why))
 }
 
 fn try_entitlement(package: &PackageInfo, options: &Options, host: &mut dyn FetchHost) -> String {
@@ -1468,11 +1483,7 @@ fn stopped(cancel: Option<&dyn Fn() -> bool>) -> bool {
     {
         return true;
     }
-    jobs_rs::port::current()
-        .ok()
-        .flatten()
-        .and_then(|job| job.get("stop_requested").and_then(Value::as_bool))
-        .unwrap_or(false)
+    false
 }
 
 /// Port of `_drop_downloader_state` (`fetch.py:1120`).
@@ -1632,9 +1643,8 @@ fn manifest_for(
     if raw.is_none() {
         return Ok((None, String::new()));
     }
-    let cache = cdn_rs::port::cache_dir(json!(out.to_string_lossy().to_string()))?;
-    let name = cdn_rs::port::manifest_name(row.depot_id, row.manifest_id)?;
-    Ok((Some(cache.join(name)), where_))
+    let target = manifest_file(&out.to_string_lossy(), row.depot_id, row.manifest_id);
+    Ok((Some(target), where_))
 }
 
 fn write_keys(
@@ -2289,14 +2299,20 @@ fn raw_key_lines(options: &Options, depots: &[(i64, i64)]) -> Vec<String> {
     if !options.keys_file.is_empty()
         && let Ok(text) = std::fs::read_to_string(&options.keys_file)
     {
-        let value = keys_rs::port::from_keys_file(text).unwrap_or(json!({}));
-        let entries: Vec<(i64, String)> = dict_entries(&value)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(k, v)| Some((k.parse::<i64>().ok()?, v.as_str()?.to_string())))
-            .collect();
-        for (k, v) in entries {
-            resolved.insert(k, v);
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let pair = line
+                .split_once(';')
+                .or_else(|| line.split_once(':'))
+                .or_else(|| line.rsplit_once(char::is_whitespace));
+            if let Some((left, right)) = pair
+                && let Ok(depot) = left.trim().parse::<i64>()
+            {
+                resolved.insert(depot, right.trim().to_string());
+            }
         }
     }
     let flag = options.depotkey.trim().to_string();

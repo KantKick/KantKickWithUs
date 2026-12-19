@@ -40,6 +40,15 @@ impl crate::pyconv::ToPy for ProviderInstance {
     }
 }
 
+#[cfg(not(feature = "python-module"))]
+impl crate::pyconv::ToPy for ProviderInstance {
+    fn to_py(&self, _py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
+        Err(pyo3::exceptions::PyRuntimeError::new_err(
+            "ProviderInstance needs the Python provider classes",
+        ))
+    }
+}
+
 /// Port of `get` (`provider.py:663`).
 ///
 /// `spec` defaults to `""` in the source; an explicit `None` and an omitted argument both mean
