@@ -1,9 +1,8 @@
 # Agent prompts for the zaku Rust migration
 
-Current state (2026-12-18): **46 of 61 original units gated**, 0 switched on,
-`rust/app` replay 53/53 at 0.0% fallback, 22 HTTP oracle cases pass via the Rust web
-server, 2,325 obligation blockers uncovered.
-`rust/MAP.md`, `rust/PORT_MAP.md` and `../RUST-MIGRATION.md` are the source of truth.
+Live state: `rust/MAP.md`, `rust/PORT_MAP.md`, `../RUST-MIGRATION.md` and
+`rust/CREW-SPLIT.md` are the source of truth. Read them at the start of every session;
+do not trust figures copied into prompts or old notes.
 
 Do not give an agent:
 
@@ -31,8 +30,9 @@ Read first: `rust/RULES.md`, `rust/DECISIONS.md`, `rust/MAP.md`, the rows for yo
 - Do not edit `rust/app` (except the scope given in your task), another unit's crate,
   `gate-settings.json`, or shared docs.
 - Do not hand-edit `cases.jsonl`, `known-diffs.jsonl`, `known-failures.txt`, or recorded fixtures.
-- Do not commit or push. Do not run `rust-anything enable`, `rust-anything app wire`, or
-  `rust-anything app lift`. Every port stays switched off until cutover.
+- Commit and push your own work to GitHub (see "Git workflow" below). Do not run
+  `rust-anything enable`, `rust-anything app wire`, or `rust-anything app lift`. Every
+  port stays switched off until cutover.
 - No live network, no real Steam library/config/credentials/user home during record, diff, or
   gate. Use committed fixtures and local stubs.
 - Use `python C:/Users/Mfree/AppData/Local/Temp/opencode/cleansafe.py` before and after every
@@ -40,6 +40,23 @@ Read first: `rust/RULES.md`, `rust/DECISIONS.md`, `rust/MAP.md`, the rows for yo
 - Reset crate fixtures before each `diff`/`gate` as the unit's `MAP.md` note says.
 - Never weaken gate flags or accept new known failures/diffs without the coordinator. Report every
   non-default flag used.
+
+### Git workflow (every worker)
+
+Remote: `origin` = `https://github.com/zzakuro/zaku`, branch `master`. All workers share one
+working tree and one local repo, so each agent stages only its own files.
+
+- When a unit's `gate` passes (or a task's own work is finished), stage only your files:
+  `git add <your crate or files>`. Never run `git add -A` or `git add .`: other owners have
+  edits in the same tree. Do not stage `rust/audit.jsonl` unless the task says so.
+- Commit with a short imperative subject and at most two sentences of body, plain text. Do
+  not add AI, tool or `Co-Authored-By` footers.
+- Push: `git push origin master`. If the push is rejected, do not force-push. Run
+  `git pull --rebase origin master` only when the tree is clean, or report it to the
+  coordinator.
+- Never commit build output (`target/`, `_native.pyd`, `*.log`), never hand-edit recorded
+  cases or fixtures, and never `commit --amend` or force-push a commit already pushed.
+- Report the commit SHA in the task `done` note.
 
 Loop for each unit (use absolute crate paths):
 

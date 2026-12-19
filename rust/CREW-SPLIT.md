@@ -3,11 +3,23 @@
 State at split (2026-12-18): 57 of 72 units ported, 56 of 57 gates passed,
 0 switched on, 30 of 35 CLI commands still answered by Python, `app lift` not started.
 
-Read `AGENT-PROMPTS.md` "Common rules for every agent" first. It applies to every
-worker below: no commits, no `enable`/`wire`/`lift`, no edits to Python originals,
-no live network, `cleansafe.py` around every `diff`/`gate`, reset fixtures per the
-`MAP.md` note, report non-default flags. Shared docs (`rust/*.md`, `rust/*.toml`,
-`RUST-MIGRATION.md`) are edited only by the coordinator (Buffy).
+Read `AGENT-PROMPTS.md` "Common rules for every agent" and its "Git workflow" section
+first. It applies to every worker below: commit and push your own files to GitHub
+(`origin`, branch `master`) when a unit's gate passes, no `enable`/`wire`/`lift`, no edits
+to Python originals, no live network, `cleansafe.py` around every `diff`/`gate`, reset
+fixtures per the `MAP.md` note, report non-default flags. Shared docs (`rust/*.md`,
+`rust/*.toml`, `RUST-MIGRATION.md`) are edited only by the coordinator (Buffy).
+
+Git workflow for every owner:
+
+- One shared working tree. Stage only the files you changed (`git add <paths>`); never
+  `git add -A` or `git add .`. Do not stage `rust/audit.jsonl`.
+- Commit subject: short imperative sentence. Body: at most two sentences. Plain text only;
+  no AI, tool or `Co-Authored-By` footers.
+- Push with `git push origin master` after each passed gate or finished task. If rejected,
+  never force-push; rebase only on a clean tree or report to the coordinator.
+- Never commit `target/`, `_native.pyd`, `*.log`, or edited cases/fixtures. Never amend a
+  pushed commit. Report the commit SHA in your task note.
 
 Each crate below has exactly one owner. Do not edit another owner's crates or
 `rust/app` files outside your scope.
