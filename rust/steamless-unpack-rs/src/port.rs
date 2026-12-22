@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio}; // SPAWNS: the original runs Steamless.CLI.exe via subprocess.run
+use std::process::{Command as Program, Stdio}; // SPAWNS: the original runs Steamless.CLI.exe via subprocess.run
 use std::time::{Duration, Instant};
 
 const BACKUP_SUFFIX: &str = ".steamstub.bak";
@@ -174,15 +174,12 @@ fn join(base: &str, candidate: &str) -> String {
         let (base_drive, base_rest) = split_drive(&base);
         if base_drive.to_lowercase() == cand_drive.to_lowercase() && !base_rest.is_empty() {
             let tail = cand_rest.trim_start_matches('\\');
-            if tail.is_empty() {
-                return base;
-            }
-            let prefix = if base.ends_with('\\') {
-                base.clone()
+            let joined = if tail.is_empty() {
+                format!("{cand_drive}{base_rest}")
             } else {
-                format!("{base}\\")
+                format!("{cand_drive}{}\\{tail}", base_rest.trim_end_matches('\\'))
             };
-            return py_path(&format!("{prefix}{tail}"));
+            return py_path(&joined);
         }
         return candidate;
     }
@@ -466,7 +463,7 @@ fn run_steamless(
     let mut argv: Vec<String> = vec![cli.to_string()];
     argv.extend(FLAGS.iter().map(|flag| (*flag).to_string()));
     argv.push(target.to_string());
-    let mut command = Command::new(cli); // SPAWNS: runs Steamless.CLI.exe like the original subprocess.run
+    let mut command = Program::new(cli); // SPAWNS: runs Steamless.CLI.exe like the original subprocess.run
     command.args(&argv[1..]);
     command.current_dir(engine_dir);
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
