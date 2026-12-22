@@ -10,6 +10,7 @@ mod auth;
 mod common;
 mod config;
 mod csrin;
+mod depotdownloader;
 mod dlm;
 mod entitlement;
 mod fixapply;
@@ -18,6 +19,7 @@ mod library;
 mod luatools;
 mod onlinefix;
 mod probe;
+mod provider;
 mod scan;
 mod upload;
 
@@ -34,6 +36,10 @@ pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
         "csrin" if !sent_to_original("CSRIN") => Some(csrin::run(command, matches)),
         "onlinefix" if !sent_to_original("ONLINEFIX") => Some(onlinefix::run(command, matches)),
         "download" if !sent_to_original("DLM") => Some(dlm::run(command, matches)),
+        "depots" if !sent_to_original("DEPOTDOWNLOADER") => {
+            Some(depotdownloader::run(command, matches))
+        }
+        "provider" if !sent_to_original("PROVIDER") => Some(provider::run(command, matches)),
         "upload" if !sent_to_original("UPLOAD") => Some(upload::run(command, matches)),
         "fixes" if !sent_to_original("FIXRECORD") => Some(fixrecord::run(command, matches)),
         "scan" if !sent_to_original("PREP") => Some(scan::run(command, matches)),

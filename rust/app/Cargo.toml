@@ -30,5 +30,7 @@ entitlement-rs = { path = "../entitlement-rs", default-features = false }
 csrin-rs = { path = "../csrin-rs", default-features = false }
 onlinefix-rs = { path = "../onlinefix-rs", default-features = false }
 dlm-rs = { path = "../dlm-rs", default-features = false }
+depotdownloader-rs = { path = "../depotdownloader-rs", default-features = false }
+provider-rs = { path = "../provider-rs", default-features = false }
 
 [workspace]

@@ -102,6 +102,24 @@
         "download"
       ],
       "switch": "RUST_ANYTHING_UNIT_DLM"
+    },
+    {
+      "name": "depotdownloader",
+      "crate": "depotdownloader-rs",
+      "path": "../depotdownloader-rs",
+      "commands": [
+        "depots"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_DEPOTDOWNLOADER"
+    },
+    {
+      "name": "provider",
+      "crate": "provider-rs",
+      "path": "../provider-rs",
+      "commands": [
+        "provider"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PROVIDER"
     }
   ]
 }
