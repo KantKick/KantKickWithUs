@@ -1384,13 +1384,356 @@ pub trait FetchHost {
     fn probe_depotdownloader(&mut self) -> Vec<String>;
 }
 
-/// Port of `resolve_appid` (`fetch.py:187`).
+/// Store lookup helpers for `resolve_appid`: the same endpoints and parse rules
+/// as `steamapi.resolve`, kept local so `fetch-rs` does not pull another crate
+/// into its size budget.
+const STORE: &str = "https://store.steampowered.com";
+const STORE_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36";
+
+struct StoreAppInfo {
+    appid: i64,
+    name: String,
+    kind: String,
+}
+
+impl StoreAppInfo {
+    fn is_game(&self) -> bool {
+        self.kind.is_empty() || self.kind == "game"
+    }
+}
+
+/// Python `urllib.parse.quote_plus`: spaces become `+`, `_.-~` stay as they are.
+fn store_encode(text: &str) -> String {
+    let mut out = String::new();
+    for &byte in text.as_bytes() {
+        if byte == b' ' {
+            out.push('+');
+        } else if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-' | b'~') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+fn store_get_text(url: &str) -> Option<String> {
+    use std::time::Duration;
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(20)))
+        .http_status_as_error(false)
+        .proxy(ureq::Proxy::try_from_env())
+        .tls_config(tls)
+        .build();
+    let client: ureq::Agent = config.into();
+    let mut response = client
+        .get(url)
+        .header("User-Agent", STORE_USER_AGENT)
+        .header("Accept", "application/json,text/html")
+        .call()
+        .ok()?;
+    if !(200..300).contains(&response.status().as_u16()) {
+        return None;
+    }
+    let bytes = response.body_mut().read_to_vec().ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn store_get_json(url: &str) -> Option<Value> {
+    let body = store_get_text(url)?;
+    if body.is_empty() {
+        return None;
+    }
+    match serde_json::from_str::<Value>(&body) {
+        Ok(Value::Object(map)) => Some(Value::Object(map)),
+        Ok(_) => None,
+        Err(_) => {
+            log_note("store answered with something that is not JSON");
+            None
+        }
+    }
+}
+
+fn store_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(Value::Number(number)) => number.as_f64().is_some_and(|x| x != 0.0),
+        Some(Value::String(text)) => !text.is_empty(),
+        Some(Value::Array(items)) => !items.is_empty(),
+        Some(Value::Object(map)) => !map.is_empty(),
+    }
+}
+
+fn store_str(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The `success` entry out of an `appdetails` response. Steam sometimes answers
+/// under another key, with the real id in `steam_appid`.
+fn store_entry_for(data: &Value, appid: i64) -> Option<Value> {
+    let Value::Object(map) = data else {
+        return None;
+    };
+    if let Some(entry) = map.get(&appid.to_string())
+        && let Value::Object(fields) = entry
+        && store_truthy(fields.get("success"))
+    {
+        return Some(entry.clone());
+    }
+    map.values()
+        .find(|entry| {
+            let Value::Object(fields) = entry else {
+                return false;
+            };
+            store_truthy(fields.get("success"))
+        })
+        .cloned()
+}
+
+fn store_app_from(data: &Value, appid: i64) -> Option<StoreAppInfo> {
+    let entry = store_entry_for(data, appid)?;
+    let Value::Object(fields) = &entry else {
+        return None;
+    };
+    let Some(Value::Object(body)) = fields.get("data") else {
+        return None;
+    };
+    let resolved = match body.get("steam_appid") {
+        Some(value) if store_truthy(Some(value)) => {
+            let raw = store_str(Some(value));
+            raw.parse::<i64>().unwrap_or(appid)
+        }
+        _ => appid,
+    };
+    Some(StoreAppInfo {
+        appid: resolved,
+        name: store_str(body.get("name")),
+        kind: store_str(body.get("type")),
+    })
+}
+
+fn store_app_details(appid: i64) -> Option<StoreAppInfo> {
+    let url = format!("{STORE}/api/appdetails?appids={appid}&filters=basic,price_overview");
+    let data = store_get_json(&url).unwrap_or_else(|| json!({}));
+    store_app_from(&data, appid)
+}
+
+fn store_as_game(appid: i64, fallback_name: &str) -> Option<StoreAppInfo> {
+    let mut info = store_app_details(appid)?;
+    if !info.is_game() {
+        return None;
+    }
+    if info.name.is_empty() && !fallback_name.is_empty() {
+        info.name = fallback_name.to_string();
+    }
+    Some(info)
+}
+
+fn store_from_search(query: &str, limit: i64) -> Vec<StoreAppInfo> {
+    let encoded = format!("term={}&l=en&cc=US", store_encode(query));
+    let url = format!("{STORE}/api/storesearch/?{encoded}");
+    let Some(Value::Object(data)) = store_get_json(&url) else {
+        return Vec::new();
+    };
+    let items = data
+        .get("items")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut results = Vec::new();
+    for entry in items.iter().take((limit.max(0) as usize).saturating_mul(3)) {
+        let Some(object) = entry.as_object() else {
+            continue;
+        };
+        let raw_id = object.get("id");
+        if !store_truthy(raw_id) {
+            continue;
+        }
+        let text = store_str(raw_id);
+        if text.is_empty() || !text.chars().all(|ch| ch.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(number) = text.parse::<i64>() else {
+            continue;
+        };
+        let fallback = store_str(object.get("name"));
+        if let Some(found) = store_as_game(number, &fallback) {
+            results.push(found);
+        }
+        if results.len() as i64 >= limit {
+            break;
+        }
+    }
+    results
+}
+
+fn store_scan_markup(body: &str, prefix: &str, quote: bool) -> Vec<i64> {
+    let bytes = body.as_bytes();
+    let mut found = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(offset) = body.get(cursor..).and_then(|rest| rest.find(prefix)) {
+        let start = cursor + offset + prefix.len();
+        let mut end = start;
+        while let Some(byte) = bytes.get(end)
+            && byte.is_ascii_digit()
+        {
+            end += 1;
+        }
+        let closed = !quote || bytes.get(end).copied() == Some(b'"');
+        if end > start && closed {
+            let digits = body.get(start..end).unwrap_or("");
+            if let Ok(number) = digits.parse::<i64>()
+                && !found.contains(&number)
+            {
+                found.push(number);
+            }
+            cursor = end + usize::from(quote);
+        } else {
+            cursor = cursor + offset + 1;
+        }
+    }
+    found
+}
+
+fn store_appids_from_markup(body: &str) -> Vec<i64> {
+    let found = store_scan_markup(body, "data-ds-appid=\"", true);
+    if !found.is_empty() {
+        return found;
+    }
+    store_scan_markup(body, "/app/", false)
+}
+
+fn store_from_suggest_markup(query: &str, limit: i64) -> Vec<StoreAppInfo> {
+    let encoded = format!("term={}&f=games&cc=US&l=en", store_encode(query));
+    let url = format!("{STORE}/search/suggest?{encoded}");
+    let Some(body) = store_get_text(&url) else {
+        return Vec::new();
+    };
+    if body.is_empty() {
+        return Vec::new();
+    }
+    let cap = (limit.max(0) as usize).saturating_mul(3);
+    let mut candidates: Vec<i64> = Vec::new();
+    let first = body.trim_start().chars().next();
+    if (first.is_none() || matches!(first, Some('{') | Some('[')))
+        && let Ok(Value::Object(data)) = serde_json::from_str::<Value>(&body)
+        && let Some(Value::Array(ids)) = data.get("ids")
+    {
+        for entry in ids.iter().take(cap) {
+            let Some(object) = entry.as_object() else {
+                continue;
+            };
+            let raw = object.get("id");
+            if !store_truthy(raw) {
+                continue;
+            }
+            let text = store_str(raw);
+            if !text.is_empty()
+                && text.chars().all(|ch| ch.is_ascii_digit())
+                && let Ok(number) = text.parse::<i64>()
+            {
+                candidates.push(number);
+            }
+        }
+    }
+    if candidates.is_empty() {
+        candidates = store_appids_from_markup(&body)
+            .into_iter()
+            .take(cap)
+            .collect();
+    }
+    let mut results = Vec::new();
+    for appid in candidates {
+        if let Some(found) = store_as_game(appid, "") {
+            results.push(found);
+        }
+        if results.len() as i64 >= limit {
+            break;
+        }
+    }
+    results
+}
+
+fn store_search(query: &str, limit: i64) -> Vec<StoreAppInfo> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let results = store_from_search(query, limit);
+    if !results.is_empty() {
+        return results;
+    }
+    log_note("store search returned nothing usable; trying the suggest endpoint");
+    store_from_suggest_markup(query, limit)
+}
+
+fn store_resolve(query: &str) -> Option<StoreAppInfo> {
+    let query = query.trim();
+    if query.is_empty() {
+        return None;
+    }
+    if !query.is_empty()
+        && query.chars().all(|ch| ch.is_ascii_digit())
+        && let Ok(appid) = query.parse::<i64>()
+    {
+        match store_app_details(appid) {
+            Some(info) if info.is_game() => return Some(info),
+            Some(info) => {
+                let kind = if info.kind.is_empty() {
+                    "unknown"
+                } else {
+                    info.kind.as_str()
+                };
+                log_warn(&format!("app id {query} is a {kind} entry, not a game"));
+            }
+            None => log_warn(&format!("app id {query} is not on the store")),
+        }
+    }
+    let candidates = store_search(query, 8);
+    if candidates.is_empty() {
+        return None;
+    }
+    for candidate in &candidates {
+        if !candidate.name.is_empty() && candidate.name.to_lowercase() == query.to_lowercase() {
+            return Some(StoreAppInfo {
+                appid: candidate.appid,
+                name: candidate.name.clone(),
+                kind: candidate.kind.clone(),
+            });
+        }
+    }
+    let candidate = candidates.first()?;
+    Some(StoreAppInfo {
+        appid: candidate.appid,
+        name: candidate.name.clone(),
+        kind: candidate.kind.clone(),
+    })
+}
+
+/// Port of `resolve_appid` (`fetch.py:187`), with the store lookup for a name.
 pub fn resolve_appid(text: &str) -> Result<i64, String> {
     let trimmed = text.trim();
     if !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_digit()) {
         return trimmed
             .parse::<i64>()
             .map_err(|_| format!("ValueError: invalid literal for int(): {trimmed}"));
+    }
+    if let Some(found) = store_resolve(trimmed) {
+        log_note(&format!(
+            "{} is app {} ({})",
+            py_repr_str(trimmed),
+            found.appid,
+            found.name
+        ));
+        return Ok(found.appid);
     }
     Err(format!(
         "SystemExit: could not turn {} into an app id; Steam's store did not know it",
