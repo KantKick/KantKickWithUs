@@ -329,33 +329,17 @@ fn http_request(
             error_limit,
         );
     }
-    #[cfg(feature = "python-module")]
-    {
-        python_http(
-            method,
-            url,
-            headers,
-            body,
-            timeout,
-            success_limit,
-            error_limit,
-        )
-    }
-    #[cfg(not(feature = "python-module"))]
-    {
-        native_http(
-            method,
-            url,
-            headers,
-            body,
-            timeout,
-            success_limit,
-            error_limit,
-        )
-    }
+    native_http(
+        method,
+        url,
+        headers,
+        body,
+        timeout,
+        success_limit,
+        error_limit,
+    )
 }
 
-#[cfg(not(feature = "python-module"))]
 fn native_http(
     method: &str,
     url: &str,
@@ -364,6 +348,52 @@ fn native_http(
     timeout: i64,
     success_limit: Option<usize>,
     error_limit: Option<usize>,
+) -> Result<(i64, Vec<u8>), HttpError> {
+    let mut encoded: Vec<(String, Vec<u8>)> = Vec::with_capacity(headers.len());
+    let mut high_bytes = false;
+    for (name, value) in headers {
+        let mut bytes = Vec::with_capacity(value.len());
+        for (position, ch) in value.chars().enumerate() {
+            let code = ch as u32;
+            if code > 0xFF {
+                let shown = if code <= 0xFFFF {
+                    format!("\\u{code:04x}")
+                } else {
+                    format!("\\U{code:08x}")
+                };
+                return Err(HttpError::Other(format!(
+                    "UnicodeEncodeError: 'latin-1' codec can't encode character '{shown}' in position {position}: ordinal not in range(256)"
+                )));
+            }
+            bytes.push(code as u8);
+        }
+        if bytes.iter().any(|byte| *byte >= 0x80) {
+            high_bytes = true;
+        }
+        encoded.push((name.clone(), bytes));
+    }
+    let (status, mut bytes) = if high_bytes {
+        raw_https_request(method, url, &encoded, body, timeout)?
+    } else {
+        ureq_https_request(method, url, &encoded, body, timeout)?
+    };
+    let limit = if (200..300).contains(&status) {
+        success_limit
+    } else {
+        error_limit
+    };
+    if let Some(limit) = limit {
+        bytes.truncate(limit);
+    }
+    Ok((status, bytes))
+}
+
+fn ureq_https_request(
+    method: &str,
+    url: &str,
+    headers: &[(String, Vec<u8>)],
+    body: Option<&[u8]>,
+    timeout: i64,
 ) -> Result<(i64, Vec<u8>), HttpError> {
     use std::time::Duration;
     let tls = ureq::tls::TlsConfig::builder()
@@ -389,7 +419,11 @@ fn native_http(
         .method(parsed_method)
         .uri(url);
     for (name, value) in headers {
-        builder = builder.header(name.as_str(), value.as_str());
+        let header_value = match ureq::http::HeaderValue::from_bytes(value) {
+            Ok(value) => value,
+            Err(error) => return Err(HttpError::Other(format!("ValueError: {error}"))),
+        };
+        builder = builder.header(name.as_str(), header_value);
     }
     let payload = body.map(|bytes| bytes.to_vec()).unwrap_or_default();
     let built = match builder.body(payload) {
@@ -402,142 +436,139 @@ fn native_http(
         Err(error) => return Err(HttpError::Network(error.to_string())),
     };
     let status = i64::from(response.status().as_u16());
-    let mut bytes = match response.body_mut().read_to_vec() {
+    let bytes = match response.body_mut().read_to_vec() {
         Ok(bytes) => bytes,
         Err(error) => return Err(HttpError::Network(error.to_string())),
     };
-    let limit = if (200..300).contains(&status) {
-        success_limit
-    } else {
-        error_limit
-    };
-    if let Some(limit) = limit {
-        bytes.truncate(limit);
-    }
     Ok((status, bytes))
 }
 
-#[cfg(feature = "python-module")]
-fn pyerr_typed(py: pyo3::Python<'_>, error: &pyo3::PyErr) -> String {
-    use pyo3::prelude::*;
-    let value = error.value(py);
-    let name = value
-        .get_type()
-        .name()
-        .map(|name| name.to_string())
-        .unwrap_or_else(|_| "Exception".to_string());
-    let message = value
-        .str()
-        .map(|text| text.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| error.to_string());
-    format!("{name}: {message}")
-}
-
-#[cfg(feature = "python-module")]
-fn python_http(
+fn raw_https_request(
     method: &str,
     url: &str,
-    headers: &[(String, String)],
+    headers: &[(String, Vec<u8>)],
     body: Option<&[u8]>,
     timeout: i64,
-    success_limit: Option<usize>,
-    error_limit: Option<usize>,
 ) -> Result<(i64, Vec<u8>), HttpError> {
-    use pyo3::prelude::*;
-    use pyo3::types::{PyBytes, PyDict};
-
-    Python::attach(|py| {
-        let urllib = py
-            .import("urllib.request")
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        let errors = py
-            .import("urllib.error")
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        let http_error = errors
-            .getattr("HTTPError")
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        let url_error = errors
-            .getattr("URLError")
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-
-        let hdrs = PyDict::new(py);
-        for (key, value) in headers {
-            hdrs.set_item(key, value)
-                .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        }
-        let kwargs = PyDict::new(py);
-        kwargs
-            .set_item("headers", &hdrs)
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        kwargs
-            .set_item("method", method)
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        if let Some(data) = body {
-            kwargs
-                .set_item("data", PyBytes::new(py, data))
-                .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-        }
-        let request = urllib
-            .getattr("Request")
-            .and_then(|function| function.call((url,), Some(&kwargs)))
-            .map_err(|e| HttpError::Other(pyerr_typed(py, &e)))?;
-
-        let open = || -> PyResult<(i64, Vec<u8>)> {
-            let open_kwargs = PyDict::new(py);
-            open_kwargs.set_item("timeout", timeout)?;
-            let response = urllib
-                .getattr("urlopen")?
-                .call((&request,), Some(&open_kwargs))?;
-            let status = response.getattr("status")?.extract::<i64>()?;
-            let body = match success_limit {
-                Some(limit) => response.call_method1("read", (limit,))?,
-                None => response.call_method0("read")?,
-            };
-            let bytes = if body.is_none() {
-                Vec::new()
-            } else {
-                body.cast::<PyBytes>()?.as_bytes().to_vec()
-            };
-            let _ = response.call_method0("close");
-            Ok((status, bytes))
-        };
-
-        match open() {
-            Ok(result) => Ok(result),
-            Err(error) => {
-                let value = error.value(py);
-                if value.is_instance(&http_error).unwrap_or(false) {
-                    let code = value
-                        .getattr("code")
-                        .ok()
-                        .and_then(|code| code.extract::<i64>().ok())
-                        .unwrap_or(0);
-                    let read = || -> PyResult<Vec<u8>> {
-                        let body = match error_limit {
-                            Some(limit) => value.call_method1("read", (limit,))?,
-                            None => value.call_method0("read")?,
-                        };
-                        if body.is_none() {
-                            return Ok(Vec::new());
-                        }
-                        Ok(body.cast::<PyBytes>()?.as_bytes().to_vec())
-                    };
-                    let body = read().unwrap_or_default();
-                    return Ok((code, body));
-                }
-                if value.is_instance(&url_error).unwrap_or(false)
-                    || value.is_instance_of::<pyo3::exceptions::PyOSError>()
-                {
-                    let text = value
-                        .str()
-                        .map(|text| text.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    return Err(HttpError::Network(text));
-                }
-                Err(HttpError::Other(pyerr_typed(py, &error)))
+    use std::io::{Read, Write};
+    use std::net::ToSocketAddrs;
+    use std::time::Duration;
+    let rest = url
+        .strip_prefix("https://")
+        .ok_or_else(|| HttpError::Other(format!("ValueError: unknown url type: {url}")))?;
+    let (authority, path) = match rest.find('/') {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, "/"),
+    };
+    let host = authority.split(':').next().unwrap_or(authority);
+    let port = authority
+        .split_once(':')
+        .and_then(|(_, port)| port.parse::<u16>().ok())
+        .unwrap_or(443);
+    let timeout_dur = (timeout > 0).then(|| Duration::from_secs(timeout as u64));
+    let addr = (host, port)
+        .to_socket_addrs()
+        .map_err(|error| HttpError::Network(error.to_string()))?
+        .next()
+        .ok_or_else(|| HttpError::Network("could not resolve host".to_string()))?;
+    let stream = match timeout_dur {
+        Some(duration) => std::net::TcpStream::connect_timeout(&addr, duration),
+        None => std::net::TcpStream::connect(addr),
+    }
+    .map_err(|error| HttpError::Network(error.to_string()))?;
+    let _ = stream.set_read_timeout(timeout_dur);
+    let _ = stream.set_write_timeout(timeout_dur);
+    let connector = native_tls::TlsConnector::builder()
+        .build()
+        .map_err(|error| HttpError::Network(error.to_string()))?;
+    let mut tls = connector
+        .connect(host, stream)
+        .map_err(|error| HttpError::Network(error.to_string()))?;
+    let mut request = Vec::new();
+    request.extend_from_slice(format!("{method} {path} HTTP/1.1\r\n").as_bytes());
+    request.extend_from_slice(format!("Host: {authority}\r\n").as_bytes());
+    request.extend_from_slice(b"Accept-Encoding: identity\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        request.extend_from_slice(name.as_bytes());
+        request.extend_from_slice(b": ");
+        request.extend_from_slice(value);
+        request.extend_from_slice(b"\r\n");
+    }
+    if let Some(bytes) = body {
+        request.extend_from_slice(format!("Content-Length: {}\r\n", bytes.len()).as_bytes());
+    }
+    request.extend_from_slice(b"\r\n");
+    if let Some(bytes) = body {
+        request.extend_from_slice(bytes);
+    }
+    tls.write_all(&request)
+        .map_err(|error| HttpError::Network(error.to_string()))?;
+    let _ = tls.flush();
+    let mut response = Vec::new();
+    tls.read_to_end(&mut response)
+        .map_err(|error| HttpError::Network(error.to_string()))?;
+    let split = response
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .ok_or_else(|| HttpError::Network("malformed response".to_string()))?;
+    let head = String::from_utf8_lossy(&response[..split]);
+    let mut lines = head.split("\r\n");
+    let status = lines
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse::<i64>().ok())
+        .ok_or_else(|| HttpError::Network("malformed status".to_string()))?;
+    let mut chunked = false;
+    let mut content_length: Option<usize> = None;
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+            let name = name.trim().to_ascii_lowercase();
+            let value = value.trim();
+            if name == "transfer-encoding" && value.to_ascii_lowercase().contains("chunked") {
+                chunked = true;
+            }
+            if name == "content-length" {
+                content_length = value.parse::<usize>().ok();
             }
         }
-    })
+    }
+    let raw_body = &response[split + 4..];
+    let body_bytes = if chunked {
+        decode_chunked(raw_body)?
+    } else if let Some(length) = content_length {
+        raw_body[..raw_body.len().min(length)].to_vec()
+    } else {
+        raw_body.to_vec()
+    };
+    Ok((status, body_bytes))
+}
+
+fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>, HttpError> {
+    let mut out = Vec::new();
+    loop {
+        let line_end = data
+            .windows(2)
+            .position(|window| window == b"\r\n")
+            .ok_or_else(|| HttpError::Network("malformed chunked body".to_string()))?;
+        let size_text = std::str::from_utf8(&data[..line_end])
+            .unwrap_or("")
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim();
+        let size = usize::from_str_radix(size_text, 16)
+            .map_err(|_| HttpError::Network("malformed chunk size".to_string()))?;
+        data = &data[line_end + 2..];
+        if size == 0 {
+            break;
+        }
+        if data.len() < size + 2 {
+            return Err(HttpError::Network("truncated chunk".to_string()));
+        }
+        out.extend_from_slice(&data[..size]);
+        data = &data[size + 2..];
+    }
+    Ok(out)
 }
 
 fn post(url: &str, payload: &Value, apikey: bool) -> Result<(i64, Vec<u8>), String> {

@@ -16,23 +16,14 @@ const LEGACY_JOURNAL: &str = "steam_settings\\.zaku-journal.json";
 const KNOWN_BACKUP_SUFFIXES: [&str; 2] = [".steamstub.bak", ".zaku.bak"];
 const UNSAFE_TYPE: &str =
     "argument should be a str or an os.PathLike object where __fspath__ returns a str, not ";
-const NOTE_1: &str = "Unzip over the game directory. Every path is relative to it. ";
-const NOTE_2: &str = "The sha256 of each file is the patched one; original_sha256, ";
-const NOTE_3: &str = "where present, is what it displaced, so a mismatch means the ";
-const NOTE_4: &str = "wrong build. Restore is `zaku fix --restore`, which needs the ";
-const NOTE_5: &str = "journal this zip does not carry -- keep the game's own copy.";
-const OUTSIDE_A: &str = "This tool writes only inside the game directory it was given, ";
-const OUTSIDE_B: &str = "so it will not write there.";
+const NOTE: &str = "Unzip over the game directory. Every path is relative to it. The sha256 of each file is the patched one; original_sha256, where present, is what it displaced, so a mismatch means the wrong build. Restore is `zaku fix --restore`, which needs the journal this zip does not carry -- keep the game's own copy.";
+const OUTSIDE: &str =
+    "This tool writes only inside the game directory it was given, so it will not write there.";
 const NO_JOURNAL_B: &str = "there is no patch of ours to package. Run `zaku fix` first.";
-const MISSING_B: &str = "incomplete and a zip built from it would unpack into a broken ";
-const MISSING_C: &str = "game. Run `zaku fix --restore` and then patch again.";
-
-fn note_text() -> String {
-    format!("{NOTE_1}{NOTE_2}{NOTE_3}{NOTE_4}{NOTE_5}")
-}
+const MISSING: &str = "incomplete and a zip built from it would unpack into a broken game. Run `zaku fix --restore` and then patch again.";
 
 fn type_name(value: &Value) -> String {
-    let name = match value {
+    match value {
         Value::Null => "NoneType",
         Value::Bool(_) => "bool",
         Value::Number(number) if number.is_i64() || number.is_u64() => "int",
@@ -43,8 +34,8 @@ fn type_name(value: &Value) -> String {
         Value::Object(map) if map.contains_key("$bytes") => "bytes",
         Value::Object(map) if map.contains_key("$tuple") => "tuple",
         Value::Object(_) => "dict",
-    };
-    name.to_string()
+    }
+    .to_string()
 }
 
 fn path_text(value: &Value) -> Result<String, String> {
@@ -290,7 +281,7 @@ fn how_outside(root: &str, candidate: &str) -> String {
     let base = py_path(root);
     let target = py_path(&resolve(&join(root, candidate)));
     let cand = py_path(candidate);
-    format!("{cand} is not inside {base}, and resolves to {target}. {OUTSIDE_A}{OUTSIDE_B}")
+    format!("{cand} is not inside {base}, and resolves to {target}. {OUTSIDE}")
 }
 
 fn require(root: &str, candidate: &str, what: &str) -> Result<String, String> {
@@ -331,8 +322,7 @@ fn io_message(error: &std::io::Error) -> String {
 }
 
 fn read_text_lossy(path: &str) -> Result<String, std::io::Error> {
-    let bytes = fs::read(path)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
 fn py_int(raw: &str) -> Option<i64> {
@@ -471,9 +461,9 @@ fn collect_dir_files(source: &Path, out: &mut Vec<PathBuf>) {
 fn relative_as_posix(root: &str, child: &str) -> Option<String> {
     let root_norm = py_path(root);
     let child_norm = py_path(child);
-    let rest = child_norm.to_lowercase();
-    let rest = rest.strip_prefix(&format!("{}\\", root_norm.to_lowercase()))?;
-    let _ = rest;
+    child_norm
+        .to_lowercase()
+        .strip_prefix(&format!("{}\\", root_norm.to_lowercase()))?;
     Some(child_norm[root_norm.len() + 1..].replace('\\', "/"))
 }
 
@@ -493,6 +483,16 @@ fn crack_value(appid: i64, entries: Vec<Value>, problems: Vec<String>) -> Value 
         Value::Array(problems.into_iter().map(Value::String).collect()),
     );
     object_value("Crack", attrs)
+}
+
+fn packaged(root: &str, name: &str, problems: &mut Vec<String>) -> Option<String> {
+    require(
+        root,
+        &name.replace('/', "\\"),
+        &format!("the packaged {name}"),
+    )
+    .map_err(|exc| problems.push(exc))
+    .ok()
 }
 
 /// Port of `collect` (`crackzip.py:110`).
@@ -527,16 +527,8 @@ pub fn collect(game_dir: Value) -> Result<Value, String> {
         {
             continue;
         }
-        let source = match require(
-            &root,
-            &name.replace('/', "\\"),
-            &format!("the packaged {name}"),
-        ) {
-            Ok(source) => source,
-            Err(exc) => {
-                problems.push(exc);
-                continue;
-            }
+        let Some(source) = packaged(&root, &name, &mut problems) else {
+            continue;
         };
         if fs_kind(&source, true) {
             let mut children = Vec::new();
@@ -568,20 +560,12 @@ pub fn collect(game_dir: Value) -> Result<Value, String> {
             continue;
         }
         seen.push(arcname.clone());
-        let source = match require(
-            &root,
-            &name.replace('/', "\\"),
-            &format!("the packaged {name}"),
-        ) {
-            Ok(source) => source,
-            Err(exc) => {
-                problems.push(exc);
-                continue;
-            }
+        let Some(source) = packaged(&root, &name, &mut problems) else {
+            continue;
         };
         if !fs_kind(&source, false) {
             problems.push(format!(
-                "{name} is in the journal but not on disk, so the patch here is {MISSING_B}{MISSING_C}"
+                "{name} is in the journal but not on disk, so the patch here is {MISSING}"
             ));
             continue;
         }
@@ -610,8 +594,7 @@ pub fn collect(game_dir: Value) -> Result<Value, String> {
         }
         let mut attrs = Map::new();
         attrs.insert("arcname".to_string(), Value::String(arcname));
-        let mut source_path = Map::new();
-        source_path.insert("$path".to_string(), Value::String(py_path(&source)));
+        let source_path = Map::from_iter([("$path".to_string(), Value::String(py_path(&source)))]);
         attrs.insert("source".to_string(), Value::Object(source_path));
         attrs.insert("sha256".to_string(), Value::String(sha256));
         attrs.insert("size".to_string(), Value::from(size));
@@ -727,7 +710,7 @@ pub fn manifest(crack: Value) -> Result<Value, String> {
     out.insert("format".to_string(), Value::from(FORMAT));
     out.insert("tool".to_string(), Value::String("zaku".to_string()));
     out.insert("appid".to_string(), appid.clone());
-    out.insert("note".to_string(), Value::String(note_text()));
+    out.insert("note".to_string(), Value::String(NOTE.to_string()));
     out.insert("files".to_string(), Value::Array(files));
     Ok(Value::Object(out))
 }
@@ -783,19 +766,13 @@ fn comma_groups(value: i64) -> String {
 }
 
 fn crack_is_ok(attrs: &Map<String, Value>) -> bool {
-    let has_entries = match attrs.get("entries") {
+    let nonempty = |key: &str| match attrs.get(key) {
         Some(Value::Array(items)) => !items.is_empty(),
         Some(Value::String(text)) => !text.is_empty(),
         Some(value) => truthy(value),
         None => false,
     };
-    let has_problems = match attrs.get("problems") {
-        Some(Value::Array(items)) => !items.is_empty(),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(value) => truthy(value),
-        None => false,
-    };
-    has_entries && !has_problems
+    nonempty("entries") && !nonempty("problems")
 }
 
 fn sorted_manifest_json(manifest: &Value) -> String {
@@ -804,12 +781,10 @@ fn sorted_manifest_json(manifest: &Value) -> String {
             Value::Object(map) => {
                 let mut keys: Vec<&String> = map.keys().collect();
                 keys.sort();
-                let mut out = Map::new();
-                for key in keys {
-                    if let Some(inner) = map.get(key) {
-                        out.insert(key.clone(), sort_value(inner));
-                    }
-                }
+                let out: Map<String, Value> = keys
+                    .into_iter()
+                    .map(|key| (key.clone(), sort_value(&map[key])))
+                    .collect();
                 Value::Object(out)
             }
             Value::Array(items) => Value::Array(items.iter().map(sort_value).collect()),
@@ -873,21 +848,9 @@ pub fn build_native(game_dir: &str, out_path: &str, emit: &mut Vec<String>) -> (
                 .collect()
         })
         .unwrap_or_default();
-    let manifest_value = match crack_attrs.get("appid") {
-        Some(appid) => {
-            let mut attrs = crack_attrs.clone();
-            attrs
-                .entry("appid".to_string())
-                .or_insert_with(|| appid.clone());
-            match manifest(crack.clone()) {
-                Ok(value) => value,
-                Err(error) => return (false, error),
-            }
-        }
-        None => match manifest(crack.clone()) {
-            Ok(value) => value,
-            Err(error) => return (false, error),
-        },
+    let manifest_value = match manifest(crack.clone()) {
+        Ok(value) => value,
+        Err(error) => return (false, error),
     };
     let manifest_text = sorted_manifest_json(&manifest_value);
     let write_result: Result<(), String> = (|| {
@@ -961,7 +924,7 @@ pub fn build(game_dir: Value, out_path: Value, _emit: Option<Value>) -> Result<V
 fn note(message: &str) {
     use std::io::Write;
     let _ = writeln!(std::io::stderr(), "  .. {message}");
-    let _ = std::io::stderr().flush();
+    let _ = std::io::Write::flush(&mut std::io::stderr());
 }
 
 #[cfg(test)]

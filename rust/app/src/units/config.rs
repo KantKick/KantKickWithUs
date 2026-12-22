@@ -40,10 +40,7 @@ pub fn config_home() -> String {
             return join_path(&expand_user(base), "zaku");
         }
         let home = expand_user("~");
-        return join_path(
-            &join_path(&join_path(&home, "AppData"), "Roaming"),
-            "zaku",
-        );
+        return join_path(&join_path(&join_path(&home, "AppData"), "Roaming"), "zaku");
     }
     let base = env_str("XDG_CONFIG_HOME");
     let base = base.trim();
@@ -107,10 +104,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         let mut payload = Map::new();
         payload.insert("path".to_string(), Value::String(target.clone()));
         payload.insert("exists".to_string(), json!(target_path.is_file()));
-        payload.insert(
-            "home".to_string(),
-            Value::String(config_home()),
-        );
+        payload.insert("home".to_string(), Value::String(config_home()));
         let mut text = String::new();
         py_json(&Value::Object(payload), 2, 0, &mut text);
         out_text(&text);

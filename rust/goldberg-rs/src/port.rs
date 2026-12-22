@@ -2000,21 +2000,18 @@ fn apply_proxy_inner(
             Vec::new(),
         ));
     }
-    let proxy_text = path_text(proxy)?;
-    let loader_text = path_text(loader)?;
-    let gbe_text = path_text(gbe)?;
-    let proxy_root = if !proxy_text.is_empty() {
-        py_path(&proxy_text)
+    let proxy_root = if truthy(proxy) {
+        py_path(&path_text(proxy)?)
     } else {
         vendor_dir("coldloader_proxy")
     };
-    let loader_root = if !loader_text.is_empty() {
-        py_path(&loader_text)
+    let loader_root = if truthy(loader) {
+        py_path(&path_text(loader)?)
     } else {
         vendor_dir("loader")
     };
-    let client_root = if !gbe_text.is_empty() {
-        py_path(&gbe_text)
+    let client_root = if truthy(gbe) {
+        py_path(&path_text(gbe)?)
     } else {
         vendor_dir("gbe_fork")
     };

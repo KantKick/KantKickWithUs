@@ -63,7 +63,14 @@ pub const KINDS: &[(&str, &str, &[&str])] = &[
     (
         "archive",
         "pack the whole patched folder to send it on",
-        &["dry_run", "extras", "format", "tag", "tools_list", "zip_path"],
+        &[
+            "dry_run",
+            "extras",
+            "format",
+            "tag",
+            "tools_list",
+            "zip_path",
+        ],
     ),
     (
         "auto",
@@ -81,11 +88,22 @@ pub const KINDS: &[(&str, &str, &[&str])] = &[
             "steamless",
         ],
     ),
-    ("crack", "package the patch as a zip", &["dry_run", "zip_path"]),
+    (
+        "crack",
+        "package the patch as a zip",
+        &["dry_run", "zip_path"],
+    ),
     (
         "fix",
         "patch it so it runs without Steam",
-        &["api_emulator", "appid", "dry_run", "force", "no_steamless", "restore"],
+        &[
+            "api_emulator",
+            "appid",
+            "dry_run",
+            "force",
+            "no_steamless",
+            "restore",
+        ],
     ),
     (
         "fixapply",
@@ -95,12 +113,27 @@ pub const KINDS: &[(&str, &str, &[&str])] = &[
     (
         "fixes",
         "ask one of the four fix catalogues about a title",
-        &["crakfiles", "dry_run", "fetch", "hvauto", "out", "ryuu", "slot"],
+        &[
+            "crakfiles",
+            "dry_run",
+            "fetch",
+            "hvauto",
+            "out",
+            "ryuu",
+            "slot",
+        ],
     ),
     (
         "getraw",
         "download explicit depot:manifest pairs (no lua needed)",
-        &["app_id", "depotkey", "dry_run", "keep_going", "keys_file", "out"],
+        &[
+            "app_id",
+            "depotkey",
+            "dry_run",
+            "keep_going",
+            "keys_file",
+            "out",
+        ],
     ),
     (
         "luatools",
@@ -113,7 +146,11 @@ pub const KINDS: &[(&str, &str, &[&str])] = &[
         "send an archive to the public hosts, and print the links",
         &["dry_run", "to"],
     ),
-    ("verify", "re-check a download against its manifest", &["dry_run", "out", "validate"]),
+    (
+        "verify",
+        "re-check a download against its manifest",
+        &["dry_run", "out", "validate"],
+    ),
 ];
 
 pub fn upload_hosts() -> Value {
@@ -288,7 +325,10 @@ pub fn split_targets(text: &str) -> Vec<String> {
     let mut parts: Vec<String> = Vec::new();
     for piece in translated.split(',') {
         let tokens: Vec<&str> = piece.split_whitespace().collect();
-        if tokens.len() > 1 && tokens.iter().all(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
+        if tokens.len() > 1
+            && tokens
+                .iter()
+                .all(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
         {
             for t in tokens {
                 parts.push(t.to_string());

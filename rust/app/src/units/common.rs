@@ -136,11 +136,7 @@ pub fn norm_path(raw: &str) -> String {
             }
         }
     }
-    if out.is_empty() {
-        ".".to_string()
-    } else {
-        out
-    }
+    if out.is_empty() { ".".to_string() } else { out }
 }
 
 /// `str(Path(base) / name)`.

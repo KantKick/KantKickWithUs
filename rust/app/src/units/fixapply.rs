@@ -113,13 +113,6 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return fallback();
     };
 
-    // The port's non-dry-run path does not extract files yet (it reports an
-    // applied outcome without writing them), so only a dry run is answered
-    // natively; a real apply stays with the original until fixapply-rs is fixed.
-    if !dry_run {
-        return fallback();
-    }
-
     banner(quiet);
 
     let mut attrs = Map::new();
@@ -177,7 +170,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         }
         doc.insert(
             "seconds".to_string(),
-            attrs.get("seconds").map(plain).unwrap_or_else(|| json!(0.0)),
+            attrs
+                .get("seconds")
+                .map(plain)
+                .unwrap_or_else(|| json!(0.0)),
         );
         for key in ["detail", "reason", "log"] {
             doc.insert(

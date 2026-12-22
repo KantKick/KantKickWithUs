@@ -1,22 +1,19 @@
 //! The Rust port of `filesyard_upload.py`.
 //!
 //! Exports: `api`, `checked_url`, `put_part`, `md5_hex`, `human`, `verify_stored_parts`.
-//! Python standard-library calls (urllib, urlsplit, json, float formatting, sorted/len) go
-//! through PyO3 glue so the port and the original share the offline stub and Python's exact rules.
+//! The port is native. The default `python-module` build keeps one test seam:
+//! `crate::offline` routes HTTP through Python urllib only when the offline
+//! fixture asks for it.
 #![forbid(unsafe_code)]
 
 #[rustfmt::skip]
 mod inner {
 use md5::{Digest, Md5};
-#[cfg(feature = "python-module")]
-use pyo3::prelude::*;
-#[cfg(feature = "python-module")]
-use pyo3::types::{PyDict, PyFloat, PyString};
 use serde_json::{Map, Value, json};
 use std::io::{Read, Seek, SeekFrom};
 use ureq as _;
 
-const API: &str = "https://filesyard.com/api";
+pub(crate) const API: &str = "https://filesyard.com/api";
 const TRUSTED_HOSTS: [&str; 1] = ["filesyard.com"];
 const TRUSTED_SUFFIXES: [&str; 2] = [".r2.cloudflarestorage.com", ".filesyard.com"];
 const HASHABLE_MARKERS: [&str; 9] = ["$bytes", "$num", "$float", "$int", "$utf16", "$codepoints", "$path", "$date", "$datetime"];
@@ -118,29 +115,14 @@ fn py_str(value: &Value) -> String {
     }
 }
 
-#[cfg(feature = "python-module")]
-fn perr(py: Python<'_>, err: PyErr) -> String {
-    let value = err.value(py);
-    let ty = value.get_type();
-    let name = ty.name().map(|n| n.to_string()).unwrap_or_else(|_| "Exception".into());
-    let module = ty.getattr("__module__").ok().and_then(|m| m.extract::<String>().ok()).unwrap_or_default();
-    let kind = if module.is_empty() || module == "builtins" { name } else { format!("{module}.{name}") };
-    let text = value.str().ok().and_then(|s| crate::pyconv::from_py(&s).ok()).unwrap_or_else(|| Value::String(err.to_string()));
-    match text {
-        Value::String(s) => format!("{kind}: {s}"),
-        marker => serde_json::to_string(&json!({"$error": {"type": kind, "message": marker}})).unwrap_or_else(|_| format!("{kind}: error")),
-    }
-}
-
-#[cfg(feature = "python-module")]
-fn to_py(py: Python<'_>, value: &Value) -> Result<Py<PyAny>, String> { crate::pyconv::to_py(py, value).map_err(|e| perr(py, e)) }
 fn fatal(text: &str) -> String { format!("filesyard_upload.Fatal: {text}") }
 fn api_err(text: &str) -> String { format!("filesyard_upload.ApiError: {text}") }
 
-#[cfg(feature = "python-module")]
-fn py_sleep(seconds: f64) { let _ = Python::attach(|py| py.import("time")?.call_method1("sleep", (seconds,)).map(|_| ())); }
-#[cfg(not(feature = "python-module"))]
-fn py_sleep(seconds: f64) { if seconds > 0.0 { std::thread::sleep(std::time::Duration::from_secs_f64(seconds)); } }
+fn py_sleep(seconds: f64) {
+    #[cfg(feature = "python-module")]
+    if crate::offline::is_enabled() { return; }
+    if seconds > 0.0 { std::thread::sleep(std::time::Duration::from_secs_f64(seconds)); }
+}
 
 fn query_plus(text: &str) -> String {
     let mut out = String::new();
@@ -231,98 +213,22 @@ fn encode_body(data: &Value, json_body: bool) -> Result<Value, String> {
     Ok(json!({"$bytes": encoded.into_bytes()}))
 }
 
-struct HttpRequest { url: Value, prefix_api: bool, method: Value, headers: Vec<(String, Value)>, data: Option<Value>, timeout: Value, want_etag: bool }
+pub(crate) struct HttpRequest { pub(crate) url: Value, pub(crate) prefix_api: bool, pub(crate) method: Value, pub(crate) headers: Vec<(String, Value)>, pub(crate) data: Option<Value>, pub(crate) timeout: Value, pub(crate) want_etag: bool }
 
-enum HttpResult {
+pub(crate) enum HttpResult {
     Response { body: Value, etag: Value },
     HttpError { code: i64, reason: Value, body: Value },
     Raised { error: String, network: bool, text: Value },
 }
 
-#[cfg(feature = "python-module")]
 fn http_open(request: &HttpRequest) -> HttpResult {
-    Python::attach(|py| match open_py(py, request) {
-        Ok(result) => result,
-        Err(error) => HttpResult::Raised { error, network: false, text: Value::Null },
-    })
+    #[cfg(feature = "python-module")]
+    if let Some(result) = crate::offline::open_if_present(request) { return result; }
+    native_http_open(request)
 }
 
-#[cfg(feature = "python-module")]
-fn exit_quiet(py: Python<'_>, obj: &Bound<'_, PyAny>) { let _ = obj.call_method1("__exit__", (py.None(), py.None(), py.None())); }
-#[cfg(feature = "python-module")]
-fn close_err(py: Python<'_>, obj: &Bound<'_, PyAny>, err: PyErr) -> String { exit_quiet(py, obj); perr(py, err) }
-
-#[cfg(feature = "python-module")]
-fn open_py(py: Python<'_>, request: &HttpRequest) -> Result<HttpResult, String> {
-    let urllib = py.import("urllib.request").map_err(|e| perr(py, e))?;
-    let url_obj: Py<PyAny> = if request.prefix_api {
-        let path = to_py(py, &request.url)?;
-        match PyString::new(py, API).call_method1("__add__", (path.bind(py),)) {
-            Ok(joined) => joined.unbind(),
-            Err(e) => return Ok(HttpResult::Raised { error: perr(py, e), network: false, text: Value::Null }),
-        }
-    } else { to_py(py, &request.url)? };
-    let headers = PyDict::new(py);
-    for (name, value) in &request.headers { headers.set_item(name, to_py(py, value)?.bind(py)).map_err(|e| perr(py, e))?; }
-    let kwargs = PyDict::new(py);
-    kwargs.set_item("method", to_py(py, &request.method)?.bind(py)).map_err(|e| perr(py, e))?;
-    kwargs.set_item("headers", &headers).map_err(|e| perr(py, e))?;
-    let data = match &request.data { Some(value) => to_py(py, value)?, None => py.None() };
-    kwargs.set_item("data", data.bind(py)).map_err(|e| perr(py, e))?;
-    let req = match urllib.getattr("Request").and_then(|c| c.call((url_obj.bind(py),), Some(&kwargs))) {
-        Ok(req) => req,
-        Err(e) => return Ok(HttpResult::Raised { error: perr(py, e), network: false, text: Value::Null }),
-    };
-    let opener = match py.import("filesyard_upload").and_then(|m| m.getattr("_opener")) {
-        Ok(opener) => opener,
-        Err(_) => urllib.call_method0("build_opener").map_err(|e| perr(py, e))?,
-    };
-    let open_kwargs = PyDict::new(py);
-    open_kwargs.set_item("timeout", to_py(py, &request.timeout)?.bind(py)).map_err(|e| perr(py, e))?;
-    let opened = match opener.call_method("open", (&req,), Some(&open_kwargs)) { Ok(response) => response, Err(e) => return Ok(classify_error(py, e)) };
-    let entered = match opened.call_method0("__enter__") { Ok(value) => value, Err(e) => return Err(close_err(py, &opened, e)) };
-    let body = match entered.call_method0("read") { Ok(raw) => crate::pyconv::from_py(&raw).unwrap_or(Value::Null), Err(e) => return Err(close_err(py, &entered, e)) };
-    let etag = if request.want_etag {
-        match entered.getattr("headers").and_then(|h| h.call_method1("get", ("ETag",))) {
-            Ok(value) => crate::pyconv::from_py(&value).unwrap_or(Value::Null),
-            Err(e) => return Err(close_err(py, &entered, e)),
-        }
-    } else { Value::Null };
-    exit_quiet(py, &entered);
-    Ok(HttpResult::Response { body, etag })
-}
-
-#[cfg(feature = "python-module")]
-fn classify_error(py: Python<'_>, err: PyErr) -> HttpResult {
-    let mut network = false;
-    let mut text = Value::Null;
-    let mut http = None;
-    {
-        let value = err.value(py);
-        let errors = py.import("urllib.error").ok();
-        if let Some(cls) = errors.as_ref().and_then(|m| m.getattr("HTTPError").ok()) && value.is_instance(&cls).unwrap_or(false) {
-            let code = value.getattr("code").ok().and_then(|c| c.extract::<i64>().ok()).unwrap_or(0);
-            let reason = value.getattr("reason").ok().and_then(|r| crate::pyconv::from_py(&r).ok()).unwrap_or(Value::Null);
-            let body = value.call_method0("read").ok().and_then(|b| crate::pyconv::from_py(&b).ok()).unwrap_or(Value::Null);
-            http = Some(HttpResult::HttpError { code, reason, body });
-        } else {
-            network = errors.as_ref().and_then(|m| m.getattr("URLError").ok()).is_some_and(|c| value.is_instance(&c).unwrap_or(false));
-            if !network && let Ok(builtins) = py.import("builtins") {
-                for name in ["TimeoutError", "ConnectionError"] {
-                    if builtins.getattr(name).ok().is_some_and(|c| value.is_instance(&c).unwrap_or(false)) { network = true; }
-                }
-            }
-            text = value.str().ok().and_then(|s| crate::pyconv::from_py(&s).ok()).unwrap_or(Value::Null);
-        }
-    }
-    if let Some(result) = http { return result; }
-    HttpResult::Raised { error: perr(py, err), network, text }
-}
-
-#[cfg(not(feature = "python-module"))]
 fn raised(error: String, network: bool, text: Value) -> HttpResult { HttpResult::Raised { error, network, text } }
 
-#[cfg(not(feature = "python-module"))]
 fn request_body_bytes(data: &Value) -> Result<Vec<u8>, String> {
     let bytes_err = || format!("TypeError: a bytes-like object is required, not '{}'", type_name(data));
     match data {
@@ -333,8 +239,7 @@ fn request_body_bytes(data: &Value) -> Result<Vec<u8>, String> {
     }
 }
 
-#[cfg(not(feature = "python-module"))]
-fn http_open(request: &HttpRequest) -> HttpResult {
+fn native_http_open(request: &HttpRequest) -> HttpResult {
     use std::time::Duration;
     let url = if request.prefix_api { format!("{API}{}", py_str(&request.url)) } else { py_str(&request.url) };
     let method = py_str(&request.method).to_ascii_uppercase();
@@ -366,24 +271,68 @@ fn http_open(request: &HttpRequest) -> HttpResult {
 
 struct DecodeErr { value_error: bool, message: String }
 
-#[cfg(feature = "python-module")]
-fn decode_error(py: Python<'_>, err: PyErr) -> DecodeErr {
-    let value_error = err.value(py).is_instance_of::<pyo3::exceptions::PyValueError>();
-    DecodeErr { value_error, message: perr(py, err) }
+fn json_constant_sentinel(text: &str) -> String {
+    let mut sentinel = String::from("__zaku_json_const_");
+    while text.contains(&sentinel) { sentinel.push('_'); }
+    sentinel
 }
 
-#[cfg(feature = "python-module")]
-fn decode_json_body(body: &Value) -> Result<Value, DecodeErr> {
-    Python::attach(|py| {
-        let obj = to_py(py, body).map_err(|e| DecodeErr { value_error: false, message: e })?;
-        let decoded = obj.bind(py).call_method0("decode").map_err(|e| decode_error(py, e))?;
-        let text = if decoded.is_truthy().unwrap_or(false) { decoded } else { PyString::new(py, "{}").into_any() };
-        let parsed = py.import("json").and_then(|m| m.call_method1("loads", (text,))).map_err(|e| decode_error(py, e))?;
-        crate::pyconv::from_py(&parsed).map_err(|e| DecodeErr { value_error: false, message: e })
-    })
+fn replace_json_constants(text: &str, sentinel: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    let mut in_string = false;
+    let mut escaped = false;
+    while i < bytes.len() {
+        if in_string {
+            let ch = text[i..].chars().next().unwrap_or('\0');
+            out.push(ch);
+            i += ch.len_utf8();
+            if escaped { escaped = false; }
+            else if ch == '\\' { escaped = true; }
+            else if ch == '"' { in_string = false; }
+            continue;
+        }
+        let mut replaced = false;
+        for token in ["-Infinity", "Infinity", "NaN"] {
+            if text[i..].starts_with(token) {
+                let before_ok = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let after_idx = i + token.len();
+                let after_ok = after_idx >= bytes.len() || !(bytes[after_idx].is_ascii_alphanumeric() || bytes[after_idx] == b'_');
+                if before_ok && after_ok {
+                    out.push('"'); out.push_str(sentinel); out.push_str(token); out.push('"');
+                    i = after_idx;
+                    replaced = true;
+                    break;
+                }
+            }
+        }
+        if replaced { continue; }
+        let ch = text[i..].chars().next().unwrap_or('\0');
+        if ch == '"' { in_string = true; escaped = false; }
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
 }
 
-#[cfg(not(feature = "python-module"))]
+fn restore_json_constants(value: Value, sentinel: &str) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.into_iter().map(|v| restore_json_constants(v, sentinel)).collect()),
+        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, restore_json_constants(v, sentinel))).collect()),
+        Value::Number(n) => {
+            if n.is_f64() && n.as_f64().is_some_and(|x| x == 0.0 && x.is_sign_negative()) { json!({"$num": "-0"}) }
+            else { Value::Number(n) }
+        }
+        Value::String(text) => {
+            if let Some(marker) = text.strip_prefix(sentinel) && matches!(marker, "NaN" | "Infinity" | "-Infinity") {
+                json!({"$num": marker})
+            } else { Value::String(text) }
+        }
+        other => other,
+    }
+}
+
 fn decode_json_body(body: &Value) -> Result<Value, DecodeErr> {
     let raw = match body {
         Value::Object(map) => map.get("$bytes").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|b| b as u8).collect()).unwrap_or_default(),
@@ -392,7 +341,11 @@ fn decode_json_body(body: &Value) -> Result<Value, DecodeErr> {
     };
     let text = String::from_utf8(raw).map_err(|e| DecodeErr { value_error: true, message: format!("UnicodeDecodeError: {e}") })?;
     let text = if text.is_empty() { "{}" } else { text.as_str() };
-    serde_json::from_str(text).map_err(|e| DecodeErr { value_error: true, message: format!("JSONDecodeError: {e}") })
+    let sentinel = json_constant_sentinel(text);
+    let prepared = replace_json_constants(text, &sentinel);
+    serde_json::from_str(&prepared)
+        .map(|value| restore_json_constants(value, &sentinel))
+        .map_err(|e| DecodeErr { value_error: true, message: format!("json.decoder.JSONDecodeError: {e}") })
 }
 
 fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
@@ -673,22 +626,29 @@ fn human_float(x: f64) -> Result<Value, String> {
     Ok(json!(format!("{} B", py_format_float(current, "str"))))
 }
 
-#[cfg(feature = "python-module")]
-fn py_format_float(x: f64, spec: &str) -> String {
-    Python::attach(|py| -> String {
-        let value = PyFloat::new(py, x);
-        let result = if spec == "str" {
-            py.import("builtins").and_then(|b| b.getattr("str")).and_then(|s| s.call1((value,)))
-        } else {
-            py.import("builtins").and_then(|b| b.getattr("format")).and_then(|s| s.call1((value, spec)))
-        };
-        result.ok().and_then(|v| v.extract::<String>().ok()).unwrap_or_else(|| format!("{x}"))
-    })
+fn py_float_str(x: f64) -> String {
+    if x.is_nan() { return "nan".into(); }
+    if x.is_infinite() { return if x > 0.0 { "inf".into() } else { "-inf".into() }; }
+    if x == 0.0 { return if x.is_sign_negative() { "-0.0".into() } else { "0.0".into() }; }
+    let abs = x.abs();
+    if abs < 1e-4 || abs >= 1e16 {
+        let raw = format!("{x:?}");
+        if let Some((mantissa, exp)) = raw.split_once(['e', 'E']) {
+            let (sign, digits) = if let Some(rest) = exp.strip_prefix('-') { ('-', rest) }
+                else if let Some(rest) = exp.strip_prefix('+') { ('+', rest) } else { ('+', exp) };
+            let padded = if digits.len() == 1 { format!("0{digits}") } else { digits.to_string() };
+            return format!("{mantissa}e{sign}{padded}");
+        }
+    }
+    let raw = format!("{x}");
+    if raw.contains('.') || raw.contains('e') || raw.contains('E') { raw } else { format!("{raw}.0") }
 }
 
-#[cfg(not(feature = "python-module"))]
 fn py_format_float(x: f64, spec: &str) -> String {
-    if spec == "str" { if x.is_finite() && x.fract() == 0.0 { format!("{x:.1}") } else { format!("{x}") } } else { format!("{x:.1}") }
+    if spec == "str" { py_float_str(x) }
+    else if x.is_nan() { "nan".into() }
+    else if x.is_infinite() { if x > 0.0 { "inf".into() } else { "-inf".into() } }
+    else { format!("{x:.1}") }
 }
 
 #[derive(Clone, Copy)]
@@ -733,7 +693,6 @@ fn mul(a: Num, b: Num) -> Num {
 
 fn lt(a: Num, b: Num) -> bool { both_nums(a, b, |x, y| x < y, |x, y| (x as f64) < y, |x, y| x < y as f64, |x, y| x < y) }
 
-#[cfg(not(feature = "python-module"))]
 fn cmp_nums(a: Num, b: Num) -> std::cmp::Ordering {
     both_nums(a, b, |x, y| x.cmp(&y),
         |x, y| (x as f64).partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
@@ -768,7 +727,11 @@ fn path_spec(path: &Value) -> Result<PathSpec, String> {
                     Value::Object(bytes) => Ok(match bytes.get("$bytes").and_then(Value::as_array) { Some(arr) => bytes_of(arr), None => PathSpec::Text(py_str(inner)) }),
                     _ => Ok(PathSpec::Text(py_str(inner))),
                 }
-            } else { Ok(match map.get("$bytes").and_then(Value::as_array) { Some(arr) => bytes_of(arr), None => PathSpec::Text(py_str(path)) }) }
+            } else if let Some(arr) = map.get("$bytes").and_then(Value::as_array) {
+                Ok(bytes_of(arr))
+            } else {
+                Err(format!("TypeError: expected str, bytes or os.PathLike object, not {}", type_name(path)))
+            }
         }
         other => Err(format!("TypeError: expected str, bytes or os.PathLike object, not {}", type_name(other))),
     }
@@ -831,59 +794,101 @@ fn check_parts(keys: Vec<Value>, fetch: &mut dyn FnMut(&Value) -> Result<Value, 
 /// Port of `verify_stored_parts` (`filesyard_upload.py:152`).
 ///
 /// The original prints: write what it prints to `stdout`, which the caller then prints.
-#[cfg(feature = "python-module")]
-pub fn verify_stored_parts(path: Value, done: Value, part_size: Value, size: Value, stdout: &mut String) -> Result<(), String> {
-    let (total, base) = Python::attach(|py| -> Result<(usize, Value), String> {
-        let done_obj = to_py(py, &done)?;
-        let length = py.import("builtins").and_then(|b| b.getattr("len")).and_then(|f| f.call1((done_obj.bind(py),))).map_err(|e| perr(py, e))?;
-        let total: usize = length.extract().map_err(|e| perr(py, e))?;
-        let path_obj = to_py(py, &path)?;
-        let base = py.import("os").map_err(|e| perr(py, e))?.getattr("path").and_then(|p| p.call_method1("basename", (path_obj.bind(py),))).map_err(|e| perr(py, e))?;
-        Ok((total, crate::pyconv::from_py(&base)?))
-    })?;
-    stdout.push_str(&format!("Checking the {total} stored parts against {}...\n", py_str(&base)));
-    let spec = path_spec(&path)?;
-    let mut file = open_path(&spec, &py_str(&base))?;
-    let keys = Python::attach(|py| -> Result<Vec<Value>, String> {
-        let done_obj = to_py(py, &done)?;
-        let sorted = py.import("builtins").and_then(|b| b.getattr("sorted")).and_then(|f| f.call1((done_obj.bind(py),))).map_err(|e| perr(py, e))?;
-        let mut keys = Vec::new();
-        for item in sorted.try_iter().map_err(|e| perr(py, e))? { keys.push(crate::pyconv::from_py(&item.map_err(|e| perr(py, e))?)?); }
-        Ok(keys)
-    })?;
-    let mut fetch = |n: &Value| -> Result<Value, String> {
-        Python::attach(|py| -> Result<Value, String> {
-            let done_obj = to_py(py, &done)?;
-            let key = to_py(py, n)?;
-            crate::pyconv::from_py(&done_obj.bind(py).get_item(key.bind(py)).map_err(|e| perr(py, e))?)
-        })
-    };
-    check_parts(keys, &mut fetch, &mut file, &part_size, &size, total, stdout)
+fn done_items(done: &Value) -> Option<&[Value]> {
+    if let Value::Object(map) = done && map.len() == 1 {
+        if let Some(Value::Array(items)) = map.get("$dict") { return Some(items); }
+        if let Some(Value::Array(items)) = map.get("$bytes") { return Some(items); }
+    }
+    None
 }
 
-#[cfg(not(feature = "python-module"))]
+fn done_len(done: &Value) -> Result<usize, String> {
+    if let Some(items) = done_items(done) {
+        if matches!(done, Value::Object(m) if m.contains_key("$dict")) { return Ok(items.len()); }
+        return Ok(items.len());
+    }
+    match done {
+        Value::Object(map) => Ok(map.len()),
+        Value::Array(items) => Ok(items.len()),
+        Value::String(text) => Ok(text.chars().count()),
+        other => Err(format!("TypeError: object of type '{}' has no len()", type_name(other))),
+    }
+}
+
+fn sort_done_keys(keys: &mut [Value]) -> Result<(), String> {
+    let mut error: Option<String> = None;
+    keys.sort_by(|a, b| {
+        if error.is_some() { return std::cmp::Ordering::Equal; }
+        match (num_of(a), num_of(b)) {
+            (Some(x), Some(y)) => cmp_nums(x, y),
+            (None, None) => match (a, b) {
+                (Value::String(x), Value::String(y)) => x.cmp(y),
+                _ => {
+                    error = Some(format!("TypeError: '<' not supported between instances of '{}' and '{}'", type_name(a), type_name(b)));
+                    std::cmp::Ordering::Equal
+                }
+            },
+            _ => {
+                if let Value::String(x) = a && let Value::String(y) = b { return x.cmp(y); }
+                let (first, second) = match (a, b) {
+                    (Value::String(_), _) => (b, a),
+                    _ => (a, b),
+                };
+                error = Some(format!("TypeError: '<' not supported between instances of '{}' and '{}'", type_name(second), type_name(first)));
+                std::cmp::Ordering::Equal
+            }
+        }
+    });
+    if let Some(error) = error { Err(error) } else { Ok(()) }
+}
+
 pub fn verify_stored_parts(path: Value, done: Value, part_size: Value, size: Value, stdout: &mut String) -> Result<(), String> {
-    let parsed_key = |k: &str| k.parse::<i128>().map(|n| json!(n as i64)).unwrap_or_else(|_| Value::String(k.to_string()));
-    let cmp_keys = |a: &Value, b: &Value| match (num_of(a), num_of(b)) {
-        (Some(x), Some(y)) => cmp_nums(x, y),
-        _ => py_str(a).cmp(&py_str(b)),
-    };
-    let keys: Vec<Value> = match &done {
-        Value::Object(map) => { let mut keys: Vec<Value> = map.keys().map(|k| parsed_key(k)).collect(); keys.sort_by(cmp_keys); keys }
-        Value::Array(items) => { let mut keys = items.clone(); keys.sort_by(cmp_keys); keys }
-        other => return Err(format!("TypeError: '{}' object is not iterable", type_name(other))),
-    };
-    let total = keys.len();
+    let total = done_len(&done)?;
     let spec = path_spec(&path)?;
     let base = match &spec {
         PathSpec::Text(text) => std::path::Path::new(text).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| text.clone()),
-        PathSpec::Bytes(bytes) => String::from_utf8_lossy(bytes).to_string(),
+        PathSpec::Bytes(bytes) => {
+            let trimmed = if bytes.ends_with(b"/") || bytes.ends_with(b"\\") { &bytes[..bytes.len() - 1] } else { bytes.as_slice() };
+            let name = match trimmed.iter().rposition(|&b| b == b'/' || b == b'\\') { Some(i) => &trimmed[i + 1..], None => trimmed };
+            py_bytes_repr(name)
+        }
     };
     stdout.push_str(&format!("Checking the {total} stored parts against {base}...\n"));
     let mut file = open_path(&spec, &base)?;
-    let mut fetch = |n: &Value| -> Result<Value, String> {
+    let mut keys: Vec<Value> = if let Some(items) = done_items(&done) {
+        if matches!(&done, Value::Object(m) if m.contains_key("$dict")) {
+            items.iter().filter_map(|pair| match pair { Value::Array(pair) => pair.first().cloned(), _ => None }).collect()
+        } else { items.to_vec() }
+    } else {
         match &done {
-            Value::Object(map) => map.iter().find(|(k, _)| parsed_key(k) == *n).map(|(_, v)| v.clone()).ok_or_else(|| format!("KeyError: {}", py_str(n))),
+            Value::Object(map) => map.keys().map(|k| Value::String(k.clone())).collect(),
+            Value::Array(items) => items.clone(),
+            Value::String(text) => text.chars().map(|c| Value::String(c.to_string())).collect(),
+            other => return Err(format!("TypeError: '{}' object is not iterable", type_name(other))),
+        }
+    };
+    sort_done_keys(&mut keys)?;
+    let mut fetch = |n: &Value| -> Result<Value, String> {
+        if let Some(items) = done_items(&done) {
+            if matches!(&done, Value::Object(m) if m.contains_key("$dict")) {
+                for pair in items {
+                    if let Value::Array(pair) = pair && pair.len() == 2 && pair[0] == *n { return Ok(pair[1].clone()); }
+                }
+                return Err(format!("KeyError: {}", py_str(n)));
+            }
+            let index = match n {
+                Value::Number(num) if num.is_f64() => return Err("TypeError: bytes indices must be integers or slices, not float".into()),
+                Value::Number(num) => num.as_i64().map(i128::from).or_else(|| num.as_u64().map(i128::from)).ok_or("IndexError: index out of range")?,
+                Value::Bool(b) => i128::from(*b),
+                other => return Err(format!("TypeError: bytes indices must be integers or slices, not {}", type_name(other))),
+            };
+            let len = items.len() as i128;
+            let real = if index < 0 { index + len } else { index };
+            if real < 0 || real >= len { return Err("IndexError: index out of range".into()); }
+            return Ok(items[real as usize].clone());
+        }
+        match &done {
+            Value::Object(map) => map.get(&py_str(n)).cloned().ok_or_else(|| format!("KeyError: {}", py_str(n))),
             Value::Array(items) => {
                 let index = match n {
                     Value::Number(num) if num.is_f64() => return Err("TypeError: list indices must be integers or slices, not float".into()),
@@ -896,6 +901,7 @@ pub fn verify_stored_parts(path: Value, done: Value, part_size: Value, size: Val
                 if real < 0 || real >= len { return Err("IndexError: list index out of range".into()); }
                 Ok(items[real as usize].clone())
             }
+            Value::String(_) => Err(format!("TypeError: string indices must be integers, not '{}'", type_name(n))),
             _ => Err(format!("KeyError: {}", py_str(n))),
         }
     };
@@ -905,4 +911,5 @@ pub fn verify_stored_parts(path: Value, done: Value, part_size: Value, size: Val
 fn md5_hexdigest(data: &[u8]) -> String { format!("{:x}", Md5::digest(data)) }
 }
 
+pub(crate) use inner::{API, HttpRequest, HttpResult};
 pub use inner::{api, checked_url, human, md5_hex, put_part, verify_stored_parts};

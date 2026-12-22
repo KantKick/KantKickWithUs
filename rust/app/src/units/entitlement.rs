@@ -14,10 +14,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut want_json = false;
     let mut quiet = false;
 
-    let iter = matches
-        .get_many::<OsString>("args")
-        .into_iter()
-        .flatten();
+    let iter = matches.get_many::<OsString>("args").into_iter().flatten();
     for arg in iter {
         let text = arg.to_string_lossy();
         match text.as_ref() {
@@ -50,21 +47,49 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         },
     };
 
-    let attrs = status.get("attrs").cloned().unwrap_or(Value::Object(serde_json::Map::new()));
-    let kind = attrs.get("kind").and_then(Value::as_str).unwrap_or("").to_string();
-    let steam_root = attrs.get("steam_root").and_then(Value::as_str).unwrap_or("").to_string();
-    let installed = attrs.get("installed").and_then(Value::as_bool).unwrap_or(false);
+    let attrs = status
+        .get("attrs")
+        .cloned()
+        .unwrap_or(Value::Object(serde_json::Map::new()));
+    let kind = attrs
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let steam_root = attrs
+        .get("steam_root")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let installed = attrs
+        .get("installed")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let files: Vec<String> = attrs
         .get("files")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default();
     let problems: Vec<String> = attrs
         .get("problems")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default();
-    let note_text = attrs.get("note").and_then(Value::as_str).unwrap_or("").to_string();
+    let note_text = attrs
+        .get("note")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let ready = installed && problems.is_empty();
 
     // describe()
@@ -72,7 +97,11 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if !steam_root.is_empty() {
         parts.push(format!("steam at {steam_root}"));
     }
-    parts.push(if installed { "installed".to_string() } else { "not installed".to_string() });
+    parts.push(if installed {
+        "installed".to_string()
+    } else {
+        "not installed".to_string()
+    });
     if !files.is_empty() {
         parts.push(format!("files: {}", files.join(", ")));
     }
@@ -87,7 +116,9 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if !want_json {
         note(quiet, &description);
         if action == "install" && installed {
-            warn("restart Steam before expecting a key to appear in config.vdf -- the component reads the lua at process start");
+            warn(
+                "restart Steam before expecting a key to appear in config.vdf -- the component reads the lua at process start",
+            );
         }
     } else {
         let mut doc_attrs = serde_json::Map::new();
@@ -95,8 +126,14 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         doc_attrs.insert("steam_root".into(), Value::String(steam_root));
         doc_attrs.insert("installed".into(), Value::Bool(installed));
         doc_attrs.insert("ready".into(), Value::Bool(ready));
-        doc_attrs.insert("files".into(), Value::Array(files.into_iter().map(Value::String).collect()));
-        doc_attrs.insert("problems".into(), Value::Array(problems.into_iter().map(Value::String).collect()));
+        doc_attrs.insert(
+            "files".into(),
+            Value::Array(files.into_iter().map(Value::String).collect()),
+        );
+        doc_attrs.insert(
+            "problems".into(),
+            Value::Array(problems.into_iter().map(Value::String).collect()),
+        );
         doc_attrs.insert("note".into(), Value::String(note_text));
         let doc = Value::Object(doc_attrs);
         let mut text = String::new();

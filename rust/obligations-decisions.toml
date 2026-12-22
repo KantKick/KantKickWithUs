@@ -12,6 +12,13 @@ reason = "reproduces Python json.dumps byte layout, pathlib expansion and CPytho
 unit = "checkpoint.py"
 max = 5
 
+[[size]]
+adr = "ADR-023"
+date = "2026-12-21"
+reason = "build_mismatch reads Zakuinfo build pins and lua setManifestid pins locally because path dependencies count toward the size limit"
+unit = "fixapply.py"
+max = 4
+
 [[waive]]
 adr = "ADR-003"
 date = "2026-12-17"

@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::data::{CREDENTIAL_NAMES, CREDENTIALS, EXIT_NEEDS_ATTENTION, fix_sources_json, kinds_json, now_rfc3339, py_repr, upload_hosts};
+use super::data::{
+    CREDENTIAL_NAMES, CREDENTIALS, EXIT_NEEDS_ATTENTION, fix_sources_json, kinds_json, now_rfc3339,
+    py_repr, upload_hosts,
+};
 
 pub fn home_dir() -> PathBuf {
     if cfg!(windows) {
@@ -36,7 +39,9 @@ pub fn home_dir() -> PathBuf {
 }
 
 pub fn env_trimmed(name: &str) -> String {
-    std::env::var(name).map(|v| v.trim().to_string()).unwrap_or_default()
+    std::env::var(name)
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default()
 }
 
 /// Python `Path(raw).expanduser()` for the `~` forms the routes accept.
@@ -51,7 +56,10 @@ pub fn expanduser(raw: &str) -> String {
 }
 
 pub fn default_root() -> String {
-    home_dir().join("zakuro-depots").to_string_lossy().into_owned()
+    home_dir()
+        .join("zakuro-depots")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// `zakuro_cli.guard_destination(dest, False)`: `Some(code)` when refused.
@@ -91,9 +99,7 @@ pub struct Server {
 
 impl Server {
     pub fn new(token: String, root: Option<String>, max_running: u32) -> Self {
-        let root = root
-            .filter(|r| !r.is_empty())
-            .unwrap_or_else(default_root);
+        let root = root.filter(|r| !r.is_empty()).unwrap_or_else(default_root);
         let suggested_root = if guard_destination(Path::new(&root), "download").is_none() {
             root.clone()
         } else {
@@ -110,7 +116,8 @@ impl Server {
 
     pub fn default_max_running() -> u32 {
         let raw = env_trimmed("ZC_MAX_RUNNING");
-        if !raw.is_empty() && raw.chars().all(|c| c.is_ascii_digit())
+        if !raw.is_empty()
+            && raw.chars().all(|c| c.is_ascii_digit())
             && let Ok(n) = raw.parse::<u32>()
             && n > 0
         {
@@ -320,7 +327,11 @@ impl Server {
         }
         let mut entries: Vec<Value> = Vec::new();
         for (appid, row) in seen {
-            let dest = row.get("dest").and_then(Value::as_str).unwrap_or("").to_string();
+            let dest = row
+                .get("dest")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
             let there = !dest.is_empty() && Path::new(&dest).is_dir();
             entries.push(json!({
                 "appid": appid,
@@ -340,11 +351,15 @@ impl Server {
             );
             ta.cmp(&tb)
                 .then_with(|| {
-                    a.get("name").and_then(Value::as_str).unwrap_or("")
+                    a.get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
                         .cmp(b.get("name").and_then(Value::as_str).unwrap_or(""))
                 })
                 .then_with(|| {
-                    a.get("appid").and_then(Value::as_i64).unwrap_or(0)
+                    a.get("appid")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0)
                         .cmp(&b.get("appid").and_then(Value::as_i64).unwrap_or(0))
                 })
         });
@@ -401,7 +416,11 @@ impl Server {
         let last = name.rsplit(['/', '\\']).next().unwrap_or("");
         let safe = {
             let trimmed = last.trim();
-            if trimmed.is_empty() { "package".to_string() } else { trimmed.to_string() }
+            if trimmed.is_empty() {
+                "package".to_string()
+            } else {
+                trimmed.to_string()
+            }
         };
         let ext = Path::new(&safe)
             .extension()
@@ -424,9 +443,11 @@ impl Server {
         }
         let target = self.packages_dir().join(&safe);
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("could not write {}: {e}", target.display()))?;
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("could not write {}: {e}", target.display()))?;
         }
-        fs::write(&target, raw).map_err(|e| format!("could not write {}: {e}", target.display()))?;
+        fs::write(&target, raw)
+            .map_err(|e| format!("could not write {}: {e}", target.display()))?;
         Ok(json!({"path": target.to_string_lossy(), "name": safe, "bytes": raw.len()}))
     }
 }
@@ -461,7 +482,9 @@ fn strip_exception(message: &str) -> String {
 pub fn exit_message(kind: &str, code: i32) -> String {
     let mut msg = format!("{kind} exited {code}");
     if code == EXIT_NEEDS_ATTENTION {
-        msg.push_str(&format!(" ({EXIT_NEEDS_ATTENTION}: something needs attention)"));
+        msg.push_str(&format!(
+            " ({EXIT_NEEDS_ATTENTION}: something needs attention)"
+        ));
     }
     msg
 }

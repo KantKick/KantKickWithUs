@@ -65,9 +65,7 @@ fn main() -> ExitCode {
     if !mode_old && argv.get(1).is_some_and(|arg| arg == "web") {
         return web::main(&argv[2..]);
     }
-    if !mode_old
-        && let Some(code) = early(&argv[1..])
-    {
+    if !mode_old && let Some(code) = early(&argv[1..]) {
         return code;
     }
     // The terminal UI is not ported: `tui` is a refusal stub that keeps the
@@ -80,9 +78,7 @@ fn main() -> ExitCode {
         let _ = err.flush();
         return ExitCode::from(2);
     }
-    if !mode_old
-        && let Ok(matches) = cli::command().try_get_matches_from(&argv)
-    {
+    if !mode_old && let Ok(matches) = cli::command().try_get_matches_from(&argv) {
         let (command, sub) = matches.subcommand().unwrap_or((cli::ROOT, &matches));
         if let Some(code) = units::dispatch(command, sub) {
             return code;

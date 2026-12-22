@@ -209,6 +209,14 @@ Every unit: `bridge` → `record` (`--messages` where refusals are the interface
   cases at 72% coverage, 0.4x size, held-out off for fixture writes, including FileExistsError
   and PermissionError cases. `steamapi` passed 39/39 curated cases at 84% coverage, 1.9x size,
   held-out off, using a committed offline `urllib` stub for store responses.
+- Phase 5 state (2026-12-21): 57 of 72 units ported, 50 of 57 gates pass, 0 switched on. `app replay`
+  53/53 at 0.0% fallback. 11 of 35 CLI commands wired (`describe`, `upload`, `fixes`, `scan`, `config`,
+  `entitlement`, `library`, `auth`, `fixapply` dry-run, `archive`, `probe`). 6 crates fail gate
+  (`fix-rs`, `autopatch-rs`, `steamless-unpack-rs`, `steamstub-proxy-rs`, `crackzip-rs`, `goldberg-rs`).
+  `fixapply-rs` real apply extracts files and writes the record. No crate calls Python from its
+  port logic: `filesyard-upload-rs`, `cdn-rs` and `luatoolsauth-rs` are native now and their gates
+  pass (`197/197`, `3603/3603`, `57/57`). Obligations `--check`: 2,331 block `app lift`. See
+  `rust/NEXT-STEPS.md`.
 - Phase 5 start (2026-12-17): the axum web server is in `rust/app/src/web/` and its integration test
   passes 22/22 HTTP oracle cases. `attribution.py` core, `zakurotool.py` and `crackzip.py` are gated as
   separate crates. First CLI command wired: `describe` -> `luatools-rs`; the front door build passes

@@ -108,7 +108,12 @@ fn read_response(stream: &mut TcpStream) -> (u16, HashMap<String, String>, Vec<u
     let split = raw
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .unwrap_or_else(|| panic!("no header terminator in response: {:?}", String::from_utf8_lossy(&raw)));
+        .unwrap_or_else(|| {
+            panic!(
+                "no header terminator in response: {:?}",
+                String::from_utf8_lossy(&raw)
+            )
+        });
     let head = String::from_utf8_lossy(&raw[..split]).into_owned();
     let body = raw[split + 4..].to_vec();
     let mut lines = head.split("\r\n");
@@ -137,8 +142,11 @@ fn request_with(
     declared_length: Option<usize>,
 ) -> (u16, HashMap<String, String>, Vec<u8>) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut head =
+        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     for (k, v) in headers {
         head.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -164,12 +172,22 @@ fn auth() -> Vec<(String, String)> {
     vec![("Authorization".to_string(), format!("Bearer {TOKEN}"))]
 }
 
-fn json_request(port: u16, method: &str, path: &str, body: Option<&str>) -> (u16, serde_json::Value) {
+fn json_request(
+    port: u16,
+    method: &str,
+    path: &str,
+    body: Option<&str>,
+) -> (u16, serde_json::Value) {
     let mut headers = auth();
     headers.push(("Content-Type".to_string(), "application/json".to_string()));
-    let (status, _headers, raw) = request_with(port, method, path, &headers, body.map(str::as_bytes), None);
-    let value = serde_json::from_slice(&raw)
-        .unwrap_or_else(|err| panic!("{method} {path} did not answer JSON ({err}): {:?}", String::from_utf8_lossy(&raw)));
+    let (status, _headers, raw) =
+        request_with(port, method, path, &headers, body.map(str::as_bytes), None);
+    let value = serde_json::from_slice(&raw).unwrap_or_else(|err| {
+        panic!(
+            "{method} {path} did not answer JSON ({err}): {:?}",
+            String::from_utf8_lossy(&raw)
+        )
+    });
     (status, value)
 }
 
@@ -199,40 +217,73 @@ fn credential_route_stores_fixauth_shape_and_clears() {
     assert_eq!(answer["service"], serde_json::json!("lua"));
     assert!(credential_ready(&answer, "lua"));
     let text = serde_json::to_string(&answer).unwrap();
-    assert!(!text.contains("lua-secret"), "the stored value came back: {text}");
+    assert!(
+        !text.contains("lua-secret"),
+        "the stored value came back: {text}"
+    );
 
-    let token_file = server.root.join("rec-home/.local/share/zaku/luatools-token.json");
-    let saved: serde_json::Value = serde_json::from_str(&fs::read_to_string(&token_file).unwrap()).unwrap();
+    let token_file = server
+        .root
+        .join("rec-home/.local/share/zaku/luatools-token.json");
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&token_file).unwrap()).unwrap();
     assert_eq!(saved["token"], serde_json::json!("lua-secret"));
-    assert!(saved.get("value").is_none(), "lua token must use fixauth's token key");
+    assert!(
+        saved.get("value").is_none(),
+        "lua token must use fixauth's token key"
+    );
     assert!(saved["stored"].is_number());
     let raw = fs::read_to_string(&token_file).unwrap();
-    assert!(raw.contains("\n \""), "credential file must use indent=1: {raw:?}");
+    assert!(
+        raw.contains("\n \""),
+        "credential file must use indent=1: {raw:?}"
+    );
     #[cfg(windows)]
-    assert!(raw.contains("\r\n \""), "fixauth text mode writes CRLF on Windows: {raw:?}");
+    assert!(
+        raw.contains("\r\n \""),
+        "fixauth text mode writes CRLF on Windows: {raw:?}"
+    );
     #[cfg(not(windows))]
-    assert!(!raw.contains('\r'), "fixauth text mode keeps LF on unix: {raw:?}");
+    assert!(
+        !raw.contains('\r'),
+        "fixauth text mode keeps LF on unix: {raw:?}"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(&token_file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&token_file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential", Some(r#"{"service":"lua","value":"   "}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential",
+        Some(r#"{"service":"lua","value":"   "}"#),
+    );
     assert_eq!(status, 400);
     assert_eq!(answer, serde_json::json!({"error": "no value given"}));
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential/clear", Some(r#"{"service":"lua"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential/clear",
+        Some(r#"{"service":"lua"}"#),
+    );
     assert_eq!(status, 200);
     assert_eq!(answer["removed"], serde_json::json!(true));
     assert_eq!(answer["service"], serde_json::json!("lua"));
     assert!(!credential_ready(&answer, "lua"));
     assert!(!token_file.exists());
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential/clear", Some(r#"{"service":"lua"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential/clear",
+        Some(r#"{"service":"lua"}"#),
+    );
     assert_eq!(status, 200);
     assert_eq!(answer["removed"], serde_json::json!(false));
 
@@ -245,33 +296,51 @@ fn credential_route_stores_fixauth_shape_and_clears() {
     assert_eq!(status, 201);
     assert!(credential_ready(&answer, "ryuu_cookie"));
     let session_file = server.root.join("rec-home/.local/share/zaku/ryuu-session");
-    let saved: serde_json::Value = serde_json::from_str(&fs::read_to_string(&session_file).unwrap()).unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&session_file).unwrap()).unwrap();
     assert_eq!(saved["value"], serde_json::json!("session-cookie"));
     assert_eq!(saved["origin"], serde_json::json!("ryuu"));
     assert_eq!(saved["expires"], serde_json::json!(0.0));
-    assert!(!serde_json::to_string(&answer).unwrap().contains("session-cookie"));
+    assert!(
+        !serde_json::to_string(&answer)
+            .unwrap()
+            .contains("session-cookie")
+    );
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential", Some(r#"{"service":"hubcap","value":"hk"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential",
+        Some(r#"{"service":"hubcap","value":"hk"}"#),
+    );
     assert_eq!(status, 201);
     assert!(credential_ready(&answer, "hubcap"));
     let hubcap_file = server.root.join("rec-home/.local/share/zaku/hubcap-key");
-    let saved: serde_json::Value = serde_json::from_str(&fs::read_to_string(&hubcap_file).unwrap()).unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&hubcap_file).unwrap()).unwrap();
     assert_eq!(saved["value"], serde_json::json!("hk"));
 }
 
 #[test]
 fn credential_test_route_validates_then_reports_unwired() {
     let (_server, port) = start_server();
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential/test", Some(r#"{"service":"nope"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential/test",
+        Some(r#"{"service":"nope"}"#),
+    );
     assert_eq!(status, 400);
     assert_eq!(
         answer,
         serde_json::json!({"error": "no such credential: 'nope'. It is one of: lua, ryuu_cookie, ryuu_key, hubcap, upload."})
     );
-    let (status, answer) =
-        json_request(port, "POST", "/api/credential/test", Some(r#"{"service":"lua"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/credential/test",
+        Some(r#"{"service":"lua"}"#),
+    );
     assert_eq!(status, 501);
     assert_eq!(
         answer,
@@ -290,8 +359,14 @@ fn fixes_route_validates_and_reports_unwired() {
     assert_eq!(answer["source"], serde_json::json!("lua"));
     assert!(answer["error"].as_str().unwrap().contains("fixes"));
 
-    let (status, _headers, body) =
-        request_with(port, "GET", "/api/fixes?game=2130460&source=RYUU", &auth(), None, None);
+    let (status, _headers, body) = request_with(
+        port,
+        "GET",
+        "/api/fixes?game=2130460&source=RYUU",
+        &auth(),
+        None,
+        None,
+    );
     assert_eq!(status, 501);
     let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(answer["source"], serde_json::json!("ryuu"));
@@ -384,7 +459,10 @@ fn jobs_routes_start_cancel_and_clear() {
     let (status, _headers, body) =
         request_with(port, "GET", "/api/jobs/abc/events", &[], None, None);
     assert_eq!(status, 401);
-    assert_eq!(body, b"a token is needed: send Authorization: Bearer <token>");
+    assert_eq!(
+        body,
+        b"a token is needed: send Authorization: Bearer <token>"
+    );
 
     let (status, answer) = json_request(port, "POST", "/api/jobs/abc/cancel", None);
     assert_eq!(status, 409);
@@ -407,15 +485,29 @@ fn library_post_route_validates_and_appends() {
     assert_eq!(status, 400);
     assert_eq!(answer, serde_json::json!({"error": "no path given"}));
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/library", Some(r#"{"path":"missing-dir"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/library",
+        Some(r#"{"path":"missing-dir"}"#),
+    );
     assert_eq!(status, 400);
-    assert_eq!(answer, serde_json::json!({"error": "missing-dir does not exist"}));
+    assert_eq!(
+        answer,
+        serde_json::json!({"error": "missing-dir does not exist"})
+    );
 
-    let (status, answer) =
-        json_request(port, "POST", "/api/library", Some(r#"{"path":"afile.txt"}"#));
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/library",
+        Some(r#"{"path":"afile.txt"}"#),
+    );
     assert_eq!(status, 400);
-    assert_eq!(answer, serde_json::json!({"error": "afile.txt is a file, not a folder"}));
+    assert_eq!(
+        answer,
+        serde_json::json!({"error": "afile.txt is a file, not a folder"})
+    );
 
     let (status, answer) = json_request(port, "POST", "/api/library", Some(r#"{"path":"game"}"#));
     assert_eq!(status, 201);
@@ -441,7 +533,10 @@ fn library_post_route_validates_and_appends() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(&library_file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&library_file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     // An appid-0 line is not a fetch, so `latest()` keeps it out of the list.
@@ -454,8 +549,14 @@ fn library_post_route_validates_and_appends() {
 fn upload_route_writes_packages_and_refuses_bad_names() {
     let (server, port) = start_server();
 
-    let (status, _headers, body) =
-        request_with(port, "POST", "/api/upload?name=notes.txt", &auth(), Some(b"x"), None);
+    let (status, _headers, body) = request_with(
+        port,
+        "POST",
+        "/api/upload?name=notes.txt",
+        &auth(),
+        Some(b"x"),
+        None,
+    );
     assert_eq!(status, 400);
     let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(
@@ -463,8 +564,14 @@ fn upload_route_writes_packages_and_refuses_bad_names() {
         serde_json::json!({"error": "notes.txt is not a package. zaku takes a <appid>.lua, a .manifest, or the <appid>.zip lua.tools serves."})
     );
 
-    let (status, _headers, body) =
-        request_with(port, "POST", "/api/upload?name=x.lua", &auth(), Some(b""), None);
+    let (status, _headers, body) = request_with(
+        port,
+        "POST",
+        "/api/upload?name=x.lua",
+        &auth(),
+        Some(b""),
+        None,
+    );
     assert_eq!(status, 400);
     let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(answer, serde_json::json!({"error": "x.lua is empty"}));
@@ -514,14 +621,23 @@ fn static_routes_methods_and_head() {
         let (status, headers, body) = request_with(port, "GET", path, &auth(), None, None);
         assert_eq!(status, 200, "{path}");
         assert_eq!(body, index, "{path}");
-        assert_eq!(headers.get("content-type").map(String::as_str), Some("text/html; charset=utf-8"));
-        assert_eq!(headers.get("cache-control").map(String::as_str), Some("no-cache"));
+        assert_eq!(
+            headers.get("content-type").map(String::as_str),
+            Some("text/html; charset=utf-8")
+        );
+        assert_eq!(
+            headers.get("cache-control").map(String::as_str),
+            Some("no-cache")
+        );
     }
 
     let (status, headers, body) = request_with(port, "HEAD", "/api/status", &auth(), None, None);
     assert_eq!(status, 200);
     assert!(body.is_empty());
-    assert_eq!(headers.get("content-type").map(String::as_str), Some("application/json; charset=utf-8"));
+    assert_eq!(
+        headers.get("content-type").map(String::as_str),
+        Some("application/json; charset=utf-8")
+    );
     let length: usize = headers.get("content-length").unwrap().parse().unwrap();
     let (_, _, full) = request_with(port, "GET", "/api/status", &auth(), None, None);
     assert_eq!(length, full.len());
@@ -533,17 +649,27 @@ fn static_routes_methods_and_head() {
 
     let (status, headers, body) = request_with(port, "GET", "/", &[], None, None);
     assert_eq!(status, 401);
-    assert_eq!(body, b"a token is needed: send Authorization: Bearer <token>");
-    assert_eq!(headers.get("www-authenticate").map(String::as_str), Some("Bearer realm=\"zaku\""));
+    assert_eq!(
+        body,
+        b"a token is needed: send Authorization: Bearer <token>"
+    );
+    assert_eq!(
+        headers.get("www-authenticate").map(String::as_str),
+        Some("Bearer realm=\"zaku\"")
+    );
 }
 
 #[test]
 fn web_flag_errors_exit_two() {
     let bin = env!("CARGO_BIN_EXE_zaku");
-    let bad_port = Command::new(bin).args(["web", "--port", "nope"]).output().unwrap();
+    let bad_port = Command::new(bin)
+        .args(["web", "--port", "nope"])
+        .output()
+        .unwrap();
     assert_eq!(bad_port.status.code(), Some(2));
     assert!(
-        String::from_utf8_lossy(&bad_port.stderr).contains("argument --port: invalid int value: 'nope'")
+        String::from_utf8_lossy(&bad_port.stderr)
+            .contains("argument --port: invalid int value: 'nope'")
     );
 
     let bad_flag = Command::new(bin).args(["web", "--bogus"]).output().unwrap();

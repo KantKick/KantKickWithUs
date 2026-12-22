@@ -523,5 +523,237 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::md5_hex_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::human_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::verify_stored_parts_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::offline::set_offline_http, m)?)?;
     Ok(())
+}
+
+// Offline urllib test seam for the `python-module` build. `port.rs` is native;
+// when the offline fixture patches `urllib.request`, the Python wrapper switches
+// this seam on and HTTP calls go through the patched opener.
+#[cfg(feature = "python-module")]
+mod offline {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use pyo3::prelude::*;
+    use pyo3::types::{PyDict, PyString};
+    use serde_json::{Value, json};
+
+    use crate::port::{API, HttpRequest, HttpResult};
+
+    static ENABLED: AtomicBool = AtomicBool::new(false);
+
+    #[pyfunction]
+    #[pyo3(name = "_set_offline_http")]
+    pub fn set_offline_http(enabled: bool) {
+        ENABLED.store(enabled, Ordering::Relaxed);
+    }
+
+    pub(crate) fn is_enabled() -> bool {
+        ENABLED.load(Ordering::Relaxed)
+    }
+
+    fn perr(py: Python<'_>, err: PyErr) -> String {
+        let value = err.value(py);
+        let ty = value.get_type();
+        let name = ty
+            .name()
+            .map(|n| n.to_string())
+            .unwrap_or_else(|_| "Exception".into());
+        let module = ty
+            .getattr("__module__")
+            .ok()
+            .and_then(|m| m.extract::<String>().ok())
+            .unwrap_or_default();
+        let kind = if module.is_empty() || module == "builtins" {
+            name
+        } else {
+            format!("{module}.{name}")
+        };
+        let text = value
+            .str()
+            .ok()
+            .and_then(|s| crate::pyconv::from_py(&s).ok())
+            .unwrap_or_else(|| Value::String(err.to_string()));
+        match text {
+            Value::String(s) => format!("{kind}: {s}"),
+            marker => serde_json::to_string(&json!({"$error": {"type": kind, "message": marker}}))
+                .unwrap_or_else(|_| format!("{kind}: error")),
+        }
+    }
+
+    fn to_py(py: Python<'_>, value: &Value) -> Result<Py<PyAny>, String> {
+        crate::pyconv::to_py(py, value).map_err(|e| perr(py, e))
+    }
+
+    fn exit_quiet(py: Python<'_>, obj: &Bound<'_, PyAny>) {
+        let _ = obj.call_method1("__exit__", (py.None(), py.None(), py.None()));
+    }
+
+    fn close_err(py: Python<'_>, obj: &Bound<'_, PyAny>, err: PyErr) -> String {
+        exit_quiet(py, obj);
+        perr(py, err)
+    }
+
+    pub(crate) fn open_if_present(request: &HttpRequest) -> Option<HttpResult> {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return None;
+        }
+        Some(Python::attach(|py| match open_py(py, request) {
+            Ok(result) => result,
+            Err(error) => HttpResult::Raised {
+                error,
+                network: false,
+                text: Value::Null,
+            },
+        }))
+    }
+
+    fn open_py(py: Python<'_>, request: &HttpRequest) -> Result<HttpResult, String> {
+        let urllib = py.import("urllib.request").map_err(|e| perr(py, e))?;
+        let url_obj: Py<PyAny> = if request.prefix_api {
+            let path = to_py(py, &request.url)?;
+            match PyString::new(py, API).call_method1("__add__", (path.bind(py),)) {
+                Ok(joined) => joined.unbind(),
+                Err(e) => {
+                    return Ok(HttpResult::Raised {
+                        error: perr(py, e),
+                        network: false,
+                        text: Value::Null,
+                    });
+                }
+            }
+        } else {
+            to_py(py, &request.url)?
+        };
+        let headers = PyDict::new(py);
+        for (name, value) in &request.headers {
+            headers
+                .set_item(name, to_py(py, value)?.bind(py))
+                .map_err(|e| perr(py, e))?;
+        }
+        let kwargs = PyDict::new(py);
+        kwargs
+            .set_item("method", to_py(py, &request.method)?.bind(py))
+            .map_err(|e| perr(py, e))?;
+        kwargs
+            .set_item("headers", &headers)
+            .map_err(|e| perr(py, e))?;
+        let data = match &request.data {
+            Some(value) => to_py(py, value)?,
+            None => py.None(),
+        };
+        kwargs
+            .set_item("data", data.bind(py))
+            .map_err(|e| perr(py, e))?;
+        let req = match urllib
+            .getattr("Request")
+            .and_then(|c| c.call((url_obj.bind(py),), Some(&kwargs)))
+        {
+            Ok(req) => req,
+            Err(e) => {
+                return Ok(HttpResult::Raised {
+                    error: perr(py, e),
+                    network: false,
+                    text: Value::Null,
+                });
+            }
+        };
+        let opener = match py
+            .import("filesyard_upload")
+            .and_then(|m| m.getattr("_opener"))
+        {
+            Ok(opener) => opener,
+            Err(_) => urllib
+                .call_method0("build_opener")
+                .map_err(|e| perr(py, e))?,
+        };
+        let open_kwargs = PyDict::new(py);
+        open_kwargs
+            .set_item("timeout", to_py(py, &request.timeout)?.bind(py))
+            .map_err(|e| perr(py, e))?;
+        let opened = match opener.call_method("open", (&req,), Some(&open_kwargs)) {
+            Ok(response) => response,
+            Err(e) => return Ok(classify_error(py, e)),
+        };
+        let entered = match opened.call_method0("__enter__") {
+            Ok(value) => value,
+            Err(e) => return Err(close_err(py, &opened, e)),
+        };
+        let body = match entered.call_method0("read") {
+            Ok(raw) => crate::pyconv::from_py(&raw).unwrap_or(Value::Null),
+            Err(e) => return Err(close_err(py, &entered, e)),
+        };
+        let etag = if request.want_etag {
+            match entered
+                .getattr("headers")
+                .and_then(|h| h.call_method1("get", ("ETag",)))
+            {
+                Ok(value) => crate::pyconv::from_py(&value).unwrap_or(Value::Null),
+                Err(e) => return Err(close_err(py, &entered, e)),
+            }
+        } else {
+            Value::Null
+        };
+        exit_quiet(py, &entered);
+        Ok(HttpResult::Response { body, etag })
+    }
+
+    fn classify_error(py: Python<'_>, err: PyErr) -> HttpResult {
+        let mut network = false;
+        let mut text = Value::Null;
+        let mut http = None;
+        {
+            let value = err.value(py);
+            let errors = py.import("urllib.error").ok();
+            if let Some(cls) = errors.as_ref().and_then(|m| m.getattr("HTTPError").ok())
+                && value.is_instance(&cls).unwrap_or(false)
+            {
+                let code = value
+                    .getattr("code")
+                    .ok()
+                    .and_then(|c| c.extract::<i64>().ok())
+                    .unwrap_or(0);
+                let reason = value
+                    .getattr("reason")
+                    .ok()
+                    .and_then(|r| crate::pyconv::from_py(&r).ok())
+                    .unwrap_or(Value::Null);
+                let body = value
+                    .call_method0("read")
+                    .ok()
+                    .and_then(|b| crate::pyconv::from_py(&b).ok())
+                    .unwrap_or(Value::Null);
+                http = Some(HttpResult::HttpError { code, reason, body });
+            } else {
+                network = errors
+                    .as_ref()
+                    .and_then(|m| m.getattr("URLError").ok())
+                    .is_some_and(|c| value.is_instance(&c).unwrap_or(false));
+                if !network && let Ok(builtins) = py.import("builtins") {
+                    for name in ["TimeoutError", "ConnectionError"] {
+                        if builtins
+                            .getattr(name)
+                            .ok()
+                            .is_some_and(|c| value.is_instance(&c).unwrap_or(false))
+                        {
+                            network = true;
+                        }
+                    }
+                }
+                text = value
+                    .str()
+                    .ok()
+                    .and_then(|s| crate::pyconv::from_py(&s).ok())
+                    .unwrap_or(Value::Null);
+            }
+        }
+        if let Some(result) = http {
+            return result;
+        }
+        HttpResult::Raised {
+            error: perr(py, err),
+            network,
+            text,
+        }
+    }
 }

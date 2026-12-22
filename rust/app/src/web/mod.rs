@@ -83,7 +83,9 @@ fn parse_args(args: &[OsString]) -> Result<Result<Options, ()>, String> {
             "--host" => host = take_value(&mut i)?,
             "--port" => {
                 let v = take_value(&mut i)?;
-                port = v.parse::<u16>().map_err(|_| format!("argument --port: invalid int value: '{v}'"))?;
+                port = v
+                    .parse::<u16>()
+                    .map_err(|_| format!("argument --port: invalid int value: '{v}'"))?;
             }
             "--token" => token = take_value(&mut i)?,
             "--out" => out = Some(take_value(&mut i)?),
@@ -127,7 +129,10 @@ pub fn main(args: &[OsString]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
         Ok(rt) => rt,
         Err(err) => {
             eprintln!("zaku: could not start the server: {err}");
@@ -149,11 +154,20 @@ async fn serve(options: Options) -> std::io::Result<()> {
     } else {
         options.max_running
     };
-    let server = Arc::new(Server::new(options.token.clone(), options.out.clone(), max_running));
+    let server = Arc::new(Server::new(
+        options.token.clone(),
+        options.out.clone(),
+        max_running,
+    ));
     let addr = format!("{}:{}", options.host, options.port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    let port = listener.local_addr().map(|a| a.port()).unwrap_or(options.port);
-    let app = Router::new().fallback(http::handle).with_state(server.clone());
+    let port = listener
+        .local_addr()
+        .map(|a| a.port())
+        .unwrap_or(options.port);
+    let app = Router::new()
+        .fallback(http::handle)
+        .with_state(server.clone());
     println!("zaku on http://{}:{}/", options.host, port);
     println!("  depots land in {}", server.root);
     if options.token.is_empty() {

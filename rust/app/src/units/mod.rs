@@ -29,7 +29,9 @@ pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
         "fixes" if !sent_to_original("FIXRECORD") => Some(fixrecord::run(command, matches)),
         "scan" if !sent_to_original("PREP") => Some(scan::run(command, matches)),
         "config" if !sent_to_original("CONFIG") => Some(config::run(command, matches)),
-        "entitlement" if !sent_to_original("ENTITLEMENT") => Some(entitlement::run(command, matches)),
+        "entitlement" if !sent_to_original("ENTITLEMENT") => {
+            Some(entitlement::run(command, matches))
+        }
         "library" if !sent_to_original("LIBRARY") => Some(library::run(command, matches)),
         "auth" if !sent_to_original("FIXAUTH") => Some(auth::run(command, matches)),
         "fixapply" if !sent_to_original("FIXAPPLY") => Some(fixapply::run(command, matches)),

@@ -166,7 +166,12 @@ fn read_response(stream: &mut TcpStream) -> (u16, Vec<(String, String)>, Vec<u8>
     let split = raw
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .unwrap_or_else(|| panic!("no header terminator in response: {:?}", String::from_utf8_lossy(&raw)));
+        .unwrap_or_else(|| {
+            panic!(
+                "no header terminator in response: {:?}",
+                String::from_utf8_lossy(&raw)
+            )
+        });
     let head = String::from_utf8_lossy(&raw[..split]).into_owned();
     let body = raw[split + 4..].to_vec();
     let mut lines = head.split("\r\n");
@@ -193,8 +198,11 @@ fn request(
     body: Option<&str>,
 ) -> (u16, HashMap<String, String>, Vec<u8>) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    let mut text = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut text =
+        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     for (k, v) in headers {
         text.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -296,8 +304,13 @@ fn replays_all_recorded_http_cases() {
     let mut failures = Vec::new();
     for file in &toml_files {
         let case = parse_case(&cases_dir, file);
-        let (status, headers, body) =
-            request(port, &case.method, &case.path, &case.headers, case.body.as_deref());
+        let (status, headers, body) = request(
+            port,
+            &case.method,
+            &case.path,
+            &case.headers,
+            case.body.as_deref(),
+        );
         if status != case.status {
             failures.push(format!(
                 "{}: status {} != expected {}",
@@ -325,7 +338,11 @@ fn replays_all_recorded_http_cases() {
     }
     drop(server);
     if !failures.is_empty() {
-        panic!("{} HTTP case(s) failed:\n{}", failures.len(), failures.join("\n\n"));
+        panic!(
+            "{} HTTP case(s) failed:\n{}",
+            failures.len(),
+            failures.join("\n\n")
+        );
     }
 }
 
@@ -340,24 +357,35 @@ fn embedded_static_matches_index_html_and_head_root() {
     let auth = vec![("Authorization".to_string(), format!("Bearer {TOKEN}"))];
     let (status, headers, body) = request(port, "GET", "/", &auth, None);
     assert_eq!(status, 200);
-    assert_eq!(body, on_disk, "GET / is not byte-for-byte static/index.html");
+    assert_eq!(
+        body, on_disk,
+        "GET / is not byte-for-byte static/index.html"
+    );
     assert_eq!(
         headers.get("content-type").map(String::as_str),
         Some("text/html; charset=utf-8")
     );
-    assert_eq!(headers.get("cache-control").map(String::as_str), Some("no-cache"));
+    assert_eq!(
+        headers.get("cache-control").map(String::as_str),
+        Some("no-cache")
+    );
 
     let (status, headers, body) = request(port, "HEAD", "/", &auth, None);
     assert_eq!(status, 200);
     assert!(body.is_empty(), "HEAD / returned a body");
     assert_eq!(
-        headers.get("content-length").and_then(|v| v.parse::<usize>().ok()),
+        headers
+            .get("content-length")
+            .and_then(|v| v.parse::<usize>().ok()),
         Some(on_disk.len())
     );
     assert_eq!(
         headers.get("content-type").map(String::as_str),
         Some("text/html; charset=utf-8")
     );
-    assert_eq!(headers.get("cache-control").map(String::as_str), Some("no-cache"));
+    assert_eq!(
+        headers.get("cache-control").map(String::as_str),
+        Some("no-cache")
+    );
     drop(server);
 }

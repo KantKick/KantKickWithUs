@@ -31,19 +31,30 @@ fn respond(
     for (key, value) in headers {
         builder = builder.header(key, value);
     }
-    let out = if is_head { Body::empty() } else { Body::from(body) };
-    builder.body(out).unwrap_or_else(|_| Response::new(Body::empty()))
+    let out = if is_head {
+        Body::empty()
+    } else {
+        Body::from(body)
+    };
+    builder
+        .body(out)
+        .unwrap_or_else(|_| Response::new(Body::empty()))
 }
 
 fn json_bytes(value: &serde_json::Value) -> Vec<u8> {
-    serde_json::to_string_pretty(value).unwrap_or_else(|_| "null".to_string()).into_bytes()
+    serde_json::to_string_pretty(value)
+        .unwrap_or_else(|_| "null".to_string())
+        .into_bytes()
 }
 
 fn json_response(status: u16, value: &serde_json::Value, is_head: bool) -> Response<Body> {
     respond(
         status,
         vec![
-            ("Content-Type", "application/json; charset=utf-8".to_string()),
+            (
+                "Content-Type",
+                "application/json; charset=utf-8".to_string(),
+            ),
             ("Cache-Control", "no-store".to_string()),
         ],
         json_bytes(value),
@@ -222,9 +233,7 @@ fn handle_get(srv: &Arc<Server>, path: &str, query: &str, is_head: bool) -> Resp
         }
         "/api/jobs" => json_response(200, &serde_json::json!([]), is_head),
         "/api/fixes" => fixes_route(srv, query, is_head),
-        _ if path.starts_with("/static/") => {
-            static_response(&path["/static/".len()..], is_head)
-        }
+        _ if path.starts_with("/static/") => static_response(&path["/static/".len()..], is_head),
         _ if path.starts_with("/api/jobs/") => {
             json_response(404, &serde_json::json!({"error": "no such job"}), is_head)
         }
@@ -233,7 +242,11 @@ fn handle_get(srv: &Arc<Server>, path: &str, query: &str, is_head: bool) -> Resp
 }
 
 fn content_type_for(name: &str) -> String {
-    let ext = name.rsplit('.').next().map(|e| e.to_lowercase()).unwrap_or_default();
+    let ext = name
+        .rsplit('.')
+        .next()
+        .map(|e| e.to_lowercase())
+        .unwrap_or_default();
     match ext.as_str() {
         "html" | "htm" => "text/html; charset=utf-8".to_string(),
         "css" => "text/css; charset=utf-8".to_string(),
@@ -249,8 +262,16 @@ fn content_type_for(name: &str) -> String {
 }
 
 fn static_response(name: &str, is_head: bool) -> Response<Body> {
-    if name.split(['/', '\\']).any(|part| part == "..") || name.starts_with('/') || name.contains('\\') {
-        return respond(403, vec![("Content-Type", "text/plain".to_string())], b"no".to_vec(), is_head);
+    if name.split(['/', '\\']).any(|part| part == "..")
+        || name.starts_with('/')
+        || name.contains('\\')
+    {
+        return respond(
+            403,
+            vec![("Content-Type", "text/plain".to_string())],
+            b"no".to_vec(),
+            is_head,
+        );
     }
     let clean = name.strip_prefix("./").unwrap_or(name);
     if clean == "index.html" {
@@ -347,7 +368,10 @@ async fn handle_post(srv: &Arc<Server>, path: &str, query: &str, raw: &[u8]) -> 
         }
         "/api/credential/test" => {
             let service = text_of(body.get("service")).trim().to_lowercase();
-            if !matches!(service.as_str(), "lua" | "ryuu_cookie" | "ryuu_key" | "hubcap" | "upload") {
+            if !matches!(
+                service.as_str(),
+                "lua" | "ryuu_cookie" | "ryuu_key" | "hubcap" | "upload"
+            ) {
                 return json_response(
                     400,
                     &serde_json::json!({"error": srv.unknown_credential(&service)}),

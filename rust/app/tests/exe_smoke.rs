@@ -18,10 +18,11 @@ fn free_port() -> u16 {
 
 fn get(port: u16, path: &str, token: Option<&str>) -> (u16, Vec<u8>) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
-    let mut text = format!(
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n"
-    );
+    stream
+        .set_read_timeout(Some(Duration::from_secs(30)))
+        .unwrap();
+    let mut text =
+        format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     if let Some(token) = token {
         text.push_str(&format!("Authorization: Bearer {token}\r\n"));
     }
@@ -111,7 +112,10 @@ fn serves_the_packed_page_and_matches_source_upload_hosts() {
         body.len(),
         on_disk.len()
     );
-    assert_eq!(body, on_disk, "GET / is not byte-for-byte static/index.html");
+    assert_eq!(
+        body, on_disk,
+        "GET / is not byte-for-byte static/index.html"
+    );
 
     let (status, payload) = get(port, "/api/status", Some(TOKEN));
     assert_eq!(status, 200, "/api/status answered {status}, not 200");

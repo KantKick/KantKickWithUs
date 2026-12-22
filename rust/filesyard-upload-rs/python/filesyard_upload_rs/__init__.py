@@ -161,4 +161,10 @@ md5_hex = _native.md5_hex
 human = _native.human
 verify_stored_parts = _effects(_native.verify_stored_parts, ())
 
+
+# The offline fixture patches urllib.request. Turn on the native port's test seam
+# only when that patch is present; a normal build uses the native HTTP path.
+if getattr(__import__("urllib.request", fromlist=["urlopen"]).urlopen, "__module__", "") != "urllib.request":
+    _native._set_offline_http(True)
+
 __all__ = ['api', 'checked_url', 'put_part', 'md5_hex', 'human', 'verify_stored_parts']

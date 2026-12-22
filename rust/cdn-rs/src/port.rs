@@ -2,16 +2,12 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(not(feature = "python-module"))]
-use proc::Command as Program; // SPAWNS: zstd -d -c fallback, as the original does
 #[cfg(feature = "python-module")]
 use pyo3::prelude::*;
 use serde_json::{Map, Number, Value, json};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-#[cfg(not(feature = "python-module"))]
-use std::process as proc;
 use std::sync::OnceLock;
 
 const PAYLOAD_MAGIC: u32 = 0x71F6_17D0;
@@ -175,6 +171,24 @@ fn py_strip(text: &str) -> &str {
     text.trim_matches(is_py_space)
 }
 
+fn py_printable(c: char) -> bool {
+    use unicode_general_category::{GeneralCategory as G, get_general_category};
+    if c == ' ' {
+        return true;
+    }
+    !matches!(
+        get_general_category(c),
+        G::Control
+            | G::Format
+            | G::Surrogate
+            | G::PrivateUse
+            | G::Unassigned
+            | G::LineSeparator
+            | G::ParagraphSeparator
+            | G::SpaceSeparator
+    )
+}
+
 fn py_repr_str(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
@@ -193,8 +207,15 @@ fn py_repr_str(text: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if (c as u32) < 0x20 || (0x7f..=0xa0).contains(&(c as u32)) => {
-                out.push_str(&format!("\\x{:02x}", c as u32));
+            c if !py_printable(c) => {
+                let code = c as u32;
+                if code <= 0xFF {
+                    out.push_str(&format!("\\x{code:02x}"));
+                } else if code <= 0xFFFF {
+                    out.push_str(&format!("\\u{code:04x}"));
+                } else {
+                    out.push_str(&format!("\\U{code:08x}"));
+                }
             }
             c => out.push(c),
         }
@@ -207,16 +228,25 @@ fn py_isdigit(text: &str) -> bool {
     if text.is_ascii() {
         return !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     }
-    #[cfg(feature = "python-module")]
-    {
-        if let Ok(result) = Python::attach(|py| -> PyResult<bool> {
-            let obj = pyo3::types::PyString::new(py, text);
-            obj.call_method0("isdigit")?.extract::<bool>()
-        }) {
-            return result;
-        }
-    }
     !text.is_empty() && text.chars().all(is_py_digit_char)
+}
+
+fn py_decimal_digit(c: char) -> Option<u8> {
+    const STARTS: &[u32] = &[
+        0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66,
+        0x0CE6, 0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946,
+        0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0,
+        0xA9F0, 0xAA50, 0xABF0, 0xFF10, 0x104A0, 0x10D30, 0x10D40, 0x11066, 0x110F0, 0x11136,
+        0x111D0, 0x112F0, 0x11450, 0x114D0, 0x11650, 0x116C0, 0x116D0, 0x116DA, 0x11730, 0x118E0,
+        0x11950, 0x11BF0, 0x11C50, 0x11D50, 0x11DA0, 0x11F50, 0x16130, 0x16A60, 0x16AC0, 0x16B50,
+        0x16D70, 0x1CCF0, 0x1D7CE, 0x1D7D8, 0x1D7E2, 0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0, 0x1E4F0,
+        0x1E5F1, 0x1E950, 0x1FBF0,
+    ];
+    let code = c as u32;
+    STARTS
+        .iter()
+        .find(|start| code >= **start && code < **start + 10)
+        .map(|start| (code - *start) as u8)
 }
 
 fn is_py_digit_char(c: char) -> bool {
@@ -671,37 +701,6 @@ fn parse_metadata(meta: &[u8]) -> Option<ManifestInfo> {
     Some(info)
 }
 
-#[cfg(feature = "python-module")]
-fn pyerr_string(py: Python<'_>, err: &PyErr) -> String {
-    let value = err.value(py);
-    let ty = value.get_type();
-    let module = ty.module().map(|m| m.to_string()).unwrap_or_default();
-    let name = ty
-        .name()
-        .map(|n| n.to_string())
-        .unwrap_or_else(|_| "Exception".to_string());
-    let kind = if module.is_empty() || module == "builtins" {
-        name
-    } else {
-        format!("{module}.{name}")
-    };
-    let message = value
-        .str()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|_| err.to_string());
-    format!("{kind}: {message}")
-}
-
-#[cfg(feature = "python-module")]
-fn log_msg(level: &str, message: &str) {
-    let _ = Python::attach(|py| -> PyResult<()> {
-        let log = py.import("log")?;
-        log.getattr(level)?.call1((message,))?;
-        Ok(())
-    });
-}
-
-#[cfg(not(feature = "python-module"))]
 fn log_msg(level: &str, message: &str) {
     use std::io::Write;
     let prefix = match level {
@@ -714,75 +713,6 @@ fn log_msg(level: &str, message: &str) {
     let _ = stderr.flush();
 }
 
-#[cfg(feature = "python-module")]
-fn unwrap_zip_impl(raw: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    use pyo3::types::{PyBytes, PyString};
-    Python::attach(|py| {
-        let run = || -> PyResult<Option<Vec<u8>>> {
-            let io = py.import("io")?;
-            let zipfile = py.import("zipfile")?;
-            let bio = io.getattr("BytesIO")?.call1((PyBytes::new(py, raw),))?;
-            let archive = zipfile.getattr("ZipFile")?.call1((&bio,))?;
-            let result = (|| -> PyResult<Option<Vec<u8>>> {
-                let listed = archive.call_method0("namelist")?;
-                let mut names: Vec<(String, String)> = Vec::new();
-                for item in listed.try_iter()? {
-                    let item = item?;
-                    let name: String = item.extract()?;
-                    if name.ends_with('/') {
-                        continue;
-                    }
-                    let lower: String =
-                        PyString::new(py, &name).call_method0("lower")?.extract()?;
-                    names.push((name, lower));
-                }
-                if names.is_empty() {
-                    return Ok(None);
-                }
-                names.sort_by(|a, b| {
-                    let a_manifest = a.1.ends_with(".manifest");
-                    let b_manifest = b.1.ends_with(".manifest");
-                    (!a_manifest)
-                        .cmp(&(!b_manifest))
-                        .then_with(|| a.0.cmp(&b.0))
-                });
-                let chosen = &names[0].0;
-                let data = archive.call_method1("read", (chosen,))?;
-                let bytes = data.cast::<PyBytes>()?.as_bytes().to_vec();
-                Ok(Some(bytes))
-            })();
-            let _ = archive.call_method0("close");
-            result
-        };
-        match run() {
-            Ok(value) => Ok(value),
-            Err(err) => {
-                let ev = err.value(py);
-                let bad_zip = py
-                    .import("zipfile")
-                    .ok()
-                    .and_then(|z| z.getattr("BadZipFile").ok())
-                    .is_some_and(|c| ev.is_instance(&c).unwrap_or(false));
-                let zlib_error = py
-                    .import("zlib")
-                    .ok()
-                    .and_then(|z| z.getattr("error").ok())
-                    .is_some_and(|c| ev.is_instance(&c).unwrap_or(false));
-                if bad_zip
-                    || zlib_error
-                    || ev.is_instance_of::<pyo3::exceptions::PyOSError>()
-                    || ev.is_instance_of::<pyo3::exceptions::PyRuntimeError>()
-                {
-                    Ok(None)
-                } else {
-                    Err(pyerr_string(py, &err))
-                }
-            }
-        }
-    })
-}
-
-#[cfg(not(feature = "python-module"))]
 fn unwrap_zip_impl(raw: &[u8]) -> Result<Option<Vec<u8>>, String> {
     let cursor = std::io::Cursor::new(raw);
     let mut archive = match zip::ZipArchive::new(cursor) {
@@ -1121,40 +1051,12 @@ fn parse_manifest_impl(raw: &[u8], key_hex: &str) -> Result<ManifestScan, String
 
 // ------------------------------------------------------------------ compression
 
-#[cfg(feature = "python-module")]
-fn lzma_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
-    use pyo3::types::{PyBytes, PyDict};
-    Python::attach(|py| {
-        let lzma = py.import("lzma").map_err(|e| pyerr_string(py, &e))?;
-        let fmt = lzma
-            .getattr("FORMAT_ALONE")
-            .map_err(|e| pyerr_string(py, &e))?;
-        let kwargs = PyDict::new(py);
-        kwargs
-            .set_item("format", fmt)
-            .map_err(|e| pyerr_string(py, &e))?;
-        let result = lzma
-            .getattr("decompress")
-            .and_then(|f| f.call((PyBytes::new(py, data),), Some(&kwargs)));
-        match result {
-            Ok(value) => match value.cast::<PyBytes>() {
-                Ok(b) => Ok(b.as_bytes().to_vec()),
-                Err(e) => Err(pyerr_string(py, &PyErr::from(e))),
-            },
-            Err(err) => Err(pyerr_string(py, &err)),
-        }
-    })
-}
-
-#[cfg(not(feature = "python-module"))]
 fn lzma_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
     lzma_alone_decompress(data)
 }
 
-#[cfg(not(feature = "python-module"))]
 const LZMA_CORRUPT: &str = "lzma.LZMAError: Corrupt input data";
 
-#[cfg(not(feature = "python-module"))]
 struct RangeDecoder<'a> {
     data: &'a [u8],
     pos: usize,
@@ -1162,7 +1064,6 @@ struct RangeDecoder<'a> {
     code: u32,
 }
 
-#[cfg(not(feature = "python-module"))]
 impl<'a> RangeDecoder<'a> {
     fn new(data: &'a [u8]) -> Result<Self, String> {
         if data.len() < 5 || data[0] != 0 {
@@ -1198,17 +1099,16 @@ impl<'a> RangeDecoder<'a> {
 
     fn bit(&mut self, prob: &mut u16) -> Result<u32, String> {
         let bound = (self.range >> 11).wrapping_mul(*prob as u32);
-        let bit;
-        if self.code < bound {
+        let bit = if self.code < bound {
             self.range = bound;
             *prob += ((2048 - *prob as u32) >> 5) as u16;
-            bit = 0;
+            0
         } else {
             self.range = self.range.wrapping_sub(bound);
             self.code = self.code.wrapping_sub(bound);
             *prob -= *prob >> 5;
-            bit = 1;
-        }
+            1
+        };
         self.normalize()?;
         Ok(bit)
     }
@@ -1229,7 +1129,6 @@ impl<'a> RangeDecoder<'a> {
     }
 }
 
-#[cfg(not(feature = "python-module"))]
 fn lzma_bit_tree(probs: &mut [u16], rd: &mut RangeDecoder, bits: u32) -> Result<u32, String> {
     let mut model = 1usize;
     for _ in 0..bits {
@@ -1239,7 +1138,6 @@ fn lzma_bit_tree(probs: &mut [u16], rd: &mut RangeDecoder, bits: u32) -> Result<
     Ok((model - (1 << bits)) as u32)
 }
 
-#[cfg(not(feature = "python-module"))]
 fn lzma_bit_tree_rev(probs: &mut [u16], rd: &mut RangeDecoder, bits: u32) -> Result<u32, String> {
     let mut model = 1usize;
     let mut result = 0u32;
@@ -1251,7 +1149,6 @@ fn lzma_bit_tree_rev(probs: &mut [u16], rd: &mut RangeDecoder, bits: u32) -> Res
     Ok(result)
 }
 
-#[cfg(not(feature = "python-module"))]
 struct LenCoder {
     choice: [u16; 2],
     low: Vec<u16>,
@@ -1259,7 +1156,6 @@ struct LenCoder {
     high: [u16; 256],
 }
 
-#[cfg(not(feature = "python-module"))]
 impl LenCoder {
     fn new() -> Self {
         Self {
@@ -1281,7 +1177,6 @@ impl LenCoder {
     }
 }
 
-#[cfg(not(feature = "python-module"))]
 struct LzmaProbs {
     is_match: Vec<u16>,
     is_rep: [u16; 12],
@@ -1297,7 +1192,6 @@ struct LzmaProbs {
     literals: Vec<u16>,
 }
 
-#[cfg(not(feature = "python-module"))]
 fn lzma_alone_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 13 {
         return Err(LZMA_CORRUPT.to_string());
@@ -1390,9 +1284,8 @@ fn lzma_alone_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
                 &mut rd,
                 6,
             )?;
-            let dist;
-            if pos_slot < 4 {
-                dist = pos_slot as usize;
+            let dist = if pos_slot < 4 {
+                pos_slot as usize
             } else {
                 let num_direct = (pos_slot >> 1) - 1;
                 let mut candidate = ((2 | (pos_slot & 1)) << num_direct) as usize;
@@ -1410,8 +1303,8 @@ fn lzma_alone_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
                         break;
                     }
                 }
-                dist = candidate;
-            }
+                candidate
+            };
             rep[0] = dist;
         } else {
             if rd.bit(&mut probs.is_rep_g0[state])? == 0 {
@@ -1456,52 +1349,14 @@ fn lzma_alone_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-#[cfg(feature = "python-module")]
 fn zstd_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
-    use pyo3::types::PyBytes;
-    Python::attach(|py| {
-        let module = match py.import("compression.zstd") {
-            Ok(module) => module,
-            Err(_) => {
-                return Err("cdn._CryptoError: this depot's files are Zstd-compressed and this Python has no compression.zstd (3.14+) and no zstd binary on PATH".to_string());
-            }
-        };
-        let result = module
-            .getattr("decompress")
-            .and_then(|f| f.call1((PyBytes::new(py, data),)));
-        match result {
-            Ok(value) => match value.cast::<PyBytes>() {
-                Ok(b) => Ok(b.as_bytes().to_vec()),
-                Err(e) => Err(pyerr_string(py, &PyErr::from(e))),
-            },
-            Err(err) => Err(pyerr_string(py, &err)),
-        }
-    })
-}
-
-#[cfg(not(feature = "python-module"))]
-fn zstd_decompress(data: &[u8]) -> Result<Vec<u8>, String> {
-    let binary = "zstd";
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!("zaku-{}-{stamp}.zst", std::process::id()));
-    if std::fs::write(&path, data).is_err() {
-        return Err("cdn._CryptoError: could not write the temporary zstd file".to_string());
-    }
-    // SPAWNS: the original starts `zstd -d -c` in its Zstd fallback
-    let output = Program::new(binary).arg("-d").arg("-c").arg(&path).output();
-    let _ = std::fs::remove_file(&path);
-    match output {
-        Ok(output) if output.status.success() => Ok(output.stdout),
-        Ok(output) => {
-            let text = String::from_utf8_lossy(&output.stderr);
-            let short: String = text.chars().take(160).collect();
-            Err(format!("cdn._CryptoError: zstd -d failed: {short}"))
-        }
-        Err(_) => Err("cdn._CryptoError: this depot's files are Zstd-compressed and there is no zstd binary on PATH".to_string()),
-    }
+    let mut decoder =
+        zstd::stream::read::Decoder::new(data).map_err(|err| format!("cdn._CryptoError: {err}"))?;
+    let mut out = Vec::new();
+    decoder
+        .read_to_end(&mut out)
+        .map_err(|err| format!("cdn._CryptoError: {err}"))?;
+    Ok(out)
 }
 
 pub fn decompress(data: Vec<u8>) -> Result<Vec<u8>, String> {
@@ -1904,39 +1759,64 @@ pub fn parse_retry_after(value: Option<String>, cap: Option<i64>) -> Result<i64,
             Err(_) => cap,
         });
     }
-    #[cfg(feature = "python-module")]
-    {
-        Python::attach(|py| -> Result<i64, String> {
-            let builtins = py.import("builtins").map_err(|e| pyerr_string(py, &e))?;
-            let number = builtins
-                .getattr("int")
-                .and_then(|f| f.call1((text,)))
-                .map_err(|e| pyerr_string(py, &e))?;
-            let less = number
-                .call_method1("__lt__", (cap,))
-                .and_then(|value| value.extract::<bool>())
-                .map_err(|e| pyerr_string(py, &e))?;
-            if less {
-                number.extract::<i64>().map_err(|e| pyerr_string(py, &e))
-            } else {
-                Ok(cap)
+    let mut digits = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match py_decimal_digit(ch) {
+            Some(value) => digits.push(char::from(b'0' + value)),
+            None => {
+                return Err(format!(
+                    "ValueError: invalid literal for int() with base 10: {}",
+                    py_repr_str(text)
+                ));
             }
-        })
+        }
     }
-    #[cfg(not(feature = "python-module"))]
-    {
-        if text.chars().all(|c| c.is_ascii_digit()) {
-            Ok(cap)
-        } else {
+    if let Ok(number) = digits.parse::<i64>() {
+        return Ok(number.min(cap));
+    }
+    let small = digits.parse::<i128>();
+    Ok(match small {
+        Ok(number) => number.min(i128::from(cap)) as i64,
+        Err(_) => cap,
+    })
+}
+
+// ------------------------------------------------------------------ transport
+
+fn urllib_unwrap(url: &str) -> String {
+    let mut text = py_strip(url).to_string();
+    if text.starts_with('<') && text.ends_with('>') && text.len() >= 2 {
+        text = py_strip(&text[1..text.len() - 1]).to_string();
+    }
+    if let Some(rest) = text.strip_prefix("URL:") {
+        text = py_strip(rest).to_string();
+    }
+    text
+}
+
+fn urllib_request_type(text: &str) -> Result<String, String> {
+    let (base, tag) = match text.rfind('#') {
+        Some(index) => (&text[..index], Some(&text[index + 1..])),
+        None => (text, None),
+    };
+    let scheme = match base.find(':') {
+        Some(colon) if colon > 0 && !base[..colon].contains('/') => Some(&base[..colon]),
+        _ => None,
+    };
+    match scheme {
+        Some(value) => Ok(value.to_lowercase()),
+        None => {
+            let full = match tag {
+                Some(value) => format!("{base}#{value}"),
+                None => base.to_string(),
+            };
             Err(format!(
-                "ValueError: invalid literal for int() with base 10: {}",
-                py_repr_str(text)
+                "ValueError: unknown url type: {}",
+                py_repr_str(&full)
             ))
         }
     }
 }
-
-// ------------------------------------------------------------------ transport
 
 fn prepare_headers(headers: Option<Value>) -> Result<Vec<(String, Value)>, String> {
     let Some(value) = headers else {
@@ -1972,124 +1852,6 @@ fn prepare_headers(headers: Option<Value>) -> Result<Vec<(String, Value)>, Strin
     Ok(out)
 }
 
-#[cfg(feature = "python-module")]
-fn http_transport(
-    url: &str,
-    timeout: i64,
-    headers: &[(String, Value)],
-    retry_after: bool,
-) -> Result<Option<Vec<u8>>, String> {
-    use pyo3::types::{PyBytes, PyDict};
-    Python::attach(|py| {
-        let urllib = py
-            .import("urllib.request")
-            .map_err(|e| pyerr_string(py, &e))?;
-        let errors = py
-            .import("urllib.error")
-            .map_err(|e| pyerr_string(py, &e))?;
-        let http_error = errors
-            .getattr("HTTPError")
-            .map_err(|e| pyerr_string(py, &e))?;
-        let url_error = errors
-            .getattr("URLError")
-            .map_err(|e| pyerr_string(py, &e))?;
-        let mut waited = false;
-        loop {
-            let hdrs = PyDict::new(py);
-            hdrs.set_item("User-Agent", USER_AGENT)
-                .map_err(|e| pyerr_string(py, &e))?;
-            for (key, value) in headers {
-                let py_value = crate::pyconv::ToPy::into_py(value.clone(), py)
-                    .map_err(|e| pyerr_string(py, &e))?;
-                hdrs.set_item(key, py_value)
-                    .map_err(|e| pyerr_string(py, &e))?;
-            }
-            let kwargs = PyDict::new(py);
-            kwargs
-                .set_item("headers", &hdrs)
-                .map_err(|e| pyerr_string(py, &e))?;
-            let request = match urllib
-                .getattr("Request")
-                .and_then(|f| f.call((url,), Some(&kwargs)))
-            {
-                Ok(request) => request,
-                Err(err) => return Err(pyerr_string(py, &err)),
-            };
-            let open = || -> PyResult<Vec<u8>> {
-                let open_kw = PyDict::new(py);
-                open_kw.set_item("timeout", timeout)?;
-                let response = urllib
-                    .getattr("urlopen")?
-                    .call((&request,), Some(&open_kw))?;
-                let body = response.call_method0("read")?;
-                let bytes = body.cast::<PyBytes>()?.as_bytes().to_vec();
-                let _ = response.call_method0("close");
-                Ok(bytes)
-            };
-            match open() {
-                Ok(body) => return Ok(Some(body)),
-                Err(err) => {
-                    let ev = err.value(py);
-                    if ev.is_instance(&http_error).unwrap_or(false) {
-                        let code: i64 = ev
-                            .getattr("code")
-                            .ok()
-                            .and_then(|c| c.extract::<i64>().ok())
-                            .unwrap_or(0);
-                        if code == 404 || code == 410 {
-                            log_msg("note", &format!("{url} -> HTTP {code}"));
-                            return Ok(Some(Vec::new()));
-                        }
-                        let mut wait = 0i64;
-                        if retry_after && !waited && code == 429 {
-                            let header = ev
-                                .getattr("headers")
-                                .ok()
-                                .filter(|h| h.is_truthy().unwrap_or(false))
-                                .and_then(|h| h.call_method1("get", ("Retry-After",)).ok())
-                                .filter(|v| !v.is_none())
-                                .and_then(|v| v.extract::<String>().ok());
-                            if let Some(header) = header {
-                                wait = parse_retry_after(Some(header), Some(RETRY_AFTER_CAP))
-                                    .unwrap_or(0);
-                            }
-                        }
-                        if wait > 0 {
-                            waited = true;
-                            log_msg(
-                                "note",
-                                &format!("{url} -> HTTP 429, waiting {wait}s as it asked"),
-                            );
-                            if let Ok(time) = py.import("time") {
-                                let _ = time.getattr("sleep").and_then(|f| f.call1((wait,)));
-                            }
-                            continue;
-                        }
-                        log_msg("warn", &format!("{url} -> HTTP {code}"));
-                        return Ok(None);
-                    }
-                    if ev.is_instance(&url_error).unwrap_or(false)
-                        || ev.is_instance_of::<pyo3::exceptions::PyOSError>()
-                    {
-                        log_msg(
-                            "warn",
-                            &format!(
-                                "{url} -> {}",
-                                ev.str()
-                                    .map(|s| s.to_string_lossy().into_owned())
-                                    .unwrap_or_default()
-                            ),
-                        );
-                        return Ok(None);
-                    }
-                    return Err(pyerr_string(py, &err));
-                }
-            }
-        }
-    })
-}
-
-#[cfg(not(feature = "python-module"))]
 fn http_transport(
     url: &str,
     timeout: i64,
@@ -2098,6 +1860,8 @@ fn http_transport(
 ) -> Result<Option<Vec<u8>>, String> {
     use std::collections::BTreeMap;
     use std::time::Duration;
+    let request_url = urllib_unwrap(url);
+    urllib_request_type(&request_url)?;
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
         .build();
@@ -2119,7 +1883,7 @@ fn http_transport(
     }
     let mut waited = false;
     loop {
-        let mut request = agent.get(url);
+        let mut request = agent.get(request_url.as_str());
         for (key, value) in &request_headers {
             request = request.header(key.as_str(), value.as_str());
         }

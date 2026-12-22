@@ -22,6 +22,28 @@ recorded cases, and the one accepted known failure are unchanged. Revisit a
 shared path/encoding crate before porting the next path-heavy unit, and supersede
 this ADR if that refactor brings the unit back under 3x.
 
+## ADR-023: Allow `fixapply.py` a larger Rust port
+
+Status: accepted (2026-12-21)
+
+Context: `build_mismatch` compares the depot manifests in a folder's
+`Zakuinfo.txt` (or `.zaku/build.json`) against the pins in a LuaTools lua. The
+Rust ports of that reading live in `buildinfo-rs` and `luatools-rs`, but adding
+them as path dependencies counted 13 dependency files (7925 lines) toward this
+unit's size, and their file formats need only a small parser here. The port keeps
+its own reader for the build record and for active `setManifestid` pins. It
+matches all 1536 recorded cases (80% line coverage) and the gate's held-out
+inputs.
+
+Decision: allow the `fixapply.py` unit up to 4x its Python source line budget.
+At 1944 Rust lines against 542 Python lines the port is 3.6x, within this
+allowance.
+
+Consequences: `gate` records and prints this size exception. Behaviour checks,
+recorded cases and held-out inputs are unchanged. Supersede this ADR if a shared
+helper crate or a change to the path-dependency size rule brings the unit back
+under 3x.
+
 ## ADR-002: Allow `checkpoint.py` a larger Rust port
 
 Status: accepted (2026-12-13)

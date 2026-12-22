@@ -13,6 +13,8 @@ byte-for-byte. The Python tree moves to the `legacy` branch at cutover.
 | `<name>-rs/` | One crate per original Python unit. Each has `src/port.rs`, cases, fixtures, and a `rust-anything.json` gate config. |
 | `audit.jsonl` | Append-only log of every `diff` and `gate` run. |
 | `MAP.md` | Port map and live state; start here. |
+| `NEXT-STEPS.md` | Open tasks by owner. |
+| `HANDOFF.md` | Short handoff for a fresh session. |
 | `PORT_MAP.md` | Generated map of units to crates (`rust-anything map . --write`). |
 | `DECISIONS.md` | Accepted ADRs for waivers and behavior choices. |
 | `RULES.md` | Behavior every port must keep. |
@@ -51,9 +53,11 @@ Per-crate loop: `rust-anything rules .`, `bridge`, `brief`, `record`, write `src
   no AI/tool footers and no `Co-Authored-By` lines.
 - Never commit `target/`, `_native.pyd`, `*.log`, or edited recorded cases/fixtures.
 
-## Status (2026-12-18)
+## Status (2026-12-21)
 
-See `MAP.md` and `CREW-SPLIT.md` for the live figures. At this writing, 57 of 72 units
-are ported (56 of 57 gates pass), 0 are switched on, and 30 of 35 CLI commands still
-fall back to Python. The app answers `config`, `library`, `auth` (status, logout),
-`archive`, and `fixapply --dry-run` natively.
+See `MAP.md`, `PORT_MAP.md`, `NEXT-STEPS.md` and `CREW-SPLIT.md` for the live figures.
+Measured on 2026-12-21: 57 of 72 units are ported, 51 of 57 gates pass, 0 are switched on,
+and 24 of 35 CLI commands still fall back to Python. Wired natively in
+`rust/app/src/units/`: `describe`, `upload` (hosts), `fixes` (applied), `scan`, `config`,
+`entitlement`, `library`, `auth`, `fixapply` (dry-run and real apply), `archive` (no `--quiet` or
+`--upload`), `probe`. `app replay` passes 53/53 at 0.0% fallback.

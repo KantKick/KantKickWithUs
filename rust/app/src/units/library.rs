@@ -218,14 +218,8 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             if let Some(fix) = fix
                 && !fix.is_empty()
             {
-                let state = fix
-                    .get("state")
-                    .map(value_text)
-                    .unwrap_or_default();
-                let detail = fix
-                    .get("detail")
-                    .map(value_text)
-                    .unwrap_or_default();
+                let state = fix.get("state").map(value_text).unwrap_or_default();
+                let detail = fix.get("detail").map(value_text).unwrap_or_default();
                 let line = format!("        fix: {state} {detail}")
                     .trim_end()
                     .to_string();

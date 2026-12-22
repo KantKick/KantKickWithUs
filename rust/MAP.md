@@ -9,50 +9,76 @@ branch at cutover. The plan and decisions live in `../RUST-MIGRATION.md`; rules 
 - `RULES.md` - behavior rules every port keeps.
 - `DECISIONS.md` + `obligations-decisions.toml` - accepted ADRs and waivers.
 - `PORT_MAP.md` - generated from the crates (`rust-anything map . --write`); not hand-edited.
+- `NEXT-STEPS.md` - open tasks by owner.
+- `HANDOFF.md` - short handoff for a fresh session.
 
-## State (2026-12-18)
+## State (2026-12-21)
 
-- All in-scope units are gated (`diff` matched, `gate` passed), except `zaku_scratch.py` and
-  `exe_smoke.py`, which stay Python-only for Phase 5. 61 original units; 44 first-wave units
-  plus closure leaves gated as separate crates:
-  `rust/attribution-rs` (8/8 cases, 2.8x, held-out off), `rust/zakurotool-rs` (38/38 cases,
-  0.4x), `rust/crackzip-rs` (115/115 behavior), `rust/fixrecord-rs` (493/493, held-out off,
-  ADR-021), `rust/fixjournal-rs` (465/465, held-out off, ADR-021; reset fixtures with
-  `make_inputs.py` before each gate), `rust/fetch-rs` (1098/1098), `rust/fix-rs` (52/52),
-  `rust/fixapply-rs` (1514/1514), `rust/autopatch-rs` (20/20), `rust/goldberg-rs` (246/246),
-  `rust/ryuufixes-rs` (12/12), `rust/steamless-unpack-rs` (707/707),
-  `rust/steamstub-proxy-rs` (10/10), `rust/pics-rs` (native anonymous PICS client, 30 offline
-  tests). The stock `rust-anything 5.3.1` bridge ignores the file-on-its-own path for files in a
-  merged unit; use `.crew/bin/rust-anything.exe` (local patched build) for bridge.
-- **CLI front door**: help, version and noargs are native (`rust/app/src/help_text.rs`,
-  `rust/app/src/main.rs`); `describe` -> `luatools-rs` (`rust/app/src/units/luatools.rs`);
-  `upload --hosts` -> `upload-rs` (`rust/app/src/units/upload.rs`);
-  `fixes --applied` (+json) -> `fixrecord-rs`; `scan` -> `scan.rs`. `rust-anything app replay
-  . --build rust/app/target/debug/zaku.exe` passes 53/53 at 0.0% fallback. `cargo clippy
-  --manifest-path rust/app/Cargo.toml --all-targets -- -D warnings` is clean and the 22 HTTP
-  replay tests pass.
-- Wired CLI commands: native help/version/noargs (`help_text.rs`), `describe` (`luatools.rs`),
-  `upload --hosts` (`upload.rs`), `fixes --applied` (`fixrecord.rs`), `scan` (`scan.rs`), and the
-  `tui` refusal stub in `main.rs` (exit 2, keeps recorded help).
-- `rust/app` web server exists in `rust/app/src/web/`; 22/22 HTTP oracle cases.
+Measured with `rust-anything map .`, `rust-anything app replay` and `rust-anything obligations
+. --check` on 2026-12-21.
+
+- **57 of 72 units have a port. 51 of 57 pass gate. 0 are switched on.**
+- **5 crates fail gate** (all have full behavior match; the failed checks are harness checks):
+  - `fix-rs` (52/52 behavior): `size` 50.1x (path dependencies counted), 3 recorded literals
+    (`goldberg-rs`: `steam_api64.dll`; `prep-rs`: `ExeReport`, `steamclient64.dll`), `runtime`
+    (`steamless-unpack-rs/src/port.rs:469` starts a program; path dependencies read like the port).
+  - `autopatch-rs` (20/20): `size` 40.7x, `runtime` (same two causes).
+  - `steamless-unpack-rs` (707/707): `size` 50.2x, `runtime` (same).
+  - `steamstub-proxy-rs` (10/10): `size` 69.8x.
+  - `crackzip-rs` (115/115): `size` 4.0x (878 code lines for 220 Python lines; needs 168 fewer or an ADR).
+- **Gate-failing crates are no longer claimed as gated.** Closure leaf crates that pass gate:
+  `fixapply-rs` (1536/1536), `filesyard-upload-rs` (197/197), `fetch-rs` (1098/1098),
+  `ryuufixes-rs` (12/12), `fixrecord-rs` (493/493), `fixjournal-rs` (465/465), `zakurotool-rs`
+  (38/38), `attribution-rs` (8/8), `fixauth-rs` (253/253), `pics-rs` (30 offline tests).
+- **CLI front door**: help, version and noargs are native; `app replay` passes **53/53 at 0.0%
+  fallback**.
+- **Wired CLI commands (11 of 35)**: native help/version/noargs (`help_text.rs`), `describe`
+  (`luatools.rs`), `upload` (`upload.rs`, hosts only), `fixes` (`fixrecord.rs`, applied only),
+  `scan` (`scan.rs`), `config` (`config.rs`), `entitlement` (`entitlement.rs`), `library`
+  (`library.rs`), `auth` (`auth.rs`), `fixapply` (`fixapply.rs`, dry-run and real apply),
+  `archive` (`archive.rs`, no `--quiet` or `--upload`), `probe` (`probe.rs`), plus the `tui`
+  refusal stub in `main.rs`. 24 commands still fall back to Python.
+- `probe` and `entitlement` work after `probe-rs` and `entitlement-rs` moved their path helpers
+  to native Rust (commit `fc43464`); `fixauth-rs` prints local time (commit `776ade5`); web
+  credential and library routes call native crates (commit `8f5b410`).
+- **`fixapply-rs` real apply and build check are fixed (2026-12-21)**: `apply_from_options`
+  extracts zip members and writes the `.zaku-fixes` record with `hash_after`; `build_mismatch`
+  reads `Zakuinfo.txt` / `.zaku/build.json` pins and the lua `setManifestid` pins locally.
+  `from_download` fetches both slots natively (token/env, `ureq`, R2 write). Gate: 1536/1536,
+  held-out on, 3.9x size under ADR-023; inputs come from `rust/fixapply-rs/make_inputs.py` (rebuilds fixtures and writes
+  `fixapply_inputs.jsonl`; run it before every `record`, `diff` and `gate`).
+- **No crate calls Python from its port logic**: `filesyard-upload-rs` is native in `port.rs`
+  now (gate 197/197, 3.1x; held-out on). Its default `python-module` build keeps one offline test
+  seam in `lib.rs` and the generated wrapper; it turns on only when
+  `fixtures/offline/sitecustomize.py` patches `urllib.request`. `cdn-rs` (native
+  `ureq`/`zstd`/`zip`, gate 3603/3603, 2.3x) and `luatoolsauth-rs` (native
+  `ureq`/`native-tls`, gate 57/57, 2.8x) are native too. `keys-rs` is clean.
+- **Web server** (`rust/app/src/web/`): 22/22 HTTP oracle cases. Stubs still return 501 or empty:
+  `GET /api/jobs` returns `[]`, `POST /api/jobs/clear` returns 0 cleared, `POST
+  /api/credential/test`, `/api/fixes` (lookup), and `/api/ryuu/request` say "not wired".
+- **`rust/app` tests**: `cargo clippy --manifest-path rust/app/Cargo.toml --all-targets -- -D
+  warnings` was clean at the last commit; 22 HTTP replay tests pass (not rerun on 2026-12-21).
 - 2 Python-only units: `zaku_scratch.py` (adapter or Phase 5 rewrite) and `exe_smoke.py`
-  (Phase 5 Rust integration test).
-- Obligations `--check`: 2,325 uncovered obligations (2,316 no-case, 6 incomplete families).
-  Not settled.
+  (Phase 5 Rust integration test; the Rust test `rust/app/tests/exe_smoke.rs` exists).
+- **Obligations `--check`: 2,331 block `app lift`** (2,325 with no case: export 1496, command 32,
+  flag 310, env 32, error-path 455; plus 6 incomplete families). 0 attested. Not settled.
+- Committed on 2026-12-21: `rust/fixapply-rs` (real apply and build check),
+  `rust/filesyard-upload-rs`, `rust/cdn-rs`, `rust/luatoolsauth-rs`, `rust/app`,
+  `goldberg-rs`, `crackzip-rs`, ADR-023. Do not stage `rust/audit.jsonl`.
 
 ### Closure leaf crates (gated during T3‑T5)
 
 | Crate | Gate | Notes |
 |-------|------|-------|
 | `fetch-rs` | 1098/1098 | pure Rust HTTP/VDF |
-| `fix-rs` | 52/52 | tiny unit |
-| `fixapply-rs` | 1514/1514 | pure Rust rework |
-| `autopatch-rs` | 20/20 | pure Rust rework |
-| `goldberg-rs` | 246/246 | pure Rust rework |
+| `fix-rs` | 52/52, gate failed (`size`, `literals`, `runtime`) | tiny unit |
+| `fixapply-rs` | 1536/1536 | gate passed; native `from_download` (3.9x size) |
+| `autopatch-rs` | 20/20, gate failed (`size`, `runtime`) | pure Rust rework |
+| `goldberg-rs` | 246/246 | gate passed; `apply_proxy` handles falsy args |
 | `ryuufixes-rs` | 12/12 | import‑json edit allowed |
-| `steamless-unpack-rs` | 707/707 | native unpacking |
-| `steamstub-proxy-rs` | 10/10 | native proxy |
-| `crackzip-rs` | 115/115 | pure Rust rework |
+| `steamless-unpack-rs` | 707/707, gate failed (`size`, `runtime`) | native unpacking |
+| `steamstub-proxy-rs` | 10/10, gate failed (`size`) | native proxy |
+| `crackzip-rs` | 115/115, gate failed (`size` 4.0x) | pure Rust rework |
 | `fixrecord-rs` | 493/493 | held‑out off, fixture writes |
 | `fixjournal-rs` | 465/465 | held‑out off, `make_inputs.py` before each gate |
 | `zakurotool-rs` | 38/38 | pure Rust rework |
@@ -70,9 +96,9 @@ branch at cutover. The plan and decisions live in `../RUST-MIGRATION.md`; rules 
 
 | Task | Crates | Status |
 |------|--------|--------|
-| T4 | `fix-rs`, `fixapply-rs`, `autopatch-rs` | Pure Rust, no `py::pycall`; port.rs shows 0 `pycall` imports; gate passed. |
+| T4 | `fix-rs`, `fixapply-rs`, `autopatch-rs` | Pure Rust, no `py::pycall`. `fixapply-rs` gate passed (ADR-023); `fix-rs` and `autopatch-rs` fail gate (`size`, plus `literals`/`runtime`). |
 | worker‑1 (T5) | `fetch-rs`, `steamless-unpack-rs`, `steamstub-proxy-rs`, `ryuufixes-rs` | Pure from the start; all gated; worker‑1 done. |
-| T18 | `filesyard-upload-rs` | Port.rs still calls Python `urllib.request`/`urllib.error`; **incomplete** — needs native ureq replacement before lift. `depotdownloader-rs` is clean. |
+| T18 | `filesyard-upload-rs` | Gate passed (197/197). Port.rs still calls Python `urllib.request`/`urllib.error` (7 calls); **incomplete** — needs native ureq replacement before lift. `depotdownloader-rs` is clean. |
 | T20 done | `batch-rs`, `jobs-rs` | Phase ladders ported into `jobs-rs` (gate passed); `batch-rs` pure build installs them via `set_phase_lookup`; gate passed with `bar` limit-order fix. |
 
 ## Open notes
@@ -100,6 +126,10 @@ branch at cutover. The plan and decisions live in `../RUST-MIGRATION.md`; rules 
 - `buildinfo.py`, `fakestack.py`: run `fixtures/make_fixtures.py` before record/diff/gate.
 - `steamapi.py`: run `fixtures/make_fixtures.py`, set `PYTHONPATH=rust/steamapi-rs/fixtures/offline`,
   and use `--held-out-cases 0`.
+- `filesyard_upload.py`: run `python rust/filesyard-upload-rs/fixtures/make_fixtures.py`, set
+  `PYTHONPATH=<repo>/rust/filesyard-upload-rs/fixtures/offline` before `diff` and `gate`. The stub
+  patches `urllib.request`; the generated wrapper then turns on the crate's offline HTTP seam.
+  Without it the port uses native `ureq` and the recorded network cases do not match.
 - `upload.py`: gate/diff need the committed offline stub: set
   `PYTHONPATH=<repo>/rust/upload-rs/fixtures/offline` (it answers FilesYard and matchaup.my
   from fixtures with no socket). Without it `check_token` and `liveness` make live requests and
@@ -117,8 +147,10 @@ branch at cutover. The plan and decisions live in `../RUST-MIGRATION.md`; rules 
   gated 493/493 after deleting `C:\\.zaku-fixes`.
 - `C:\tmp\report.tar.gz` must be deleted before any diff/gate (environment artifact; creates
   PermissionError 13 vs recorded Errno 2).
-- Obligations `--check`: 2,325 uncovered obligations (2,316 no-case, 6 incomplete families).
-  Not settled. (Compare to 2,380 in the 2026‑12‑17 MAP.)
+- `fixapply-rs`: run `python rust/fixapply-rs/make_inputs.py` before every `record`, `diff` and
+  `gate`. The apply cases write into `rust/fixapply-rs/fixtures/game_apply` and `game_apply2`.
+- Obligations `--check`: 2,331 block `app lift` (2,325 no-case, 6 incomplete families; 0
+  attested). Not settled. (Compare to 2,380 in the 2026‑12‑17 MAP.)
 
 ### Gated units (44)
 

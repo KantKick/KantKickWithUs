@@ -13,10 +13,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut want_json = false;
     let mut quiet = false;
 
-    let iter = matches
-        .get_many::<OsString>("args")
-        .into_iter()
-        .flatten();
+    let iter = matches.get_many::<OsString>("args").into_iter().flatten();
     for arg in iter {
         let text = arg.to_string_lossy();
         match text.as_ref() {
@@ -45,15 +42,31 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         Err(_) => return super::common::fallback(),
     };
 
-    let attrs = found.get("attrs").cloned().unwrap_or(Value::Object(serde_json::Map::new()));
+    let attrs = found
+        .get("attrs")
+        .cloned()
+        .unwrap_or(Value::Object(serde_json::Map::new()));
     let appid = attrs.get("appid").and_then(Value::as_i64).unwrap_or(0);
-    let name = attrs.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+    let name = attrs
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     let sources: Vec<String> = attrs
         .get("sources")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default();
-    let candidates_raw = attrs.get("candidates").and_then(Value::as_array).cloned().unwrap_or_default();
+    let candidates_raw = attrs
+        .get("candidates")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut candidates: Vec<(i64, String)> = Vec::new();
     for c in &candidates_raw {
         if let Some(arr) = c.get("$tuple").and_then(Value::as_array) {
@@ -84,7 +97,17 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return ExitCode::from(1);
     }
 
-    note(quiet, &format!("{appid}  {}", if name.is_empty() { "(no name found)".to_string() } else { name.clone() }));
+    note(
+        quiet,
+        &format!(
+            "{appid}  {}",
+            if name.is_empty() {
+                "(no name found)".to_string()
+            } else {
+                name.clone()
+            }
+        ),
+    );
     note(quiet, &format!("  from   {}", sources.join(", ")));
     if contested {
         let rest: Vec<String> = candidates
@@ -114,9 +137,18 @@ fn build_doc(
     contested: bool,
 ) -> Value {
     let appid = attrs.get("appid").cloned().unwrap_or(Value::Null);
-    let name = attrs.get("name").cloned().unwrap_or(Value::String(String::new()));
-    let folder = attrs.get("folder").cloned().unwrap_or(Value::String(String::new()));
-    let steamapps = attrs.get("steamapps").cloned().unwrap_or(Value::String(String::new()));
+    let name = attrs
+        .get("name")
+        .cloned()
+        .unwrap_or(Value::String(String::new()));
+    let folder = attrs
+        .get("folder")
+        .cloned()
+        .unwrap_or(Value::String(String::new()));
+    let steamapps = attrs
+        .get("steamapps")
+        .cloned()
+        .unwrap_or(Value::String(String::new()));
     let cand_list: Vec<Value> = candidates_raw
         .iter()
         .map(|c| {

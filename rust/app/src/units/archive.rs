@@ -36,11 +36,7 @@ fn commas(value: i64) -> String {
         }
         out.push(ch);
     }
-    if value < 0 {
-        format!("-{out}")
-    } else {
-        out
-    }
+    if value < 0 { format!("-{out}") } else { out }
 }
 
 pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
@@ -129,10 +125,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         rule(quiet, "archivers");
         for row in &rows {
             let tool = row.get("tool").and_then(Value::as_str).unwrap_or_default();
-            let path = row
-                .get("path")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+            let path = row.get("path").and_then(Value::as_str).unwrap_or_default();
             let installed = row
                 .get("installed")
                 .and_then(Value::as_bool)
@@ -152,7 +145,9 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     }
 
     if games.is_empty() {
-        error("nothing to pack. `zaku archive \"<game dir>\"`, or `--tools` to see which archivers are installed.");
+        error(
+            "nothing to pack. `zaku archive \"<game dir>\"`, or `--tools` to see which archivers are installed.",
+        );
         return ExitCode::from(1);
     }
 
@@ -209,14 +204,8 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             .unwrap_or_default()
             .to_string();
         let files = attrs.get("files").and_then(Value::as_i64).unwrap_or(0);
-        let bytes_in = attrs
-            .get("bytes_in")
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        let notes = attrs
-            .get("notes")
-            .cloned()
-            .unwrap_or_else(|| json!([]));
+        let bytes_in = attrs.get("bytes_in").and_then(Value::as_i64).unwrap_or(0);
+        let notes = attrs.get("notes").cloned().unwrap_or_else(|| json!([]));
 
         if want_json {
             let mut doc = Map::new();

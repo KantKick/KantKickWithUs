@@ -82,11 +82,7 @@ fn path_display(raw: &str) -> String {
             }
         }
     }
-    if out.is_empty() {
-        ".".to_string()
-    } else {
-        out
-    }
+    if out.is_empty() { ".".to_string() } else { out }
 }
 
 /// Python `json.dumps(value, indent=1)`.
@@ -213,10 +209,7 @@ fn under(root: &str, item: &str) -> String {
         .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
         .collect();
     if item_parts.len() >= root_parts.len() && item_parts[..root_parts.len()] == root_parts[..] {
-        let rest: PathBuf = item_path
-            .components()
-            .skip(root_parts.len())
-            .collect();
+        let rest: PathBuf = item_path.components().skip(root_parts.len()).collect();
         return rest.to_string_lossy().to_string();
     }
     item.to_string()
@@ -227,20 +220,30 @@ struct Payload {
     verdict: String,
 }
 
-fn verdict_of(exes: &[Map<String, Value>], api_by_name: &[String], client_by_name: &[String]) -> String {
-    let packed = exes
-        .iter()
-        .any(|e| !text_field(e, "variant").is_empty());
-    let needs_api = exes
-        .iter()
-        .any(|e| e.get("api_dlls").and_then(Value::as_array).is_some_and(|a| !a.is_empty()));
-    let needs_client = exes
-        .iter()
-        .any(|e| e.get("client_dlls").and_then(Value::as_array).is_some_and(|a| !a.is_empty()));
+fn verdict_of(
+    exes: &[Map<String, Value>],
+    api_by_name: &[String],
+    client_by_name: &[String],
+) -> String {
+    let packed = exes.iter().any(|e| !text_field(e, "variant").is_empty());
+    let needs_api = exes.iter().any(|e| {
+        e.get("api_dlls")
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty())
+    });
+    let needs_client = exes.iter().any(|e| {
+        e.get("client_dlls")
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty())
+    });
     let wants_api = needs_api || !api_by_name.is_empty();
     let wants_client = needs_client || !client_by_name.is_empty();
     let loaded_by_name = !api_by_name.is_empty() && !needs_api;
-    let loaded = if loaded_by_name { ", loaded by name" } else { "" };
+    let loaded = if loaded_by_name {
+        ", loaded by name"
+    } else {
+        ""
+    };
     if exes.is_empty() && api_by_name.is_empty() && client_by_name.is_empty() {
         return "no executables".to_string();
     }
@@ -286,10 +289,7 @@ fn scan_one(directory: &str) -> Result<Payload, String> {
     } else {
         String::new()
     };
-    let unreadable = attrs
-        .get("unreadable")
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
+    let unreadable = attrs.get("unreadable").and_then(Value::as_u64).unwrap_or(0);
     let api_by_name: Vec<String> = attrs
         .get("api_files")
         .and_then(Value::as_array)
@@ -343,10 +343,8 @@ fn scan_one(directory: &str) -> Result<Payload, String> {
 
     let verdict = verdict_of(&exe_attrs, &api_by_name, &client_by_name);
     let would_do = fix_rs::port::plan_for(report.clone(), None)?;
-    let command = fix_rs::port::suggested_command(
-        Value::String(directory.to_string()),
-        report.clone(),
-    )?;
+    let command =
+        fix_rs::port::suggested_command(Value::String(directory.to_string()), report.clone())?;
 
     let mut doc = Map::new();
     doc.insert("game".to_string(), Value::String(directory.to_string()));
@@ -422,7 +420,10 @@ fn scan_text(doc: &Map<String, Value>) -> String {
                     + ", which needs the emulated client",
             );
         }
-        let readable = exe.get("readable").and_then(Value::as_bool).unwrap_or(false);
+        let readable = exe
+            .get("readable")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         if !readable {
             bits.push(format!("not a readable PE -- {}", text_field(exe, "why")));
         } else if variant.is_empty() && api_dlls.is_empty() && client_dlls.is_empty() {
@@ -483,11 +484,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut help = matches.get_count("help") > 0;
     let mut given: Vec<OsString> = Vec::new();
 
-    for arg in matches
-        .get_many::<OsString>("args")
-        .into_iter()
-        .flatten()
-    {
+    for arg in matches.get_many::<OsString>("args").into_iter().flatten() {
         let text = arg.to_string_lossy();
         match text.as_ref() {
             "--json" => want_json = true,
@@ -508,7 +505,9 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if given.is_empty() {
         note(quiet, "zaku 0.1.0 -- 0s");
         rule(quiet, "scanning");
-        error("no game directory given: pass one as an argument, or --list FILE, or --all-under DIR");
+        error(
+            "no game directory given: pass one as an argument, or --list FILE, or --all-under DIR",
+        );
         return ExitCode::from(1);
     }
 
