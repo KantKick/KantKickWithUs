@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Defaults for every zaku command. Command-line flags always win.",
+    "Credentials do not belong here: they come from ZC_STEAM_USER[..]ZC_STEAM_PASS",
+    "or ~[..].steam[..]credentials, never from a file somebody might commit."
+  ],
+  "root": "C:[..]Games",
+  "steam": { "home": "", "steamcmd": "" },
+  "depotdownloader": { "path": "" },
+  "library": { "path": "" },
+  "defaults": { "branch": "public", "max_threads": 0, "max_running": 2 }
+}
