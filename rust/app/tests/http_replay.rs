@@ -1,4 +1,4 @@
-//! Replay the 22 recorded HTTP cases against the Rust `zaku web` server, and
+//! Replay every recorded HTTP case against the Rust `zaku web` server, and
 //! compare the embedded page with `static/index.html`.
 
 use std::collections::HashMap;
@@ -299,7 +299,11 @@ fn replays_all_recorded_http_cases() {
         .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("toml"))
         .collect();
     toml_files.sort();
-    assert_eq!(toml_files.len(), 22, "expected 22 recorded HTTP cases");
+    assert!(
+        toml_files.len() >= 22,
+        "expected at least 22 recorded HTTP cases, found {}",
+        toml_files.len()
+    );
 
     let mut failures = Vec::new();
     for file in &toml_files {

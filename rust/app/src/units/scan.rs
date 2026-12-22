@@ -4,8 +4,9 @@
 //! Cases this glue does not cover yet (`--help`, `--list`, `--all-under`) fall
 //! back to the original with the exact argv the process received.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
@@ -194,6 +195,170 @@ fn resolved_key(display: &str) -> String {
     match std::fs::canonicalize(display) {
         Ok(path) => norm_key(&path.to_string_lossy()),
         Err(_) => norm_key(display),
+    }
+}
+
+/// `Path(raw).expanduser()` as a string.
+fn expand_user(raw: &str) -> String {
+    if raw == "~" {
+        if let Some(home) = crate::units::common::home_dir() {
+            return home;
+        }
+        return raw.to_string();
+    }
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\"))
+        && let Some(home) = crate::units::common::home_dir()
+    {
+        return format!("{home}/{rest}");
+    }
+    raw.to_string()
+}
+
+fn py_repr(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::new();
+    out.push(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+/// Python `OSError` string form for a failed list read.
+fn os_error_text(error: &std::io::Error, display: &str) -> String {
+    let errno = error.raw_os_error().unwrap_or(0);
+    let message = match errno {
+        1 => "Operation not permitted".to_string(),
+        2 => "No such file or directory".to_string(),
+        13 => "Permission denied".to_string(),
+        21 => "Is a directory".to_string(),
+        _ => error.to_string(),
+    };
+    format!("[Errno {errno}] {message}: {}", py_repr(display))
+}
+
+/// `gamedirs.read_list`: one directory per line, blank lines and `#` skipped.
+fn read_list(raw_path: &str) -> Result<Vec<(String, String)>, ExitCode> {
+    let (text, origin) = if raw_path == "-" {
+        let mut buffer = Vec::new();
+        if let Err(error) = std::io::stdin().read_to_end(&mut buffer) {
+            return Err(finish_system_exit(&format!(
+                "cannot read the list -: {error}"
+            )));
+        }
+        (
+            String::from_utf8_lossy(&buffer).into_owned(),
+            "standard input".to_string(),
+        )
+    } else {
+        let expanded = expand_user(raw_path);
+        let display = path_display(&expanded);
+        match std::fs::read(&expanded) {
+            Ok(bytes) => (
+                String::from_utf8_lossy(&bytes).into_owned(),
+                display.clone(),
+            ),
+            Err(error) => {
+                let message = format!(
+                    "cannot read the list {display}: {}",
+                    os_error_text(&error, &display)
+                );
+                return Err(finish_system_exit(&message));
+            }
+        }
+    };
+    let mut out = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for (number, raw) in text.lines().enumerate() {
+        let mut line = raw.trim().to_string();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line.contains(' ') {
+            let head = line.split('#').next().unwrap_or("");
+            line = head.trim().to_string();
+            if line.is_empty() {
+                continue;
+            }
+        }
+        let key = norm_key(&path_display(&line));
+        let item_origin = format!("{origin}:{}", number + 1);
+        if seen.contains(&key) {
+            out.push((path_display(&line), item_origin));
+            continue;
+        }
+        seen.insert(key);
+        let expanded = expand_user(&line);
+        out.push((path_display(&expanded), item_origin));
+    }
+    Ok(out)
+}
+
+fn finish_system_exit(message: &str) -> ExitCode {
+    error(message);
+    ExitCode::from(1)
+}
+
+fn walk_games(dir: &Path, origin: &str, found: &mut Vec<(String, String)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<String> = Vec::new();
+    let mut dirs: Vec<(String, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let path = entry.path();
+        if std::fs::metadata(&path).is_ok_and(|meta| meta.is_dir()) {
+            dirs.push((name, path));
+        } else {
+            files.push(name);
+        }
+    }
+    if files
+        .iter()
+        .any(|name| name.to_lowercase().ends_with(".exe"))
+    {
+        found.push((path_display(&dir.to_string_lossy()), origin.to_string()));
+        return;
+    }
+    dirs.sort_by_key(|a| a.0.to_lowercase());
+    for (_, path) in dirs {
+        walk_games(&path, origin, found);
+    }
+}
+
+/// `gamedirs.under`: every directory under `raw` holding a `.exe` directly.
+fn dirs_under(raw: &str) -> Result<Vec<(String, String)>, ExitCode> {
+    let expanded = expand_user(raw);
+    let base = path_display(&expanded);
+    if !Path::new(&expanded).is_dir() {
+        return Err(finish_system_exit(&format!("{base} is not a directory")));
+    }
+    let mut found = Vec::new();
+    walk_games(Path::new(&expanded), &base, &mut found);
+    Ok(found)
+}
+
+fn listed_text(path: &str, origin: &str) -> String {
+    if origin.is_empty() {
+        path.to_string()
+    } else {
+        format!("{path} (from {origin})")
     }
 }
 
@@ -483,13 +648,38 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut quiet = false;
     let mut help = matches.get_count("help") > 0;
     let mut given: Vec<OsString> = Vec::new();
+    let mut list_flag: Option<String> = None;
+    let mut all_under: Option<String> = None;
 
-    for arg in matches.get_many::<OsString>("args").into_iter().flatten() {
-        let text = arg.to_string_lossy();
-        match text.as_ref() {
+    let mut iter = matches
+        .get_many::<OsString>("args")
+        .into_iter()
+        .flatten()
+        .peekable();
+    while let Some(arg) = iter.next() {
+        let text = arg.to_string_lossy().to_string();
+        match text.as_str() {
             "--json" => want_json = true,
             "--quiet" => quiet = true,
             "-h" | "--help" => help = true,
+            "--list" => {
+                let Some(value) = iter.next() else {
+                    return fallback();
+                };
+                list_flag = Some(value.to_string_lossy().to_string());
+            }
+            "--all-under" => {
+                let Some(value) = iter.next() else {
+                    return fallback();
+                };
+                all_under = Some(value.to_string_lossy().to_string());
+            }
+            other if other.starts_with("--list=") => {
+                list_flag = Some(other["--list=".len()..].to_string());
+            }
+            other if other.starts_with("--all-under=") => {
+                all_under = Some(other["--all-under=".len()..].to_string());
+            }
             other if other.starts_with('-') => return fallback(),
             _ => given.push(arg.clone()),
         }
@@ -499,10 +689,27 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return fallback();
     }
 
-    // `_game_dirs`: command-line directories only for now; `--list`/`--all-under`
-    // arrive above as unknown flags and fall back to the original.
+    // `_game_dirs`: explicit arguments, then a list file, then a library walk.
+    let mut candidates: Vec<(String, String)> = Vec::new();
+    for arg in &given {
+        let raw = arg.to_string_lossy().to_string();
+        candidates.push((path_display(&raw), "command line".to_string()));
+    }
+    if let Some(list) = list_flag.filter(|value| !value.is_empty()) {
+        match read_list(&list) {
+            Ok(items) => candidates.extend(items),
+            Err(code) => return code,
+        }
+    }
+    if let Some(root) = all_under.filter(|value| !value.is_empty()) {
+        match dirs_under(&root) {
+            Ok(items) => candidates.extend(items),
+            Err(code) => return code,
+        }
+    }
+
     let mut emitted: Vec<String> = Vec::new();
-    if given.is_empty() {
+    if candidates.is_empty() {
         note(quiet, "zaku 0.1.0 -- 0s");
         rule(quiet, "scanning");
         error(
@@ -511,20 +718,18 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return ExitCode::from(1);
     }
 
-    let mut kept: Vec<String> = Vec::new();
+    let mut kept: Vec<(String, String)> = Vec::new();
     let mut keys: Vec<String> = Vec::new();
     let mut notes_list: Vec<String> = Vec::new();
-    for arg in &given {
-        let raw = arg.to_string_lossy().to_string();
-        let display = path_display(&raw);
-        let listed = format!("{display} (from command line)");
-        if !Path::new(&raw).is_dir() {
+    for (path, origin) in &candidates {
+        let listed = listed_text(path, origin);
+        if !Path::new(path).is_dir() {
             let text = format!("{listed}: not a directory, skipped");
             emitted.push(format!("  {text}"));
             notes_list.push(text);
             continue;
         }
-        let key = resolved_key(&display);
+        let key = resolved_key(path);
         if keys.contains(&key) {
             let text = format!(
                 "{listed}: the same directory is already in the list, skipped (two jobs writing one directory corrupts it)"
@@ -533,14 +738,14 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             notes_list.push(text);
             continue;
         }
-        kept.push(display);
+        kept.push((path.clone(), origin.clone()));
         keys.push(key);
     }
 
     let mut final_dirs: Vec<String> = Vec::new();
     let mut final_keys: Vec<String> = Vec::new();
     let sep = if cfg!(windows) { "\\" } else { "/" };
-    for (i, path) in kept.iter().enumerate() {
+    for (i, (path, _origin)) in kept.iter().enumerate() {
         let key = &keys[i];
         let inside = final_keys
             .iter()

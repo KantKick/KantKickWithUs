@@ -360,7 +360,91 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
     if lower.ends_with(".manifest") || manifest_name(&lower) {
-        return fallback();
+        let name = target
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let pair = match luatools_rs::port::from_manifest_name(name.clone()) {
+            Ok(value) => value,
+            Err(_) => return fallback(),
+        };
+        let parts = pair
+            .get("$tuple")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let depot = parts.first().and_then(Value::as_i64).unwrap_or(0);
+        let manifest = parts.get(1).and_then(Value::as_i64).unwrap_or(0);
+        let mut appid = 0i64;
+        let parent_dir = target
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        {
+            let mut siblings: Vec<(String, String)> = Vec::new();
+            if let Ok(entries) = std::fs::read_dir(parent_dir) {
+                for entry in entries.flatten() {
+                    let file = entry.file_name().to_string_lossy().to_string();
+                    if file.to_lowercase().ends_with(".lua") {
+                        siblings.push((file, entry.path().to_string_lossy().to_string()));
+                    }
+                }
+            }
+            siblings.sort_by_key(|(name, _)| name.to_lowercase());
+            for (_, path) in siblings {
+                match luatools_rs::port::read_lua(Value::String(path), 0) {
+                    Ok(plan) => {
+                        let found = plan
+                            .get("attrs")
+                            .and_then(|attrs| attrs.get("appid"))
+                            .and_then(Value::as_i64)
+                            .unwrap_or(0);
+                        if found != 0 {
+                            appid = found;
+                        }
+                    }
+                    Err(error) => {
+                        if error.starts_with("OSError") {
+                            continue;
+                        }
+                        return fallback();
+                    }
+                }
+            }
+        }
+        note(
+            quiet,
+            &format!(
+                "app {}  depot {depot}  manifest {manifest}",
+                if appid == 0 {
+                    "(unknown)".to_string()
+                } else {
+                    appid.to_string()
+                }
+            ),
+        );
+        note(quiet, &format!("  from   {name} (contents not parsed)"));
+        if want_json {
+            let mut depots = Map::new();
+            depots.insert(depot.to_string(), json!(manifest));
+            let mut plan = Map::new();
+            plan.insert("appid".to_string(), json!(appid));
+            plan.insert("depots".to_string(), Value::Object(depots));
+            plan.insert("unpinned".to_string(), json!([]));
+            plan.insert("source".to_string(), Value::String(display.clone()));
+            plan.insert(
+                "note".to_string(),
+                Value::String(
+                    "depot and manifest read from the filename; the file contents are not parsed"
+                        .to_string(),
+                ),
+            );
+            match serde_json::to_string_pretty(&Value::Object(plan)) {
+                Ok(text) => out_text(&text),
+                Err(_) => return fallback(),
+            }
+        }
+        return ExitCode::SUCCESS;
     }
 
     let read = match luatools_rs::port::read_lua(Value::String(expanded.clone()), 0) {

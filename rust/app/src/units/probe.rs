@@ -1,5 +1,5 @@
 //! Glue for `zaku probe`, `owned` and `harvest`: folder discovery, installed-app
-//! listing and the local harvest refusals are native; harvest rows fall back.
+//! listing and the harvest document are native.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -346,7 +346,8 @@ fn installed_to_dict(attrs: &Map<String, Value>) -> Value {
                 "depot": depot_id,
                 "manifest": manifest_id,
                 "size": size,
-                "dlcappid": dlcappid
+                "dlcappid": dlcappid,
+                "dlc": dlcappid > 0
             }),
         );
     }
@@ -483,6 +484,152 @@ fn owned(matches: &ArgMatches) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn value_i64(v: Option<&Value>) -> i64 {
+    match v {
+        Some(Value::Number(n)) => n.as_i64().unwrap_or(0),
+        Some(Value::String(text)) => text.trim().parse::<i64>().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+fn plan_describe(attrs: &Map<String, Value>) -> String {
+    let appid = value_i64(attrs.get("appid"));
+    let mut bits = vec![format!(
+        "app {}",
+        if appid == 0 {
+            "(none)".to_string()
+        } else {
+            appid.to_string()
+        }
+    )];
+    let keys = attrs.get("keys").and_then(Value::as_object);
+    if let Some(depots) = attrs.get("depots").and_then(Value::as_object) {
+        let mut ids: Vec<i64> = depots
+            .keys()
+            .filter_map(|k| k.parse::<i64>().ok())
+            .collect();
+        ids.sort_unstable();
+        for d in ids {
+            let manifest = depots
+                .get(&d.to_string())
+                .map(|v| value_i64(Some(v)))
+                .unwrap_or(0);
+            let mark = if keys.is_some_and(|k| k.contains_key(&d.to_string())) {
+                " (encrypted, key present)"
+            } else {
+                ""
+            };
+            bits.push(format!("depot {d} manifest {manifest}{mark}"));
+        }
+    }
+    let mut unpinned: Vec<i64> = attrs
+        .get("unpinned")
+        .and_then(Value::as_array)
+        .map(|items| items.iter().map(|v| value_i64(Some(v))).collect())
+        .unwrap_or_default();
+    unpinned.sort_unstable();
+    if !unpinned.is_empty() {
+        bits.push(format!(
+            "unpinned: {}",
+            unpinned
+                .iter()
+                .map(|d| d.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if let Some(tokens) = attrs.get("tokens").and_then(Value::as_object)
+        && !tokens.is_empty()
+    {
+        let mut ids: Vec<i64> = tokens
+            .keys()
+            .filter_map(|k| k.parse::<i64>().ok())
+            .collect();
+        ids.sort_unstable();
+        bits.push(format!(
+            "token for app {}",
+            ids.iter()
+                .map(|d| d.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    bits.join("; ")
+}
+
+fn plan_key_lines(attrs: &Map<String, Value>) -> Vec<String> {
+    let Some(keys) = attrs.get("keys").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<i64> = keys.keys().filter_map(|k| k.parse::<i64>().ok()).collect();
+    ids.sort_unstable();
+    let mut out = Vec::new();
+    for d in ids {
+        let Some(entry) = keys.get(&d.to_string()) else {
+            continue;
+        };
+        let key = entry
+            .get("attrs")
+            .and_then(|a| a.get("key"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if !key.is_empty() {
+            out.push(format!("{d};{key}"));
+        }
+    }
+    out
+}
+
+fn plan_encrypted(attrs: &Map<String, Value>) -> Vec<i64> {
+    let Some(keys) = attrs.get("keys").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<i64> = keys
+        .iter()
+        .filter(|(_, entry)| {
+            entry
+                .get("attrs")
+                .and_then(|a| a.get("encrypted"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        })
+        .filter_map(|(k, _)| k.parse::<i64>().ok())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+fn cached_rows(cached: &Value) -> Vec<(i64, Vec<String>)> {
+    let mut out = Vec::new();
+    let Some(rows) = cached.get("$dict").and_then(Value::as_array) else {
+        return out;
+    };
+    for row in rows {
+        let Some(pair) = row.as_array() else { continue };
+        let depot = value_i64(pair.first());
+        let mut names = Vec::new();
+        if let Some(items) = pair.get(1).and_then(Value::as_array) {
+            for item in items {
+                let path = match item {
+                    Value::String(text) => text.clone(),
+                    Value::Object(map) => map
+                        .get("$path")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                    _ => String::new(),
+                };
+                if let Some(name) = Path::new(&path).file_name() {
+                    names.push(name.to_string_lossy().to_string());
+                }
+            }
+        }
+        out.push((depot, names));
+    }
+    out.sort_by_key(|(depot, _)| *depot);
+    out
+}
+
 fn harvest(matches: &ArgMatches) -> ExitCode {
     let Some(c) = parse_common(matches) else {
         return fallback();
@@ -502,5 +649,250 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
         error(&format!("no readable app manifests under {steamapps}"));
         return ExitCode::from(1);
     }
-    fallback()
+
+    let home_path = match probe_rs::port::steam_root(std::path::PathBuf::from(&steamapps)) {
+        Ok(path) => path,
+        Err(_) => return fallback(),
+    };
+    let home = norm_path(&home_path.to_string_lossy());
+    let cached_value = match probe_rs::port::cached_manifest_paths(home_path) {
+        Ok(value) => value,
+        Err(_) => return fallback(),
+    };
+    let cached = cached_rows(&cached_value);
+
+    let mut pinned: Vec<(i64, String)> = Vec::new();
+    for item in &installed {
+        let Some(attrs) = attrs_of(item) else {
+            return fallback();
+        };
+        let appid = int_of(attrs.get("appid"));
+        let lua = match probe_rs::port::find_stplugin(std::path::PathBuf::from(&home), appid) {
+            Ok(Some(path)) => path,
+            Ok(None) => continue,
+            Err(_) => return fallback(),
+        };
+        let lua_text = norm_path(&lua.to_string_lossy());
+        match luatools_rs::port::read_lua(Value::String(lua_text.clone()), 0) {
+            Ok(_) => pinned.push((appid, lua_text)),
+            Err(error) => {
+                if error.starts_with("OSError") {
+                    continue;
+                }
+                return fallback();
+            }
+        }
+    }
+
+    if !cached.is_empty() {
+        let count: usize = cached.iter().map(|(_, names)| names.len()).sum();
+        note(
+            c.quiet,
+            &format!(
+                "{count} cached manifest(s) in {} across {} depot(s)",
+                join_path(&home, "depotcache"),
+                cached.len()
+            ),
+        );
+    }
+    if !pinned.is_empty() {
+        note(
+            c.quiet,
+            &format!(
+                "{} pinning lua(s) in {}",
+                pinned.len(),
+                join_path(&join_path(&home, "config"), "stplug-in")
+            ),
+        );
+    }
+    note(c.quiet, "");
+
+    let mut rows: Vec<Value> = Vec::new();
+    for app in &installed {
+        let Some(attrs) = attrs_of(app) else {
+            return fallback();
+        };
+        let appid = int_of(attrs.get("appid"));
+        let name = str_of(attrs.get("name"));
+        let installdir = str_of(attrs.get("installdir"));
+        let buildid = int_of(attrs.get("buildid"));
+        let size_on_disk = int_of(attrs.get("size_on_disk"));
+        let state_flags = int_of(attrs.get("state_flags"));
+        let fully = state_flags != 0 && (state_flags & 4) != 0 && (state_flags & 2048) == 0;
+        let body_read = attrs
+            .get("body_read")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+
+        let mut installed_manifests = Map::new();
+        let mut depot_count = 0usize;
+        for (depot, value) in pairs_of(attrs.get("depots")) {
+            installed_manifests.insert(depot.to_string(), json!(value_i64(Some(&value))));
+            depot_count += 1;
+        }
+        let mut depot_details = Map::new();
+        let mut base: Vec<i64> = Vec::new();
+        let mut dlc: Vec<i64> = Vec::new();
+        for (depot, entry) in pairs_of(attrs.get("depot_details")) {
+            let ea = entry
+                .as_object()
+                .and_then(|m| m.get("attrs"))
+                .and_then(Value::as_object);
+            let depot_id = ea.map_or(0, |a| int_of(a.get("depot_id")));
+            let manifest_id = ea.map_or(0, |a| int_of(a.get("manifest_id")));
+            let size = ea.map_or(0, |a| int_of(a.get("size")));
+            let dlcappid = ea.map_or(0, |a| int_of(a.get("dlcappid")));
+            let is_dlc = dlcappid > 0;
+            if is_dlc {
+                dlc.push(depot);
+            } else {
+                base.push(depot);
+            }
+            depot_details.insert(
+                depot.to_string(),
+                json!({
+                    "depot": depot_id,
+                    "manifest": manifest_id,
+                    "size": size,
+                    "dlcappid": dlcappid,
+                    "dlc": is_dlc
+                }),
+            );
+        }
+        base.sort_unstable();
+        dlc.sort_unstable();
+        let mut shared = Map::new();
+        for (depot, value) in pairs_of(attrs.get("shared_depots")) {
+            shared.insert(depot.to_string(), json!(value_i64(Some(&value))));
+        }
+
+        let lua_path = pinned
+            .iter()
+            .find(|(a, _)| *a == appid)
+            .map(|(_, path)| path.clone());
+        let mut plan_depots = Map::new();
+        if let Some(path) = &lua_path {
+            match luatools_rs::port::read_lua(Value::String(path.clone()), 0) {
+                Ok(parsed) => {
+                    if let Some(plan) = parsed.get("attrs").and_then(Value::as_object) {
+                        let depots = plan.get("depots").and_then(Value::as_object);
+                        if let Some(map) = depots
+                            && !map.is_empty()
+                        {
+                            let mut ids: Vec<i64> =
+                                map.keys().filter_map(|k| k.parse::<i64>().ok()).collect();
+                            ids.sort_unstable();
+                            for d in ids {
+                                if let Some(m) = map.get(&d.to_string()) {
+                                    plan_depots.insert(d.to_string(), json!(value_i64(Some(m))));
+                                }
+                            }
+                            for line in plan_describe(plan).split("; ") {
+                                note(c.quiet, &format!("            {line}"));
+                            }
+                            let keys_lines = plan_key_lines(plan);
+                            if !keys_lines.is_empty() {
+                                note(
+                                    c.quiet,
+                                    &format!(
+                                        "            {} depot key(s) available",
+                                        keys_lines.len()
+                                    ),
+                                );
+                            }
+                            let encrypted = plan_encrypted(plan);
+                            if !encrypted.is_empty() {
+                                note(
+                                    c.quiet,
+                                    &format!(
+                                        "            encrypted depots: {}",
+                                        encrypted
+                                            .iter()
+                                            .map(|d| d.to_string())
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
+                Err(error) => {
+                    if !error.starts_with("OSError") {
+                        return fallback();
+                    }
+                }
+            }
+        }
+
+        let mut row = Map::new();
+        row.insert("appid".into(), json!(appid));
+        row.insert("name".into(), Value::String(name.clone()));
+        row.insert("installdir".into(), Value::String(installdir));
+        row.insert("buildid".into(), json!(buildid));
+        row.insert("size_on_disk".into(), json!(size_on_disk));
+        row.insert("fully_installed".into(), Value::Bool(fully));
+        row.insert("body_read".into(), Value::Bool(body_read));
+        row.insert(
+            "installed_manifests".into(),
+            Value::Object(installed_manifests),
+        );
+        row.insert("depot_details".into(), Value::Object(depot_details));
+        row.insert("base_depots".into(), json!(base));
+        row.insert("dlc_depots".into(), json!(dlc));
+        row.insert("shared_depots".into(), Value::Object(shared));
+        row.insert(
+            "stplug_in".into(),
+            match lua_path {
+                Some(path) => Value::String(path),
+                None => Value::Null,
+            },
+        );
+        row.insert("pinned_manifests".into(), Value::Object(plan_depots));
+        rows.push(Value::Object(row));
+
+        let label = if body_read {
+            name
+        } else {
+            "(body unreadable)".to_string()
+        };
+        let extra = if !dlc.is_empty() {
+            format!("  [{} base + {} dlc depots]", base.len(), dlc.len())
+        } else {
+            String::new()
+        };
+        note(
+            c.quiet,
+            &format!("{appid:>9}  {label}  ({depot_count} depots, build {buildid}){extra}"),
+        );
+    }
+    let blank = match probe_rs::port::unreadable(installed.clone()) {
+        Ok(v) => v,
+        Err(_) => return fallback(),
+    };
+    if !blank.is_empty() {
+        warn(&format!(
+            "{} manifest(s) had a readable id but an unreadable body; their `installed_manifests` are empty because they are unknown, not because the app has no depots.",
+            blank.len()
+        ));
+    }
+    if c.want_json {
+        let mut cached_map = Map::new();
+        for (depot, names) in &cached {
+            cached_map.insert(
+                depot.to_string(),
+                Value::Array(names.iter().cloned().map(Value::String).collect()),
+            );
+        }
+        let mut doc = Map::new();
+        doc.insert("library".into(), json!(steamapps));
+        doc.insert("steam_root".into(), json!(home));
+        doc.insert("cached_manifests".into(), Value::Object(cached_map));
+        doc.insert("apps".into(), Value::Array(rows));
+        doc.insert("unreadable_bodies".into(), json!(blank));
+        let mut text = String::new();
+        py_json(&Value::Object(doc), 2, 0, &mut text);
+        out_text(&text);
+    }
+    ExitCode::SUCCESS
 }

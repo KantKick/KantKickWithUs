@@ -1,5 +1,5 @@
-//! Glue for `zaku auth`: the credentials the fix sources need — `status` and
-//! `logout`. Storing a credential and the JSON views still fall back.
+//! Glue for `zaku auth`: the credentials the fix sources need — `status`,
+//! storing a credential per service, and `logout`.
 
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value};
 
-use super::common::{banner, env_str, fallback, note, out_line, out_text, py_json};
+use super::common::{banner, env_str, err_line, fallback, note, out_line, out_text, py_json};
 
 const RYUU_KEY_ENV: &str = "ZY_RYUU_KEY";
 const HUBCAP_KEY_ENV: &str = "ZY_HUBCAP_KEY";
@@ -30,6 +30,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut action: Option<String> = None;
     let mut service = String::new();
     let mut want_json = false;
+    let mut cookie = String::new();
+    let mut key = String::new();
+    let mut code = String::new();
+    let mut token = String::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -41,21 +45,30 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         match text.as_ref() {
             "--json" => want_json = true,
             "-h" | "--help" => return fallback(),
-            "--cookie" | "--key" | "--code" | "--token" => {
-                if iter.next().is_none() {
-                    return fallback();
-                }
-            }
-            other
-                if other.starts_with("--cookie=")
-                    || other.starts_with("--key=")
-                    || other.starts_with("--code=")
-                    || other.starts_with("--token=") => {}
-            "--service" => {
+            "--cookie" | "--key" | "--code" | "--token" | "--service" => {
                 let Some(value) = iter.next() else {
                     return fallback();
                 };
-                service = value.to_string_lossy().to_string();
+                let value = value.to_string_lossy().to_string();
+                match text.as_ref() {
+                    "--cookie" => cookie = value,
+                    "--key" => key = value,
+                    "--code" => code = value,
+                    "--token" => token = value,
+                    _ => service = value,
+                }
+            }
+            other if other.starts_with("--cookie=") => {
+                cookie = other["--cookie=".len()..].to_string();
+            }
+            other if other.starts_with("--key=") => {
+                key = other["--key=".len()..].to_string();
+            }
+            other if other.starts_with("--code=") => {
+                code = other["--code=".len()..].to_string();
+            }
+            other if other.starts_with("--token=") => {
+                token = other["--token=".len()..].to_string();
             }
             other if other.starts_with("--service=") => {
                 service = other["--service=".len()..].to_string();
@@ -76,17 +89,245 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return fallback();
     }
     let action = action.unwrap_or_else(|| "status".to_string());
-    if !matches!(action.as_str(), "status" | "logout") {
-        return fallback();
-    }
 
     banner(false);
     let directory = empty_dir();
 
-    if action == "logout" {
-        return logout(&directory, &service, want_json);
+    match action.as_str() {
+        "logout" => logout(&directory, &service, want_json),
+        "ryuu" => store_ryuu(&directory, &cookie, &key, want_json),
+        "luatools" => store_luatools(&directory, &code, &token, want_json),
+        "csrin" => store_csrin(&directory, &cookie, want_json),
+        _ => status(&directory, want_json),
     }
-    status(&directory, want_json)
+}
+
+/// Python `str(exc)` for the errors the port functions return, which carry the
+/// exception class name as a prefix.
+fn plain_error(message: &str) -> String {
+    for prefix in [
+        "ValueError: ",
+        "OSError: ",
+        "luatoolsauth.LoginFailed: ",
+        "LoginFailed: ",
+    ] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            return rest.to_string();
+        }
+    }
+    message.to_string()
+}
+
+fn print_json_doc(doc: Value) {
+    let mut text = String::new();
+    py_json(&doc, 1, 0, &mut text);
+    out_text(&text);
+}
+
+fn store_ryuu(directory: &Value, cookie: &str, key: &str, want_json: bool) -> ExitCode {
+    let value = cookie.trim();
+    let api_key = key.trim();
+    if value.is_empty() && api_key.is_empty() {
+        err_line("store one of the two Ryuu credentials:");
+        err_line(
+            "  session cookie: log in at https://generator.ryuu.lol once, then F12 -> Application -> Cookies -> https://generator.ryuu.lol -> copy 'session'",
+        );
+        err_line("      zaku auth ryuu --cookie <VALUE>");
+        err_line("  API key: from the generator, or already in ZY_RYUU_KEY");
+        err_line("      zaku auth ryuu --key <KEY>");
+        err_line(
+            "  the cookie is the one measured to download a fix archive; the key is documented for the generator API and named by the archive's 401, and has not been measured here",
+        );
+        return ExitCode::from(2);
+    }
+    let mut where_paths: Vec<String> = Vec::new();
+    if !value.is_empty() {
+        if let Err(error) = fixauth_rs::port::store(
+            value.to_string(),
+            "ryuu".to_string(),
+            directory.clone(),
+            0.0,
+        ) {
+            err_line(&plain_error(&error));
+            return ExitCode::from(2);
+        }
+        match fixauth_rs::port::session_path(directory.clone()) {
+            Ok(path) => where_paths.push(path_string(path)),
+            Err(error) => {
+                err_line(&plain_error(&error));
+                return ExitCode::from(2);
+            }
+        }
+    }
+    if !api_key.is_empty() {
+        match fixauth_rs::port::store_ryuu_key(api_key.to_string(), directory.clone()) {
+            Ok(path) => where_paths.push(path_string(path)),
+            Err(error) => {
+                err_line(&plain_error(&error));
+                return ExitCode::from(2);
+            }
+        }
+    }
+    if want_json {
+        let mut doc = Map::new();
+        doc.insert("stored".into(), Value::Bool(true));
+        match fixauth_rs::port::describe(directory.clone()) {
+            Ok(info) => extend_map(&mut doc, info),
+            Err(error) => {
+                err_line(&plain_error(&error));
+                return ExitCode::from(2);
+            }
+        }
+        match describe_ryuu_key(directory) {
+            Ok(obj) => {
+                doc.insert("key".into(), obj);
+            }
+            Err(_) => return fallback(),
+        }
+        print_json_doc(Value::Object(doc));
+    } else {
+        for path in &where_paths {
+            note(false, &format!("stored at {path}"));
+        }
+        note(
+            false,
+            "  the values are not printed and never will be. `zaku auth logout` removes them.",
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+fn store_luatools(directory: &Value, code: &str, token: &str, want_json: bool) -> ExitCode {
+    let code = code.trim();
+    let pasted = token.trim();
+    if !pasted.is_empty() {
+        let where_token =
+            match fixauth_rs::port::store_lua_token(pasted.to_string(), directory.clone()) {
+                Ok(path) => path,
+                Err(error) => {
+                    err_line(&plain_error(&error));
+                    return ExitCode::from(2);
+                }
+            };
+        if want_json {
+            let mut doc = Map::new();
+            doc.insert("stored".into(), Value::Bool(true));
+            match fixauth_rs::port::describe_lua_token(directory.clone()) {
+                Ok(info) => extend_map(&mut doc, info),
+                Err(error) => {
+                    err_line(&plain_error(&error));
+                    return ExitCode::from(2);
+                }
+            }
+            print_json_doc(Value::Object(doc));
+        } else {
+            note(false, &format!("stored at {}", path_string(where_token)));
+            note(
+                false,
+                "  the value is never printed. It has no refresh token, so it works until the service refuses it; `zaku auth logout --service luatools` removes it.",
+            );
+        }
+        return ExitCode::SUCCESS;
+    }
+    if code.is_empty() {
+        err_line("a login code goes after --code, or a token after --token");
+        err_line(
+            "  run `/login` in the LuaTools Discord bot; it answers with a 6-character code that is valid for five minutes",
+        );
+        err_line("  then: zaku auth luatools --code ABC123");
+        err_line("  or paste a token you already have: zaku auth luatools --token <TOKEN>");
+        err_line("  browsing needs none of this: `zaku fixes` works as a guest");
+        return ExitCode::from(2);
+    }
+    let session = match luatoolsauth_rs::port::sign_in(code.to_string()) {
+        Ok(session) => session,
+        Err(error) => {
+            err_line(&plain_error(&error));
+            return ExitCode::from(2);
+        }
+    };
+    let email = session
+        .get("attrs")
+        .and_then(|attrs| attrs.get("email"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let path = match fixauth_rs::port::store_lua(session, directory.clone()) {
+        Ok(path) => path,
+        Err(error) => {
+            err_line(&plain_error(&error));
+            return ExitCode::from(2);
+        }
+    };
+    if want_json {
+        let mut doc = Map::new();
+        doc.insert("stored".into(), Value::Bool(true));
+        match fixauth_rs::port::describe_lua(directory.clone()) {
+            Ok(info) => extend_map(&mut doc, info),
+            Err(error) => {
+                err_line(&plain_error(&error));
+                return ExitCode::from(2);
+            }
+        }
+        print_json_doc(Value::Object(doc));
+    } else {
+        note(
+            false,
+            &format!(
+                "signed in{}",
+                if email.is_empty() {
+                    String::new()
+                } else {
+                    format!(" as {email}")
+                }
+            ),
+        );
+        note(false, &format!("  at {}", path_string(path)));
+        note(
+            false,
+            "  the value is never printed, and this session renews itself. `zaku auth logout --service luatools` removes it.",
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+fn store_csrin(directory: &Value, cookie: &str, want_json: bool) -> ExitCode {
+    let value = cookie.trim();
+    if value.is_empty() {
+        err_line("store the Cookie header from a signed-in cs.rin.ru request:");
+        err_line(
+            "  log in at https://cs.rin.ru/ once, then F12 -> Network -> any viewtopic request -> Request Headers -> Cookie",
+        );
+        err_line("      zaku auth csrin --cookie '<name>=<value>; <name>=<value>'");
+        err_line("  or export ZY_CSRIN_COOKIE; the value is never printed");
+        err_line(
+            "  browsing a member forum needs one: the index is public and f=20/f=22 answer 401 without it",
+        );
+        return ExitCode::from(2);
+    }
+    let where_path = match fixauth_rs::port::store_csrin(value.to_string(), directory.clone()) {
+        Ok(path) => path,
+        Err(error) => {
+            err_line(&plain_error(&error));
+            return ExitCode::from(2);
+        }
+    };
+    if want_json {
+        let mut doc = Map::new();
+        doc.insert("stored".into(), Value::Bool(true));
+        match describe_csrin(directory) {
+            Ok(info) => extend_map(&mut doc, info),
+            Err(_) => return fallback(),
+        }
+        print_json_doc(Value::Object(doc));
+    } else {
+        note(false, &format!("stored at {}", path_string(where_path)));
+        note(
+            false,
+            "  the value is never printed. `zaku auth logout --service csrin` removes it.",
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 fn mode_string(path: &str) -> String {
