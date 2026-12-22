@@ -5,6 +5,7 @@
 
 pub mod data;
 pub mod http;
+pub mod jobs;
 pub mod state;
 
 use std::ffi::OsString;

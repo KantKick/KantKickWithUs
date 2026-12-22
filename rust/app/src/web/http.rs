@@ -17,6 +17,7 @@ use super::data::{
     CSP, FIX_SOURCES, INDEX_HTML, MAX_UPLOAD_BYTES, REQUEST_KINDS, REQUEST_KINDS_TEXT, commas,
     py_repr, split_targets, text_of,
 };
+use super::jobs;
 use super::state::Server;
 
 fn respond(
@@ -237,7 +238,17 @@ fn handle_get(srv: &Arc<Server>, path: &str, query: &str, is_head: bool) -> Resp
         "/api/fixes" => fixes_route(srv, query, is_head),
         _ if path.starts_with("/static/") => static_response(&path["/static/".len()..], is_head),
         _ if path.starts_with("/api/jobs/") => {
-            json_response(404, &serde_json::json!({"error": "no such job"}), is_head)
+            let rest = &path["/api/jobs/".len()..];
+            if let Some(id) = rest.strip_suffix("/events") {
+                events_route(srv, id, is_head)
+            } else {
+                match srv.jobs.get(rest) {
+                    Some(job) => json_response(200, &job.to_dict(), is_head),
+                    None => {
+                        json_response(404, &serde_json::json!({"error": "no such job"}), is_head)
+                    }
+                }
+            }
         }
         _ => no_route(is_head),
     }
@@ -545,7 +556,7 @@ async fn handle_post(srv: &Arc<Server>, path: &str, query: &str, raw: &[u8]) -> 
             json_response(200, &test_credential(srv, &service), false)
         }
         "/api/ryuu/request" => ryuu_request_route(&body),
-        "/api/jobs" => start_job_route(&body),
+        "/api/jobs" => start_job_route(srv, &body),
         "/api/jobs/clear" => json_response(
             200,
             &serde_json::json!({"cleared": srv.clear_finished()}),
@@ -577,7 +588,13 @@ async fn handle_post(srv: &Arc<Server>, path: &str, query: &str, raw: &[u8]) -> 
             }
         }
         _ if path.starts_with("/api/jobs/") && path.ends_with("/cancel") => {
-            json_response(409, &serde_json::json!({"cancelled": false}), false)
+            let id = &path["/api/jobs/".len()..path.len() - "/cancel".len()];
+            let cancelled = srv.jobs.cancel(id);
+            json_response(
+                if cancelled { 202 } else { 409 },
+                &serde_json::json!({"cancelled": cancelled}),
+                false,
+            )
         }
         _ => no_route(false),
     }
@@ -874,28 +891,117 @@ fn test_credential(srv: &Server, service: &str) -> serde_json::Value {
     serde_json::json!({"service": service, "ok": ok, "detail": detail})
 }
 
-fn start_job_route(body: &serde_json::Value) -> Response<Body> {
+fn events_route(srv: &Arc<Server>, id: &str, is_head: bool) -> Response<Body> {
+    let Some(job) = srv.jobs.get(id) else {
+        return json_response(404, &serde_json::json!({"error": "no such job"}), is_head);
+    };
+    if is_head {
+        return respond(
+            200,
+            vec![
+                (
+                    "Content-Type",
+                    "text/event-stream; charset=utf-8".to_string(),
+                ),
+                ("Cache-Control", "no-store".to_string()),
+                ("Connection", "keep-alive".to_string()),
+            ],
+            Vec::new(),
+            true,
+        );
+    }
+    let stream = futures_util::stream::unfold(
+        (job, serde_json::Value::Null, false),
+        |(job, last, done)| async move {
+            if done {
+                return None;
+            }
+            let mut last = last;
+            loop {
+                let state = job.to_dict();
+                if state != last {
+                    let terminal = matches!(
+                        state.get("state").and_then(|v| v.as_str()),
+                        Some("done" | "failed" | "cancelled")
+                    );
+                    let line = format!(
+                        "data: {}\n\n",
+                        serde_json::to_string(&state).unwrap_or_else(|_| "{}".to_string())
+                    );
+                    last = state;
+                    return Some((Ok::<String, std::io::Error>(line), (job, last, terminal)));
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        },
+    );
+    Response::builder()
+        .status(200)
+        .header("Content-Security-Policy", CSP)
+        .header("Content-Type", "text/event-stream; charset=utf-8")
+        .header("Cache-Control", "no-store")
+        .header("Connection", "keep-alive")
+        .body(Body::from_stream(stream))
+        .unwrap_or_else(|_| json_response(500, &serde_json::json!({"error": "stream"}), false))
+}
+
+fn start_job_route(srv: &Arc<Server>, body: &serde_json::Value) -> Response<Body> {
     let kind = text_of(body.get("kind"));
-    let known = [
-        "archive", "auto", "crack", "fix", "fixapply", "fixes", "getraw", "luatools", "scan",
-        "upload", "verify",
-    ];
-    if !known.contains(&kind.as_str()) {
+    if !jobs::KINDS.contains(&kind.as_str()) {
         return json_response(
             400,
             &serde_json::json!({"error": format!(
                 "no such thing to run: {}. It is one of: {}.",
                 py_repr(&kind),
-                known.join(", ")
+                jobs::KINDS.join(", ")
             )}),
             false,
         );
     }
-    json_response(
-        501,
-        &serde_json::json!({"error": "starting jobs needs the CLI units; the Rust web server does not run them yet"}),
-        false,
-    )
+    let options = match body.get("options") {
+        Some(value) if !value.is_null() => value.clone(),
+        _ => serde_json::json!({}),
+    };
+    if let Some(serde_json::Value::Array(items)) = body.get("targets")
+        && !items.is_empty()
+    {
+        let mut started = Vec::new();
+        for item in items {
+            let target = target_text(item);
+            match srv.start_job(&kind, &target, &options) {
+                Ok(job) => started.push(job),
+                Err((status, message)) => {
+                    return json_response(status, &serde_json::json!({"error": message}), false);
+                }
+            }
+        }
+        return json_response(
+            202,
+            &serde_json::json!({
+                "started": started.len(),
+                "max_running": srv.max_running,
+                "jobs": started,
+            }),
+            false,
+        );
+    }
+    let target = target_text(body.get("target").unwrap_or(&serde_json::Value::Null));
+    match srv.start_job(&kind, &target, &options) {
+        Ok(job) => json_response(202, &job, false),
+        Err((status, message)) => {
+            json_response(status, &serde_json::json!({"error": message}), false)
+        }
+    }
+}
+
+/// Python `str(value or "")` for the values a job body carries.
+fn target_text(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::Bool(true) => "True".to_string(),
+        serde_json::Value::Bool(false) => String::new(),
+        other => text_of(Some(other)),
+    }
 }
 
 /// Kept so the HTTP status constants are typed where they are used.

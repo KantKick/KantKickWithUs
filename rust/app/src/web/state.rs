@@ -8,7 +8,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
@@ -16,6 +15,7 @@ use super::data::{
     CREDENTIAL_NAMES, CREDENTIALS, EXIT_NEEDS_ATTENTION, fix_sources_json, kinds_json, now_rfc3339,
     py_repr, upload_hosts,
 };
+use super::jobs::{self, Manager as JobManager};
 
 pub fn home_dir() -> PathBuf {
     if cfg!(windows) {
@@ -96,7 +96,7 @@ pub struct Server {
     pub suggested_root: String,
     pub auth_dir: PathBuf,
     pub max_running: u32,
-    jobs: Mutex<Vec<Value>>,
+    pub jobs: std::sync::Arc<JobManager>,
 }
 
 impl Server {
@@ -113,7 +113,7 @@ impl Server {
             suggested_root,
             auth_dir: PathBuf::new(),
             max_running,
-            jobs: Mutex::new(Vec::new()),
+            jobs: JobManager::new(max_running),
         }
     }
 
@@ -138,6 +138,8 @@ impl Server {
     }
 
     pub fn status(&self) -> Value {
+        let (running, queued, rate) = self.job_counts();
+        let rate = if running == 0 { json!(0) } else { json!(rate) };
         json!({
             "tool": "zaku",
             "root": self.root,
@@ -150,11 +152,15 @@ impl Server {
             "credentials": self.credentials(),
             "upload_hosts": upload_hosts(),
             "kinds": kinds_json(),
-            "running": 0,
-            "queued": 0,
+            "running": running,
+            "queued": queued,
             "max_running": self.max_running,
-            "rate": 0,
+            "rate": rate,
         })
+    }
+
+    fn job_counts(&self) -> (u32, u32, f64) {
+        self.jobs.active_counts()
     }
 
     fn providers(&self) -> Value {
@@ -209,22 +215,58 @@ impl Server {
     }
 
     pub fn jobs_list(&self) -> Value {
-        self.jobs
-            .lock()
-            .map(|rows| Value::Array(rows.clone()))
-            .unwrap_or_else(|_| Value::Array(Vec::new()))
+        Value::Array(self.jobs.all())
     }
 
     pub fn clear_finished(&self) -> usize {
-        let Ok(mut rows) = self.jobs.lock() else {
-            return 0;
+        self.jobs.clear_finished()
+    }
+
+    /// Queue one run from the request body: `kind`, `target`, `options`.
+    /// Returns the started job's JSON or the 400/500 error text.
+    pub fn start_job(
+        &self,
+        kind: &str,
+        target: &str,
+        options: &Value,
+    ) -> Result<Value, (u16, String)> {
+        if !jobs::KINDS.contains(&kind) {
+            return Err((
+                400,
+                format!(
+                    "no such thing to run: {}. It is one of: {}. ",
+                    py_repr(kind),
+                    jobs::KINDS.join(", ")
+                )
+                .trim_end()
+                .to_string(),
+            ));
+        }
+        if !options.is_object() && !options.is_null() {
+            let ty = match options {
+                Value::Bool(_) => "bool",
+                Value::Number(n) if n.is_i64() || n.is_u64() => "int",
+                Value::Number(_) => "float",
+                Value::String(_) => "str",
+                Value::Array(_) => "list",
+                _ => "object",
+            };
+            return Err((
+                500,
+                format!("AttributeError: '{ty}' object has no attribute 'items'"),
+            ));
+        }
+        let options = if options.is_null() {
+            Value::Object(serde_json::Map::new())
+        } else {
+            options.clone()
         };
-        let before = rows.len();
-        rows.retain(|job| {
-            let status = job.get("status").and_then(Value::as_str).unwrap_or("");
-            matches!(status, "queued" | "running")
-        });
-        before - rows.len()
+        let argv =
+            jobs::build_argv(kind, target, &options, &self.root).map_err(|msg| (400, msg))?;
+        let (name, appid) = jobs::job_identity(kind, target, &options).map_err(|msg| (400, msg))?;
+        let title = format!("{kind} {name}");
+        let job = self.jobs.submit(title, kind.to_string(), argv, appid);
+        Ok(job.to_dict())
     }
 
     fn session_attr(marker: &Value, key: &str) -> String {

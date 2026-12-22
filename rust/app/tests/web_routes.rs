@@ -172,6 +172,29 @@ fn auth() -> Vec<(String, String)> {
     vec![("Authorization".to_string(), format!("Bearer {TOKEN}"))]
 }
 
+/// Decode a chunked response body, which axum uses for streamed answers.
+fn decoded_body(headers: &HashMap<String, String>, body: &[u8]) -> Vec<u8> {
+    if headers.get("transfer-encoding").map(String::as_str) != Some("chunked") {
+        return body.to_vec();
+    }
+    let mut out = Vec::new();
+    let mut rest = body;
+    while let Some(pos) = rest.windows(2).position(|w| w == b"\r\n") {
+        let size_text = String::from_utf8_lossy(&rest[..pos]);
+        let size = usize::from_str_radix(size_text.trim(), 16).unwrap_or(0);
+        if size == 0 {
+            break;
+        }
+        let start = pos + 2;
+        if start + size > rest.len() {
+            break;
+        }
+        out.extend_from_slice(&rest[start..start + size]);
+        rest = &rest[start + size + 2..];
+    }
+    out
+}
+
 fn json_request(
     port: u16,
     method: &str,
@@ -433,18 +456,6 @@ fn jobs_routes_start_cancel_and_clear() {
         serde_json::json!({"error": "no such thing to run: 'nope'. It is one of: archive, auto, crack, fix, fixapply, fixes, getraw, luatools, scan, upload, verify."})
     );
 
-    let (status, answer) = json_request(
-        port,
-        "POST",
-        "/api/jobs",
-        Some(r#"{"kind":"scan","target":"game"}"#),
-    );
-    assert_eq!(status, 501);
-    assert_eq!(
-        answer,
-        serde_json::json!({"error": "starting jobs needs the CLI units; the Rust web server does not run them yet"})
-    );
-
     let (status, answer) = json_request(port, "GET", "/api/jobs/abc", None);
     assert_eq!(status, 404);
     assert_eq!(answer, serde_json::json!({"error": "no such job"}));
@@ -474,13 +485,118 @@ fn jobs_routes_start_cancel_and_clear() {
     assert_eq!(status, 409);
     assert_eq!(answer, serde_json::json!({"cancelled": false}));
 
-    let (status, answer) = json_request(port, "POST", "/api/jobs/clear", None);
-    assert_eq!(status, 200);
-    assert_eq!(answer, serde_json::json!({"cleared": 0}));
-
     let (status, answer) = json_request(port, "GET", "/api/jobs/clear", None);
     assert_eq!(status, 404);
     assert_eq!(answer, serde_json::json!({"error": "no such job"}));
+
+    // A known kind starts a real job: a queued job record comes back 202.
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/jobs",
+        Some(r#"{"kind":"scan","target":"game"}"#),
+    );
+    assert_eq!(status, 202);
+    let job_id = answer["id"].as_str().expect("job id").to_string();
+    assert_eq!(job_id.len(), 12);
+    assert_eq!(answer["title"], serde_json::json!("scan game"));
+    assert_eq!(answer["appid"], serde_json::json!(0));
+    assert!(
+        matches!(
+            answer["state"].as_str(),
+            Some("queued" | "running" | "done" | "failed")
+        ),
+        "unexpected job state: {answer}"
+    );
+
+    // Wait for the job to finish, then read it back from the list and detail route.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let final_job = loop {
+        let (status, job) = json_request(port, "GET", &format!("/api/jobs/{job_id}"), None);
+        assert_eq!(status, 200);
+        if matches!(job["state"].as_str(), Some("done" | "failed" | "cancelled")) {
+            break job;
+        }
+        assert!(Instant::now() < deadline, "job did not finish: {job}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(final_job["id"], serde_json::json!(job_id));
+    if final_job["state"] == serde_json::json!("failed") {
+        let error = final_job["error"].as_str().unwrap_or("");
+        assert!(error.starts_with("scan exited "), "{error}");
+    }
+    assert!(final_job["log"].as_array().is_some());
+
+    let (status, list) = json_request(port, "GET", "/api/jobs", None);
+    assert_eq!(status, 200);
+    let rows = list.as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"], serde_json::json!(job_id));
+
+    // The event stream ends on the terminal state and sends the job snapshot.
+    let (status, headers, body) = request_with(
+        port,
+        "GET",
+        &format!("/api/jobs/{job_id}/events?token={TOKEN}"),
+        &[],
+        None,
+        None,
+    );
+    assert_eq!(status, 200);
+    assert_eq!(
+        headers.get("content-type").map(String::as_str),
+        Some("text/event-stream; charset=utf-8")
+    );
+    let decoded = decoded_body(&headers, &body);
+    let text = String::from_utf8_lossy(&decoded);
+    assert!(text.starts_with("data: "), "{text}");
+    assert!(text.contains(&job_id), "{text}");
+    assert!(text.contains("\"state\""), "{text}");
+
+    let (status, answer) = json_request(port, "POST", &format!("/api/jobs/{job_id}/cancel"), None);
+    assert_eq!(status, 409);
+    assert_eq!(answer, serde_json::json!({"cancelled": false}));
+
+    let (status, answer) = json_request(port, "POST", "/api/jobs/clear", None);
+    assert_eq!(status, 200);
+    assert_eq!(answer, serde_json::json!({"cleared": 1}));
+
+    let (status, list) = json_request(port, "GET", "/api/jobs", None);
+    assert_eq!(status, 200);
+    assert_eq!(list, serde_json::json!([]));
+
+    // A targets list starts one job per target and returns them all.
+    let (status, answer) = json_request(
+        port,
+        "POST",
+        "/api/jobs",
+        Some(r#"{"kind":"scan","targets":["game","other"],"options":{"json":true}}"#),
+    );
+    assert_eq!(status, 202);
+    assert_eq!(answer["started"], serde_json::json!(2));
+    assert_eq!(answer["jobs"].as_array().unwrap().len(), 2);
+    assert_eq!(answer["max_running"], serde_json::json!(2));
+    for row in answer["jobs"].as_array().unwrap() {
+        assert!(matches!(
+            row["state"].as_str(),
+            Some("queued" | "running" | "done" | "failed")
+        ));
+    }
+    // Wait for those jobs to end before the server is torn down.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let (_, list) = json_request(port, "GET", "/api/jobs", None);
+        let active = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| matches!(row["state"].as_str(), Some("queued" | "running")));
+        if !active {
+            break;
+        }
+        assert!(Instant::now() < deadline, "jobs did not finish: {list}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 #[test]
