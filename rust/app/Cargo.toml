@@ -27,5 +27,8 @@ fixapply-rs = { path = "../fixapply-rs", default-features = false }
 archive-rs = { path = "../archive-rs", default-features = false }
 probe-rs = { path = "../probe-rs", default-features = false }
 entitlement-rs = { path = "../entitlement-rs", default-features = false }
+csrin-rs = { path = "../csrin-rs", default-features = false }
+onlinefix-rs = { path = "../onlinefix-rs", default-features = false }
+dlm-rs = { path = "../dlm-rs", default-features = false }
 
 [workspace]

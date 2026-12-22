@@ -44,7 +44,8 @@
       "crate": "luatools-rs",
       "path": "../luatools-rs",
       "commands": [
-        "describe"
+        "describe",
+        "luatools"
       ],
       "switch": "RUST_ANYTHING_UNIT_LUATOOLS"
     },
@@ -74,6 +75,33 @@
         "scan"
       ],
       "switch": "RUST_ANYTHING_UNIT_PREP"
+    },
+    {
+      "name": "csrin",
+      "crate": "csrin-rs",
+      "path": "../csrin-rs",
+      "commands": [
+        "csrin"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CSRIN"
+    },
+    {
+      "name": "onlinefix",
+      "crate": "onlinefix-rs",
+      "path": "../onlinefix-rs",
+      "commands": [
+        "onlinefix"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_ONLINEFIX"
+    },
+    {
+      "name": "dlm",
+      "crate": "dlm-rs",
+      "path": "../dlm-rs",
+      "commands": [
+        "download"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_DLM"
     }
   ]
 }

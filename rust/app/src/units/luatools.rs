@@ -12,6 +12,8 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
+use super::common::banner;
+
 const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 
 fn err_line(text: &str) {
@@ -200,7 +202,119 @@ fn plan_json(plan: &Map<String, Value>) -> Value {
     Value::Object(out)
 }
 
-pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
+/// `zaku luatools <package>`: validate the package path locally and refuse a
+/// missing or unusable one with the original words. A usable package falls back
+/// to the original until the download path is wired.
+fn run_luatools(matches: &ArgMatches) -> ExitCode {
+    let mut quiet = false;
+    let mut package: Option<String> = None;
+    let mut iter = matches
+        .get_many::<OsString>("args")
+        .into_iter()
+        .flatten()
+        .peekable();
+    while let Some(arg) = iter.next() {
+        let text = arg.to_string_lossy().to_string();
+        let value_flags = [
+            "--steam-user",
+            "--steam-pass",
+            "--steamcmd",
+            "--depotdownloader",
+            "--steam-home",
+            "--max-running",
+            "--cellid",
+            "--max-downloads",
+            "--manifest-source",
+            "--os",
+            "--app",
+            "--out",
+            "--branch",
+            "--config-vdf",
+            "--max-threads",
+        ];
+        let bool_flags = [
+            "--all-platforms",
+            "--public",
+            "--login",
+            "--keep-going",
+            "--validate",
+            "--dry-run",
+            "--json",
+            "--lancache",
+            "--no-config-vdf",
+        ];
+        if text == "--quiet" {
+            quiet = true;
+        } else if bool_flags.contains(&text.as_str()) {
+        } else if value_flags.contains(&text.as_str()) {
+            if iter.next().is_none() {
+                return fallback();
+            }
+        } else if value_flags
+            .iter()
+            .any(|flag| text.starts_with(&format!("{flag}=")))
+        {
+        } else if text.starts_with('-') {
+            return fallback();
+        } else if package.is_none() {
+            package = Some(text);
+        } else {
+            return fallback();
+        }
+    }
+    let Some(raw) = package else {
+        return fallback();
+    };
+
+    let expanded = expand_user(&raw);
+    let display = path_display(&expanded);
+    banner(quiet);
+    note(quiet, "reading the package");
+    let target = Path::new(&expanded);
+    if !target.exists() {
+        error(&format!("no such file or directory: {display}"));
+        return ExitCode::from(1);
+    }
+    if target.is_dir() {
+        let mut usable = false;
+        if let Ok(entries) = std::fs::read_dir(target) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                if name.ends_with(".lua") || name.ends_with(".manifest") {
+                    usable = true;
+                    break;
+                }
+            }
+        }
+        if usable {
+            return fallback();
+        }
+        error(&format!(
+            "nothing usable in {display}: no .lua that names an app and no file named <depot>_<manifest>.manifest"
+        ));
+        return ExitCode::from(1);
+    }
+    let lower = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if lower.ends_with(".lua") || lower.ends_with(".manifest") || manifest_name(&lower) {
+        return fallback();
+    }
+    if lower.ends_with(".zip") {
+        return fallback();
+    }
+    error(&format!(
+        "{display} is not a .zip, a .lua, a .manifest or a directory. A LuaTools package is the <appid>.zip it serves; anything else should be unpacked first, and a folder of them works too."
+    ));
+    ExitCode::from(1)
+}
+
+pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
+    if command == "luatools" {
+        return run_luatools(matches);
+    }
     let mut want_json = matches.get_count("json") > 0;
     let mut quiet = matches.get_count("quiet") > 0;
     let mut help = matches.get_count("help") > 0;
