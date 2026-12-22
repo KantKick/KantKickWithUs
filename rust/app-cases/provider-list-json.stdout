@@ -1,0 +1,19 @@
+{
+  "providers": [
+    {
+      "name": "ryuu",
+      "configured": false,
+      "quota": ""
+    },
+    {
+      "name": "hubcap",
+      "configured": false,
+      "quota": ""
+    },
+    {
+      "name": "local",
+      "configured": false,
+      "quota": ""
+    }
+  ]
+}

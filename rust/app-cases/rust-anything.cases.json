@@ -16,6 +16,14 @@
       "digest": "60d2b70c9edcb5ca752752ac638071582df7b652dc1e5622d795aaac2ac092a7",
       "wild": []
     },
+    "auth-logout-env": {
+      "digest": "3c480f8b4ba28ba51e785d0f2597dc1d636429da70c7dd64b6207b72afd2fc4f",
+      "wild": []
+    },
+    "auth-logout-json": {
+      "digest": "835448e531e71a5cd3e0df679a1efc507856bb478e2ef844dc88edc68dff6534",
+      "wild": []
+    },
     "auto-help": {
       "digest": "c53d33e1870cb126d8e774ed2d3c2378255c2a121f1ec4debe394a1e8d14c6da",
       "wild": []
@@ -30,6 +38,18 @@
     },
     "config-help": {
       "digest": "d97bec70f8657a22474169c110e7fb01be003d769374aa8526a1a9e6d76a9f85",
+      "wild": []
+    },
+    "config-init": {
+      "digest": "da675603b75b9f2885c81813ca839bc17b60dd3dfa2e63b350898b3ef1fa1341",
+      "wild": []
+    },
+    "config-json": {
+      "digest": "5afe313391e6548738a035d730ecd9959cdc18b77c36ff4e11c55e915c7ad011",
+      "wild": []
+    },
+    "config-plain": {
+      "digest": "2c56823f561bdcb338365fa0f7848396e64adb1062391f8786dad4425f249fab",
       "wild": []
     },
     "crack-help": {
@@ -120,8 +140,24 @@
       "digest": "37771cb3d2762c2add2df3833daf43c35faef4dc63980de896657692641a636f",
       "wild": []
     },
+    "library-env": {
+      "digest": "46464e10441f7e52d6fbd872afc851ab1d9767041e0e97ac89e7de00fa1fcf8c",
+      "wild": []
+    },
     "library-help": {
       "digest": "e7cafb4da77a1b0886732ae0b04622bd3efbb91eaf1f3f3eb2ed0a4b3b413f00",
+      "wild": []
+    },
+    "library-json": {
+      "digest": "4564fddd6ece4aff02c8c2e00127dfed35d68309241286a8659312f0c3162b4c",
+      "wild": []
+    },
+    "library-paths": {
+      "digest": "c34d3991a2f46b93020147811db5e9d6a6951711b28f2f3fb2de11576839be86",
+      "wild": []
+    },
+    "library-plain": {
+      "digest": "45605a8b7baa2aa0f52ef3cb678e7f67bd872ac3bf2c96ed707830456ceb0177",
       "wild": []
     },
     "licenses-help": {
@@ -154,6 +190,10 @@
     },
     "provider-help": {
       "digest": "bb837847a78e4930b4922a58e05228853c30766658809a1a04bf0a6941fb08a2",
+      "wild": []
+    },
+    "provider-list-json": {
+      "digest": "0069ab90762d6144148edd25826544112a6f477b9d7c31db5a5b35b9d3814cec",
       "wild": []
     },
     "scan-empty": {

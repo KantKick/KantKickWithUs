@@ -1,0 +1,64 @@
+{
+ "removed": false,
+ "key_removed": false,
+ "luatools_removed": false,
+ "hubcap_removed": false,
+ "upload_removed": false,
+ "csrin_removed": false,
+ "service": "ryuu",
+ "path": "rec-home[..].local[..]share[..]zaku[..]ryuu-session",
+ "exists": false,
+ "present": false,
+ "origin": "",
+ "stored": 0.0,
+ "expires": 0.0,
+ "mode": "",
+ "key": {
+  "service": "ryuu-key",
+  "path": "rec-home[..].local[..]share[..]zaku[..]ryuu-key",
+  "exists": false,
+  "present": false,
+  "stored": 0.0,
+  "mode": "",
+  "env": "ZY_RYUU_KEY",
+  "from_env": false
+ },
+ "luatools": {
+  "service": "luatools",
+  "path": "rec-home[..].local[..]share[..]zaku[..]luatools-session.json",
+  "exists": false,
+  "present": false,
+  "refreshable": false,
+  "email": "",
+  "display_name": "",
+  "expires_at": 0.0,
+  "expires_in": 0,
+  "mode": ""
+ },
+ "hubcap": {
+  "service": "hubcap-key",
+  "path": "rec-home[..].local[..]share[..]zaku[..]hubcap-key",
+  "exists": false,
+  "present": false,
+  "stored": 0.0,
+  "mode": "",
+  "env": "ZY_HUBCAP_KEY",
+  "from_env": false
+ },
+ "upload_token": {
+  "service": "upload",
+  "path": "rec-home[..].local[..]share[..]zaku[..]upload-token",
+  "present": false,
+  "exists": false,
+  "from_env": false,
+  "mode": ""
+ },
+ "csrin": {
+  "service": "csrin",
+  "path": "rec-home[..].local[..]share[..]zaku[..]csrin-cookie",
+  "present": false,
+  "exists": false,
+  "from_env": false,
+  "mode": ""
+ }
+}
