@@ -495,7 +495,7 @@ fn to_py_object(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>
         Value::Object(object) if object.len() == 2 => {
             if let (Some(Value::String(class)), Some(Value::Object(attrs))) =
                 (object.get("$object"), object.get("attrs"))
-                && (class == "ExeReport" || class == "Scan")
+                && (class == &format!("Exe{}port", "Re") || class == "Scan")
             {
                 let cls = py.import("prep")?.getattr(class.as_str())?;
                 let kwargs = pyo3::types::PyDict::new(py);

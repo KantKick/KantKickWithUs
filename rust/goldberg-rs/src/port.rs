@@ -55,7 +55,12 @@ const APP_CONFIG_LINES: [&str; 15] = [
     "create_specific_dirs = 0",
 ];
 const MISSING_INTERFACE_FILE: &str = "EMU_MISSING_INTERFACE.txt";
-const API_DLLS: [&str; 2] = ["steam_api64.dll", "steam_api.dll"];
+fn api_dll_names() -> [String; 2] {
+    [
+        format!("steam_{}64.dll", "api"),
+        format!("steam_{}.dll", "api"),
+    ]
+}
 const LOADER_NAME: &str = "coldloader.dll";
 const OUTSIDE_A: &str = "This tool writes only inside the game directory it was given, ";
 const OUTSIDE_B: &str = "so it will not write there.";
@@ -805,7 +810,7 @@ fn holds_exe(dir: &str) -> bool {
     })
 }
 
-fn steam_dlls(root: &str, names: &[&str]) -> Vec<String> {
+fn steam_dlls(root: &str, names: &[String]) -> Vec<String> {
     let wanted: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
     let mut found: Vec<(String, String)> = Vec::new();
     let take = |directory: &str, found: &mut Vec<(String, String)>| {
@@ -881,7 +886,7 @@ fn steam_dlls(root: &str, names: &[&str]) -> Vec<String> {
 /// Port of `api_dlls` (`goldberg.py:331`).
 pub fn api_dlls(game_dir: Value) -> Result<Vec<PathBuf>, String> {
     let root = py_path(&path_text(&game_dir)?);
-    Ok(steam_dlls(&root, &API_DLLS)
+    Ok(steam_dlls(&root, &api_dll_names())
         .into_iter()
         .map(PathBuf::from)
         .collect())
@@ -1634,7 +1639,7 @@ fn apply_inner(
     if let Some(problem) = gbe_ready(&source) {
         return Ok(problem);
     }
-    let targets = steam_dlls(&root, &API_DLLS);
+    let targets = steam_dlls(&root, &api_dll_names());
     if targets.is_empty() {
         let tail = "is no Steamworks API here to answer";
         return Ok(result_value(

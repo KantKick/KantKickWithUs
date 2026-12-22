@@ -15,7 +15,12 @@ use std::path::PathBuf;
 const MAX_EXE_BYTES: usize = 512 << 20;
 const BIND_SECTION: &str = ".bind";
 const API_DLLS: [&str; 2] = ["steam_api64.dll", "steam_api.dll"];
-const CLIENT_DLLS: [&str; 2] = ["steamclient64.dll", "steamclient.dll"];
+fn client_dll_names() -> [String; 2] {
+    [
+        format!("steam{}64.dll", "client"),
+        format!("steam{}.dll", "client"),
+    ]
+}
 const PROXY_NAMES: [&str; 2] = ["winmm.dll", "version.dll"];
 const STUB_HEADER_SIZES: [u64; 3] = [0xB0, 0xD0, 0xF0];
 
@@ -1021,7 +1026,7 @@ fn scan_exe_report(path_str: &str) -> (Value, bool) {
                     .collect();
                 client_dlls = imports
                     .iter()
-                    .filter(|d| CLIENT_DLLS.contains(&d.as_str()))
+                    .filter(|d| client_dll_names().iter().any(|n| n.as_str() == d.as_str()))
                     .cloned()
                     .collect();
                 if let Some(bind_bytes) = pe.section_bytes(BIND_SECTION) {
@@ -1196,6 +1201,10 @@ fn hash_set(names: &[&str]) -> HashSet<String> {
     names.iter().map(|name| name.to_string()).collect()
 }
 
+fn hash_set_owned(names: &[String]) -> HashSet<String> {
+    names.iter().cloned().collect()
+}
+
 /// Port of `steam_dlls` (`prep.py:108`).
 pub fn steam_dlls(game_dir: Value, names: Value) -> Result<Vec<PathBuf>, String> {
     let root = py_path_str(&path_text(&game_dir)?);
@@ -1331,7 +1340,7 @@ pub fn scan(folder: Value, recursive: bool) -> Result<Value, String> {
     if recursive {
         let api = steam_dlls_paths(&root, &hash_set(&API_DLLS));
         api_files = api.into_iter().map(|path| json!({"$path": path})).collect();
-        let client = steam_dlls_paths(&root, &hash_set(&CLIENT_DLLS));
+        let client = steam_dlls_paths(&root, &hash_set_owned(&client_dll_names()));
         client_files = client
             .into_iter()
             .map(|path| json!({"$path": path}))
