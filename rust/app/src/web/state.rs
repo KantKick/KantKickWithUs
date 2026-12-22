@@ -8,6 +8,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
@@ -95,6 +96,7 @@ pub struct Server {
     pub suggested_root: String,
     pub auth_dir: PathBuf,
     pub max_running: u32,
+    jobs: Mutex<Vec<Value>>,
 }
 
 impl Server {
@@ -111,6 +113,7 @@ impl Server {
             suggested_root,
             auth_dir: PathBuf::new(),
             max_running,
+            jobs: Mutex::new(Vec::new()),
         }
     }
 
@@ -186,6 +189,42 @@ impl Server {
             return env;
         }
         fixauth_rs::port::load_upload_token(self.auth_dir_arg()).unwrap_or_default()
+    }
+
+    pub fn lua_token(&self) -> String {
+        let env = env_trimmed("ZY_FIXES_TOKEN");
+        if !env.is_empty() {
+            return env;
+        }
+        let pasted = fixauth_rs::port::load_lua_token(self.auth_dir_arg()).unwrap_or_default();
+        if !pasted.is_empty() {
+            return pasted;
+        }
+        self.lua_session_access()
+    }
+
+    pub fn ryuu_cookie(&self) -> String {
+        let marker = fixauth_rs::port::load(self.auth_dir_arg()).unwrap_or(Value::Null);
+        Self::session_attr(&marker, "value")
+    }
+
+    pub fn jobs_list(&self) -> Value {
+        self.jobs
+            .lock()
+            .map(|rows| Value::Array(rows.clone()))
+            .unwrap_or_else(|_| Value::Array(Vec::new()))
+    }
+
+    pub fn clear_finished(&self) -> usize {
+        let Ok(mut rows) = self.jobs.lock() else {
+            return 0;
+        };
+        let before = rows.len();
+        rows.retain(|job| {
+            let status = job.get("status").and_then(Value::as_str).unwrap_or("");
+            matches!(status, "queued" | "running")
+        });
+        before - rows.len()
     }
 
     fn session_attr(marker: &Value, key: &str) -> String {

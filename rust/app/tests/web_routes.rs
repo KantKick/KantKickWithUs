@@ -341,36 +341,20 @@ fn credential_test_route_validates_then_reports_unwired() {
         "/api/credential/test",
         Some(r#"{"service":"lua"}"#),
     );
-    assert_eq!(status, 501);
+    assert_eq!(status, 200);
     assert_eq!(
         answer,
-        serde_json::json!({"error": "the lua probe is not wired into the Rust web server yet"})
+        serde_json::json!({
+            "service": "lua",
+            "ok": false,
+            "detail": "no lua.tools token is set, so there is nothing to ask"
+        })
     );
 }
 
 #[test]
-fn fixes_route_validates_and_reports_unwired() {
+fn fixes_route_validates_requests() {
     let (_server, port) = start_server();
-    let (status, _headers, body) =
-        request_with(port, "GET", "/api/fixes?game=2130460", &auth(), None, None);
-    assert_eq!(status, 501);
-    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(answer["ok"], serde_json::json!(false));
-    assert_eq!(answer["source"], serde_json::json!("lua"));
-    assert!(answer["error"].as_str().unwrap().contains("fixes"));
-
-    let (status, _headers, body) = request_with(
-        port,
-        "GET",
-        "/api/fixes?game=2130460&source=RYUU",
-        &auth(),
-        None,
-        None,
-    );
-    assert_eq!(status, 501);
-    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(answer["source"], serde_json::json!("ryuu"));
-
     let (status, _headers, body) =
         request_with(port, "GET", "/api/fixes?game=%20%20", &auth(), None, None);
     assert_eq!(status, 400);
@@ -379,10 +363,25 @@ fn fixes_route_validates_and_reports_unwired() {
         answer,
         serde_json::json!({"error": "a game is required: /api/fixes?game=<appid or name>"})
     );
+
+    let (status, _headers, body) = request_with(
+        port,
+        "GET",
+        "/api/fixes?game=2130460&source=nope",
+        &auth(),
+        None,
+        None,
+    );
+    assert_eq!(status, 400);
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(
+        answer,
+        serde_json::json!({"error": "no such fix source: 'nope'. It is one of: lua, ryuu, hvauto, crakfiles"})
+    );
 }
 
 #[test]
-fn ryuu_request_route_validates_and_reports_unwired() {
+fn ryuu_request_route_validates_and_reports_error() {
     let (_server, port) = start_server();
     let (status, answer) = json_request(
         port,
@@ -390,9 +389,15 @@ fn ryuu_request_route_validates_and_reports_unwired() {
         "/api/ryuu/request",
         Some(r#"{"game":"2130460","request":"update"}"#),
     );
-    assert_eq!(status, 501);
+    assert_eq!(status, 200);
     assert_eq!(answer["ok"], serde_json::json!(false));
     assert_eq!(answer["request"], serde_json::json!("update"));
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("no Ryuu credential is stored")
+    );
 
     let (status, answer) = json_request(
         port,
@@ -400,8 +405,9 @@ fn ryuu_request_route_validates_and_reports_unwired() {
         "/api/ryuu/request",
         Some(r#"{"game":"1","request":"branch","branch":"public"}"#),
     );
-    assert_eq!(status, 501);
+    assert_eq!(status, 200);
     assert_eq!(answer["request"], serde_json::json!("branch"));
+    assert_eq!(answer["ok"], serde_json::json!(false));
 
     let (status, answer) = json_request(
         port,

@@ -148,6 +148,128 @@
         "autopatch"
       ],
       "switch": "RUST_ANYTHING_UNIT_AUTOPATCH"
+    },
+    {
+      "name": "appinfo",
+      "crate": "appinfo-rs",
+      "path": "../appinfo-rs",
+      "commands": [
+        "info"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_APPINFO"
+    },
+    {
+      "name": "steamapi",
+      "crate": "steamapi-rs",
+      "path": "../steamapi-rs",
+      "commands": [
+        "search"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_STEAMAPI"
+    },
+    {
+      "name": "plan",
+      "crate": "plan-rs",
+      "path": "../plan-rs",
+      "commands": [
+        "plan"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PLAN"
+    },
+    {
+      "name": "fetch",
+      "crate": "fetch-rs",
+      "path": "../fetch-rs",
+      "commands": [
+        "get",
+        "getraw",
+        "auto"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_FETCH"
+    },
+    {
+      "name": "verify-depot",
+      "crate": "verify-depot-rs",
+      "path": "../verify-depot-rs",
+      "commands": [
+        "verify"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_VERIFY_DEPOT"
+    },
+    {
+      "name": "probe",
+      "crate": "probe-rs",
+      "path": "../probe-rs",
+      "commands": [
+        "probe",
+        "harvest",
+        "owned"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PROBE"
+    },
+    {
+      "name": "batch",
+      "crate": "batch-rs",
+      "path": "../batch-rs",
+      "commands": [
+        "batch"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_BATCH"
+    },
+    {
+      "name": "steamcmd",
+      "crate": "steamcmd-rs",
+      "path": "../steamcmd-rs",
+      "commands": [
+        "app",
+        "licenses"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_STEAMCMD"
+    },
+    {
+      "name": "library",
+      "crate": "library-rs",
+      "path": "../library-rs",
+      "commands": [
+        "library"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_LIBRARY"
+    },
+    {
+      "name": "fixauth",
+      "crate": "fixauth-rs",
+      "path": "../fixauth-rs",
+      "commands": [
+        "auth"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_FIXAUTH"
+    },
+    {
+      "name": "archive",
+      "crate": "archive-rs",
+      "path": "../archive-rs",
+      "commands": [
+        "archive"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_ARCHIVE"
+    },
+    {
+      "name": "entitlement",
+      "crate": "entitlement-rs",
+      "path": "../entitlement-rs",
+      "commands": [
+        "entitlement"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_ENTITLEMENT"
+    },
+    {
+      "name": "fixapply",
+      "crate": "fixapply-rs",
+      "path": "../fixapply-rs",
+      "commands": [
+        "fixapply"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_FIXAPPLY"
     }
   ]
 }

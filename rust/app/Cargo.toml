@@ -34,5 +34,14 @@ depotdownloader-rs = { path = "../depotdownloader-rs", default-features = false 
 provider-rs = { path = "../provider-rs", default-features = false }
 crackzip-rs = { path = "../crackzip-rs", default-features = false }
 autopatch-rs = { path = "../autopatch-rs", default-features = false }
+appinfo-rs = { path = "../appinfo-rs", default-features = false }
+steamapi-rs = { path = "../steamapi-rs", default-features = false }
+plan-rs = { path = "../plan-rs", default-features = false }
+fetch-rs = { path = "../fetch-rs", default-features = false }
+verify-depot-rs = { path = "../verify-depot-rs", default-features = false }
+batch-rs = { path = "../batch-rs", default-features = false }
+steamcmd-rs = { path = "../steamcmd-rs", default-features = false }
+luatoolsauth-rs = { path = "../luatoolsauth-rs", default-features = false }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 [workspace]

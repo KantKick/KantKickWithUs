@@ -5,15 +5,17 @@
 //! path does not take -- the Python server matches path per method the same way,
 //! so `POST /api/status` is a 404 and not a 405.
 
+use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, Request, Response, StatusCode};
 
 use super::data::{
-    CSP, INDEX_HTML, MAX_UPLOAD_BYTES, REQUEST_KINDS, REQUEST_KINDS_TEXT, commas, py_repr,
-    split_targets, text_of,
+    CSP, FIX_SOURCES, INDEX_HTML, MAX_UPLOAD_BYTES, REQUEST_KINDS, REQUEST_KINDS_TEXT, commas,
+    py_repr, split_targets, text_of,
 };
 use super::state::Server;
 
@@ -231,7 +233,7 @@ fn handle_get(srv: &Arc<Server>, path: &str, query: &str, is_head: bool) -> Resp
             let answer = serde_json::json!({"count": entries.len(), "entries": entries});
             json_response(200, &answer, is_head)
         }
-        "/api/jobs" => json_response(200, &serde_json::json!([]), is_head),
+        "/api/jobs" => json_response(200, &srv.jobs_list(), is_head),
         "/api/fixes" => fixes_route(srv, query, is_head),
         _ if path.starts_with("/static/") => static_response(&path["/static/".len()..], is_head),
         _ if path.starts_with("/api/jobs/") => {
@@ -321,19 +323,181 @@ fn fixes_route(srv: &Arc<Server>, query: &str, is_head: bool) -> Response<Body> 
             is_head,
         );
     }
-    // The browse route runs `zaku fixes <game> --<source> --json --dry-run`.
-    // The catalogue units are not wired into this web server yet, so say so in
-    // the same JSON shape the panel reads.
+    // The browse route runs `zaku fixes <game> --<source> --json --dry-run`
+    // through the same front door the CLI uses, capturing its two streams.
     let _ = srv;
-    json_response(
-        501,
-        &serde_json::json!({
-            "ok": false,
-            "source": source,
-            "error": "`zaku fixes` is not wired into the Rust web server yet"
-        }),
-        is_head,
-    )
+    let mut argv: Vec<String> = vec!["fixes".to_string(), game.clone(), "--json".to_string()];
+    let option = FIX_SOURCES
+        .iter()
+        .find(|(id, _, _)| *id == source)
+        .map(|(_, _, option)| *option)
+        .unwrap_or("");
+    if !option.is_empty() {
+        argv.push(format!("--{option}"));
+    }
+    argv.push("--dry-run".to_string());
+    let (code, out, err) = run_cli(&argv);
+    let text = out.trim();
+    let payload: serde_json::Value = if text.starts_with('{') {
+        serde_json::from_str(text).unwrap_or_else(|_| serde_json::json!({}))
+    } else {
+        serde_json::json!({})
+    };
+    let empty = payload.as_object().map(|m| m.is_empty()).unwrap_or(true);
+    if empty || payload.get("ok") == Some(&serde_json::Value::Bool(false)) {
+        let err_text = err.trim().to_string();
+        let from_payload = payload.get("error").and_then(|v| v.as_str()).unwrap_or("");
+        let message = if !err_text.is_empty() {
+            err_text
+        } else if !from_payload.is_empty() {
+            from_payload.to_string()
+        } else {
+            format!("`zaku fixes` exited {code}")
+        };
+        return json_response(
+            200,
+            &serde_json::json!({"ok": false, "source": source, "error": message}),
+            is_head,
+        );
+    }
+    let label = FIX_SOURCES
+        .iter()
+        .find(|(id, _, _)| *id == source)
+        .map(|(_, label, _)| (*label).to_string())
+        .unwrap_or_else(|| source.clone());
+    let rows = fix_rows(&label, &payload);
+    let usable = rows
+        .iter()
+        .filter(|row| {
+            row.get("applicable")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+                && !truthy(row.get("obstacle"))
+        })
+        .count();
+    let count = rows.len();
+    let mut answer = serde_json::Map::new();
+    answer.insert("ok".into(), serde_json::Value::Bool(true));
+    answer.insert("source".into(), serde_json::Value::String(source));
+    answer.insert("label".into(), serde_json::Value::String(label));
+    answer.insert("game".into(), or_empty(payload.get("game")));
+    answer.insert("appid".into(), or_empty(payload.get("appid")));
+    answer.insert("count".into(), serde_json::json!(count));
+    answer.insert("usable".into(), serde_json::json!(usable));
+    answer.insert("fixes".into(), serde_json::Value::Array(rows));
+    json_response(200, &serde_json::Value::Object(answer), is_head)
+}
+
+fn truthy(value: Option<&serde_json::Value>) -> bool {
+    match value {
+        None | Some(serde_json::Value::Null) => false,
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(serde_json::Value::Number(n)) => n.as_f64().is_some_and(|v| v != 0.0),
+        Some(serde_json::Value::String(s)) => !s.is_empty(),
+        Some(serde_json::Value::Array(a)) => !a.is_empty(),
+        Some(serde_json::Value::Object(m)) => !m.is_empty(),
+    }
+}
+
+fn or_empty(value: Option<&serde_json::Value>) -> serde_json::Value {
+    match value {
+        Some(v) if truthy(Some(v)) => v.clone(),
+        _ => serde_json::Value::String(String::new()),
+    }
+}
+
+fn fix_rows(label: &str, payload: &serde_json::Value) -> Vec<serde_json::Value> {
+    let mut rows = Vec::new();
+    let fixes = payload
+        .get("fixes")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for fix in fixes {
+        let tags: Vec<serde_json::Value> = fix
+            .get("tags")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|tag| {
+                        tag.get("name")
+                            .cloned()
+                            .unwrap_or_else(|| serde_json::Value::String(String::new()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let badges_source = match fix.get("badges") {
+            Some(v) if truthy(Some(v)) => v.as_array().cloned().unwrap_or_default(),
+            _ => tags,
+        };
+        let badges: Vec<serde_json::Value> = badges_source
+            .into_iter()
+            .filter(|b| truthy(Some(b)))
+            .collect();
+        let slots: Vec<serde_json::Value> = ["manifest", "fix"]
+            .into_iter()
+            .filter(|slot| truthy(fix.get(format!("has_{slot}").as_str())))
+            .map(|slot| serde_json::Value::String(slot.to_string()))
+            .collect();
+        let applicable = match fix.get("applicable") {
+            None => true,
+            Some(v) => truthy(Some(v)),
+        };
+        let name = ["filename", "name", "title"]
+            .iter()
+            .find_map(|key| {
+                let v = fix.get(*key);
+                if truthy(v) { Some(text_of(v)) } else { None }
+            })
+            .unwrap_or_default();
+        let build = fix
+            .get("buildid")
+            .filter(|v| truthy(Some(v)))
+            .or_else(|| fix.get("title").filter(|v| truthy(Some(v))))
+            .cloned()
+            .unwrap_or_else(|| serde_json::Value::String(String::new()));
+        let obstacle = fix
+            .get("obstacle")
+            .filter(|v| truthy(Some(v)))
+            .or_else(|| fix.get("refusal").filter(|v| truthy(Some(v))))
+            .cloned()
+            .unwrap_or_else(|| serde_json::Value::String(String::new()));
+        let mut row = serde_json::Map::new();
+        row.insert("name".into(), serde_json::Value::String(name));
+        row.insert("build".into(), build);
+        row.insert("filename".into(), or_empty(fix.get("filename")));
+        row.insert("size".into(), or_empty(fix.get("size")));
+        row.insert(
+            "host".into(),
+            match fix.get("host") {
+                Some(v) if truthy(Some(v)) => v.clone(),
+                _ => serde_json::Value::String(label.to_string()),
+            },
+        );
+        row.insert("badges".into(), serde_json::Value::Array(badges));
+        row.insert("slots".into(), serde_json::Value::Array(slots));
+        row.insert("applicable".into(), serde_json::Value::Bool(applicable));
+        row.insert("obstacle".into(), obstacle);
+        rows.push(serde_json::Value::Object(row));
+    }
+    rows
+}
+
+fn run_cli(args: &[String]) -> (i32, String, String) {
+    let exe = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(err) => return (2, String::new(), err.to_string()),
+    };
+    match Command::new(exe).args(args).output() {
+        Ok(output) => (
+            output.status.code().unwrap_or(2),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ),
+        Err(err) => (2, String::new(), err.to_string()),
+    }
 }
 
 async fn handle_post(srv: &Arc<Server>, path: &str, query: &str, raw: &[u8]) -> Response<Body> {
@@ -378,17 +542,15 @@ async fn handle_post(srv: &Arc<Server>, path: &str, query: &str, raw: &[u8]) -> 
                     false,
                 );
             }
-            json_response(
-                501,
-                &serde_json::json!({
-                    "error": format!("the {service} probe is not wired into the Rust web server yet")
-                }),
-                false,
-            )
+            json_response(200, &test_credential(srv, &service), false)
         }
         "/api/ryuu/request" => ryuu_request_route(&body),
         "/api/jobs" => start_job_route(&body),
-        "/api/jobs/clear" => json_response(200, &serde_json::json!({"cleared": 0}), false),
+        "/api/jobs/clear" => json_response(
+            200,
+            &serde_json::json!({"cleared": srv.clear_finished()}),
+            false,
+        ),
         "/api/library" => {
             let raw_path = text_of(body.get("path"));
             match srv.add_library(&raw_path) {
@@ -450,15 +612,266 @@ fn ryuu_request_route(body: &serde_json::Value) -> Response<Body> {
             false,
         );
     }
-    json_response(
-        501,
-        &serde_json::json!({
-            "ok": false,
-            "request": kind,
-            "error": "`zaku fixes --ryuu-request` is not wired into the Rust web server yet"
-        }),
-        false,
-    )
+    let mut argv: Vec<String> = vec![
+        "fixes".to_string(),
+        game.clone(),
+        "--ryuu".to_string(),
+        "--ryuu-request".to_string(),
+        kind.clone(),
+        "--json".to_string(),
+    ];
+    if !branch.trim().is_empty() {
+        argv.push("--ryuu-branch".to_string());
+        argv.push(branch.trim().to_string());
+    }
+    let (code, out, err) = run_cli(&argv);
+    let text = out.trim();
+    let payload: serde_json::Value = if text.starts_with('{') {
+        serde_json::from_str(text).unwrap_or_else(|_| serde_json::json!({}))
+    } else {
+        serde_json::json!({})
+    };
+    let empty = payload.as_object().map(|m| m.is_empty()).unwrap_or(true);
+    if empty {
+        let said = err.trim().to_string();
+        let message = if !said.is_empty() {
+            said
+        } else {
+            format!("`zaku fixes` exited {code}")
+        };
+        return json_response(
+            200,
+            &serde_json::json!({"ok": false, "request": kind, "error": message}),
+            false,
+        );
+    }
+    json_response(200, &payload, false)
+}
+
+fn http_get(
+    url: &str,
+    headers: &[(String, String)],
+    timeout: i64,
+) -> Result<(i64, Vec<u8>), String> {
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
+    let mut config = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .tls_config(tls);
+    if timeout > 0 {
+        config = config.timeout_global(Some(Duration::from_secs(timeout as u64)));
+    }
+    let agent: ureq::Agent = config.build().into();
+    let mut builder = ureq::http::Request::builder()
+        .method(ureq::http::Method::GET)
+        .uri(url);
+    for (name, value) in headers {
+        builder = builder.header(name.as_str(), value.as_str());
+    }
+    let request = builder.body(Vec::new()).map_err(|e| e.to_string())?;
+    let mut response = agent.run(request).map_err(|e| e.to_string())?;
+    let status = i64::from(response.status().as_u16());
+    let body = response
+        .body_mut()
+        .read_to_vec()
+        .map_err(|e| e.to_string())?;
+    Ok((status, body))
+}
+
+fn looks_like_html(body: &[u8]) -> bool {
+    let head = body[..body.len().min(256)]
+        .iter()
+        .copied()
+        .skip_while(|b| b.is_ascii_whitespace())
+        .collect::<Vec<u8>>()
+        .iter()
+        .map(|b| b.to_ascii_lowercase())
+        .collect::<Vec<u8>>();
+    head.starts_with(b"<!doctype") || head.starts_with(b"<html")
+}
+
+fn test_credential(srv: &Server, service: &str) -> serde_json::Value {
+    let (ok, detail) = match service {
+        "lua" => {
+            let token = srv.lua_token();
+            match luatoolsauth_rs::port::check_token(token) {
+                Ok(v) => (
+                    v.get("ok")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false),
+                    v.get("detail")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                ),
+                Err(err) => (false, err),
+            }
+        }
+        "ryuu_cookie" | "ryuu_key" => {
+            let cookie = if service == "ryuu_cookie" {
+                srv.ryuu_cookie()
+            } else {
+                String::new()
+            };
+            let key = if service == "ryuu_key" {
+                srv.ryuu_key()
+            } else {
+                String::new()
+            };
+            if cookie.trim().is_empty() && key.trim().is_empty() {
+                (
+                    false,
+                    "no Ryuu credential is stored, so there is nothing to ask".to_string(),
+                )
+            } else {
+                let mut headers = vec![(
+                    "User-Agent".to_string(),
+                    "zaku/1 (+https://localhost)".to_string(),
+                )];
+                if !cookie.trim().is_empty() {
+                    headers.push(("Cookie".to_string(), format!("session={}", cookie.trim())));
+                }
+                if !key.trim().is_empty() {
+                    headers.push(("X-Auth-Key".to_string(), key.trim().to_string()));
+                }
+                let url = "https://generator.ryuu.lol/api/download/1";
+                match http_get(url, &headers, 25) {
+                    Err(reason) => (
+                        false,
+                        format!("could not reach https://generator.ryuu.lol: {reason}"),
+                    ),
+                    Ok((status, body)) => {
+                        let said = serde_json::from_slice::<serde_json::Value>(&body)
+                            .ok()
+                            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(String::from))
+                            .unwrap_or_default();
+                        if status == 200 || status == 404 {
+                            (
+                                true,
+                                format!(
+                                    "the archive gate opened (HTTP {status}{})",
+                                    if said.is_empty() {
+                                        String::new()
+                                    } else {
+                                        format!(": {said}")
+                                    }
+                                ),
+                            )
+                        } else {
+                            (
+                                false,
+                                format!(
+                                    "refused: HTTP {status}{}",
+                                    if said.is_empty() {
+                                        String::new()
+                                    } else {
+                                        format!(" {said}")
+                                    }
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        "hubcap" => {
+            let key = srv.hubcap_key();
+            if key.is_empty() {
+                (
+                    false,
+                    "no Hubcap key is set, so there is nothing to ask".to_string(),
+                )
+            } else {
+                let headers = vec![
+                    (
+                        "User-Agent".to_string(),
+                        "zaku/1 (+https://localhost)".to_string(),
+                    ),
+                    ("Authorization".to_string(), format!("Bearer {key}")),
+                ];
+                match http_get("https://hubcapmanifest.com/api/v1/user/stats", &headers, 30) {
+                    Err(_) => (
+                        false,
+                        "could not reach https://hubcapmanifest.com/api/v1".to_string(),
+                    ),
+                    Ok((_, body)) if looks_like_html(&body) => (
+                        false,
+                        "Hubcap answered a web page rather than JSON, which is Cloudflare rather than the API"
+                            .to_string(),
+                    ),
+                    Ok((status, body)) => {
+                        let mut data = serde_json::from_slice::<serde_json::Value>(&body)
+                            .ok()
+                            .and_then(|v| v.as_object().cloned())
+                            .unwrap_or_default();
+                        if status == 200 {
+                            let used = data.remove("daily_usage");
+                            let limit = data.remove("daily_limit");
+                            if used.as_ref().map(|v| v.is_null()).unwrap_or(true)
+                                && limit.as_ref().map(|v| v.is_null()).unwrap_or(true)
+                            {
+                                (true, "the key is accepted".to_string())
+                            } else {
+                                let show = |v: Option<serde_json::Value>| match v {
+                                    Some(val) if !val.is_null() => text_of(Some(&val)),
+                                    _ => "?".to_string(),
+                                };
+                                (
+                                    true,
+                                    format!(
+                                        "accepted; today {}/{}",
+                                        show(used),
+                                        show(limit)
+                                    ),
+                                )
+                            }
+                        } else {
+                            let said = ["detail", "error"]
+                                .iter()
+                                .find_map(|k| {
+                                    let v = data.get(*k);
+                                    if truthy(v) {
+                                        Some(text_of(v))
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .unwrap_or_default();
+                            (
+                                false,
+                                format!(
+                                    "refused: HTTP {status}{}",
+                                    if said.is_empty() {
+                                        String::new()
+                                    } else {
+                                        format!(" {said}")
+                                    }
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        "upload" => {
+            let token = srv.upload_token();
+            match upload_rs::port::check_token(token, None, 20) {
+                Ok(v) => (
+                    v.get("ok")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false),
+                    v.get("detail")
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                ),
+                Err(err) => (false, err),
+            }
+        }
+        _ => (false, format!("no probe for {service}")),
+    };
+    serde_json::json!({"service": service, "ok": ok, "detail": detail})
 }
 
 fn start_job_route(body: &serde_json::Value) -> Response<Body> {
