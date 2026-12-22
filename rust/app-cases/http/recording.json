@@ -34,12 +34,23 @@
     "check-folder-missing",
     "credential-clear-unknown",
     "credential-empty",
+    "credential-test-empty",
+    "credential-test-lua",
+    "credential-test-unknown",
     "credential-unknown",
     "fixes-badsource",
     "fixes-noargs",
     "head-root",
+    "head-status",
     "jobs",
+    "jobs-cancel-missing",
+    "jobs-clear",
+    "jobs-clear-get",
+    "jobs-job-events-missing",
+    "jobs-job-missing",
     "library",
+    "library-post-blank",
+    "library-post-empty",
     "not-found",
     "post-status",
     "ryuu-bad-kind",
@@ -50,6 +61,7 @@
     "status-badtoken",
     "status-noauth",
     "targets",
-    "targets-empty"
+    "targets-empty",
+    "upload-bad-name"
   ]
 }
