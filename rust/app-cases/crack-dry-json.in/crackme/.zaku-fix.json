@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "tool": "zaku",
+  "tool_version": 2,
+  "created": [
+    "Zakuinfo.txt",
+    "steam_api64.dll"
+  ],
+  "replaced": []
+}

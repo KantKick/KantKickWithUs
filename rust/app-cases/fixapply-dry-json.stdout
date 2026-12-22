@@ -1,0 +1,21 @@
+{
+ "game": "game_dry",
+ "state": "would",
+ "ok": true,
+ "fix_id": "",
+ "title": "",
+ "appid": 0,
+ "record": "",
+ "written": [
+  "steam_settings[..]steam_appid.txt",
+  "steam_api64.dll",
+  "readme.txt"
+ ],
+ "added": 3,
+ "modified": 0,
+ "skipped": 0,
+ "seconds": 0.0,
+ "detail": "would write 3 file(s): 3 added, 0 replaced",
+ "reason": "",
+ "log": []
+}

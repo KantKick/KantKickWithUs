@@ -1,9 +1,9 @@
 # App replay
 
-Build: `python zakuro_cli.py`
+Build: `rust/app/target/debug/zaku.exe`
 
-Passed: 63/63
+Passed: 72/72
 
-Fallback rate: not reported by this build
+Fallback rate: 0.0% (0/72 cases answered by the original)
 
 Every case matches.

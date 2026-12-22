@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "game": "crackme",
+  "appid": 12345,
+  "summary": "2 file(s), 58 bytes",
+  "files": [
+    {
+      "path": "Zakuinfo.txt",
+      "sha256": "7027ed17f4b36a30ff7f709f5395673c84bd11657e127954b1b32d9bec6c3db7",
+      "bytes": 35
+    },
+    {
+      "path": "steam_api64.dll",
+      "sha256": "0245b280d2703e811335f9cf513c167becae7b14ab4038e7b0b88da7ca8a6b9c",
+      "bytes": 23
+    }
+  ]
+}

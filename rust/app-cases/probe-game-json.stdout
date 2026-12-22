@@ -1,0 +1,21 @@
+{
+  "appid": 440,
+  "name": "",
+  "folder": "probe-game",
+  "sources": [
+    "file:steam_appid.txt"
+  ],
+  "candidates": [
+    {
+      "appid": 440,
+      "source": "file:steam_appid.txt"
+    },
+    {
+      "appid": 440,
+      "source": "file:steam_appid.txt"
+    }
+  ],
+  "confident": false,
+  "contested": false,
+  "steamapps": ""
+}

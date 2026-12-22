@@ -1,0 +1,5 @@
+{
+  "path": "rec-config[..]config.json",
+  "exists": false,
+  "home": "rec-config"
+}

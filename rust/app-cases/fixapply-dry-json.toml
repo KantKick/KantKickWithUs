@@ -1,0 +1,10 @@
+bin.name = "zaku"
+args = ["fixapply", "game_dry", "--from", "rust/fixapply-rs/fixtures/zip/fix.zip", "--dry-run", "--json"]
+env.add.HOME = "rec-home"
+env.add.PYTHONIOENCODING = "utf-8"
+env.add.PYTHONUTF8 = "1"
+env.add.USERPROFILE = "rec-home"
+env.add.ZAKURO_CONFIG_HOME = "rec-config"
+status.code = 0
+fs.sandbox = true
+fs.base = "fixapply-dry-json.in"

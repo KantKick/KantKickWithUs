@@ -16,7 +16,9 @@
   "fresh": [
     "fixture.lua",
     "game",
-    "empty"
+    "empty",
+    "rust/fixapply-rs/fixtures/zip/fix.zip",
+    "rust/prep-rs/fixtures/pe/clean_x64.exe"
   ],
   "recorded": [
     "app-help",
@@ -81,6 +83,15 @@
     "library-json",
     "library-plain",
     "library-paths",
-    "library-env"
+    "library-env",
+    "archive-tools",
+    "archive-tools-json",
+    "config-appdata",
+    "config-zakuro-config",
+    "probe-game-json",
+    "owned-lib",
+    "crack-dry-json",
+    "scan-clean-json",
+    "fixapply-dry-json"
   ]
 }

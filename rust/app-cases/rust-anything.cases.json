@@ -12,6 +12,14 @@
       "digest": "419e1fddf8e6f0c392dba6fffec24ec24e66aecbb2908e8903939bf3fcaea6c5",
       "wild": []
     },
+    "archive-tools": {
+      "digest": "93197fb365dc6132efd8a92e4aa3895bffb9bf8ffa7a08dd15f9447dd7a91d03",
+      "wild": []
+    },
+    "archive-tools-json": {
+      "digest": "8eb670f5ab3954313cca8b7954374519f06908cf20aef01d0c13272f62bbdfd5",
+      "wild": []
+    },
     "auth-help": {
       "digest": "60d2b70c9edcb5ca752752ac638071582df7b652dc1e5622d795aaac2ac092a7",
       "wild": []
@@ -36,6 +44,10 @@
       "digest": "c2be940e504f83b2ea0d89c6aad1052f52bc5cc3ef03cde4cfb8ecf22e2fc341",
       "wild": []
     },
+    "config-appdata": {
+      "digest": "f3827b0f80d064ed721aabbc9e0b83ae6e55c35230e081020fb52ef39d3a7194",
+      "wild": []
+    },
     "config-help": {
       "digest": "d97bec70f8657a22474169c110e7fb01be003d769374aa8526a1a9e6d76a9f85",
       "wild": []
@@ -50,6 +62,14 @@
     },
     "config-plain": {
       "digest": "2c56823f561bdcb338365fa0f7848396e64adb1062391f8786dad4425f249fab",
+      "wild": []
+    },
+    "config-zakuro-config": {
+      "digest": "2daa7bf3710e541cb37abf53453f12521bd2874db16c1cac6ed798d86fdc1acd",
+      "wild": []
+    },
+    "crack-dry-json": {
+      "digest": "a64aac89005628b58a72fe1575940d0709a82b18032703f20599d637c717d764",
       "wild": []
     },
     "crack-help": {
@@ -102,6 +122,10 @@
     },
     "fix-help": {
       "digest": "c39e73506651b99901d75ade213adecbad630a8e0adaea4c8a788dd1ebf4711b",
+      "wild": []
+    },
+    "fixapply-dry-json": {
+      "digest": "a8b9ea8444a340c61a956d32a06fc3af7027b76ecc679af082211a170def1cfb",
       "wild": []
     },
     "fixapply-help": {
@@ -180,8 +204,16 @@
       "digest": "5be043bd6d25a4351f324757db4410706071dc1cb6e8244799601189d065e2e2",
       "wild": []
     },
+    "owned-lib": {
+      "digest": "d9701b80b083cab7971c5684155e2c80a01e84fb91ebe92fb48d0483986bb9bb",
+      "wild": []
+    },
     "plan-help": {
       "digest": "019e8853ebe51c90e7b9a268f488aebd2c6ea1cc8f2373087be3f308ede8e92b",
+      "wild": []
+    },
+    "probe-game-json": {
+      "digest": "5bea5929a5ca4462b7998984d4e8b244fc8dc4ee84b7a0b5a0a6f0e0ee877d47",
       "wild": []
     },
     "probe-help": {
@@ -194,6 +226,10 @@
     },
     "provider-list-json": {
       "digest": "0069ab90762d6144148edd25826544112a6f477b9d7c31db5a5b35b9d3814cec",
+      "wild": []
+    },
+    "scan-clean-json": {
+      "digest": "88d0f106c56b0f0ff02d963f4ea59879cc835535f2f98ea63e184886fb4ea584",
       "wild": []
     },
     "scan-empty": {
