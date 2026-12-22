@@ -14,9 +14,7 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 rusty_alloc-api = "2.6"
-rune-rs = { path = "../rune-rs", default-features = false }
-fixjournal-rs = { path = "../fixjournal-rs", default-features = false }
-safepath-rs = { path = "../safepath-rs", default-features = false }
+sha2 = "0.10"
 
 [features]
 default = ["python-module", "global-allocator"]
