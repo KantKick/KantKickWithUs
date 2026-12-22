@@ -28,6 +28,10 @@ fn note(quiet: bool, text: &str) {
     }
 }
 
+fn error(text: &str) {
+    err_line(&format!("  XX {text}"));
+}
+
 fn rule(quiet: bool, title: &str) {
     if !quiet {
         let dashes = 58usize.saturating_sub(title.chars().count());
@@ -197,14 +201,70 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut quiet = false;
     let mut help = matches.get_count("help") > 0;
     let mut game: Option<OsString> = None;
-
-    for arg in matches.get_many::<OsString>("args").into_iter().flatten() {
-        let text = arg.to_string_lossy();
-        match text.as_ref() {
+    let mut sources: Vec<&'static str> = Vec::new();
+    let mut ryuu_request = String::new();
+    let mut ryuu_branch = String::new();
+    let value_flags = [
+        "--tag",
+        "--search",
+        "--out",
+        "--slot",
+        "--for-lua",
+        "--from",
+        "--os",
+        "--steam-root",
+        "--steam-user",
+        "--steam-pass",
+        "--steamcmd",
+        "--depotdownloader",
+        "--steam-home",
+        "--ryuu-key",
+    ];
+    let mut iter = matches
+        .get_many::<OsString>("args")
+        .into_iter()
+        .flatten()
+        .peekable();
+    while let Some(arg) = iter.next() {
+        let text = arg.to_string_lossy().to_string();
+        let mut take = |flag: &str| -> Option<String> {
+            if let Some(rest) = text.strip_prefix(&format!("{flag}=")) {
+                return Some(rest.to_string());
+            }
+            iter.next().map(|v| v.to_string_lossy().to_string())
+        };
+        match text.as_str() {
             "--applied" => applied = true,
             "--json" => want_json = true,
             "--quiet" => quiet = true,
+            "--ryuu" => sources.push("ryuu"),
+            "--hvauto" => sources.push("hvauto"),
+            "--crakfiles" => sources.push("crakfiles"),
+            "--ryuu-request" => match take("--ryuu-request") {
+                Some(value) => ryuu_request = value,
+                None => return fallback(),
+            },
+            "--ryuu-branch" => match take("--ryuu-branch") {
+                Some(value) => ryuu_branch = value,
+                None => return fallback(),
+            },
+            "--dry-run" | "--fetch" | "--all-platforms" | "--login" => {}
             "-h" | "--help" => help = true,
+            other if other.starts_with("--ryuu-request=") => {
+                ryuu_request = other["--ryuu-request=".len()..].to_string();
+            }
+            other if other.starts_with("--ryuu-branch=") => {
+                ryuu_branch = other["--ryuu-branch=".len()..].to_string();
+            }
+            other if value_flags.contains(&other) => {
+                if take(other).is_none() {
+                    return fallback();
+                }
+            }
+            other
+                if value_flags
+                    .iter()
+                    .any(|flag| other.starts_with(&format!("{flag}="))) => {}
             other if other.starts_with('-') => return fallback(),
             _ => {
                 if game.is_some() {
@@ -212,6 +272,48 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
                 }
                 game = Some(arg.clone());
             }
+        }
+    }
+
+    if !help {
+        let mut picked: Vec<&str> = Vec::new();
+        for flag in ["ryuu", "hvauto", "crakfiles"] {
+            if sources.contains(&flag) {
+                picked.push(flag);
+            }
+        }
+        let asked = ryuu_request.trim().to_string();
+        let query = game
+            .as_ref()
+            .map(|g| g.to_string_lossy().trim().to_string())
+            .unwrap_or_default();
+        let refusal = if picked.len() > 1 {
+            let names: Vec<String> = picked.iter().map(|p| format!("--{p}")).collect();
+            Some(format!(
+                "{} ask two different catalogues. Pick one: --ryuu, --hvauto, --crakfiles.",
+                names.join(" and ")
+            ))
+        } else if !asked.is_empty() && !picked.contains(&"ryuu") {
+            Some(format!(
+                "--ryuu-request asks Ryuu, so it needs --ryuu with it: zaku fixes <appid> --ryuu --ryuu-request {asked}."
+            ))
+        } else if !ryuu_branch.trim().is_empty() && asked.is_empty() {
+            Some(
+                "--ryuu-branch names the branch `--ryuu-request branch` asks for and means nothing without it. Nothing was sent."
+                    .to_string(),
+            )
+        } else if !picked.is_empty() && query.is_empty() {
+            Some(format!(
+                "`--{}` needs a game: zaku fixes <appid> --{}",
+                picked[0], picked[0]
+            ))
+        } else {
+            None
+        };
+        if let Some(message) = refusal {
+            note(quiet, "zaku 0.1.0 -- 0s");
+            error(&message);
+            return ExitCode::from(1);
         }
     }
 

@@ -7,12 +7,15 @@ use clap::ArgMatches;
 
 mod archive;
 mod auth;
+mod autopatch;
 mod common;
 mod config;
+mod crackzip;
 mod csrin;
 mod depotdownloader;
 mod dlm;
 mod entitlement;
+mod fix;
 mod fixapply;
 mod fixrecord;
 mod library;
@@ -36,10 +39,13 @@ pub fn dispatch(command: &str, matches: &ArgMatches) -> Option<ExitCode> {
         "csrin" if !sent_to_original("CSRIN") => Some(csrin::run(command, matches)),
         "onlinefix" if !sent_to_original("ONLINEFIX") => Some(onlinefix::run(command, matches)),
         "download" if !sent_to_original("DLM") => Some(dlm::run(command, matches)),
-        "depots" if !sent_to_original("DEPOTDOWNLOADER") => {
+        "depots" | "tools" if !sent_to_original("DEPOTDOWNLOADER") => {
             Some(depotdownloader::run(command, matches))
         }
         "provider" if !sent_to_original("PROVIDER") => Some(provider::run(command, matches)),
+        "fix" if !sent_to_original("FIX") => Some(fix::run(command, matches)),
+        "crack" if !sent_to_original("CRACKZIP") => Some(crackzip::run(command, matches)),
+        "autopatch" if !sent_to_original("AUTOPATCH") => Some(autopatch::run(command, matches)),
         "upload" if !sent_to_original("UPLOAD") => Some(upload::run(command, matches)),
         "fixes" if !sent_to_original("FIXRECORD") => Some(fixrecord::run(command, matches)),
         "scan" if !sent_to_original("PREP") => Some(scan::run(command, matches)),

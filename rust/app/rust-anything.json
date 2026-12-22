@@ -108,7 +108,8 @@
       "crate": "depotdownloader-rs",
       "path": "../depotdownloader-rs",
       "commands": [
-        "depots"
+        "depots",
+        "tools"
       ],
       "switch": "RUST_ANYTHING_UNIT_DEPOTDOWNLOADER"
     },
@@ -120,6 +121,33 @@
         "provider"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROVIDER"
+    },
+    {
+      "name": "fix",
+      "crate": "fix-rs",
+      "path": "../fix-rs",
+      "commands": [
+        "fix"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_FIX"
+    },
+    {
+      "name": "crackzip",
+      "crate": "crackzip-rs",
+      "path": "../crackzip-rs",
+      "commands": [
+        "crack"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_CRACKZIP"
+    },
+    {
+      "name": "autopatch",
+      "crate": "autopatch-rs",
+      "path": "../autopatch-rs",
+      "commands": [
+        "autopatch"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_AUTOPATCH"
     }
   ]
 }
