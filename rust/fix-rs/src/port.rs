@@ -1700,6 +1700,38 @@ pub fn submit_many(
     Ok(json!({"$tuple": [jobs, job_manager_marker(limit)]}))
 }
 
+fn emit_is_callable(emit: &Option<Value>) -> bool {
+    match emit {
+        None => true,
+        Some(Value::Object(map)) => {
+            let name = map.get("$object").and_then(Value::as_str).or_else(|| {
+                map.get("$object")
+                    .and_then(Value::as_object)
+                    .and_then(|inner| inner.get("$object"))
+                    .and_then(Value::as_str)
+            });
+            matches!(name, Some("function" | "method" | "functools.partial"))
+        }
+        Some(_) => false,
+    }
+}
+
+fn outcome_has_log(outcome: &Value) -> bool {
+    outcome
+        .get("attrs")
+        .and_then(|a| a.get("log"))
+        .and_then(Value::as_array)
+        .is_some_and(|log| !log.is_empty())
+}
+
+fn emit_not_callable(emit: &Option<Value>) -> String {
+    let name = match emit {
+        Some(value) => type_name(value),
+        None => "NoneType".to_string(),
+    };
+    format!("TypeError: '{name}' object is not callable")
+}
+
 /// Port of `many` (`fix.py:960`).
 pub fn many(
     directories: Vec<Value>,
@@ -1720,7 +1752,11 @@ pub fn many(
     if dirs.len() == 1 || limit == 1 {
         let mut outcomes = Vec::new();
         for d in &dirs {
-            outcomes.push(game(d, &options)?);
+            let outcome = game(d, &options)?;
+            if !emit_is_callable(&emit) && outcome_has_log(&outcome) {
+                return Err(emit_not_callable(&emit));
+            }
+            outcomes.push(outcome);
         }
         return Ok(Value::Array(outcomes));
     }
@@ -1730,11 +1766,33 @@ pub fn many(
     {
         return Err(missing_attr(v, "write"));
     }
-    let _ = &emit;
     let mut outcomes = Vec::new();
     for d in &dirs {
         match game(d, &options) {
-            Ok(outcome) => outcomes.push(outcome),
+            Ok(outcome) => {
+                if !emit_is_callable(&emit) && outcome_has_log(&outcome) {
+                    outcomes.push(outcome_marker(
+                        d,
+                        FAILED_STATE,
+                        false,
+                        "",
+                        &[],
+                        &[],
+                        "",
+                        &journal_state(Path::new(d)).0,
+                        "",
+                        0,
+                        "",
+                        &emit_not_callable(&emit),
+                        &[],
+                        false,
+                        &[],
+                        &[],
+                    ));
+                } else {
+                    outcomes.push(outcome);
+                }
+            }
             Err(err) => outcomes.push(outcome_marker(
                 d,
                 FAILED_STATE,

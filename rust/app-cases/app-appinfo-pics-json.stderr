@@ -1,0 +1,6 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- resolving -------------------------------------------------
+  .. -- app info --------------------------------------------------
+  .. PICS is the fallback for this and it cannot run: PICS needs the `steam` client: pip install "steam[client]" (a bare `pip install steam` omits steam)
+  !! no app info; going straight to app_update
+  .. --dry-run: stopping before the download

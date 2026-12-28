@@ -4,6 +4,30 @@
     "runtime": "python Python 3.14.3"
   },
   "cases": {
+    "app-appinfo-bogus-json": {
+      "digest": "350f9aea29ae8417d0297bf86ebaef0305ef21114b05a8f8507f69bbbdfb855e",
+      "wild": []
+    },
+    "app-appinfo-pics-json": {
+      "digest": "e6c43042a4d2f55b174dc68c5e95ffd345514fe9b09464b6a129379da28eca21",
+      "wild": []
+    },
+    "app-appinfo-steamcmd-json": {
+      "digest": "3d977400c7a4a2fe717879e2bfb48b0cc2a5b8940ef93baa2b4fcaf8d9e4a812",
+      "wild": []
+    },
+    "app-dry": {
+      "digest": "ee3a262339def181864520ae644c7829b4d80e043c86ae3da8ffe167c2b6fedf",
+      "wild": []
+    },
+    "app-dry-env-json": {
+      "digest": "b29e49e90e1da9ed81dec9438618136da9577094cf4ed06eacbab95ad90cda45",
+      "wild": []
+    },
+    "app-dry-json": {
+      "digest": "c1ed69891d5a155ba866ebfc8dd83861c24da5a2cd168adb72c127e913eacc34",
+      "wild": []
+    },
     "app-help": {
       "digest": "e2a494ab1592b4f4f8f31851ec1417cb25c64c432680bad242855c66b69270ef",
       "wild": []
@@ -120,6 +144,10 @@
       "digest": "36d0ba680788aa6a9df8cedcf021ab2fc9aa4c7b11503af193f154e65c5c5dad",
       "wild": []
     },
+    "entitlement-status-json": {
+      "digest": "fa9be88f383ac09c40947050d60b036460c4097e345768d3f2cf8e4c6d3014b1",
+      "wild": []
+    },
     "fix-help": {
       "digest": "c39e73506651b99901d75ade213adecbad630a8e0adaea4c8a788dd1ebf4711b",
       "wild": []
@@ -148,12 +176,32 @@
       "digest": "d902deedc67dadfe26ba36cefbc34db133e052410a941f23ceb423f835dd8d91",
       "wild": []
     },
+    "getraw-dry": {
+      "digest": "635a7258807f3c61d53c6d1496253afe5e73140e1b3dd76992232e1237a3fbb2",
+      "wild": []
+    },
+    "getraw-dry-connections-json": {
+      "digest": "5e657d41d445f650d7ddeabd387ea952d2ef7fe21b6969fe107dbfcc9caf6d26",
+      "wild": []
+    },
+    "getraw-dry-json": {
+      "digest": "7c3ad3f665a80a2aa2c0079a267a68f258d1c43955078ab4287e40e2330de3e7",
+      "wild": []
+    },
     "getraw-help": {
       "digest": "50582bb4cb0ccfe8f9336b257908387421c23383a3d212b35882ba2de53574be",
       "wild": []
     },
     "harvest-help": {
       "digest": "71a1df94fbd7b450627697a4bdaaa4201bbc8d43d41d902dd0545e92ec8f95a7",
+      "wild": []
+    },
+    "harvest-lib": {
+      "digest": "1349e118205a475a806a055981fb373fa55714c0188c168714bf98e77564a680",
+      "wild": []
+    },
+    "harvest-lib-json": {
+      "digest": "b3cef957a59ff528463c4186c46944342bae2ee51611b12e95074141cac4712d",
       "wild": []
     },
     "help": {
@@ -208,8 +256,24 @@
       "digest": "d9701b80b083cab7971c5684155e2c80a01e84fb91ebe92fb48d0483986bb9bb",
       "wild": []
     },
+    "owned-lib-json": {
+      "digest": "7c182c8dc97f27f6c55326bffba3ebc5dd1df02ab8017673eca7f6ab0140cc20",
+      "wild": []
+    },
+    "owned-lib-quiet": {
+      "digest": "57a4c0291e39a6531dec1955f09ca9e5ae603abab6ad475c79e437701ade4da2",
+      "wild": []
+    },
+    "owned-lib-steamapps-json": {
+      "digest": "310a746de0ded41f8ebbbe3da9b49894431e8de7aeaec0bc862f21bed3745df5",
+      "wild": []
+    },
     "plan-help": {
       "digest": "019e8853ebe51c90e7b9a268f488aebd2c6ea1cc8f2373087be3f308ede8e92b",
+      "wild": []
+    },
+    "plan-local-missing-json": {
+      "digest": "2b3bfc145ca4211a17846e75e18d7472dfd665f97b63ff313dcc93e1ab2ec754",
       "wild": []
     },
     "probe-game-json": {
@@ -262,6 +326,14 @@
     },
     "tools-help": {
       "digest": "59a59f280649354dde7b10bd91d8b17275c30050001ac6ba5789b8b710216944",
+      "wild": []
+    },
+    "tools-manifest": {
+      "digest": "15f37621f787ab2225fd77e40023e11b8758b8495aa8f4126b5bd5339fae13dd",
+      "wild": []
+    },
+    "tools-manifest-json": {
+      "digest": "005ee197af6a8e128844466b20ceda7aae5e0b656ee537f6c868a648d330b385",
       "wild": []
     },
     "tui-help": {

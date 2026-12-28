@@ -7,7 +7,8 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Number, Value, json};
 
-use super::common::{banner, err_line, fallback, out_text, py_json, rule};
+use super::common::{banner, err_line, error, out_text, py_json, rule};
+use super::fix::{parse_int_arg, show_help, unrecognized, usage_error};
 
 fn marker_attrs<'a>(item: &'a Value, class: &str) -> Option<&'a Map<String, Value>> {
     let map = item.as_object()?;
@@ -50,6 +51,8 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut title = String::new();
     let mut for_lua = String::new();
     let mut appid: i64 = 0;
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -73,45 +76,91 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         } else if text == "--force" {
             force = true;
         } else if text == "-h" || text == "--help" {
-            return fallback();
+            help = true;
         } else if text == "--from" || text.starts_with("--from=") {
             match take("--from") {
                 Some(value) => archive = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixapply",
+                        "zaku fixapply",
+                        "argument --from: expected one argument",
+                    );
+                }
             }
         } else if text == "--fix-id" || text.starts_with("--fix-id=") {
             match take("--fix-id") {
                 Some(value) => fix_id = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixapply",
+                        "zaku fixapply",
+                        "argument --fix-id: expected one argument",
+                    );
+                }
             }
         } else if text == "--title" || text.starts_with("--title=") {
             match take("--title") {
                 Some(value) => title = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixapply",
+                        "zaku fixapply",
+                        "argument --title: expected one argument",
+                    );
+                }
             }
         } else if text == "--for-lua" || text.starts_with("--for-lua=") {
             match take("--for-lua") {
                 Some(value) => for_lua = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixapply",
+                        "zaku fixapply",
+                        "argument --for-lua: expected one argument",
+                    );
+                }
             }
         } else if text == "--appid" || text.starts_with("--appid=") {
-            match take("--appid").and_then(|v| v.trim().parse::<i64>().ok()) {
-                Some(value) => appid = value,
-                None => return fallback(),
+            match take("--appid") {
+                Some(value) => {
+                    match parse_int_arg("fixapply", "zaku fixapply", "--appid", &value) {
+                        Ok(parsed) => appid = parsed,
+                        Err(code) => return code,
+                    }
+                }
+                None => {
+                    return usage_error(
+                        "fixapply",
+                        "zaku fixapply",
+                        "argument --appid: expected one argument",
+                    );
+                }
             }
         } else if text.starts_with('-') {
-            return fallback();
+            unknown.push(text);
         } else {
             if game.is_some() {
-                return fallback();
+                unknown.push(text);
+            } else {
+                game = Some(text);
             }
-            game = Some(text);
         }
     }
 
+    if help {
+        return show_help("fixapply");
+    }
     let Some(game) = game else {
-        return fallback();
+        return usage_error(
+            "fixapply",
+            "zaku fixapply",
+            "the following arguments are required: game",
+        );
     };
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
 
     banner(quiet);
 
@@ -128,10 +177,14 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
 
     let outcome = match fixapply_rs::port::apply(Value::String(game), options) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&message);
+            return ExitCode::from(2);
+        }
     };
     let Some(attrs) = marker_attrs(&outcome, "Outcome") else {
-        return fallback();
+        error("TypeError: apply returned no Outcome");
+        return ExitCode::from(2);
     };
 
     let state = str_field(attrs, "state");

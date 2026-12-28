@@ -1,0 +1,12 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- vendored payload ------------------------------------------
+  .. Steam stub patcher   2 file(s), 541,184 bytes -- SteamStub removal by proxy, no unpacking
+  .. emu                  3 file(s), 1,993,750 bytes -- the regular profile: steam_api*.dll plus steam_emu.ini
+  .. steakclient          3 file(s), 1,487,230 bytes -- winmm.dll proxy deployment; needs Steamless run first
+  .. steamclient          8 file(s), 3,748,108 bytes -- the emulated client, loaded through rune.dll
+  .. 
+  .. upstream versions recorded at vendoring: rune_emu 1.0.1.72, steakclient 1.0.1.61, steamclient 1.0.1.53, steamstub 1
+  .. vendored from: C:[..]Users[..]Mfree[..]OneDrive[..]Documents[..]zakuro-tool[..]RUNEAutoCracker[..]rune
+  .. on 2026-10-17
+  .. 
+  .. every vendored file matches its pinned sha256

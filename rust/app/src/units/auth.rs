@@ -7,7 +7,8 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value};
 
-use super::common::{banner, env_str, err_line, fallback, note, out_line, out_text, py_json};
+use super::common::{banner, env_str, err_line, error, note, out_line, out_text, py_json};
+use super::fix::{show_help, unrecognized, usage_error};
 
 const RYUU_KEY_ENV: &str = "ZY_RYUU_KEY";
 const HUBCAP_KEY_ENV: &str = "ZY_HUBCAP_KEY";
@@ -34,6 +35,8 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut key = String::new();
     let mut code = String::new();
     let mut token = String::new();
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -44,10 +47,14 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         let text = arg.to_string_lossy();
         match text.as_ref() {
             "--json" => want_json = true,
-            "-h" | "--help" => return fallback(),
+            "-h" | "--help" => help = true,
             "--cookie" | "--key" | "--code" | "--token" | "--service" => {
                 let Some(value) = iter.next() else {
-                    return fallback();
+                    return usage_error(
+                        "auth",
+                        "zaku auth",
+                        &format!("argument {text}: expected one argument"),
+                    );
                 };
                 let value = value.to_string_lossy().to_string();
                 match text.as_ref() {
@@ -73,20 +80,39 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             other if other.starts_with("--service=") => {
                 service = other["--service=".len()..].to_string();
             }
-            other if other.starts_with('-') => return fallback(),
+            other if other.starts_with('-') => unknown.push(other.to_string()),
             other => {
-                if action.is_some()
-                    || !matches!(other, "status" | "ryuu" | "luatools" | "csrin" | "logout")
-                {
-                    return fallback();
+                if action.is_some() {
+                    unknown.push(other.to_string());
+                } else if !matches!(other, "status" | "ryuu" | "luatools" | "csrin" | "logout") {
+                    return usage_error(
+                        "auth",
+                        "zaku auth",
+                        &format!(
+                            "argument action: invalid choice: '{other}' (choose from status, ryuu, luatools, csrin, logout)"
+                        ),
+                    );
+                } else {
+                    action = Some(other.to_string());
                 }
-                action = Some(other.to_string());
             }
         }
     }
 
+    if help {
+        return show_help("auth");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
     if !matches!(service.as_str(), "" | "luatools" | "hubcap" | "csrin") {
-        return fallback();
+        return usage_error(
+            "auth",
+            "zaku auth",
+            &format!(
+                "argument --service: invalid choice: '{service}' (choose from , luatools, hubcap, csrin)"
+            ),
+        );
     }
     let action = action.unwrap_or_else(|| "status".to_string());
 
@@ -178,12 +204,7 @@ fn store_ryuu(directory: &Value, cookie: &str, key: &str, want_json: bool) -> Ex
                 return ExitCode::from(2);
             }
         }
-        match describe_ryuu_key(directory) {
-            Ok(obj) => {
-                doc.insert("key".into(), obj);
-            }
-            Err(_) => return fallback(),
-        }
+        doc.insert("key".into(), describe_ryuu_key(directory));
         print_json_doc(Value::Object(doc));
     } else {
         for path in &where_paths {
@@ -315,10 +336,7 @@ fn store_csrin(directory: &Value, cookie: &str, want_json: bool) -> ExitCode {
     if want_json {
         let mut doc = Map::new();
         doc.insert("stored".into(), Value::Bool(true));
-        match describe_csrin(directory) {
-            Ok(info) => extend_map(&mut doc, info),
-            Err(_) => return fallback(),
-        }
+        extend_map(&mut doc, describe_csrin(directory));
         print_json_doc(Value::Object(doc));
     } else {
         note(false, &format!("stored at {}", path_string(where_path)));
@@ -389,64 +407,57 @@ fn describe_string(
     Value::Object(out)
 }
 
-fn describe_ryuu_key(directory: &Value) -> Result<Value, ()> {
-    let path = fixauth_rs::port::ryuu_key_path(directory.clone()).map_err(|_| ())?;
+fn describe_ryuu_key(directory: &Value) -> Value {
+    let path = fixauth_rs::port::ryuu_key_path(directory.clone()).unwrap_or_default();
     let present = !fixauth_rs::port::load_ryuu_key(directory.clone())
-        .map_err(|_| ())?
+        .unwrap_or_default()
         .is_empty();
-    Ok(describe_string(
+    describe_string(
         path_string(path),
         "ryuu-key",
         present,
         RYUU_KEY_ENV,
         true,
         false,
-    ))
+    )
 }
 
-fn describe_hubcap_key(directory: &Value) -> Result<Value, ()> {
-    let path = fixauth_rs::port::hubcap_key_path(directory.clone()).map_err(|_| ())?;
+fn describe_hubcap_key(directory: &Value) -> Value {
+    let path = fixauth_rs::port::hubcap_key_path(directory.clone()).unwrap_or_default();
     let present = !fixauth_rs::port::load_hubcap_key(directory.clone())
-        .map_err(|_| ())?
+        .unwrap_or_default()
         .is_empty();
-    Ok(describe_string(
+    describe_string(
         path_string(path),
         "hubcap-key",
         present,
         HUBCAP_KEY_ENV,
         true,
         false,
-    ))
+    )
 }
 
-fn describe_upload_token(directory: &Value) -> Result<Value, ()> {
-    let path = fixauth_rs::port::upload_token_path(directory.clone()).map_err(|_| ())?;
+fn describe_upload_token(directory: &Value) -> Value {
+    let path = fixauth_rs::port::upload_token_path(directory.clone()).unwrap_or_default();
     let present = !fixauth_rs::port::load_upload_token(directory.clone())
-        .map_err(|_| ())?
+        .unwrap_or_default()
         .is_empty();
-    Ok(describe_string(
+    describe_string(
         path_string(path),
         "upload",
         present,
         UPLOAD_TOKEN_ENV,
         false,
         true,
-    ))
+    )
 }
 
-fn describe_csrin(directory: &Value) -> Result<Value, ()> {
-    let path = fixauth_rs::port::csrin_cookie_path(directory.clone()).map_err(|_| ())?;
+fn describe_csrin(directory: &Value) -> Value {
+    let path = fixauth_rs::port::csrin_cookie_path(directory.clone()).unwrap_or_default();
     let present = !fixauth_rs::port::load_csrin(directory.clone())
-        .map_err(|_| ())?
+        .unwrap_or_default()
         .is_empty();
-    Ok(describe_string(
-        path_string(path),
-        "csrin",
-        present,
-        CSRIN_ENV,
-        false,
-        true,
-    ))
+    describe_string(path_string(path), "csrin", present, CSRIN_ENV, false, true)
 }
 
 fn extend_map(map: &mut Map<String, Value>, value: Value) {
@@ -460,16 +471,25 @@ fn extend_map(map: &mut Map<String, Value>, value: Value) {
 fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     let removed = match fixauth_rs::port::logout(directory.clone()) {
         Ok(flag) => flag,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let removed_key = match fixauth_rs::port::drop_ryuu_key(directory.clone()) {
         Ok(flag) => flag,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let removed_hubcap = if matches!(wanted, "" | "hubcap") {
         match fixauth_rs::port::drop_hubcap_key(directory.clone()) {
             Ok(flag) => flag,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     } else {
         false
@@ -477,7 +497,10 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     let removed_upload = if wanted.is_empty() {
         match fixauth_rs::port::drop_upload_token(directory.clone()) {
             Ok(flag) => flag,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     } else {
         false
@@ -485,7 +508,10 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     let removed_csrin = if matches!(wanted, "" | "csrin") {
         match fixauth_rs::port::drop_csrin(directory.clone()) {
             Ok(flag) => flag,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     } else {
         false
@@ -495,39 +521,39 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     if matches!(wanted, "" | "luatools") {
         removed_lua = match fixauth_rs::port::drop_lua(directory.clone()) {
             Ok(flag) => flag,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
         removed_lua_token = match fixauth_rs::port::drop_lua_token(directory.clone()) {
             Ok(flag) => flag,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
     }
 
     if want_json {
         let info = match fixauth_rs::port::describe(directory.clone()) {
             Ok(v) => v,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
         let lua = match fixauth_rs::port::describe_lua(directory.clone()) {
             Ok(v) => v,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
-        let key_obj = match describe_ryuu_key(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
-        let hubcap_obj = match describe_hubcap_key(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
-        let upload_obj = match describe_upload_token(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
-        let csrin_obj = match describe_csrin(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
+        let key_obj = describe_ryuu_key(directory);
+        let hubcap_obj = describe_hubcap_key(directory);
+        let upload_obj = describe_upload_token(directory);
+        let csrin_obj = describe_csrin(directory);
         let mut doc = Map::new();
         doc.insert("removed".into(), Value::Bool(removed));
         doc.insert("key_removed".into(), Value::Bool(removed_key));
@@ -547,13 +573,19 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     } else if removed {
         match fixauth_rs::port::session_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if removed_key {
         match fixauth_rs::port::ryuu_key_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if !(removed
@@ -569,31 +601,46 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
     if removed_lua {
         match fixauth_rs::port::lua_session_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if removed_lua_token {
         match fixauth_rs::port::lua_token_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if removed_hubcap {
         match fixauth_rs::port::hubcap_key_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if removed_csrin {
         match fixauth_rs::port::csrin_cookie_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     if removed_upload {
         match fixauth_rs::port::upload_token_path(directory.clone()) {
             Ok(path) => note(false, &format!("removed {}", path_string(path))),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         }
     }
     ExitCode::SUCCESS
@@ -602,38 +649,35 @@ fn logout(directory: &Value, wanted: &str, want_json: bool) -> ExitCode {
 fn status(directory: &Value, want_json: bool) -> ExitCode {
     let info = match fixauth_rs::port::describe(directory.clone()) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     if want_json {
         let lua = match fixauth_rs::port::describe_lua(directory.clone()) {
             Ok(v) => v,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
         let lua_token = match fixauth_rs::port::describe_lua_token(directory.clone()) {
             Ok(v) => v,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
-        let key_obj = match describe_ryuu_key(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
-        let hubcap_obj = match describe_hubcap_key(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
-        let upload_obj = match describe_upload_token(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
+        let key_obj = describe_ryuu_key(directory);
+        let hubcap_obj = describe_hubcap_key(directory);
+        let upload_obj = describe_upload_token(directory);
         let lua_present = lua.get("present").and_then(Value::as_bool).unwrap_or(false);
         let lua_token_present = lua_token
             .get("present")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let csrin_obj = match describe_csrin(directory) {
-            Ok(v) => v,
-            Err(_) => return fallback(),
-        };
+        let csrin_obj = describe_csrin(directory);
         let any = info
             .get("present")
             .and_then(Value::as_bool)
@@ -690,23 +734,38 @@ fn status(directory: &Value, want_json: bool) -> ExitCode {
     }
     let lua = match fixauth_rs::port::describe_lua(directory.clone()) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let lua_token = match fixauth_rs::port::describe_lua_token(directory.clone()) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let ryuu_text = match fixauth_rs::port::describe_ryuu_key_text(directory.clone()) {
         Ok(text) => text,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let lua_text = match fixauth_rs::port::describe_lua_text(directory.clone()) {
         Ok(text) => text,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let text = match fixauth_rs::port::describe_text(directory.clone()) {
         Ok(text) => text,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
 
     let flag = |value: &Value, key: &str| -> bool {
@@ -715,7 +774,10 @@ fn status(directory: &Value, want_json: bool) -> ExitCode {
 
     let ryuu_present = match fixauth_rs::port::load_ryuu_key(directory.clone()) {
         Ok(value) => !value.is_empty(),
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
     let ryuu_env = from_env(RYUU_KEY_ENV);
 
@@ -724,7 +786,10 @@ fn status(directory: &Value, want_json: bool) -> ExitCode {
         fixauth_rs::port::hubcap_key_path(directory.clone()),
     ) {
         (Ok(value), Ok(path)) => (!value.is_empty(), path_string(path)),
-        _ => return fallback(),
+        _ => {
+            error("could not read the credential path");
+            return ExitCode::from(1);
+        }
     };
     let hubcap_env = from_env(HUBCAP_KEY_ENV);
 
@@ -733,7 +798,10 @@ fn status(directory: &Value, want_json: bool) -> ExitCode {
         fixauth_rs::port::upload_token_path(directory.clone()),
     ) {
         (Ok(value), Ok(path)) => (!value.is_empty(), path_string(path)),
-        _ => return fallback(),
+        _ => {
+            error("could not read the credential path");
+            return ExitCode::from(1);
+        }
     };
     let upload_env = from_env(UPLOAD_TOKEN_ENV);
 
@@ -742,7 +810,10 @@ fn status(directory: &Value, want_json: bool) -> ExitCode {
         fixauth_rs::port::csrin_cookie_path(directory.clone()),
     ) {
         (Ok(value), Ok(path)) => (!value.is_empty(), path_string(path)),
-        _ => return fallback(),
+        _ => {
+            error("could not read the credential path");
+            return ExitCode::from(1);
+        }
     };
     let csrin_env = from_env(CSRIN_ENV);
 

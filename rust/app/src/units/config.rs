@@ -9,8 +9,9 @@ use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
 use super::common::{
-    banner, env_str, error, expand_user, fallback, join_path, norm_path, note, out_text, py_json,
+    banner, env_str, error, expand_user, join_path, norm_path, note, out_text, py_json,
 };
+use super::fix::{show_help, unrecognized};
 
 const CONFIG_EXAMPLE: &str = r#"{
   "_comment": [
@@ -59,15 +60,23 @@ pub fn config_file() -> String {
 pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut init = false;
     let mut want_json = false;
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
 
     for arg in matches.get_many::<OsString>("args").into_iter().flatten() {
         let text = arg.to_string_lossy();
         match text.as_ref() {
             "--init" => init = true,
             "--json" => want_json = true,
-            "-h" | "--help" => return fallback(),
-            _ => return fallback(),
+            "-h" | "--help" => help = true,
+            other => unknown.push(other.to_string()),
         }
+    }
+    if help {
+        return show_help("config");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
     }
 
     banner(false);
@@ -83,17 +92,19 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             return ExitCode::from(1);
         }
         if let Some(parent) = target_path.parent()
-            && std::fs::create_dir_all(parent).is_err()
+            && let Err(err) = std::fs::create_dir_all(parent)
         {
-            return fallback();
+            error(&format!("could not write {target}: {err}"));
+            return ExitCode::from(1);
         }
         let body = if cfg!(windows) {
             CONFIG_EXAMPLE.replace('\n', "\r\n")
         } else {
             CONFIG_EXAMPLE.to_string()
         };
-        if std::fs::write(target_path, body).is_err() {
-            return fallback();
+        if let Err(err) = std::fs::write(target_path, body) {
+            error(&format!("could not write {target}: {err}"));
+            return ExitCode::from(1);
         }
         note(false, &format!("wrote {target}"));
     }

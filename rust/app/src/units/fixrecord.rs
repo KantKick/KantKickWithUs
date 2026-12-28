@@ -12,6 +12,9 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value};
 
+use super::common::py_repr;
+use super::fix::{show_help, unrecognized, usage_error};
+
 const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 const STATE_APPLIED: &str = "applied";
 const STATE_DRIFTED: &str = "drifted";
@@ -51,11 +54,6 @@ fn out_text(text: &str) {
         let _ = out.write_all(LINE_END.as_bytes());
     }
     let _ = out.flush();
-}
-
-fn fallback() -> ExitCode {
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    crate::original::run(&args)
 }
 
 /// `str(pathlib.Path(raw))`: empty is `.`, trailing separators go, components
@@ -204,6 +202,9 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut sources: Vec<&'static str> = Vec::new();
     let mut ryuu_request = String::new();
     let mut ryuu_branch = String::new();
+    let mut ryuu_key_flag = String::new();
+    let mut dry_run = false;
+    let mut unknown: Vec<String> = Vec::new();
     let value_flags = [
         "--tag",
         "--search",
@@ -242,14 +243,40 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             "--crakfiles" => sources.push("crakfiles"),
             "--ryuu-request" => match take("--ryuu-request") {
                 Some(value) => ryuu_request = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixes",
+                        "zaku fixes",
+                        "argument --ryuu-request: expected one argument",
+                    );
+                }
             },
             "--ryuu-branch" => match take("--ryuu-branch") {
                 Some(value) => ryuu_branch = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "fixes",
+                        "zaku fixes",
+                        "argument --ryuu-branch: expected one argument",
+                    );
+                }
             },
-            "--dry-run" | "--fetch" | "--all-platforms" | "--login" => {}
+            "--ryuu-key" => match take("--ryuu-key") {
+                Some(value) => ryuu_key_flag = value,
+                None => {
+                    return usage_error(
+                        "fixes",
+                        "zaku fixes",
+                        "argument --ryuu-key: expected one argument",
+                    );
+                }
+            },
+            "--dry-run" => dry_run = true,
+            "--fetch" | "--all-platforms" | "--login" => {}
             "-h" | "--help" => help = true,
+            other if other.starts_with("--ryuu-key=") => {
+                ryuu_key_flag = other["--ryuu-key=".len()..].to_string();
+            }
             other if other.starts_with("--ryuu-request=") => {
                 ryuu_request = other["--ryuu-request=".len()..].to_string();
             }
@@ -258,21 +285,33 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             }
             other if value_flags.contains(&other) => {
                 if take(other).is_none() {
-                    return fallback();
+                    return usage_error(
+                        "fixes",
+                        "zaku fixes",
+                        &format!("argument {other}: expected one argument"),
+                    );
                 }
             }
             other
                 if value_flags
                     .iter()
                     .any(|flag| other.starts_with(&format!("{flag}="))) => {}
-            other if other.starts_with('-') => return fallback(),
+            other if other.starts_with('-') => unknown.push(other.to_string()),
             _ => {
                 if game.is_some() {
-                    return fallback();
+                    unknown.push(text);
+                } else {
+                    game = Some(arg.clone());
                 }
-                game = Some(arg.clone());
             }
         }
+    }
+
+    if help {
+        return show_help("fixes");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
     }
 
     if !help {
@@ -317,13 +356,27 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         }
     }
 
-    if help || !applied {
-        return fallback();
-    }
-
     let query = game
+        .as_ref()
         .map(|g| g.to_string_lossy().trim().to_string())
         .unwrap_or_default();
+
+    if !applied {
+        note(quiet, "zaku 0.1.0 -- 0s");
+        if sources.contains(&"ryuu") && !ryuu_request.trim().is_empty() {
+            return ryuu_request_native(
+                &query,
+                &ryuu_request,
+                &ryuu_branch,
+                &ryuu_key_flag,
+                dry_run,
+                want_json,
+                quiet,
+            );
+        }
+        error("the fix catalogue needs the live lua.tools service, which this build cannot fetch");
+        return ExitCode::from(1);
+    }
     let lookup = if query.is_empty() {
         "."
     } else {
@@ -344,7 +397,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
 
     let found = match fixrecord_rs::port::applied(Value::String(display.clone())) {
         Ok(found) => found,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&message);
+            return ExitCode::from(1);
+        }
     };
 
     let lines: Vec<String> = if want_json {
@@ -354,7 +410,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         for item in &found {
             match fixrecord_rs::port::describe_one(item.clone()) {
                 Ok(line) => lines.push(line),
-                Err(_) => return fallback(),
+                Err(message) => {
+                    error(&message);
+                    return ExitCode::from(1);
+                }
             }
         }
         lines
@@ -376,7 +435,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         for item in &found {
             match applied_dict(item) {
                 Some(row) => applied_rows.push(row),
-                None => return fallback(),
+                None => {
+                    error("TypeError: applied returned no Applied marker");
+                    return ExitCode::from(1);
+                }
             }
         }
         let mut root = Map::new();
@@ -405,4 +467,113 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// `urllib.parse.quote(text, safe="")`: unreserved characters stay, the rest as `%XX`.
+fn percent_encode(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.as_bytes() {
+        let ch = *byte as char;
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '.' | '_' | '~') {
+            out.push(ch);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// `_ryuu_request` from `zakuro_cli.py`: validate the ask, then check the credential before
+/// any network call. The native build has no Ryuu HTTP client, so a credentialed run stops
+/// with an explicit error instead of sending the request.
+fn ryuu_request_native(
+    query: &str,
+    kind: &str,
+    branch: &str,
+    key_flag: &str,
+    dry_run: bool,
+    want_json: bool,
+    quiet: bool,
+) -> ExitCode {
+    let kind = kind.trim();
+    let wanted = query.trim();
+    let branch = branch.trim();
+    let path = match kind {
+        "update" => "/requestupdate",
+        "game" => "/request",
+        "branch" => "/requestbranch",
+        _ => {
+            error(&format!(
+                "{} is not a Ryuu request. The three are update, game, branch. Nothing was sent.",
+                py_repr(kind)
+            ));
+            return ExitCode::from(1);
+        }
+    };
+    if wanted.is_empty() || !wanted.chars().all(|c| c.is_ascii_digit()) {
+        error(&format!(
+            "{} is not a Steam app id, and every request endpoint is keyed by one: /request asks for the game, /requestupdate for the build Steam serves now, /requestbranch for a branch of it. Nothing was sent.",
+            py_repr(wanted)
+        ));
+        return ExitCode::from(1);
+    }
+    if kind == "branch" && branch.is_empty() {
+        error(
+            "`requestbranch` needs a branch name -- it is the thing being requested. Pass one with --ryuu-branch. Nothing was sent.",
+        );
+        return ExitCode::from(1);
+    }
+    let mut url = format!("https://generator.ryuu.lol{path}?appid={wanted}");
+    if !branch.is_empty() {
+        url.push_str("&branch=");
+        url.push_str(&percent_encode(branch));
+    }
+    let key = if key_flag.trim().is_empty() {
+        fixauth_rs::port::load_ryuu_key(Value::Null)
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    } else {
+        key_flag.trim().to_string()
+    };
+    let session = fixauth_rs::port::load(Value::Null)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("attrs")
+                .and_then(|attrs| attrs.get("value"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    let session = session.trim();
+    if !dry_run && session.is_empty() && key.is_empty() {
+        error(
+            "no Ryuu credential is stored. These endpoints take an API key, sent as the X-Auth-Key header -- set `ZY_RYUU_KEY`, pass `--ryuu-key`, or store one with `zaku auth ryuu --key`. A session cookie is not accepted here: measured 2026-10-26, a live cookie that downloads archives answers 403 on `/requestupdate`. Nothing was sent.",
+        );
+        return ExitCode::from(1);
+    }
+    if dry_run {
+        rule(quiet, &format!("would ask Ryuu ({kind}): {url}"));
+        note(
+            quiet,
+            "  A dry run sends nothing. Each of the three requests is rate limited, and none of them is called automatically.",
+        );
+        return ExitCode::SUCCESS;
+    }
+    let message =
+        "the native build cannot send Ryuu requests: no HTTP client is wired for ryuufixes";
+    if want_json {
+        let mut root = Map::new();
+        root.insert("ok".to_string(), Value::Bool(false));
+        root.insert("appid".to_string(), Value::String(wanted.to_string()));
+        root.insert("request".to_string(), Value::String(kind.to_string()));
+        root.insert("error".to_string(), Value::String(message.to_string()));
+        let mut text = String::new();
+        py_json(&Value::Object(root), 0, &mut text);
+        out_text(&text);
+    } else {
+        error(message);
+    }
+    ExitCode::from(2)
 }

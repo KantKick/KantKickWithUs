@@ -721,7 +721,7 @@ fn steamless_runnable_path(exe: &Path) -> Result<Option<Value>, String> {
         .stderr(Stdio::piped());
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use std::os::windows::process::CommandExt; // SPAWNS: same engine process as the original
         cmd.creation_flags(0x0800_0000);
     }
     let child = match cmd.spawn() {

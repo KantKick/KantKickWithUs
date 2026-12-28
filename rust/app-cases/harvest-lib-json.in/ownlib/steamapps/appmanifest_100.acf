@@ -1,0 +1,31 @@
+"AppState"
+{
+    "appid"        "100"
+    "Universe"     "1"
+    "name"         "Game One"
+    "installdir"   "GameOne"
+    "StateFlags"   "4"
+    "buildid"      "12345"
+    "SizeOnDisk"   "999"
+    "LastUpdated"  "111"
+    "LastPlayed"   "222"
+    "InstalledDepots"
+    {
+        "200" "2000"
+        "201"
+        {
+            "manifest" "2001"
+            "size"     "500"
+            "dlcappid" "900"
+        }
+        "202" { "size" "7" }
+        "0" "9"
+        "203" { "manifest" "0" }
+    }
+    "SharedDepots"
+    {
+        "228980" "100"
+        "0" "5"
+        "228981" "0"
+    }
+}

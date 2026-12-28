@@ -1,0 +1,48 @@
+{
+  "library": "ownlib[..]steamapps",
+  "steam_root": "ownlib",
+  "cached_manifests": {},
+  "apps": [
+    {
+      "appid": 100,
+      "name": "Game One",
+      "installdir": "GameOne",
+      "buildid": 12345,
+      "size_on_disk": 999,
+      "fully_installed": true,
+      "body_read": true,
+      "installed_manifests": {
+        "200": 2000,
+        "201": 2001
+      },
+      "depot_details": {
+        "200": {
+          "depot": 200,
+          "manifest": 2000,
+          "size": 0,
+          "dlcappid": 0,
+          "dlc": false
+        },
+        "201": {
+          "depot": 201,
+          "manifest": 2001,
+          "size": 500,
+          "dlcappid": 900,
+          "dlc": true
+        }
+      },
+      "base_depots": [
+        200
+      ],
+      "dlc_depots": [
+        201
+      ],
+      "shared_depots": {
+        "228980": 100
+      },
+      "stplug_in": null,
+      "pinned_manifests": {}
+    }
+  ],
+  "unreadable_bodies": []
+}

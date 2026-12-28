@@ -1,101 +1,23 @@
-//! Glue from the front door to `upload-rs`: `zaku upload --hosts` lists the
-//! supported hosts, `--status` adds the live watcher's view, and `zaku upload`
-//! with no arguments prints the usage error. Sending files falls back until the
-//! upload send path has a port.
+//! Glue for `zaku upload`: list the supported hosts, ask whether they are up,
+//! and plan or attempt a send.
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::path::Path;
 use std::process::ExitCode;
 
 use clap::ArgMatches;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
-const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+use super::common::{env_str, error, note, out_text, py_json, rule, warn};
+use super::fix::{parse_int_arg, show_help, unrecognized, usage_error};
 
-fn err_line(text: &str) {
-    let mut out = std::io::stderr().lock();
-    let _ = out.write_all(text.as_bytes());
-    let _ = out.write_all(LINE_END.as_bytes());
-}
-
-fn note(quiet: bool, text: &str) {
-    if !quiet {
-        err_line(&format!("  .. {text}"));
-    }
-}
-
-fn error(text: &str) {
-    err_line(&format!("  XX {text}"));
-}
-
-fn rule(quiet: bool, title: &str) {
-    if !quiet {
-        let dashes = 58usize.saturating_sub(title.chars().count());
-        err_line(&format!("  .. -- {title} {}", "-".repeat(dashes)));
-    }
-}
-
-fn out_text(text: &str) {
-    let mut out = std::io::stdout().lock();
-    let body = if cfg!(windows) {
-        text.replace('\n', "\r\n")
-    } else {
-        text.to_string()
-    };
-    let _ = out.write_all(body.as_bytes());
-    if !body.ends_with(LINE_END) {
-        let _ = out.write_all(LINE_END.as_bytes());
-    }
-    let _ = out.flush();
-}
-
-fn fallback() -> ExitCode {
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    crate::original::run(&args)
-}
-
-/// Python `json.dumps(value, indent=1)` for the host table.
-fn py_json(value: &Value, level: usize, out: &mut String) {
-    match value {
-        Value::Array(items) => {
-            if items.is_empty() {
-                out.push_str("[]");
-                return;
-            }
-            out.push_str("[\n");
-            for (i, item) in items.iter().enumerate() {
-                out.push_str(&" ".repeat(level + 1));
-                py_json(item, level + 1, out);
-                if i + 1 < items.len() {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            out.push_str(&" ".repeat(level));
-            out.push(']');
+fn plain_error(message: &str) -> String {
+    for prefix in ["upload.Refused: ", "ValueError: ", "OSError: "] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            return rest.to_string();
         }
-        Value::Object(map) => {
-            if map.is_empty() {
-                out.push_str("{}");
-                return;
-            }
-            out.push_str("{\n");
-            let len = map.len();
-            for (i, (key, item)) in map.iter().enumerate() {
-                out.push_str(&" ".repeat(level + 1));
-                out.push_str(&serde_json::to_string(key).unwrap_or_else(|_| "\"\"".to_string()));
-                out.push_str(": ");
-                py_json(item, level + 1, out);
-                if i + 1 < len {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            out.push_str(&" ".repeat(level));
-            out.push('}');
-        }
-        other => out.push_str(&serde_json::to_string(other).unwrap_or_default()),
     }
+    message.to_string()
 }
 
 fn text_field(row: &Value, key: &str) -> String {
@@ -159,13 +81,188 @@ fn liveness_text(attrs: &Value) -> String {
     )
 }
 
+fn size_text(count: i64) -> String {
+    let mut value = count.max(0) as f64;
+    for unit in ["B", "KiB", "MiB", "GiB", "TiB"] {
+        if value < 1024.0 || unit == "TiB" {
+            return if unit == "B" {
+                format!("{value:.0} {unit}")
+            } else {
+                format!("{value:.2} {unit}")
+            };
+        }
+        value /= 1024.0;
+    }
+    format!("{value:.2} TiB")
+}
+
+pub(crate) fn upload_token(explicit: &str) -> String {
+    if !explicit.is_empty() {
+        return explicit.to_string();
+    }
+    let env = env_str("ZAKU_UPLOAD_TOKEN");
+    if !env.trim().is_empty() {
+        return env.trim().to_string();
+    }
+    fixauth_rs::port::load_upload_token(Value::String(String::new())).unwrap_or_default()
+}
+
+pub(crate) fn warn_upload_keys(hosts: &str, token: &str) {
+    if !token.is_empty() {
+        return;
+    }
+    let Ok(picked) = upload_rs::port::wanted(Value::String(hosts.to_string())) else {
+        return;
+    };
+    for host in picked {
+        let attrs = host.get("attrs").cloned().unwrap_or(Value::Null);
+        if attrs.get("needs_key").and_then(Value::as_bool) == Some(true) {
+            let key = text_field(&attrs, "key");
+            warn(&format!(
+                "{key} needs a key and none is stored, so it will refuse. Paste one in the page's Keys view, or pass `--token`."
+            ));
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sent_row(
+    host: &str,
+    name: &str,
+    size: i64,
+    url: &str,
+    deletion: &str,
+    ok: bool,
+    err: &str,
+    notes: Vec<String>,
+) -> Value {
+    let mut out = Map::new();
+    out.insert("host".into(), json!(host));
+    out.insert("name".into(), json!(name));
+    out.insert("size".into(), json!(size));
+    out.insert("url".into(), json!(url));
+    out.insert("deletion".into(), json!(deletion));
+    out.insert("ok".into(), json!(ok));
+    out.insert("error".into(), json!(err));
+    out.insert("notes".into(), json!(notes));
+    Value::Object(out)
+}
+
+pub(crate) fn send(
+    target: &str,
+    hosts: &str,
+    token: &str,
+    dry_run: bool,
+    quiet: bool,
+) -> Result<Vec<Value>, String> {
+    let source_raw = super::common::expand_user(target);
+    let source = Path::new(&source_raw);
+    if !source.is_file() {
+        return Err(format!("{source_raw} is not a file"));
+    }
+    let size = std::fs::metadata(source).map(|m| m.len()).unwrap_or(0) as i64;
+    if size == 0 {
+        return Err(format!("{source_raw} is empty; there is nothing to upload"));
+    }
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let picked = upload_rs::port::wanted(Value::String(hosts.to_string()))
+        .map_err(|message| plain_error(&message))?;
+    let mut results = Vec::new();
+    for host in picked {
+        let attrs = host.get("attrs").cloned().unwrap_or(Value::Null);
+        let key = text_field(&attrs, "key");
+        let host_name = text_field(&attrs, "name");
+        let how = text_field(&attrs, "how");
+        let max_bytes = attrs.get("max_bytes").and_then(Value::as_i64).unwrap_or(0);
+        let token_bytes = attrs
+            .get("token_bytes")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let limit = if token.is_empty() {
+            max_bytes
+        } else {
+            token_bytes
+        };
+        if limit > 0 && size > limit {
+            let error_text = format!(
+                "{} is over {host_name}'s limit of {}{}",
+                size_text(size),
+                size_text(limit),
+                if token.is_empty() {
+                    " for an anonymous upload"
+                } else {
+                    ""
+                }
+            );
+            results.push(sent_row(
+                &key,
+                &name,
+                size,
+                "",
+                "",
+                false,
+                &error_text,
+                vec![],
+            ));
+            continue;
+        }
+        if dry_run {
+            note(
+                quiet,
+                &format!(
+                    "would send {name} ({}) to {host_name} -- {how}",
+                    size_text(size)
+                ),
+            );
+            results.push(sent_row(
+                &key,
+                &name,
+                size,
+                "",
+                "",
+                true,
+                "",
+                vec![format!("would upload via {how}")],
+            ));
+            continue;
+        }
+        note(
+            quiet,
+            &format!(
+                "sending {name} ({}) to {host_name} -- {how}",
+                size_text(size)
+            ),
+        );
+        results.push(sent_row(
+            &key,
+            &name,
+            size,
+            "",
+            "",
+            false,
+            &format!("{host_name} upload is not available in this build"),
+            vec![],
+        ));
+    }
+    Ok(results)
+}
+
 pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut hosts = matches.get_count("hosts") > 0;
     let mut help = matches.get_count("help") > 0;
     let mut quiet = false;
     let mut json = false;
     let mut status = false;
-    let mut files = 0usize;
+    let mut dry_run = false;
+    let mut to = String::new();
+    let mut token = String::new();
+    let mut timeout: i64 = 60;
+    let mut parallel: i64 = 4;
+    let mut files: Vec<String> = Vec::new();
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -179,48 +276,138 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             "--quiet" => quiet = true,
             "--json" => json = true,
             "--status" => status = true,
-            "--dry-run" => {}
+            "--dry-run" => dry_run = true,
             "-h" | "--help" => help = true,
             "--to" | "--token" | "--timeout" | "--parallel" => {
                 let Some(value) = iter.next() else {
-                    return fallback();
+                    return usage_error(
+                        "upload",
+                        "zaku upload",
+                        &format!("argument {text}: expected one argument"),
+                    );
                 };
-                if matches!(text.as_str(), "--timeout" | "--parallel")
-                    && value.to_string_lossy().trim().parse::<i64>().is_err()
-                {
-                    return fallback();
+                let value = value.to_string_lossy().to_string();
+                match text.as_str() {
+                    "--to" => to = value,
+                    "--token" => token = value,
+                    "--timeout" => {
+                        match parse_int_arg("upload", "zaku upload", "--timeout", &value) {
+                            Ok(parsed) => timeout = parsed,
+                            Err(code) => return code,
+                        }
+                    }
+                    "--parallel" => {
+                        match parse_int_arg("upload", "zaku upload", "--parallel", &value) {
+                            Ok(parsed) => parallel = parsed,
+                            Err(code) => return code,
+                        }
+                    }
+                    _ => {}
                 }
             }
-            other if other.starts_with("--to=") || other.starts_with("--token=") => {}
+            other if other.starts_with("--to=") => to = other["--to=".len()..].to_string(),
+            other if other.starts_with("--token=") => token = other["--token=".len()..].to_string(),
             other if other.starts_with("--timeout=") || other.starts_with("--parallel=") => {
-                let value = other.split_once('=').map(|(_, v)| v).unwrap_or("");
-                if value.trim().parse::<i64>().is_err() {
-                    return fallback();
+                let (flag, value) = other.split_once('=').unwrap_or(("", ""));
+                let parsed = match parse_int_arg("upload", "zaku upload", flag, value) {
+                    Ok(parsed) => parsed,
+                    Err(code) => return code,
+                };
+                if flag == "--timeout" {
+                    timeout = parsed;
+                } else {
+                    parallel = parsed;
                 }
             }
-            other if other.starts_with('-') => return fallback(),
-            _ => files += 1,
+            other if other.starts_with('-') => unknown.push(other.to_string()),
+            _ => files.push(text),
         }
     }
+    let _ = (timeout, parallel);
 
     if help {
-        return fallback();
+        return show_help("upload");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
     }
 
     note(quiet, "zaku 0.1.0 -- 0s");
 
     if !hosts && !status {
-        if files == 0 {
+        if files.is_empty() {
             error("nothing to upload. `zaku upload <file>`, or `--hosts` to see where it can go.");
             return ExitCode::from(1);
         }
-        // Sending files drives the full host upload path, which has no port yet.
-        return fallback();
+        let send_token = upload_token(&token);
+        warn_upload_keys(&to, &send_token);
+        let mut code = 0u8;
+        let mut rows: Vec<Value> = Vec::new();
+        for target in &files {
+            let name = Path::new(target)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            rule(quiet, &format!("upload {name}"));
+            match send(target, &to, &send_token, dry_run, quiet) {
+                Err(message) => {
+                    error(&message);
+                    code = 2;
+                    continue;
+                }
+                Ok(sent) => {
+                    for row in &sent {
+                        if json {
+                            rows.push(row.clone());
+                        }
+                        let host = text_field(row, "host");
+                        let ok = row.get("ok").and_then(Value::as_bool).unwrap_or(false);
+                        if ok {
+                            let url = text_field(row, "url");
+                            if !url.is_empty() {
+                                note(quiet, &format!("{host}: {url}"));
+                            }
+                            let deletion = text_field(row, "deletion");
+                            if !deletion.is_empty() {
+                                note(quiet, &format!("  delete with: {deletion}"));
+                            }
+                        } else {
+                            let err = text_field(row, "error");
+                            error(&format!("{host}: {err}"));
+                        }
+                    }
+                    if sent
+                        .iter()
+                        .any(|row| !row.get("ok").and_then(Value::as_bool).unwrap_or(false))
+                    {
+                        code = 2;
+                    }
+                }
+            }
+        }
+        if json {
+            let document = if rows.len() == 1 {
+                rows[0].clone()
+            } else {
+                Value::Array(rows)
+            };
+            let mut text = String::new();
+            py_json(&document, 1, 0, &mut text);
+            out_text(&text);
+        }
+        return if code == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(code)
+        };
     }
 
     let rows = match upload_rs::port::available() {
         Ok(rows) => rows,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&plain_error(&message));
+            return ExitCode::from(1);
+        }
     };
 
     let mut live: Vec<(String, Value)> = Vec::new();
@@ -232,7 +419,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         );
         let seen = match upload_rs::port::liveness(None, None) {
             Ok(seen) => seen,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&plain_error(&message));
+                return ExitCode::from(1);
+            }
         };
         for item in seen {
             let attrs = item
@@ -286,7 +476,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             payload.push(entry);
         }
         let mut text = String::new();
-        py_json(&Value::Array(payload), 0, &mut text);
+        py_json(&Value::Array(payload), 0, 0, &mut text);
         out_text(&text);
     }
 

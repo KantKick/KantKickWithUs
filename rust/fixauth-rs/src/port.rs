@@ -561,6 +561,17 @@ fn io_error_string(error: &std::io::Error, path: &str) -> String {
     }
     #[cfg(windows)]
     if error.raw_os_error() == Some(123) {
+        // Python's os.mkdir calls the relative name directly and reports a leading colon
+        // component as NotADirectoryError 267, while Rust returns 123 for the same path.
+        if path.starts_with(':')
+            && path.len() > 1
+            && !path.starts_with("::")
+            && path.matches(':').count() == 1
+        {
+            return format!(
+                "NotADirectoryError: [WinError 267] The directory name is invalid: '{path}'",
+            );
+        }
         if path.trim().is_empty() {
             return format!(
                 "FileNotFoundError: [WinError 3] The system cannot find the path specified: '{path}'"
@@ -568,6 +579,14 @@ fn io_error_string(error: &std::io::Error, path: &str) -> String {
         }
         return format!(
             "OSError: [WinError 123] The filename, directory name, or volume label syntax is incorrect: '{path}'"
+        );
+    }
+    #[cfg(windows)]
+    if error.raw_os_error() == Some(87) {
+        // A reserved device name (CON, NUL, ...) reaches Rust as ERROR_INVALID_PARAMETER;
+        // Python reports NotADirectoryError 267 for a directory made with that name.
+        return format!(
+            "NotADirectoryError: [WinError 267] The directory name is invalid: '{path}'"
         );
     }
     #[cfg(unix)]

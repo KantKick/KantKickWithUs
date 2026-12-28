@@ -469,7 +469,7 @@ fn run_steamless(
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use std::os::windows::process::CommandExt; // SPAWNS: runs Steamless.CLI.exe like the original
         command.creation_flags(0x0800_0000);
     }
     let mut child = command

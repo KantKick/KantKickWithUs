@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
-use super::common::{banner, fallback, note, out_line, out_text, py_json, warn};
+use super::common::{banner, error, note, out_line, out_text, py_json, warn};
+use super::fix::{show_help, unrecognized, usage_error};
 
 fn human(count: i64) -> String {
     let mut value = count.max(0) as f64;
@@ -130,10 +131,17 @@ fn dir_size(path: &str) -> i64 {
     total
 }
 
+fn port_error(message: &str) -> ExitCode {
+    error(message);
+    ExitCode::from(1)
+}
+
 pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut want_json = false;
     let mut paths = false;
     let mut app: Option<String> = None;
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -145,33 +153,48 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         match text.as_ref() {
             "--json" => want_json = true,
             "--paths" => paths = true,
-            "-h" | "--help" => return fallback(),
+            "-h" | "--help" => help = true,
             "--app" => {
                 let Some(value) = iter.next() else {
-                    return fallback();
+                    return usage_error(
+                        "library",
+                        "zaku library",
+                        "argument --app: expected one argument",
+                    );
                 };
                 app = Some(value.to_string_lossy().to_string());
             }
             other if other.starts_with("--app=") => {
                 app = Some(other["--app=".len()..].to_string());
             }
-            _ => return fallback(),
+            other => unknown.push(other.to_string()),
         }
     }
+
+    if help {
+        return show_help("library");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
+
+    banner(false);
 
     if let Some(ref raw) = app
         && raw.trim().parse::<i64>().is_err()
     {
-        return fallback();
+        error(&format!(
+            "ValueError: invalid literal for int() with base 10: '{}'",
+            raw.trim()
+        ));
+        return ExitCode::from(1);
     }
-
-    banner(false);
 
     if let Some(raw) = app {
         let wanted: i64 = raw.trim().parse().unwrap_or(0);
         let rows = match library_rs::port::history(wanted) {
             Ok(rows) => rows,
-            Err(_) => return fallback(),
+            Err(message) => return port_error(&message),
         };
         if rows.is_empty() {
             warn(&format!("nothing recorded for app {wanted}"));
@@ -182,7 +205,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             for item in &rows {
                 match to_dict(item) {
                     Some(row) => payload.push(row),
-                    None => return fallback(),
+                    None => return port_error("TypeError: bad Entry marker"),
                 }
             }
             let mut out = String::new();
@@ -192,7 +215,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         }
         for item in &rows {
             let Some(attrs) = entry_attrs(item) else {
-                return fallback();
+                return port_error("TypeError: bad Entry marker");
             };
             out_line(&library_line(attrs));
             if let Some(depots) = attrs.get("depots").and_then(Value::as_array) {
@@ -231,7 +254,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
 
     let latest = match library_rs::port::latest() {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => return port_error(&message),
     };
     let pairs: Vec<(i64, Value)> = match latest.get("$dict").and_then(Value::as_array) {
         Some(items) => items
@@ -244,18 +267,18 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
                 Some((pair[0].as_i64()?, pair[1].clone()))
             })
             .collect(),
-        None => return fallback(),
+        None => Vec::new(),
     };
 
     if paths {
         let mut payload = Vec::new();
         for (_, item) in &pairs {
             let Some(attrs) = entry_attrs(item) else {
-                return fallback();
+                return port_error("TypeError: bad Entry marker");
             };
             let mut row = match to_dict(item) {
                 Some(Value::Object(map)) => map,
-                _ => return fallback(),
+                _ => return port_error("TypeError: bad Entry marker"),
             };
             let dest = text(attrs, "dest");
             let exists = !dest.is_empty() && Path::new(&dest).is_dir();
@@ -281,7 +304,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         for (_, item) in &pairs {
             match to_dict(item) {
                 Some(row) => payload.push(row),
-                None => return fallback(),
+                None => return port_error("TypeError: bad Entry marker"),
             }
         }
         let mut out = String::new();
@@ -293,7 +316,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if pairs.is_empty() {
         let history = match library_rs::port::path() {
             Ok(path) => path,
-            Err(_) => return fallback(),
+            Err(message) => return port_error(&message),
         };
         note(
             false,
@@ -308,7 +331,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut sorted: Vec<(i64, &Map<String, Value>)> = Vec::new();
     for (appid, item) in &pairs {
         let Some(attrs) = entry_attrs(item) else {
-            return fallback();
+            return port_error("TypeError: bad Entry marker");
         };
         sorted.push((*appid, attrs));
     }

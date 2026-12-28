@@ -8,9 +8,9 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
+use super::appinfo::{arg_error, help_for};
 use super::common::{
-    banner, error, expand_user, fallback, home_dir, join_path, norm_path, note, out_text, py_json,
-    rule, warn,
+    banner, error, expand_user, home_dir, join_path, norm_path, note, out_text, py_json, rule, warn,
 };
 
 fn arg_text(arg: &OsString) -> String {
@@ -36,11 +36,13 @@ fn probe(matches: &ArgMatches) -> ExitCode {
         match text.as_ref() {
             "--json" => want_json = true,
             "--quiet" => quiet = true,
-            "-h" | "--help" => return fallback(),
-            other if other.starts_with('-') => return fallback(),
+            "-h" | "--help" => return help_for("probe"),
+            other if other.starts_with('-') => {
+                return arg_error("probe", &format!("unrecognized arguments: {other}"));
+            }
             other => {
                 if !folder.is_empty() {
-                    return fallback();
+                    return arg_error("probe", &format!("unrecognized arguments: {other}"));
                 }
                 folder = other.to_string();
             }
@@ -48,7 +50,7 @@ fn probe(matches: &ArgMatches) -> ExitCode {
     }
 
     if folder.is_empty() {
-        return fallback();
+        return arg_error("probe", "the following arguments are required: folder");
     }
 
     banner(quiet);
@@ -56,7 +58,10 @@ fn probe(matches: &ArgMatches) -> ExitCode {
 
     let found = match probe_rs::port::probe_folder(Value::String(folder.clone()), String::new()) {
         Ok(v) => v,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
 
     let attrs = found
@@ -208,7 +213,7 @@ fn take_value<'a, I: Iterator<Item = &'a OsString>>(
     iter.next().map(arg_text)
 }
 
-fn parse_common(matches: &ArgMatches) -> Option<Common> {
+fn parse_common(matches: &ArgMatches, command: &str) -> Result<Common, ExitCode> {
     let mut c = Common {
         library: String::new(),
         out: home_dir()
@@ -222,7 +227,7 @@ fn parse_common(matches: &ArgMatches) -> Option<Common> {
     while let Some(arg) = iter.next() {
         let text = arg_text(arg);
         if text == "-h" || text == "--help" {
-            return None;
+            return Err(help_for(command));
         }
         if text.starts_with('-') {
             let name = text.split('=').next().unwrap_or("");
@@ -231,18 +236,50 @@ fn parse_common(matches: &ArgMatches) -> Option<Common> {
                 "--quiet" => c.quiet = true,
                 "--json" => c.want_json = true,
                 "--allow-in-steam-library" => c.allow = true,
-                "--library" => c.library = take_value(&mut iter, inline.clone())?,
-                "--out" => c.out = take_value(&mut iter, inline.clone())?,
-                "--max-running" => {
-                    take_value(&mut iter, inline.clone())?;
+                "--library" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return Err(arg_error(
+                            command,
+                            "argument --library: expected one argument",
+                        ));
+                    };
+                    c.library = value;
                 }
-                _ => return None,
+                "--out" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return Err(arg_error(command, "argument --out: expected one argument"));
+                    };
+                    c.out = value;
+                }
+                "--max-running" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return Err(arg_error(
+                            command,
+                            "argument --max-running: expected one argument",
+                        ));
+                    };
+                    if value.trim().parse::<i64>().is_err() {
+                        return Err(arg_error(
+                            command,
+                            &format!("argument --max-running: invalid int value: '{value}'"),
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(arg_error(
+                        command,
+                        &format!("unrecognized arguments: {text}"),
+                    ));
+                }
             }
             continue;
         }
-        return None;
+        return Err(arg_error(
+            command,
+            &format!("unrecognized arguments: {text}"),
+        ));
     }
-    Some(c)
+    Ok(c)
 }
 
 fn library_root(c: &Common) -> Result<String, ExitCode> {
@@ -388,8 +425,9 @@ fn installed_to_dict(attrs: &Map<String, Value>) -> Value {
 }
 
 fn owned(matches: &ArgMatches) -> ExitCode {
-    let Some(c) = parse_common(matches) else {
-        return fallback();
+    let c = match parse_common(matches, "owned") {
+        Ok(c) => c,
+        Err(code) => return code,
     };
     banner(c.quiet);
     rule(c.quiet, "reading library");
@@ -406,7 +444,10 @@ fn owned(matches: &ArgMatches) -> ExitCode {
     }
     let installed = match probe_rs::port::read_installed(std::path::PathBuf::from(&steamapps)) {
         Ok(v) => v,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     if installed.is_empty() {
         warn(&format!("{steamapps} holds no readable app manifests"));
@@ -421,7 +462,8 @@ fn owned(matches: &ArgMatches) -> ExitCode {
     let mut incomplete: Vec<i64> = Vec::new();
     for item in &installed {
         let Some(attrs) = attrs_of(item) else {
-            return fallback();
+            error("a manifest could not be read");
+            return ExitCode::from(1);
         };
         let appid = int_of(attrs.get("appid"));
         let name = str_of(attrs.get("name"));
@@ -459,7 +501,10 @@ fn owned(matches: &ArgMatches) -> ExitCode {
     );
     let blank = match probe_rs::port::unreadable(installed.clone()) {
         Ok(v) => v,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     if !blank.is_empty() {
         let ids: Vec<String> = blank.iter().map(|a| a.to_string()).collect();
@@ -631,8 +676,9 @@ fn cached_rows(cached: &Value) -> Vec<(i64, Vec<String>)> {
 }
 
 fn harvest(matches: &ArgMatches) -> ExitCode {
-    let Some(c) = parse_common(matches) else {
-        return fallback();
+    let c = match parse_common(matches, "harvest") {
+        Ok(c) => c,
+        Err(code) => return code,
     };
     banner(c.quiet);
     rule(c.quiet, "reading library");
@@ -643,7 +689,10 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
     let steamapps = steamapps_path(&root);
     let installed = match probe_rs::port::read_installed(std::path::PathBuf::from(&steamapps)) {
         Ok(v) => v,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     if installed.is_empty() {
         error(&format!("no readable app manifests under {steamapps}"));
@@ -652,34 +701,45 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
 
     let home_path = match probe_rs::port::steam_root(std::path::PathBuf::from(&steamapps)) {
         Ok(path) => path,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     let home = norm_path(&home_path.to_string_lossy());
     let cached_value = match probe_rs::port::cached_manifest_paths(home_path) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     let cached = cached_rows(&cached_value);
 
     let mut pinned: Vec<(i64, String)> = Vec::new();
     for item in &installed {
         let Some(attrs) = attrs_of(item) else {
-            return fallback();
+            error("a manifest could not be read");
+            return ExitCode::from(1);
         };
         let appid = int_of(attrs.get("appid"));
         let lua = match probe_rs::port::find_stplugin(std::path::PathBuf::from(&home), appid) {
             Ok(Some(path)) => path,
             Ok(None) => continue,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+                return ExitCode::from(1);
+            }
         };
         let lua_text = norm_path(&lua.to_string_lossy());
         match luatools_rs::port::read_lua(Value::String(lua_text.clone()), 0) {
             Ok(_) => pinned.push((appid, lua_text)),
-            Err(error) => {
-                if error.starts_with("OSError") {
+            Err(err) => {
+                if err.starts_with("OSError") {
                     continue;
                 }
-                return fallback();
+                error(err.strip_prefix("SystemExit: ").unwrap_or(&err));
+                return ExitCode::from(1);
             }
         }
     }
@@ -710,7 +770,8 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
     let mut rows: Vec<Value> = Vec::new();
     for app in &installed {
         let Some(attrs) = attrs_of(app) else {
-            return fallback();
+            error("a manifest could not be read");
+            return ExitCode::from(1);
         };
         let appid = int_of(attrs.get("appid"));
         let name = str_of(attrs.get("name"));
@@ -817,9 +878,10 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
                         }
                     }
                 }
-                Err(error) => {
-                    if !error.starts_with("OSError") {
-                        return fallback();
+                Err(err) => {
+                    if !err.starts_with("OSError") {
+                        error(err.strip_prefix("SystemExit: ").unwrap_or(&err));
+                        return ExitCode::from(1);
                     }
                 }
             }
@@ -868,7 +930,10 @@ fn harvest(matches: &ArgMatches) -> ExitCode {
     }
     let blank = match probe_rs::port::unreadable(installed.clone()) {
         Ok(v) => v,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+            return ExitCode::from(1);
+        }
     };
     if !blank.is_empty() {
         warn(&format!(

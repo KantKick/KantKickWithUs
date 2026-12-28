@@ -7,8 +7,6 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(feature = "python-module")]
-use pyo3::prelude::*;
 use serde_json::{Value, json};
 
 const RYUU_KEY_ENV: &str = "ZY_RYUU_KEY";
@@ -22,31 +20,6 @@ pub enum ProviderInstance {
     Ryuu { key: String },
     Hubcap { key: String },
     Local,
-}
-
-#[cfg(feature = "python-module")]
-impl crate::pyconv::ToPy for ProviderInstance {
-    fn to_py(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let provider = py.import("provider")?;
-        match self {
-            ProviderInstance::Ryuu { key } => {
-                Ok(provider.getattr("Ryuu")?.call1((key.as_str(),))?.unbind())
-            }
-            ProviderInstance::Hubcap { key } => {
-                Ok(provider.getattr("Hubcap")?.call1((key.as_str(),))?.unbind())
-            }
-            ProviderInstance::Local => Ok(provider.getattr("Local")?.call0()?.unbind()),
-        }
-    }
-}
-
-#[cfg(not(feature = "python-module"))]
-impl crate::pyconv::ToPy for ProviderInstance {
-    fn to_py(&self, _py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
-        Err(pyo3::exceptions::PyRuntimeError::new_err(
-            "ProviderInstance needs the Python provider classes",
-        ))
-    }
 }
 
 /// Port of `get` (`provider.py:663`).

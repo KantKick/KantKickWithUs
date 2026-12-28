@@ -537,11 +537,7 @@ fn os_error_text(err: &std::io::Error, path: &str) -> (String, String) {
         ),
         5 | 13 | 32 => ("PermissionError", 13, "Permission denied".to_string()),
         21 => ("IsADirectoryError", 21, "Is a directory".to_string()),
-        123 => (
-            "OSError",
-            123,
-            "The filename, directory name, or volume label syntax is incorrect".to_string(),
-        ),
+        123 => ("OSError", 22, "Invalid argument".to_string()),
         _ => ("OSError", raw, err.to_string()),
     };
     (

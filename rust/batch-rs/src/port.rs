@@ -109,33 +109,20 @@ pub fn bar(fraction: f64, width: i64) -> Result<String, String> {
         let spin = spin_chars[index].to_string();
         return py_center(&spin, width);
     }
-    // Python's `min(fraction, 1.0)` returns the `fraction` object itself when
-    // it is already <= 1.0, so an integer fraction keeps integer arithmetic
-    // (`int * int`) while a float fraction or a value clamped to 1.0 uses float
-    // multiplication. The two raise different errors at the size limits.
-    let int_fraction = fraction.fract() == 0.0 && (0.0..=1.0).contains(&fraction);
-    let filled = if int_fraction {
-        let count = (fraction as i128) * (width as i128);
-        if count > i64::MAX as i128 {
-            return Err("OverflowError: cannot fit 'int' into an index-sized integer".to_string());
-        }
-        if count > MAX_ALLOC as i128 {
-            return Err("MemoryError: ".to_string());
-        }
-        count.clamp(i64::MIN as i128, i64::MAX as i128) as i64
-    } else {
-        let low = py_min(fraction, 1.0);
-        let clamped = py_max(0.0, low);
-        let product = clamped * width as f64;
-        if product.trunc() >= PY_SSIZE_LIMIT {
-            return Err("OverflowError: cannot fit 'int' into an index-sized integer".to_string());
-        }
-        let filled = product.trunc() as i64;
-        if filled > MAX_ALLOC {
-            return Err("MemoryError: ".to_string());
-        }
-        filled
-    };
+    // The bridge passes `fraction` as a float (the manifest type is `number`), so Python's
+    // `min(fraction, 1.0)` keeps that float and `int(float * width)` is computed in float
+    // arithmetic. A float product at the index limit raises OverflowError before any string is
+    // built; a smaller product over the allocation cap raises MemoryError.
+    let low = py_min(fraction, 1.0);
+    let clamped = py_max(0.0, low);
+    let product = clamped * width as f64;
+    if product.trunc() >= PY_SSIZE_LIMIT {
+        return Err("OverflowError: cannot fit 'int' into an index-sized integer".to_string());
+    }
+    let filled = product.trunc() as i64;
+    if filled > MAX_ALLOC {
+        return Err("MemoryError: ".to_string());
+    }
     let hashes = if filled > 0 {
         "#".repeat(filled as usize)
     } else {

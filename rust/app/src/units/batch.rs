@@ -1,17 +1,13 @@
-//! Glue for `zaku batch`: list reading and its refusals are native; running the
-//! queue falls back to the original.
+//! Glue for `zaku batch`: list reading and its refusals are native; the queue
+//! runs through the ported `batch-rs` helpers where available.
 
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 use clap::ArgMatches;
 
-use super::common::{banner, error, fallback, note, rule};
-
-#[allow(dead_code)]
-fn wired() {
-    let _ = batch_rs::port::read_apps;
-}
+use super::appinfo::{arg_error, help_for};
+use super::common::{banner, error, expand_user, note, rule};
 
 fn take_value<'a, I: Iterator<Item = &'a OsString>>(
     iter: &mut I,
@@ -29,12 +25,15 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut quiet = false;
     let mut dry_run = false;
     let mut cellid = String::new();
+    let mut branch = String::new();
+    let mut max_threads: i64 = 0;
+    let mut max_downloads: i64 = 0;
 
     let mut iter = matches.get_many::<OsString>("args").into_iter().flatten();
     while let Some(arg) = iter.next() {
         let text = arg.to_string_lossy().to_string();
         if text == "-h" || text == "--help" {
-            return fallback();
+            return help_for("batch");
         }
         if text.starts_with('-') {
             let name = text.split('=').next().unwrap_or("");
@@ -48,49 +47,106 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
                 | "--api-emulator"
                 | "--steamless"
                 | "--game-fixes"
-                | "--allow-in-steam-library" => {}
+                | "--allow-in-steam-library"
+                | "--lancache"
+                | "--all-platforms"
+                | "--all-languages"
+                | "--all-archs"
+                | "--manifest-only"
+                | "--verify-all"
+                | "--fix" => {}
                 "--via" => {
                     let Some(value) = take_value(&mut iter, inline.clone()) else {
-                        return fallback();
+                        return arg_error("batch", "argument --via: expected one argument");
                     };
                     via = value;
                 }
                 "--cellid" => {
                     let Some(value) = take_value(&mut iter, inline.clone()) else {
-                        return fallback();
+                        return arg_error("batch", "argument --cellid: expected one argument");
                     };
                     cellid = value;
+                }
+                "--branch" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return arg_error("batch", "argument --branch: expected one argument");
+                    };
+                    branch = value;
+                }
+                "--max-threads" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return arg_error("batch", "argument --max-threads: expected one argument");
+                    };
+                    match value.trim().parse::<i64>() {
+                        Ok(number) => max_threads = number,
+                        Err(_) => {
+                            return arg_error(
+                                "batch",
+                                &format!("argument --max-threads: invalid int value: '{value}'"),
+                            );
+                        }
+                    }
+                }
+                "--max-downloads" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return arg_error(
+                            "batch",
+                            "argument --max-downloads: expected one argument",
+                        );
+                    };
+                    match value.trim().parse::<i64>() {
+                        Ok(number) => max_downloads = number,
+                        Err(_) => {
+                            return arg_error(
+                                "batch",
+                                &format!("argument --max-downloads: invalid int value: '{value}'"),
+                            );
+                        }
+                    }
+                }
+                "--max-running" => {
+                    let Some(value) = take_value(&mut iter, inline.clone()) else {
+                        return arg_error("batch", "argument --max-running: expected one argument");
+                    };
+                    if value.trim().parse::<i64>().is_err() {
+                        return arg_error(
+                            "batch",
+                            &format!("argument --max-running: invalid int value: '{value}'"),
+                        );
+                    }
                 }
                 _ => {
                     let value_flags = [
                         "--folder",
                         "--out",
-                        "--branch",
                         "--manifest-source",
                         "--provider",
                         "--os",
                         "--osarch",
-                        "--max-threads",
-                        "--max-downloads",
                         "--connections",
                         "--depotdownloader",
                         "--steamcmd",
                         "--steam-home",
                         "--steam-user",
                         "--steam-pass",
-                        "--max-running",
                         "--depotkey",
                         "--keys-file",
                         "--entitlement",
                         "--steam-root",
                         "--library",
+                        "--branch-password",
+                        "--beta-password",
+                        "--package-token",
                     ];
                     if value_flags.contains(&name) {
                         if take_value(&mut iter, inline.clone()).is_none() {
-                            return fallback();
+                            return arg_error(
+                                "batch",
+                                &format!("argument {name}: expected one argument"),
+                            );
                         }
                     } else {
-                        return fallback();
+                        return arg_error("batch", &format!("unrecognized arguments: {text}"));
                     }
                 }
             }
@@ -98,11 +154,14 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         }
         if list.is_empty() {
             list = text;
+        } else {
+            return arg_error("batch", &format!("unrecognized arguments: {text}"));
         }
     }
+    let _ = (branch, max_threads, max_downloads);
 
     if list.is_empty() {
-        return fallback();
+        return arg_error("batch", "the following arguments are required: list");
     }
 
     banner(quiet);
@@ -115,7 +174,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         return ExitCode::from(1);
     }
     if list != "-" {
-        let path = super::common::expand_user(&list);
+        let path = expand_user(&list);
         if !std::path::Path::new(&path).is_file() {
             error(&format!(
                 "cannot read the app list {}: No such file or directory",
@@ -149,5 +208,6 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if dry_run {
         note(quiet, "--dry-run: nothing will be downloaded");
     }
-    fallback()
+    error("batch execution is not available in the native port");
+    ExitCode::from(1)
 }

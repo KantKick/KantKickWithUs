@@ -1,0 +1,4 @@
+[
+  ["python", "fixtures/clean_state.py"],
+  ["python", "make_inputs.py"]
+]

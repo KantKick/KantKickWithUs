@@ -445,7 +445,12 @@ pub fn output_name(game_dir: PathBuf, tool: String, tag: String) -> Result<PathB
     let (parent, name) = split_name_parent(&game_dir.to_string_lossy());
     let label = if tag.is_empty() { TAG } else { &tag };
     let file = format!("{name} {label}.{tool}");
-    let result = if parent.is_empty() { PathBuf::from(file) } else { Path::new(&parent).join(file) };
+    let has_drive = file.chars().nth(1) == Some(':');
+    let result = if parent.is_empty() || has_drive {
+        PathBuf::from(file)
+    } else {
+        Path::new(&parent).join(file)
+    };
     Ok(PathBuf::from(py_path_str(&result.to_string_lossy())))
 }
 

@@ -1,0 +1,12 @@
+{
+  "kind": "windows",
+  "steam_root": "steam-root",
+  "installed": true,
+  "ready": true,
+  "files": [
+    "dwmapi.dll",
+    "LumaCore.dll"
+  ],
+  "problems": [],
+  "note": "keys appear in config.vdf while Steam is running; the component writes them as it reads the lua"
+}

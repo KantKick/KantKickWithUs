@@ -13,7 +13,8 @@ use std::process::{Command, ExitCode, Stdio};
 use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
-use super::common::{banner, error, expand_user, fallback, note, out_text, py_json, rule};
+use super::common::{banner, error, expand_user, note, out_text, py_json, rule};
+use super::fix::{show_help, unrecognized, usage_error};
 
 const CANDIDATES_7Z: [&str; 2] = [
     r"C:\Program Files\7-Zip\7z.exe",
@@ -285,6 +286,7 @@ fn run_quiet_build(
     }
     let dest_text = dest.to_string_lossy().to_string();
     let mut command = if name == "rar" {
+        // SPAWNS: packs with WinRAR, as the original does
         let mut c = Command::new(&exe);
         c.arg("a")
             .arg("-r")
@@ -294,6 +296,7 @@ fn run_quiet_build(
             .arg(".\\");
         c
     } else {
+        // SPAWNS: packs with 7-Zip, as the original does
         let mut c = Command::new(&exe);
         c.arg("a").arg("-mx=5").arg("-y").arg(&dest_text).arg(".");
         c
@@ -336,6 +339,9 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut extras: Vec<String> = Vec::new();
     let mut games: Vec<String> = Vec::new();
     let mut upload = String::new();
+    let mut upload_token_arg = String::new();
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut iter = matches
         .get_many::<OsString>("args")
@@ -359,49 +365,114 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         } else if text == "--dry-run" {
             dry_run = true;
         } else if text == "-h" || text == "--help" {
-            return fallback();
+            help = true;
         } else if text == "--zip" || text.starts_with("--zip=") {
             match take("--zip") {
                 Some(value) => zip = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --zip: expected one argument",
+                    );
+                }
             }
         } else if text == "--format" || text.starts_with("--format=") {
             match take("--format") {
                 Some(value) => format = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --format: expected one argument",
+                    );
+                }
             }
         } else if text == "--tag" || text.starts_with("--tag=") {
             match take("--tag") {
                 Some(value) => tag = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --tag: expected one argument",
+                    );
+                }
             }
         } else if text == "--add" || text.starts_with("--add=") {
             match take("--add") {
                 Some(value) => extras.push(value),
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --add: expected one argument",
+                    );
+                }
             }
         } else if text == "--upload" || text.starts_with("--upload=") {
             match take("--upload") {
                 Some(value) => upload = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --upload: expected one argument",
+                    );
+                }
             }
         } else if text == "--upload-token" || text.starts_with("--upload-token=") {
-            if take("--upload-token").is_none() {
-                return fallback();
+            match take("--upload-token") {
+                Some(value) => upload_token_arg = value,
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --upload-token: expected one argument",
+                    );
+                }
             }
         } else if text == "--max-running" || text.starts_with("--max-running=") {
-            if take("--max-running").is_none() {
-                return fallback();
+            match take("--max-running") {
+                Some(value) => {
+                    if value.trim().parse::<i64>().is_err() {
+                        return usage_error(
+                            "archive",
+                            "zaku archive",
+                            &format!("argument --max-running: invalid int value: '{value}'"),
+                        );
+                    }
+                }
+                None => {
+                    return usage_error(
+                        "archive",
+                        "zaku archive",
+                        "argument --max-running: expected one argument",
+                    );
+                }
             }
         } else if text.starts_with('-') {
-            return fallback();
+            unknown.push(text);
         } else {
             games.push(text);
         }
     }
 
+    if help {
+        return show_help("archive");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
     if !matches!(format.as_str(), "" | "7z" | "rar") {
-        return fallback();
+        return usage_error(
+            "archive",
+            "zaku archive",
+            &format!(
+                "argument --format: invalid choice: '{}' (choose from , 7z, rar)",
+                format
+            ),
+        );
     }
     let games: Vec<String> = games.into_iter().filter(|g| !g.is_empty()).collect();
 
@@ -410,7 +481,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     if tools_list {
         let rows = match archive_rs::port::available() {
             Ok(rows) => rows,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&message);
+                return ExitCode::from(1);
+            }
         };
         rule(quiet, "archivers");
         for row in &rows {
@@ -439,11 +513,6 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             "nothing to pack. `zaku archive \"<game dir>\"`, or `--tools` to see which archivers are installed.",
         );
         return ExitCode::from(1);
-    }
-
-    // `--upload` needs `upload-rs`'s sender, which is not ported yet.
-    if !upload.is_empty() {
-        return fallback();
     }
 
     let mut code = 0u8;
@@ -505,7 +574,7 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
 
         if want_json {
             let mut doc = Map::new();
-            doc.insert("archive".to_string(), Value::String(archive));
+            doc.insert("archive".to_string(), Value::String(archive.clone()));
             doc.insert("tool".to_string(), Value::String(tool));
             doc.insert("files".to_string(), json!(files));
             doc.insert("bytes_in".to_string(), json!(bytes_in));
@@ -521,6 +590,30 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
                     commas(bytes_in)
                 ),
             );
+        }
+        if !upload.is_empty() && !dry_run && !archive.is_empty() {
+            let send_token = super::upload::upload_token(&upload_token_arg);
+            super::upload::warn_upload_keys(&upload, &send_token);
+            match super::upload::send(&archive, &upload, &send_token, false, quiet) {
+                Err(message) => {
+                    error(&format!("packed, but not uploaded: {message}"));
+                    code = 2;
+                }
+                Ok(sent) => {
+                    for row in &sent {
+                        let host = row.get("host").and_then(Value::as_str).unwrap_or_default();
+                        let ok = row.get("ok").and_then(Value::as_bool).unwrap_or(false);
+                        if ok {
+                            let url = row.get("url").and_then(Value::as_str).unwrap_or_default();
+                            note(quiet, &format!("{host}: {url}"));
+                        } else {
+                            let err = row.get("error").and_then(Value::as_str).unwrap_or_default();
+                            error(&format!("{host}: {err}"));
+                            code = 2;
+                        }
+                    }
+                }
+            }
         }
     }
 

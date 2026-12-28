@@ -299,11 +299,49 @@ fn zip_errno(path: &str) -> Option<String> {
     let drive = chars.len() >= 2 && chars[1] == ':' && chars[0].is_ascii_alphabetic();
     let colons = chars.iter().filter(|c| **c == ':').count();
     let braces = chars.iter().any(|c| matches!(c, '{' | '}'));
-    let bad = chars
-        .iter()
-        .any(|c| (*c < ' ' && !drive) || matches!(c, '<' | '>' | '"' | '|'))
-        || path == ":"
-        || (braces && colons >= 2);
+    // One colon with a name after it in a path part is an alternate data stream (`ns:key.pa`),
+    // which fails as missing; a trailing colon (`abc:`) or a second one (`aba:b:c`) is invalid.
+    // A leading `X:` is a drive prefix, not an alternate stream (`x:`, `a:b:c`).
+    let mut colon_bad = false;
+    let mut start = 0;
+    for end in 0..=chars.len() {
+        let split = end == chars.len() || matches!(chars[end], '/' | '\\');
+        if !split {
+            continue;
+        }
+        let seg = &chars[start..end];
+        let from = if start == 0 && seg.len() >= 2 && seg[0].is_ascii_alphabetic() && seg[1] == ':'
+        {
+            2
+        } else {
+            0
+        };
+        let rest = &seg[from..];
+        let count = rest.iter().filter(|c| **c == ':').count();
+        if count > 1 || (count == 1 && rest.last() == Some(&':')) {
+            colon_bad = true;
+            break;
+        }
+        start = end + 1;
+    }
+    let last_sep = chars.iter().rposition(|c| matches!(c, '/' | '\\'));
+    let mut leaf_bad = false;
+    let mut early_bad = false;
+    for (i, c) in chars.iter().enumerate() {
+        if (*c < ' ' && !drive) || matches!(c, '<' | '>' | '"' | '|') {
+            if last_sep.is_some_and(|sep| i < sep) {
+                early_bad = true;
+            } else {
+                leaf_bad = true;
+            }
+        }
+    }
+    // Windows checks the parent folder before an invalid leaf name, so a missing parent
+    // reports No such file where an existing one reports Invalid argument.
+    let parent_exists = Path::new(path)
+        .parent()
+        .is_none_or(|parent| parent.as_os_str().is_empty() || parent.is_dir());
+    let bad = early_bad || colon_bad || (braces && colons >= 2) || (leaf_bad && parent_exists);
     if bad {
         return Some("Invalid argument".into());
     }

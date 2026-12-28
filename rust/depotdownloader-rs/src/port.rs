@@ -576,8 +576,20 @@ pub struct VersionInfo {
     fork: bool,
     known: bool,
     flags: Vec<String>,
+    flags_text: Option<String>,
+    flags_bad: Option<&'static str>,
+    non_iterable_flags: Option<&'static str>,
+    construction_error: Option<String>,
     thread_flag: String,
     invalid_type: Option<&'static str>,
+}
+
+/// The error constructing `version` raises, before `build_argv` body runs in the original.
+pub fn validate_version(version: Option<&Value>) -> Result<(), String> {
+    match parse_version(version).construction_error {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
 }
 
 fn parse_version(value: Option<&Value>) -> VersionInfo {
@@ -586,6 +598,10 @@ fn parse_version(value: Option<&Value>) -> VersionInfo {
         fork: false,
         known: false,
         flags: Vec::new(),
+        flags_text: None,
+        flags_bad: None,
+        non_iterable_flags: None,
+        construction_error: None,
         thread_flag: String::new(),
         invalid_type: None,
     };
@@ -608,20 +624,48 @@ fn parse_version(value: Option<&Value>) -> VersionInfo {
         info.known = bool_of(v);
     }
     if let Some(flags) = attrs.get("flags") {
-        let items: &[Value] = match flags {
-            Value::Array(items) => items,
+        match flags {
+            Value::Array(items) => {
+                for item in items {
+                    info.flags.push(text_of(item));
+                }
+            }
             Value::Object(o) => match o.get("$set").or_else(|| o.get("$tuple")) {
-                Some(Value::Array(items)) => items,
-                _ => &[],
+                Some(Value::Array(items)) => {
+                    for item in items {
+                        info.flags.push(text_of(item));
+                    }
+                }
+                Some(_) => {}
+                None => {
+                    for key in o.keys() {
+                        info.flags.push(key.clone());
+                    }
+                }
             },
-            _ => &[],
-        };
-        for item in items {
-            info.flags.push(text_of(item));
+            Value::String(text) => {
+                info.flags_text = Some(text.clone());
+            }
+            other => {
+                if value_truthy(other) {
+                    info.flags_bad = Some(py_type_name(other));
+                }
+                if matches!(other, Value::Null | Value::Bool(_) | Value::Number(_)) {
+                    info.non_iterable_flags = Some(py_type_name(other));
+                }
+            }
         }
     }
     if let Some(v) = attrs.get("thread_flag") {
         info.thread_flag = text_of(v);
+    }
+    if info.thread_flag.is_empty()
+        && let Some(bad) = info.non_iterable_flags
+    {
+        info.construction_error = Some(format!(
+            "TypeError: argument of type '{bad}' is not a container or iterable"
+        ));
+        return info;
     }
     if info.thread_flag.is_empty() {
         if info.flags.iter().any(|f| f == "-max-downloads") {
@@ -633,11 +677,21 @@ fn parse_version(value: Option<&Value>) -> VersionInfo {
     info
 }
 
-fn version_supports(version: &VersionInfo, flag: &str) -> bool {
-    if !version.flags.is_empty() {
-        return version.flags.iter().any(|f| f == flag);
+fn version_supports(version: &VersionInfo, flag: &str) -> Result<bool, String> {
+    if let Some(bad) = version.flags_bad {
+        return Err(format!(
+            "TypeError: argument of type '{bad}' is not a container or iterable"
+        ));
     }
-    version.known && version.fork
+    if let Some(text) = &version.flags_text
+        && !text.is_empty()
+    {
+        return Ok(text.contains(flag));
+    }
+    if !version.flags.is_empty() {
+        return Ok(version.flags.iter().any(|f| f == flag));
+    }
+    Ok(version.known && version.fork)
 }
 
 fn looks_like_language(name: &str) -> bool {
@@ -800,6 +854,9 @@ pub fn build_argv(
     version: Option<Value>,
 ) -> Result<Vec<String>, String> {
     let version = parse_version(version.as_ref());
+    if let Some(error) = &version.construction_error {
+        return Err(error.clone());
+    }
     let (user, password) = match creds.as_ref() {
         None => read_credentials(),
         Some(value) if !value_truthy(value) => read_credentials(),
@@ -882,7 +939,7 @@ pub fn build_argv(
                 "AttributeError: '{bad_type}' object has no attribute 'supports_branch'"
             ));
         }
-        if version_supports(&version, "-branch") {
+        if version_supports(&version, "-branch")? {
             argv.push("-branch".to_string());
             argv.push(branch);
         }
@@ -893,7 +950,7 @@ pub fn build_argv(
                 "AttributeError: '{bad_type}' object has no attribute 'supports_branch'"
             ));
         }
-        if version_supports(&version, "-branch") {
+        if version_supports(&version, "-branch")? {
             argv.push("-language".to_string());
             argv.push(language);
         }
@@ -904,7 +961,7 @@ pub fn build_argv(
                 "AttributeError: '{bad_type}' object has no attribute 'supports_validate'"
             ));
         }
-        if version_supports(&version, "-validate") {
+        if version_supports(&version, "-validate")? {
             argv.push("-validate".to_string());
         } else {
             warn_py(
@@ -1923,7 +1980,7 @@ pub fn verify(
         _ => locate_any("")?,
     };
     let version = probe_version(Some(prefix.clone()));
-    if !version_supports(&version, "-validate") {
+    if !version_supports(&version, "-validate")? {
         crate::port::note_py(
             "this DepotDownloader build has no -validate; the only available check is the file count",
         );

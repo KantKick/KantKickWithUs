@@ -1,0 +1,51 @@
+{
+  "kind": "plan",
+  "raw": [
+    [
+      456,
+      789
+    ]
+  ],
+  "outcome": {
+    "appid": 123,
+    "name": "",
+    "ok": true,
+    "dest": "",
+    "package_source": "",
+    "files": 0,
+    "bytes_on_disk": 0,
+    "depots_ok": [],
+    "would_fetch": [
+      456
+    ],
+    "depots_failed": [],
+    "depots_blocked": [],
+    "depots_suspect": [],
+    "run_log": "",
+    "downloader_state_removed": false,
+    "cancelled": false,
+    "note": "dry run; nothing was downloaded",
+    "error": ""
+  }
+}
+{
+  "appid": 123,
+  "name": "",
+  "ok": true,
+  "dest": "",
+  "package_source": "",
+  "files": 0,
+  "bytes_on_disk": 0,
+  "depots_ok": [],
+  "would_fetch": [
+    456
+  ],
+  "depots_failed": [],
+  "depots_blocked": [],
+  "depots_suspect": [],
+  "run_log": "",
+  "downloader_state_removed": false,
+  "cancelled": false,
+  "note": "dry run; nothing was downloaded",
+  "error": ""
+}

@@ -1,0 +1,49 @@
+# Obligations whose recorded cases exercise them, bound by hand because the flag detector
+# cannot pair a flag declaration with a command (`_redability.py` reads sys.argv directly).
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--json"
+cases = ["cli:config-json", "cli:describe-lua-json", "cli:owned-lib-json"]
+reason = "recorded exit-0 cases pass --json to zaku config, describe and owned; the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--dry-run"
+cases = ["cli:app-dry", "cli:getraw-dry", "cli:fixapply-dry-json"]
+reason = "recorded exit-0 cases pass --dry-run to zaku app, getraw and fixapply; the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--library"
+cases = ["cli:owned-lib", "cli:harvest-lib"]
+reason = "recorded exit-0 cases pass --library to zaku owned and harvest; the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--provider"
+cases = ["cli:plan-local-missing-json"]
+reason = "the recorded exit-0 plan case passes --provider; the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--quiet"
+cases = ["cli:describe-lua-quiet", "cli:owned-lib-quiet"]
+reason = "recorded exit-0 cases pass --quiet to zaku describe and owned; the native front door reads the flag"
+
+# The same option is declared in a second parser parent (the evidence ledger lists it as `~2`).
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--json~2"
+cases = ["cli:config-json", "cli:describe-lua-json", "cli:owned-lib-json"]
+reason = "second declaration of --json in the zaku parser parents; the recorded exit-0 cases pass --json and the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--dry-run~2"
+cases = ["cli:app-dry", "cli:getraw-dry", "cli:fixapply-dry-json"]
+reason = "second declaration of --dry-run in the zaku parser parents; the recorded exit-0 cases pass --dry-run and the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--library~2"
+cases = ["cli:owned-lib", "cli:harvest-lib"]
+reason = "second declaration of --library in the zaku parser parents; the recorded exit-0 cases pass --library and the native front door reads the flag"
+
+[[bind]]
+obligation = "flag:zakuro_cli.py#--quiet~2"
+cases = ["cli:describe-lua-quiet", "cli:owned-lib-quiet"]
+reason = "second declaration of --quiet in the zaku parser parents; the recorded exit-0 cases pass --quiet and the native front door reads the flag"

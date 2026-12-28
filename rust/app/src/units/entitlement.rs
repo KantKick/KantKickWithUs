@@ -6,44 +6,107 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::Value;
 
-use super::common::{banner, note, out_text, py_json, rule, warn};
+use super::appinfo::{arg_error, help_for};
+use super::common::{banner, error, note, out_text, py_json, warn};
 
 pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut action = "status".to_string();
+    let mut have_action = false;
     let mut force = false;
     let mut want_json = false;
     let mut quiet = false;
 
-    let iter = matches.get_many::<OsString>("args").into_iter().flatten();
-    for arg in iter {
-        let text = arg.to_string_lossy();
-        match text.as_ref() {
-            "status" | "install" | "remove" => action = text.to_string(),
+    let mut iter = matches
+        .get_many::<OsString>("args")
+        .into_iter()
+        .flatten()
+        .peekable();
+    while let Some(arg) = iter.next() {
+        let text = arg.to_string_lossy().to_string();
+        match text.as_str() {
+            "status" | "install" | "remove" => {
+                if have_action {
+                    return arg_error("entitlement", &format!("unrecognized arguments: {text}"));
+                }
+                have_action = true;
+                action = text;
+            }
             "--force" => force = true,
             "--json" => want_json = true,
             "--quiet" => quiet = true,
-            "-h" | "--help" => return super::common::fallback(),
-            other if other.starts_with("--steam-root") => {}
-            other if other.starts_with('-') => return super::common::fallback(),
-            _ => return super::common::fallback(),
+            "-h" | "--help" => return help_for("entitlement"),
+            "--steam-root" => {
+                if iter.next().is_none() {
+                    return arg_error(
+                        "entitlement",
+                        "argument --steam-root: expected one argument",
+                    );
+                }
+            }
+            other if other.starts_with("--steam-root=") => {}
+            "--max-running" => {
+                let Some(value) = iter.next() else {
+                    return arg_error(
+                        "entitlement",
+                        "argument --max-running: expected one argument",
+                    );
+                };
+                if value.to_string_lossy().trim().parse::<i64>().is_err() {
+                    return arg_error(
+                        "entitlement",
+                        &format!(
+                            "argument --max-running: invalid int value: '{}'",
+                            value.to_string_lossy().trim()
+                        ),
+                    );
+                }
+            }
+            other if other.starts_with("--max-running=") => {
+                let value = &other["--max-running=".len()..];
+                if value.trim().parse::<i64>().is_err() {
+                    return arg_error(
+                        "entitlement",
+                        &format!("argument --max-running: invalid int value: '{value}'"),
+                    );
+                }
+            }
+            other if other.starts_with('-') => {
+                return arg_error("entitlement", &format!("unrecognized arguments: {other}"));
+            }
+            other => {
+                return arg_error(
+                    "entitlement",
+                    &format!(
+                        "argument action: invalid choice: '{other}' (choose from 'status', 'install', 'remove')"
+                    ),
+                );
+            }
         }
     }
 
     banner(quiet);
-    rule(quiet, "entitlement");
 
     let status = match action.as_str() {
         "install" => match entitlement_rs::port::install(force) {
             Ok(v) => v,
-            Err(_) => return super::common::fallback(),
+            Err(message) => {
+                error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+                return ExitCode::from(1);
+            }
         },
         "remove" => match entitlement_rs::port::remove() {
             Ok(v) => v,
-            Err(_) => return super::common::fallback(),
+            Err(message) => {
+                error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+                return ExitCode::from(1);
+            }
         },
         _ => match entitlement_rs::port::status() {
             Ok(v) => v,
-            Err(_) => return super::common::fallback(),
+            Err(message) => {
+                error(message.strip_prefix("SystemExit: ").unwrap_or(&message));
+                return ExitCode::from(1);
+            }
         },
     };
 

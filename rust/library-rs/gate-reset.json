@@ -1,0 +1,3 @@
+[
+  ["python", "-c", "import shutil; shutil.copyfile('fixtures/seed_library.jsonl', 'fixtures/data/library.jsonl')"]
+]

@@ -1,0 +1,7 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- resolving -------------------------------------------------
+  .. -- app info --------------------------------------------------
+  .. asking steam for app info on 123 as anonymous
+  .. steamcmd not found. Looked in: rec-home[..].local[..]share[..]zakuro-cli[..]steamcmd[..]steamcmd.exe, rec-home[..].local[..]share[..]zakuro-cli[..]steamcmd[..]windows[..]steamcmd.exe, rec-home[..].steam[..]steamcmd[..]steamcmd.exe. Install it (`zaku steamcmd install`), or point --steamcmd [..] ZC_STEAMCMD at one.
+  !! no app info; going straight to app_update
+  .. --dry-run: stopping before the download

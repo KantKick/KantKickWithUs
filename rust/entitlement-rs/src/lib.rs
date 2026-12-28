@@ -1,340 +1,8 @@
-//! Python bindings for `entitlement.py`: generated from the signatures in `port.rs` by rust-anything.
-//! Regenerate with `rust-anything refresh` after changing them.
-
 #![allow(clippy::too_many_arguments)]
-// Without the module (a front door links the crate as a plain library) nothing calls these.
-#![cfg_attr(not(feature = "python-module"), allow(dead_code, unused_imports))]
-
-use pyo3::prelude::*;
-
-pub mod js;
 pub mod port;
 
-/// rusty_alloc: faster than the system allocator per call, and batches on all cores do
-/// not serialize on it.
-#[cfg(feature = "global-allocator")]
-#[global_allocator]
-static GLOBAL: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
-
-pub mod pyconv;
-pub mod pynum;
-
-#[allow(unused_imports)]
-use pynum::Num;
-
-fn encoded_error(message: &str) -> Option<PyErr> {
-    let value: serde_json::Value = serde_json::from_str(message).ok()?;
-    let error = value.get("$error")?;
-    let kind = error.get("type")?.as_str()?;
-    let encoded = error.get("message")?;
-    Python::attach(|py| {
-        use pyo3::types::{PyList, PyString, PyType};
-
-        const ORIGINAL_PACKAGES: &[&str] = &["entitlement"];
-        let (marker, inner) = encoded.as_object()?.iter().next()?;
-        let points = match marker.as_str() {
-            "$utf16" => inner
-                .as_array()?
-                .iter()
-                .map(|unit| {
-                    let unit = unit.as_u64()?;
-                    (unit <= u16::MAX as u64).then_some(unit as u32)
-                })
-                .collect::<Option<Vec<_>>>()?,
-            "$codepoints" => inner
-                .as_array()?
-                .iter()
-                .map(|point| {
-                    let point = point.as_u64()?;
-                    (point <= 0x10FFFF).then_some(point as u32)
-                })
-                .collect::<Option<Vec<_>>>()?,
-            _ => return None,
-        };
-        let builtins = py.import("builtins").ok()?;
-        let chr = builtins.getattr("chr").ok()?;
-        let chars = PyList::empty(py);
-        for point in points {
-            chars.append(chr.call1((point,)).ok()?).ok()?;
-        }
-        let text = PyString::new(py, "").call_method1("join", (chars,)).ok()?;
-        let (module, name) = kind.rsplit_once('.').unwrap_or(("builtins", kind));
-        let target = if module == "builtins" {
-            builtins.into_any()
-        } else {
-            let loaded = py.import("sys").ok()?.getattr("modules").ok()?;
-            let top = module.split('.').next().unwrap_or(module);
-            match loaded.get_item(module) {
-                Ok(module) => module,
-                Err(_) if ORIGINAL_PACKAGES.contains(&top) => py.import(module).ok()?.into_any(),
-                Err(_) => return None,
-            }
-        };
-        let class = target.getattr(name).ok()?.cast_into::<PyType>().ok()?;
-        if !class
-            .is_subclass_of::<pyo3::exceptions::PyException>()
-            .ok()?
-        {
-            return None;
-        }
-        let value = if kind == "KeyError" {
-            let key = py
-                .import("ast")
-                .ok()?
-                .call_method1("literal_eval", (&text,))
-                .ok()?;
-            class.call1((key,)).ok()?
-        } else {
-            match class.call1((&text,)) {
-                Ok(value) if value.is_instance(&class).ok()? => value,
-                _ => {
-                    let value = class.call_method1("__new__", (&class, &text)).ok()?;
-                    if !value.is_instance(&class).ok()? {
-                        return None;
-                    }
-                    py.import("builtins")
-                        .ok()?
-                        .getattr("BaseException")
-                        .ok()?
-                        .getattr("args")
-                        .ok()?
-                        .call_method1("__set__", (&value, (&text,)))
-                        .ok()?;
-                    value
-                }
-            }
-        };
-        Some(PyErr::from_value(value))
-    })
-}
-
-fn error(message: String) -> PyErr {
-    if let Some(error) = encoded_error(&message) {
-        return error;
-    }
-    use pyo3::exceptions as e;
-    const ORIGINAL_PACKAGES: &[&str] = &["entitlement"];
-    /// The subclass that prints the message, made once per original class and kept, so every raise
-    /// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
-    /// name up and finds the original.
-    fn printing<'py>(
-        py: Python<'py>,
-        class: &Bound<'py, pyo3::types::PyType>,
-        base_str: &Bound<'py, PyAny>,
-    ) -> Option<Bound<'py, pyo3::types::PyType>> {
-        static MADE: pyo3::sync::PyOnceLock<Py<pyo3::types::PyDict>> =
-            pyo3::sync::PyOnceLock::new();
-        let made = MADE
-            .get_or_init(py, || pyo3::types::PyDict::new(py).unbind())
-            .bind(py);
-        if let Ok(Some(found)) = made.get_item(class) {
-            return found.cast_into().ok();
-        }
-        let attrs = pyo3::types::PyDict::new(py);
-        attrs.set_item("__str__", base_str).ok()?;
-        for key in ["__module__", "__qualname__", "__doc__"] {
-            attrs.set_item(key, class.getattr(key).ok()?).ok()?;
-        }
-        static REDUCE: pyo3::sync::PyOnceLock<Option<Py<PyAny>>> = pyo3::sync::PyOnceLock::new();
-        let reduce = REDUCE.get_or_init(py, || {
-            let rebuild = NATIVE.get(py)?.bind(py).getattr("_unpickled_error").ok()?;
-            let globals = pyo3::types::PyDict::new(py);
-            py.run(
-                cr"
-def make(rebuild):
-    def __reduce__(self):
-        kind = f'{type(self).__module__}.{type(self).__name__}'
-        state = getattr(self, '__dict__', None)
-        return (rebuild, (kind, str(self)), state) if state else (rebuild, (kind, str(self)))
-    return __reduce__
-",
-                Some(&globals),
-                None,
-            )
-            .ok()?;
-            Some(
-                globals
-                    .get_item("make")
-                    .ok()??
-                    .call1((rebuild,))
-                    .ok()?
-                    .unbind(),
-            )
-        });
-        if let Some(reduce) = reduce {
-            attrs.set_item("__reduce__", reduce.bind(py)).ok()?;
-        }
-        let built = py
-            .import("builtins")
-            .ok()?
-            .getattr("type")
-            .ok()?
-            .call1((class.name().ok()?, (class,), attrs))
-            .ok()?;
-        let kept = made
-            .call_method1("setdefault", (class, &built))
-            .unwrap_or(built);
-        kept.cast_into().ok()
-    }
-    /// The class made without running its `__init__`, for a constructor that takes other arguments
-    /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
-    /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
-    /// the same name and module that prints the message, so `except` on the class still catches it.
-    fn without_init<'py>(
-        py: Python<'py>,
-        class: &Bound<'py, pyo3::types::PyType>,
-        text: &str,
-    ) -> Option<Bound<'py, PyAny>> {
-        let builtins = py.import("builtins").ok()?;
-        let base_str = builtins
-            .getattr("BaseException")
-            .ok()?
-            .getattr("__str__")
-            .ok()?;
-        let target = if class.getattr("__str__").ok()?.is(&base_str) {
-            class.clone()
-        } else {
-            printing(py, class, &base_str)?
-        };
-        let value = target.call_method1("__new__", (&target, text)).ok()?;
-        // A `__new__` of the class's own may hand back another object: leave that one alone.
-        if !value.is_instance(class).ok()? {
-            return None;
-        }
-        // It may also drop its arguments: the message goes in `args` either way, through
-        // `BaseException.args` itself, since the class may override `__setattr__`.
-        builtins
-            .getattr("BaseException")
-            .ok()?
-            .getattr("args")
-            .ok()?
-            .call_method1("__set__", (&value, (text,)))
-            .ok()?;
-        Some(value)
-    }
-    /// `Err("Kind: text")` for a `Kind` the match below does not know: a built-in exception's name or
-    /// `package.module.Class`, called with the text, or made without its `__init__` when that takes
-    /// other arguments. None when it names no `Exception` subclass or no instance can be made.
-    fn named_error(kind: &str, text: &str) -> Option<PyErr> {
-        Python::attach(|py| {
-            // Each dotted part must be a Python identifier, by Python's own rules (`str.isidentifier`).
-            let identifier = |part: &str| {
-                pyo3::types::PyString::new(py, part)
-                    .call_method0("isidentifier")
-                    .and_then(|ok| ok.extract::<bool>())
-                    .unwrap_or(false)
-            };
-            if !kind.split('.').all(identifier) {
-                return None;
-            }
-            let (module, name) = kind.rsplit_once('.').unwrap_or(("builtins", kind));
-            let target_mod = if module == "builtins" {
-                py.import("builtins").ok()?.into_any()
-            } else {
-                let sys_modules = py.import("sys").ok()?.getattr("modules").ok()?;
-                let top = module.split('.').next().unwrap_or(module);
-                match sys_modules.get_item(module) {
-                    Ok(loaded) => loaded,
-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) => {
-                        py.import(module).ok()?.into_any()
-                    }
-                    Err(_) => return None,
-                }
-            };
-            let class = target_mod.getattr(name).ok()?;
-            let class = class.cast_into::<pyo3::types::PyType>().ok()?;
-            if !class
-                .is_subclass_of::<pyo3::exceptions::PyException>()
-                .ok()?
-            {
-                return None;
-            }
-            let value = match class.call1((text,)) {
-                Ok(value) if value.is_instance(&class).ok()? => value,
-                _ => without_init(py, &class, text)?,
-            };
-            Some(PyErr::from_value(value))
-        })
-    }
-    let (kind, text) = message.split_once(": ").unwrap_or(("", message.as_str()));
-    let text = text.to_string();
-    match kind {
-        "TypeError" => e::PyTypeError::new_err(text),
-        "KeyError" => key_error(text),
-        "IndexError" => e::PyIndexError::new_err(text),
-        "OverflowError" => e::PyOverflowError::new_err(text),
-        "ZeroDivisionError" => e::PyZeroDivisionError::new_err(text),
-        "AttributeError" => e::PyAttributeError::new_err(text),
-        "RuntimeError" => e::PyRuntimeError::new_err(text),
-        "NotImplementedError" => e::PyNotImplementedError::new_err(text),
-        "LookupError" => e::PyLookupError::new_err(text),
-        "ArithmeticError" => e::PyArithmeticError::new_err(text),
-        "UnicodeError" => e::PyUnicodeError::new_err(text),
-        "ValueError" => e::PyValueError::new_err(text),
-        _ => named_error(kind, &text).unwrap_or_else(|| e::PyValueError::new_err(message)),
-    }
-}
-
-fn key_error(text: String) -> PyErr {
-    if text.is_empty() {
-        return pyo3::exceptions::PyKeyError::new_err(());
-    }
-    let key = Python::attach(|py| {
-        let literal = py
-            .import("ast")
-            .ok()?
-            .call_method1("literal_eval", (&text,))
-            .ok()
-            .filter(|key| {
-                key.repr()
-                    .and_then(|r| r.extract::<String>())
-                    .is_ok_and(|r| r == text)
-            });
-        if let Some(key) = literal {
-            return Some(key.unbind());
-        }
-        static PRINTED: pyo3::sync::PyOnceLock<Option<Py<PyAny>>> = pyo3::sync::PyOnceLock::new();
-        let printed = PRINTED.get_or_init(py, || {
-            let globals = pyo3::types::PyDict::new(py);
-            py.run(
-                cr"
-class KeyText(str):
-    __slots__ = ()
-    def __repr__(self):
-        return str.__str__(self)
-    def __reduce__(self):
-        return (str, (str.__str__(self),))
-",
-                Some(&globals),
-                None,
-            )
-            .ok()?;
-            Some(globals.get_item("KeyText").ok()??.unbind())
-        });
-        Some(printed.as_ref()?.bind(py).call1((&text,)).ok()?.unbind())
-    });
-    match key {
-        Some(key) => pyo3::exceptions::PyKeyError::new_err((key,)),
-        None => pyo3::exceptions::PyKeyError::new_err(text),
-    }
-}
-
-/// The native module, kept so `error()` can name `_unpickled_error` for pickle.
-static NATIVE: pyo3::sync::PyOnceLock<Py<PyModule>> = pyo3::sync::PyOnceLock::new();
-
-/// What unpickling (or copying) an error of an original class calls: the error `error()` raises
-/// for `kind: text`.
-#[pyfunction]
-#[pyo3(name = "_unpickled_error")]
-fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
-    error(format!("{kind}: {text}"))
-        .value(py)
-        .clone()
-        .into_any()
-        .unbind()
-}
-
 pub mod support {
+    #[cfg(feature = "python-module")]
     use pyo3::prelude::*;
     use serde_json::{Map, Value, json};
     use std::path::Path;
@@ -446,6 +114,7 @@ pub mod support {
         }
     }
 
+    #[cfg(feature = "python-module")]
     fn py_exc_message(e: &PyErr) -> String {
         Python::attach(|py| {
             e.value(py)
@@ -455,6 +124,7 @@ pub mod support {
         })
     }
 
+    #[cfg(feature = "python-module")]
     pub fn read_text_replace(path: &str) -> Result<String, String> {
         Python::attach(|py| -> PyResult<String> {
             let kwargs = pyo3::types::PyDict::new(py);
@@ -471,6 +141,16 @@ pub mod support {
         .map_err(|e| py_exc_message(&e))
     }
 
+    #[cfg(not(feature = "python-module"))]
+    pub fn read_text_replace(path: &str) -> Result<String, String> {
+        let bytes = std::fs::read(path).map_err(|e| plain_io_error(&e, path))?;
+        let text = String::from_utf8_lossy(&bytes)
+            .replace("\r\n", "\n")
+            .replace('\r', "\n");
+        Ok(text)
+    }
+
+    #[cfg(feature = "python-module")]
     pub fn read_bytes(path: &str) -> Result<Vec<u8>, String> {
         Python::attach(|py| -> PyResult<Vec<u8>> {
             py.import("pathlib")?
@@ -482,6 +162,12 @@ pub mod support {
         .map_err(|e| py_exc_message(&e))
     }
 
+    #[cfg(not(feature = "python-module"))]
+    pub fn read_bytes(path: &str) -> Result<Vec<u8>, String> {
+        std::fs::read(path).map_err(|e| plain_io_error(&e, path))
+    }
+
+    #[cfg(feature = "python-module")]
     pub fn write_bytes(path: &str, data: &[u8]) -> Result<(), String> {
         Python::attach(|py| -> PyResult<()> {
             let bytes = pyo3::types::PyBytes::new(py, data);
@@ -494,6 +180,12 @@ pub mod support {
         .map_err(|e| py_exc_message(&e))
     }
 
+    #[cfg(not(feature = "python-module"))]
+    pub fn write_bytes(path: &str, data: &[u8]) -> Result<(), String> {
+        std::fs::write(path, data).map_err(|e| plain_io_error(&e, path))
+    }
+
+    #[cfg(feature = "python-module")]
     pub fn makedirs(path: &str) -> Result<(), String> {
         Python::attach(|py| -> PyResult<()> {
             let kwargs = pyo3::types::PyDict::new(py);
@@ -508,12 +200,42 @@ pub mod support {
         .map_err(|e| py_exc_message(&e))
     }
 
+    #[cfg(not(feature = "python-module"))]
+    pub fn makedirs(path: &str) -> Result<(), String> {
+        std::fs::create_dir_all(path).map_err(|e| plain_io_error(&e, path))
+    }
+
+    #[cfg(feature = "python-module")]
     pub fn copy2(src: &str, dst: &str) -> Result<(), String> {
         Python::attach(|py| -> PyResult<()> {
             py.import("shutil")?.call_method1("copy2", (src, dst))?;
             Ok(())
         })
         .map_err(|e| py_exc_message(&e))
+    }
+
+    #[cfg(not(feature = "python-module"))]
+    pub fn copy2(src: &str, dst: &str) -> Result<(), String> {
+        std::fs::copy(src, dst).map(|_| ()).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                plain_io_error(&e, src)
+            } else {
+                plain_io_error(&e, dst)
+            }
+        })
+    }
+
+    #[cfg(not(feature = "python-module"))]
+    fn plain_io_error(error: &std::io::Error, path: &str) -> String {
+        let (errno, name) = match error.raw_os_error() {
+            Some(2) => (2, "No such file or directory"),
+            Some(13) => (13, "Permission denied"),
+            Some(17) => (17, "File exists"),
+            Some(20) => (20, "Not a directory"),
+            Some(22) => (22, "Invalid argument"),
+            _ => return error.to_string(),
+        };
+        format!("[Errno {errno}] {name}: '{path}'")
     }
 
     pub fn py_normalize(path: &str) -> String {
@@ -1146,296 +868,4 @@ pub mod support {
             ("attrs".into(), Value::Object(attrs)),
         ]))
     }
-}
-
-mod py_str {
-    use pyo3::prelude::*;
-    use pyo3::types::PyString;
-
-    fn lone(obj: &Bound<'_, PyAny>) -> bool {
-        obj.is_instance_of::<PyString>() && obj.extract::<String>().is_err()
-    }
-
-    fn refused(name: &str) -> PyErr {
-        pyo3::exceptions::PyTypeError::new_err(format!(
-            "argument '{name}': str holds a lone surrogate, which a Rust String cannot hold"
-        ))
-    }
-
-    #[allow(dead_code)]
-    fn one(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
-        obj.extract::<String>()
-            .map_err(|e| if lone(obj) { refused(name) } else { e })
-    }
-
-    #[allow(dead_code)]
-    fn optional(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<String>> {
-        if obj.is_none() {
-            Ok(None)
-        } else {
-            one(obj, name).map(Some)
-        }
-    }
-
-    #[allow(dead_code)]
-    fn list(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Vec<String>> {
-        obj.extract::<Vec<String>>().map_err(|e| {
-            let holds_lone = !obj.is_instance_of::<PyString>()
-                && obj
-                    .try_iter()
-                    .is_ok_and(|items| items.flatten().any(|x| lone(&x)));
-            if holds_lone { refused(name) } else { e }
-        })
-    }
-
-    pub fn one_steam_root(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "steam_root")
-    }
-}
-
-fn to_py_object(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>> {
-    use pyo3::types::{PyDict, PyList};
-    if let serde_json::Value::Array(items) = value {
-        let list = PyList::empty(py);
-        for item in items {
-            list.append(to_py_object(py, item)?)?;
-        }
-        return Ok(list.unbind().into_any());
-    }
-    if let Some(map) = value.as_object()
-        && map.len() == 2
-        && map.get("$object").and_then(|v| v.as_str()) == Some("Status")
-        && let Some(attrs) = map.get("attrs").and_then(|v| v.as_object())
-    {
-        let kwargs = PyDict::new(py);
-        for (key, item) in attrs {
-            kwargs.set_item(key, to_py_object(py, item)?)?;
-        }
-        let class = py.import("entitlement")?.getattr("Status")?;
-        return Ok(class.call((), Some(&kwargs))?.unbind());
-    }
-    crate::pyconv::ToPy::into_py(value.clone(), py)
-}
-
-fn platform_kind_inner() -> Result<String, String> {
-    let out = port::platform_kind()?;
-    Ok(out)
-}
-
-/// `platform_kind`.
-#[pyfunction]
-#[pyo3(name = "platform_kind", signature = ())]
-fn platform_kind_py() -> PyResult<String> {
-    platform_kind_inner().map_err(crate::error)
-}
-
-fn steam_roots_inner() -> Result<Vec<std::path::PathBuf>, String> {
-    let out = port::steam_roots()?;
-    Ok(out)
-}
-
-/// `steam_roots`.
-#[pyfunction]
-#[pyo3(name = "steam_roots", signature = ())]
-fn steam_roots_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    steam_roots_inner()
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn find_steam_root_inner() -> Result<Option<std::path::PathBuf>, String> {
-    let out = port::find_steam_root()?;
-    Ok(out)
-}
-
-/// `find_steam_root`.
-#[pyfunction]
-#[pyo3(name = "find_steam_root", signature = ())]
-fn find_steam_root_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    find_steam_root_inner()
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn config_vdf_inner(steam_root: Bound<'_, PyAny>) -> Result<std::path::PathBuf, String> {
-    let steam_root: std::path::PathBuf = crate::pyconv::FromPy::from_py(&steam_root)?;
-    let out = port::config_vdf(steam_root)?;
-    Ok(out)
-}
-
-/// `config_vdf`.
-#[pyfunction]
-#[pyo3(name = "config_vdf", signature = (steam_root))]
-fn config_vdf_py(py: Python<'_>, steam_root: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    config_vdf_inner(steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn stplug_in_inner(steam_root: Bound<'_, PyAny>) -> Result<std::path::PathBuf, String> {
-    let steam_root: std::path::PathBuf = crate::pyconv::FromPy::from_py(&steam_root)?;
-    let out = port::stplug_in(steam_root)?;
-    Ok(out)
-}
-
-/// `stplug_in`.
-#[pyfunction]
-#[pyo3(name = "stplug_in", signature = (steam_root))]
-fn stplug_in_py(py: Python<'_>, steam_root: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    stplug_in_inner(steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn write_stplug_in_inner(
-    package: Bound<'_, PyAny>,
-    steam_root: Bound<'_, PyAny>,
-) -> Result<std::path::PathBuf, String> {
-    let package: serde_json::Value = crate::pyconv::FromPy::from_py(&package)?;
-    let steam_root: std::path::PathBuf = crate::pyconv::FromPy::from_py(&steam_root)?;
-    let out = port::write_stplug_in(package, steam_root)?;
-    Ok(out)
-}
-
-/// `write_stplug_in`.
-#[pyfunction]
-#[pyo3(name = "write_stplug_in", signature = (package, steam_root))]
-fn write_stplug_in_py(
-    py: Python<'_>,
-    package: Bound<'_, PyAny>,
-    steam_root: Bound<'_, PyAny>,
-) -> PyResult<Py<PyAny>> {
-    write_stplug_in_inner(package, steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn depot_key_slots_inner(steam_root: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let steam_root: std::path::PathBuf = crate::pyconv::FromPy::from_py(&steam_root)?;
-    let out = port::depot_key_slots(steam_root)?;
-    Ok(out)
-}
-
-/// `depot_key_slots`.
-#[pyfunction]
-#[pyo3(name = "depot_key_slots", signature = (steam_root))]
-fn depot_key_slots_py(py: Python<'_>, steam_root: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    depot_key_slots_inner(steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn existing_keys_inner(steam_root: Bound<'_, PyAny>) -> Result<serde_json::Value, String> {
-    let steam_root: std::path::PathBuf = crate::pyconv::FromPy::from_py(&steam_root)?;
-    let out = port::existing_keys(steam_root)?;
-    Ok(out)
-}
-
-/// `existing_keys`.
-#[pyfunction]
-#[pyo3(name = "existing_keys", signature = (steam_root))]
-fn existing_keys_py(py: Python<'_>, steam_root: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    existing_keys_inner(steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn status_inner() -> Result<serde_json::Value, String> {
-    let out = port::status()?;
-    Ok(out)
-}
-
-/// `status`.
-#[pyfunction]
-#[pyo3(name = "status", signature = ())]
-fn status_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    status_inner()
-        .map_err(crate::error)
-        .and_then(|v| to_py_object(py, &v))
-}
-
-fn available_inner() -> Result<bool, String> {
-    let out = port::available()?;
-    Ok(out)
-}
-
-/// `available`.
-#[pyfunction]
-#[pyo3(name = "available", signature = ())]
-fn available_py() -> PyResult<bool> {
-    available_inner().map_err(crate::error)
-}
-
-fn install_inner(force: bool) -> Result<serde_json::Value, String> {
-    let out = port::install(force)?;
-    Ok(out)
-}
-
-/// `install`.
-#[pyfunction]
-#[pyo3(name = "install", signature = (*, force=false))]
-fn install_py(py: Python<'_>, force: bool) -> PyResult<Py<PyAny>> {
-    install_inner(force)
-        .map_err(crate::error)
-        .and_then(|v| to_py_object(py, &v))
-}
-
-fn remove_inner() -> Result<serde_json::Value, String> {
-    let out = port::remove()?;
-    Ok(out)
-}
-
-/// `remove`.
-#[pyfunction]
-#[pyo3(name = "remove", signature = ())]
-fn remove_py(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    remove_inner()
-        .map_err(crate::error)
-        .and_then(|v| to_py_object(py, &v))
-}
-
-fn ensure_inner(
-    package: Bound<'_, PyAny>,
-    install_missing: bool,
-    steam_root: String,
-) -> Result<serde_json::Value, String> {
-    let package: serde_json::Value = crate::pyconv::FromPy::from_py(&package)?;
-    let out = port::ensure(package, install_missing, steam_root)?;
-    Ok(out)
-}
-
-/// `ensure`.
-#[pyfunction]
-#[pyo3(name = "ensure", signature = (package, *, install_missing=false, steam_root=String::from("")))]
-fn ensure_py(
-    py: Python<'_>,
-    package: Bound<'_, PyAny>,
-    install_missing: bool,
-    #[pyo3(from_py_with = crate::py_str::one_steam_root)] steam_root: String,
-) -> PyResult<Py<PyAny>> {
-    ensure_inner(package, install_missing, steam_root)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-#[cfg(feature = "python-module")]
-#[pymodule]
-#[pyo3(name = "_native")]
-fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
-    m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::platform_kind_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::steam_roots_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::find_steam_root_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::config_vdf_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::stplug_in_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::write_stplug_in_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::depot_key_slots_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::existing_keys_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::status_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::available_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::install_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::remove_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::ensure_py, m)?)?;
-    Ok(())
 }

@@ -284,7 +284,7 @@ fn from_package_result(
     appid: i64,
     stdout: &mut String,
 ) -> Result<Vec<Value>, String> {
-    let source_display = crate::py_expanduser(spec).unwrap_or_else(|_| spec.to_string());
+    let source_display = crate::support::py_expanduser(spec).unwrap_or_else(|_| spec.to_string());
     let fail = |why: String| {
         Ok(vec![make_result(
             json!(0),

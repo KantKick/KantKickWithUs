@@ -478,6 +478,7 @@ impl Manager {
                 return;
             }
         };
+        // SPAWNS: runs this zaku binary again for a CLI job
         let mut command = Command::new(exe);
         command
             .args(&argv)

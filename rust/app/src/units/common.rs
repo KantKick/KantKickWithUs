@@ -1,7 +1,6 @@
 //! Shared helpers for the native CLI glue: stderr/stdout formatting that matches
 //! `log.py`, Python-style `json.dumps`, and `pathlib`-style path display.
 
-use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
@@ -68,9 +67,79 @@ pub fn out_text(text: &str) {
     let _ = out.flush();
 }
 
-pub fn fallback() -> ExitCode {
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    crate::original::run(&args)
+/// The `usage:` block at the top of a help text, without the blank line after it.
+pub fn usage_block(help: &str) -> &str {
+    help.split("\n\n").next().unwrap_or(help).trim_end()
+}
+
+/// The root parser's `argparse` error for arguments that no parser accepted.
+pub fn unrecognized_args(args: &[String]) -> ExitCode {
+    let usage = usage_block(crate::help_text::TOP);
+    err_line(&format!(
+        "{usage}\nzaku: error: unrecognized arguments: {}",
+        args.join(" ")
+    ));
+    ExitCode::from(2)
+}
+
+/// A subcommand parser's `argparse` error line, with its own usage block.
+pub fn argument_error(command: &str, message: &str) -> ExitCode {
+    let help = crate::help_text::subcommand(command).unwrap_or("");
+    err_line(&format!(
+        "{}\nzaku {command}: error: {message}",
+        usage_block(help)
+    ));
+    ExitCode::from(2)
+}
+
+/// Python `int(token)` for an argparse value: sign, digits, single underscores between digits.
+pub fn py_int(token: &str) -> Option<i64> {
+    let trimmed = token.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let (sign, digits) = match trimmed.as_bytes()[0] {
+        b'+' => ("", &trimmed[1..]),
+        b'-' => ("-", &trimmed[1..]),
+        _ => ("", trimmed),
+    };
+    if digits.is_empty()
+        || digits.starts_with('_')
+        || digits.ends_with('_')
+        || digits.contains("__")
+        || !digits.chars().all(|c| c.is_ascii_digit() || c == '_')
+    {
+        return None;
+    }
+    format!("{sign}{}", digits.replace('_', ""))
+        .parse::<i64>()
+        .ok()
+}
+
+/// Python `repr(text)` for a string: single quotes unless the text holds one and no double quote.
+pub fn py_repr(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::new();
+    out.push(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
 }
 
 pub fn env_str(name: &str) -> String {

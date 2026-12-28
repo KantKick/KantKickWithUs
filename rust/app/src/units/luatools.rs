@@ -13,6 +13,7 @@ use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
 use super::common::banner;
+use super::fix::{show_help, unrecognized, usage_error};
 
 const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 
@@ -55,11 +56,6 @@ fn out_text(text: &str) {
         let _ = out.write_all(LINE_END.as_bytes());
     }
     let _ = out.flush();
-}
-
-fn fallback() -> ExitCode {
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    crate::original::run(&args)
 }
 
 fn expand_user(raw: &str) -> String {
@@ -208,6 +204,8 @@ fn plan_json(plan: &Map<String, Value>) -> Value {
 fn run_luatools(matches: &ArgMatches) -> ExitCode {
     let mut quiet = false;
     let mut package: Option<String> = None;
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
     let mut iter = matches
         .get_many::<OsString>("args")
         .into_iter()
@@ -248,22 +246,38 @@ fn run_luatools(matches: &ArgMatches) -> ExitCode {
         } else if bool_flags.contains(&text.as_str()) {
         } else if value_flags.contains(&text.as_str()) {
             if iter.next().is_none() {
-                return fallback();
+                return usage_error(
+                    "luatools",
+                    "zaku luatools",
+                    &format!("argument {text}: expected one argument"),
+                );
             }
         } else if value_flags
             .iter()
             .any(|flag| text.starts_with(&format!("{flag}=")))
         {
+        } else if "-h" == text || "--help" == text {
+            help = true;
         } else if text.starts_with('-') {
-            return fallback();
+            unknown.push(text);
         } else if package.is_none() {
             package = Some(text);
         } else {
-            return fallback();
+            unknown.push(text);
         }
     }
+    if help {
+        return show_help("luatools");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
     let Some(raw) = package else {
-        return fallback();
+        return usage_error(
+            "luatools",
+            "zaku luatools",
+            "the following arguments are required: package",
+        );
     };
 
     let expanded = expand_user(&raw);
@@ -287,7 +301,12 @@ fn run_luatools(matches: &ArgMatches) -> ExitCode {
             }
         }
         if usable {
-            return fallback();
+            banner(quiet);
+            note(quiet, "reading the package");
+            error(
+                "downloading a LuaTools package needs the live service, which this build cannot fetch",
+            );
+            return ExitCode::from(1);
         }
         error(&format!(
             "nothing usable in {display}: no .lua that names an app and no file named <depot>_<manifest>.manifest"
@@ -300,10 +319,20 @@ fn run_luatools(matches: &ArgMatches) -> ExitCode {
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
     if lower.ends_with(".lua") || lower.ends_with(".manifest") || manifest_name(&lower) {
-        return fallback();
+        banner(quiet);
+        note(quiet, "reading the package");
+        error(
+            "downloading a LuaTools package needs the live service, which this build cannot fetch",
+        );
+        return ExitCode::from(1);
     }
     if lower.ends_with(".zip") {
-        return fallback();
+        banner(quiet);
+        note(quiet, "reading the package");
+        error(
+            "downloading a LuaTools package needs the live service, which this build cannot fetch",
+        );
+        return ExitCode::from(1);
     }
     error(&format!(
         "{display} is not a .zip, a .lua, a .manifest or a directory. A LuaTools package is the <appid>.zip it serves; anything else should be unpacked first, and a folder of them works too."
@@ -319,6 +348,7 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
     let mut quiet = matches.get_count("quiet") > 0;
     let mut help = matches.get_count("help") > 0;
     let mut file: Option<OsString> = None;
+    let mut unknown: Vec<String> = Vec::new();
 
     for arg in matches.get_many::<OsString>("args").into_iter().flatten() {
         let text = arg.to_string_lossy();
@@ -326,21 +356,29 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
             "--json" => want_json = true,
             "--quiet" => quiet = true,
             "-h" | "--help" => help = true,
-            other if other.starts_with('-') => return fallback(),
+            other if other.starts_with('-') => unknown.push(other.to_string()),
             _ => {
                 if file.is_some() {
-                    return fallback();
+                    unknown.push(text.to_string());
+                } else {
+                    file = Some(arg.clone());
                 }
-                file = Some(arg.clone());
             }
         }
     }
 
     if help {
-        return fallback();
+        return show_help("describe");
+    }
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
     }
     let Some(file) = file else {
-        return fallback();
+        return usage_error(
+            "describe",
+            "zaku describe",
+            "the following arguments are required: file",
+        );
     };
     let raw = file.to_string_lossy();
     let expanded = expand_user(&raw);
@@ -366,7 +404,10 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
             .unwrap_or_default();
         let pair = match luatools_rs::port::from_manifest_name(name.clone()) {
             Ok(value) => value,
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&message);
+                return ExitCode::from(1);
+            }
         };
         let parts = pair
             .get("$tuple")
@@ -403,11 +444,12 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
                             appid = found;
                         }
                     }
-                    Err(error) => {
-                        if error.starts_with("OSError") {
+                    Err(message) => {
+                        if message.starts_with("OSError") {
                             continue;
                         }
-                        return fallback();
+                        error(&message);
+                        return ExitCode::from(1);
                     }
                 }
             }
@@ -441,7 +483,10 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
             );
             match serde_json::to_string_pretty(&Value::Object(plan)) {
                 Ok(text) => out_text(&text),
-                Err(_) => return fallback(),
+                Err(message) => {
+                    error(&message.to_string());
+                    return ExitCode::from(1);
+                }
             }
         }
         return ExitCode::SUCCESS;
@@ -449,10 +494,14 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
 
     let read = match luatools_rs::port::read_lua(Value::String(expanded.clone()), 0) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&message);
+            return ExitCode::from(1);
+        }
     };
     let Some(plan) = read.get("attrs").and_then(Value::as_object) else {
-        return fallback();
+        error("ValueError: read_lua returned no Lua");
+        return ExitCode::from(1);
     };
 
     let appid = plan.get("appid").and_then(Value::as_i64).unwrap_or(0);
@@ -574,7 +623,10 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
         let payload = plan_json(plan);
         match serde_json::to_string_pretty(&payload) {
             Ok(text) => out_text(&text),
-            Err(_) => return fallback(),
+            Err(message) => {
+                error(&message.to_string());
+                return ExitCode::from(1);
+            }
         }
     }
     ExitCode::SUCCESS

@@ -2,8 +2,8 @@
 
 Build: `rust/app/target/debug/zaku.exe`
 
-Passed: 72/72
+Passed: 90/90
 
-Fallback rate: 0.0% (0/72 cases answered by the original)
+Fallback rate: 0.0% (0/90 cases answered by the original)
 
 Every case matches.

@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use clap::ArgMatches;
 use serde_json::{Map, Value, json};
 
-use super::common::{banner, err_line, error, fallback, norm_path, note, out_text, py_json, rule};
+use super::common::{banner, err_line, error, norm_path, note, out_text, py_json, rule};
+use super::fix::{show_help, unrecognized, usage_error};
 
 fn marker_attrs<'a>(item: &'a Value, class: &str) -> Option<&'a Map<String, Value>> {
     let map = item.as_object()?;
@@ -87,6 +88,8 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
     let mut dry_run = false;
     let mut zip_path = String::new();
     let mut game: Option<String> = None;
+    let mut help = matches.get_count("help") > 0;
+    let mut unknown: Vec<String> = Vec::new();
     let mut iter = matches
         .get_many::<OsString>("args")
         .into_iter()
@@ -106,33 +109,54 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
             "--dry-run" => dry_run = true,
             "--zip" => match take("--zip") {
                 Some(value) => zip_path = value,
-                None => return fallback(),
+                None => {
+                    return usage_error(
+                        "crack",
+                        "zaku crack",
+                        "argument --zip: expected one argument",
+                    );
+                }
             },
             other if other.starts_with("--zip=") => {
                 zip_path = other["--zip=".len()..].to_string();
             }
-            "-h" | "--help" => return fallback(),
-            other if other.starts_with('-') => return fallback(),
+            "-h" | "--help" => help = true,
+            other if other.starts_with('-') => unknown.push(other.to_string()),
             other => {
                 if game.is_some() {
-                    return fallback();
+                    unknown.push(other.to_string());
+                } else {
+                    game = Some(other.to_string());
                 }
-                game = Some(other.to_string());
             }
         }
     }
+    if help {
+        return show_help("crack");
+    }
     let Some(raw_game) = game else {
-        return fallback();
+        return usage_error(
+            "crack",
+            "zaku crack",
+            "the following arguments are required: game",
+        );
     };
+    if !unknown.is_empty() {
+        return unrecognized(&unknown.join(" "));
+    }
     let directory = norm_path(&raw_game);
 
     banner(quiet);
     let collected = match crackzip_rs::port::collect(Value::String(directory.clone())) {
         Ok(value) => value,
-        Err(_) => return fallback(),
+        Err(message) => {
+            error(&message);
+            return ExitCode::from(1);
+        }
     };
     let Some(attrs) = marker_attrs(&collected, "Crack") else {
-        return fallback();
+        error("TypeError: collect returned no Crack");
+        return ExitCode::from(1);
     };
     let entries = attrs
         .get("entries")
@@ -174,7 +198,10 @@ pub fn run(_command: &str, matches: &ArgMatches) -> ExitCode {
         if want_json {
             let manifest = match crackzip_rs::port::manifest(collected.clone()) {
                 Ok(value) => value,
-                Err(_) => return fallback(),
+                Err(message) => {
+                    error(&message);
+                    return ExitCode::from(1);
+                }
             };
             let files = manifest.get("files").cloned().unwrap_or_else(|| json!([]));
             let doc = json!({

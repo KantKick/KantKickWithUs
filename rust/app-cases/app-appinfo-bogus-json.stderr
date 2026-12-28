@@ -1,0 +1,6 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- resolving -------------------------------------------------
+  .. -- app info --------------------------------------------------
+  .. ZC_APPINFO='bogus' is not one of auto, steamcmd, pics
+  !! no app info; going straight to app_update
+  .. --dry-run: stopping before the download

@@ -1,0 +1,4 @@
+  .. zaku 0.1.0 -- [..]
+  .. -- [1[..]1] app 123 ---------------------------------------------
+  !! 123 does not exist
+  XX app 123: local did not return a package for 123. A local directory works too: --provider .[..]path[..]to[..]package
