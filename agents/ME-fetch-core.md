@@ -3,7 +3,7 @@
 This is the integrator's lane. It is the glue the seven helper briefs depend
 on. Read `agents/README.md` first.
 
-Repo: `C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku` (Git Bash on Windows).
+Repo: the zaku repo root on your machine (Git Bash on Windows). This brief uses paths relative to that root, unless shown in full.
 Work on `master`; helpers work on their own branches and push them.
 
 ## Your lane
@@ -76,8 +76,8 @@ Follow `zakuro_cli.py` exactly for text, JSON and exit codes:
 - Merge order: A1, A2, then this core, B, C, D, E, F. Resolve
   `rust/app/Cargo.toml` conflicts by keeping every helper's needed crate.
 - After a merge, run that helper's lane checks again on `master` and run
-  `rust-anything diff` / `gate` on the lifted crates. Cleansafe before and
-  after. Never stage `rust/audit.jsonl`.
+  `rust-anything diff` / `gate` on the lifted crates. Run `python
+  rust/tools/cleansafe.py` before and after. Never stage `rust/audit.jsonl`.
 - Refresh docs, then `rust-anything map . --write` for `rust/PORT_MAP.md`.
 
 ## Live checks (only on this machine, real services)

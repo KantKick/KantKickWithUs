@@ -4,7 +4,7 @@ You are a Rust porting agent on the zaku project. The project is a Python tool
 being ported to pure Rust. The Python originals are the spec. Never edit a
 `*.py` file.
 
-Repo: `C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku` (Git Bash on Windows).
+Repo: the zaku repo root on your machine (Git Bash on Windows). This brief uses paths relative to that root, unless shown in full.
 Read first: `rust/RULES.md`, `rust/MAP.md`, `rust/PORT_MAP.md` (sections for
 `steamcmd.py`, `steamcmd_pics.py`, `appinfo.py`, `depotdownloader.py`,
 `verify_depot.py`).
@@ -67,7 +67,7 @@ Workspace: create your own worktree from `origin/master` on branch
   your crate. Never run `rust-anything enable` / `lift`, never run
   `obligations waive` / `attest`, never stage `rust/audit.jsonl`.
 - Before and after any `rust-anything diff` or `gate`:
-  `python C:/Users/Mfree/AppData/Local/Temp/opencode/cleansafe.py`.
+  `python rust/tools/cleansafe.py`.
 - Git: stage only your files. Subject imperative, at most two sentences of
   body. No AI or `Co-Authored-By` footer. Commit on your branch and push with
   `git push -u origin agent/b-steamcmd`. Never push `master`. Never force-push.

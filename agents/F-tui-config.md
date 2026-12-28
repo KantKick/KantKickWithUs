@@ -4,7 +4,7 @@ You are a Rust porting agent on the zaku project. The project is a Python tool
 being ported to pure Rust. The Python originals are the spec. Never edit a
 `*.py` file.
 
-Repo: `C:/Users/Mfree/OneDrive/Desktop/spacebunny/zaku` (Git Bash on Windows).
+Repo: the zaku repo root on your machine (Git Bash on Windows). This brief uses paths relative to that root, unless shown in full.
 Read first: `rust/RULES.md`, `rust/MAP.md`, `rust/PORT_MAP.md` (section for
 `zaku_cli.py` option defaults).
 
@@ -75,7 +75,9 @@ redaction in the recorded cases.
 
 ## Rules
 
-- No real network in tests. Never edit a Python original, recorded
+- No real network in tests. Run `python rust/tools/cleansafe.py` before and
+  after any `rust-anything diff` or `gate`.
+- Never edit a Python original, recorded
   `cases.jsonl`, or fixtures outside the crate. Never run
   `rust-anything enable` / `lift`, never run `obligations waive` / `attest`,
   never stage `rust/audit.jsonl`.
