@@ -35,6 +35,8 @@ csrin-rs = { path = "../csrin-rs", default-features = false }
 onlinefix-rs = { path = "../onlinefix-rs", default-features = false }
 dlm-rs = { path = "../dlm-rs", default-features = false }
 depotdownloader-rs = { path = "../depotdownloader-rs", default-features = false }
+cdn-rs = { path = "../cdn-rs", default-features = false }
+checkpoint-rs = { path = "../checkpoint-rs", default-features = false }
 rune-rs = { path = "../rune-rs", default-features = false }
 provider-rs = { path = "../provider-rs", default-features = false }
 crackzip-rs = { path = "../crackzip-rs", default-features = false }

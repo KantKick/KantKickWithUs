@@ -2774,9 +2774,9 @@ pub fn run_raw(
                     "depot {depot_id}: no manifest for build {manifest_id} from the package or the mirror"
                 );
                 log_warn(&why);
-                outcome
-                    .depots_failed
-                    .push(json!({"depot": depot_id, "why": why}));
+                outcome.depots_failed.push(
+                    json!({"depot": depot_id, "manifest": manifest_id, "why": why, "refused": ""}),
+                );
                 if !options.keep_going {
                     outcome.error = why;
                     break;
@@ -2812,9 +2812,9 @@ pub fn run_raw(
             outcome.cancelled = true;
         }
         let entry = if stopped_here {
-            json!({"depot": depot_id, "why": result.why, "cancelled": true})
+            json!({"depot": depot_id, "manifest": manifest_id, "why": result.why, "refused": result.refused, "cancelled": true})
         } else {
-            json!({"depot": depot_id, "why": result.why})
+            json!({"depot": depot_id, "manifest": manifest_id, "why": result.why, "refused": result.refused})
         };
         outcome.depots_failed.push(entry);
         if !options.keep_going {
@@ -2826,15 +2826,10 @@ pub fn run_raw(
     }
 
     outcome.ok = outcome.depots_failed.is_empty()
-        && outcome.depots_blocked.is_empty()
-        && !outcome.depots_ok.is_empty();
-    if outcome.error.is_empty()
-        && outcome
-            .depots_failed
-            .iter()
-            .any(|d| !d.get("cancelled").and_then(Value::as_bool).unwrap_or(false))
-    {
-        outcome.error = format!("{} depot(s) failed", outcome.depots_failed.len());
+        && !outcome.cancelled
+        && outcome.depots_ok.len() == depots.len();
+    if !outcome.ok && outcome.depots_failed.is_empty() && outcome.cancelled {
+        outcome.note = "stopped".to_string();
     }
     emit_value(
         emit,
